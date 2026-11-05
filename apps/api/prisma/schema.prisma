@@ -1,0 +1,4 @@
+// Models arrive with the modules that own them, starting with identity in M1.
+datasource db {
+  provider = "postgresql"
+}
