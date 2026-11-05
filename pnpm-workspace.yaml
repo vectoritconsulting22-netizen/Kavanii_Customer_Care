@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Only these dependencies may run install scripts.
+allowBuilds:
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': true
+  '@prisma/engines': true
+  '@swc/core': true
+  prisma: true
+
+# Windows on ARM has no native PostgreSQL test binaries, so it also installs the x64 ones, which run under emulation.
+supportedArchitectures:
+  os: [current]
+  cpu: [current, x64]
