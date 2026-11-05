@@ -1,0 +1,80 @@
+:host {
+  all: initial;
+  bottom: 16px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  position: fixed;
+  right: 16px;
+  z-index: 2147483000;
+}
+
+*,
+*::before {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  min-height: 44px;
+}
+
+.launcher {
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-overlay);
+  color: var(--color-on-primary);
+  padding: 0 20px;
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-overlay);
+  color: var(--color-text);
+  margin-bottom: 12px;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  width: 340px;
+}
+
+.panel-header {
+  align-items: center;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+}
+
+.panel-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.close {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 0 12px;
+}
+
+.panel-header :focus-visible {
+  outline-color: var(--color-on-primary);
+  outline-offset: -4px;
+}
+
+.panel-body {
+  margin: 0;
+  padding: 16px;
+}
