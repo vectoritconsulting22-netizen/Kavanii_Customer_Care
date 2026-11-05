@@ -1,0 +1,78 @@
+# Local development services. Ports bind to localhost only. Copy .env.example to .env first.
+name: kavanii-contact-centre
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      KAVANII_MIGRATOR_PASSWORD: ${KAVANII_MIGRATOR_PASSWORD:?copy .env.example to .env}
+      KAVANII_APP_PASSWORD: ${KAVANII_APP_PASSWORD:?copy .env.example to .env}
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      # PostgreSQL 18 images keep data in a versioned folder under this path.
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/roles.sql:/kavanii/roles.sql:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d kavanii]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.8-alpine
+    ports:
+      - 127.0.0.1:6379:6379
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  nats:
+    image: nats:2.15.2-alpine
+    command: [--jetstream, --store_dir=/data, --http_port=8222]
+    ports:
+      - 127.0.0.1:4222:4222
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8222/healthz]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible stand-in for local development only.
+  object-storage:
+    image: rustfs/rustfs:1.0.4
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?copy .env.example to .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?copy .env.example to .env}
+    ports:
+      - 127.0.0.1:9000:9000
+    volumes:
+      - object-storage-data:/data
+
+  # Development mode with its own file database. The production realm design is decided in M1.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: [start-dev]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env}
+    ports:
+      - 127.0.0.1:8081:8080
+
+  # Catches outgoing email locally, so nothing reaches a real inbox.
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    ports:
+      - 127.0.0.1:1025:1025
+      - 127.0.0.1:8025:8025
+
+volumes:
+  postgres-data:
+  nats-data:
+  object-storage-data:
