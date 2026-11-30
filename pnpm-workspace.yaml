@@ -12,6 +12,10 @@ allowBuilds:
   prisma: true
 
 # Windows on ARM has no native PostgreSQL test binaries, so it also installs the x64 ones, which run under emulation.
+overrides:
+  effect@<=3.22.0: ^3.22.1
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+
 supportedArchitectures:
   os: [current]
   cpu: [current, x64]
