@@ -5,12 +5,13 @@
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
-      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/api"
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/shared",
+      "entrypoint": "src/main.ts"
     },
     "messenger": {
       "root": "apps/messenger",
       "framework": "vite",
-      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/messenger"
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/messenger && cd apps/messenger && mkdir -p dist/messenger && cp dist/kavanii-messenger.js dist/messenger/"
     },
     "web": {
       "root": "apps/web",
@@ -21,7 +22,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "api" } },
     { "source": "/health", "destination": { "service": "api" } },
-    { "source": "/messenger/(.*)", "destination": { "service": "messenger", "path": "/$1" } },
+    { "source": "/messenger/(.*)", "destination": { "service": "messenger" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }
