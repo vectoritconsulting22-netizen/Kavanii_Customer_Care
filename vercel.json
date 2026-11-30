@@ -5,7 +5,7 @@
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
-      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/shared",
+      "buildCommand": "rm -rf dist && cd ../.. && pnpm turbo run build --filter=@kavanii/shared",
       "entrypoint": "src/main.ts"
     },
     "messenger": {
