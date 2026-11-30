@@ -23,7 +23,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm turbo run test --filter='!@kavanii/e2e'
 
   e2e:
     name: End-to-end and accessibility
