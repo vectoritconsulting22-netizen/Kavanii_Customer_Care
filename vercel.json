@@ -6,7 +6,7 @@
       "root": "apps/api",
       "framework": "nestjs",
       "buildCommand": "rm -rf dist && cd ../.. && pnpm turbo run build --filter=@kavanii/shared",
-      "entrypoint": "src/main.ts"
+      "entrypoint": "src/vercel.ts"
     },
     "messenger": {
       "root": "apps/messenger",
