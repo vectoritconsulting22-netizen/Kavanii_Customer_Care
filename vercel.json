@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["syd1"],
+  "services": {
+    "api": {
+      "root": "apps/api",
+      "framework": "nestjs",
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/api"
+    },
+    "messenger": {
+      "root": "apps/messenger",
+      "framework": "vite",
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/messenger"
+    },
+    "web": {
+      "root": "apps/web",
+      "framework": "vite",
+      "buildCommand": "cd ../.. && pnpm turbo run build --filter=@kavanii/web"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/health", "destination": { "service": "api" } },
+    { "source": "/messenger/(.*)", "destination": { "service": "messenger", "path": "/$1" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}
