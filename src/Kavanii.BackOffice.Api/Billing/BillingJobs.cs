@@ -1,0 +1,254 @@
+using System.Text.Json;
+using Kavanii.BackOffice.Api.Audit;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Kavanii;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kavanii.BackOffice.Api.Billing;
+
+public static class BillingJobSettings
+{
+    /// <summary>False turns both background loops off (tests drive them by hand). Default true.</summary>
+    public const string Enabled = "Billing:BackgroundJobs";
+    public const string KavaniiSyncMinutes = "Billing:KavaniiSyncMinutes";
+    public const string OutboxSeconds = "Billing:OutboxSeconds";
+
+    public const int DefaultKavaniiSyncMinutes = 15;
+    public const int DefaultOutboxSeconds = 30;
+}
+
+public sealed record OutboxRunResult(int Sent, int Failed);
+
+/// <summary>
+/// Delivers queued subscription updates to Kavanii (contract 5.1). A failure waits 30 s, 1 min, 2 min, ... up to an
+/// hour between tries and never gives up; the newest state for a practice replaces an undelivered older one.
+/// </summary>
+public sealed class KavaniiOutboxSender(BackOfficeDbContext db, KavaniiServiceClient kavanii, TimeProvider clock,
+    ILogger<KavaniiOutboxSender> logger)
+{
+    public static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan LongestRetry = TimeSpan.FromHours(1);
+    public const int BatchSize = 50;
+
+    public static TimeSpan Backoff(int attempts)
+    {
+        var seconds = FirstRetry.TotalSeconds * Math.Pow(2, Math.Clamp(attempts - 1, 0, 20));
+        return TimeSpan.FromSeconds(Math.Min(seconds, LongestRetry.TotalSeconds));
+    }
+
+    public async Task<OutboxRunResult> SendDueAsync(CancellationToken ct)
+    {
+        if (!kavanii.IsConfigured) return new OutboxRunResult(0, 0);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var due = await db.KavaniiOutbox
+            .Where(o => o.SentUtc == null && o.NextAttemptUtc <= now)
+            .OrderBy(o => o.Id)
+            .Take(BatchSize)
+            .ToListAsync(ct);
+
+        int sent = 0, failed = 0;
+        foreach (var row in due)
+        {
+            var attemptAt = clock.GetUtcNow().UtcDateTime;
+            row.Attempts++;
+            row.LastAttemptUtc = attemptAt;
+            try
+            {
+                var update = JsonSerializer.Deserialize<KavaniiSubscriptionUpdate>(row.PayloadJson, BillingService.PayloadJson)
+                             ?? throw new KavaniiServiceException("The queued update couldn't be read.");
+                await kavanii.PutSubscriptionAsync(row.PracticeId, update, ct);
+                row.SentUtc = attemptAt;
+                row.LastError = null;
+                sent++;
+            }
+            catch (Exception e) when (e is KavaniiServiceException or JsonException or HttpRequestException)
+            {
+                row.LastError = Cut(e.Message, 500);
+                row.NextAttemptUtc = attemptAt + Backoff(row.Attempts);
+                failed++;
+                logger.LogWarning("Couldn't update Kavanii for practice {PracticeId} (try {Attempts}): {Error}",
+                    row.PracticeId, row.Attempts, e.Message);
+            }
+            await db.SaveChangesAsync(ct);
+        }
+        return new OutboxRunResult(sent, failed);
+    }
+
+    private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
+}
+
+public sealed record KavaniiSyncResult(int Seen, int Created, int Renamed);
+
+/// <summary>
+/// Picks up practices from Kavanii's list (contract 4). A practice the Back Office hasn't seen gets a billing account,
+/// with its status and trial end from Kavanii. Known practices only have their name refreshed: after that, Stripe and
+/// staff actions own the status. Never deletes.
+/// </summary>
+public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceClient kavanii, TimeProvider clock,
+    ILogger<KavaniiPracticeSync> logger)
+{
+    public const int PageSize = 100;
+    public const int MaxPages = 1000;
+
+    /// <summary>One run at a time, whether from the timer or the "Sync now" button.</summary>
+    private static readonly SemaphoreSlim Running = new(1, 1);
+
+    public async Task<KavaniiSyncResult> RunAsync(CancellationToken ct)
+    {
+        if (!kavanii.IsConfigured) throw new KavaniiServiceException("The Kavanii connection isn't set up yet.");
+
+        await Running.WaitAsync(ct);
+        try
+        {
+            int seen = 0, created = 0, renamed = 0;
+            for (var page = 1; page <= MaxPages; page++)
+            {
+                var result = await kavanii.GetPracticesAsync(page, PageSize, ct: ct);
+                if (result.Items.Count == 0) break;
+
+                var ids = result.Items.Select(p => p.PracticeId).ToList();
+                var known = await db.BillingAccounts.Where(a => ids.Contains(a.PracticeId))
+                    .ToDictionaryAsync(a => a.PracticeId, ct);
+                var now = clock.GetUtcNow().UtcDateTime;
+
+                foreach (var practice in result.Items.DistinctBy(p => p.PracticeId))
+                {
+                    seen++;
+                    var name = Cut((practice.Name ?? "").Trim(), 300);
+                    if (known.TryGetValue(practice.PracticeId, out var account))
+                    {
+                        if (name.Length > 0 && account.PracticeName != name)
+                        {
+                            account.PracticeName = name;
+                            account.UpdatedUtc = now;
+                            renamed++;
+                        }
+                        account.LastKavaniiSyncUtc = now;
+                        continue;
+                    }
+
+                    var summary = await SummaryAsync(practice.PracticeId, ct);
+                    var plan = summary?.Subscription?.PlanCode is { } code
+                        ? await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code, ct)
+                        : null;
+                    db.BillingAccounts.Add(new BillingAccount
+                    {
+                        PracticeId = practice.PracticeId,
+                        PracticeName = name.Length > 0 ? name : "Unnamed practice",
+                        Status = BillingStatuses.FromKavanii(summary?.Subscription?.Status ?? practice.SubscriptionStatus),
+                        PlanCode = plan?.Code,
+                        Places = summary?.Subscription?.Places is > 0 and var places ? places : plan?.Practitioners ?? 1,
+                        Interval = BillingIntervals.Month,
+                        TrialEndsUtc = summary?.Subscription?.TrialEndsAt is { } t ? AsUtc(t) : null,
+                        LastKavaniiSyncUtc = now,
+                        CreatedUtc = now,
+                        UpdatedUtc = now,
+                    });
+                    created++;
+                }
+
+                await db.SaveChangesAsync(ct);
+                if (page * result.PageSize >= result.Total || result.PageSize <= 0) break;
+            }
+
+            return new KavaniiSyncResult(seen, created, renamed);
+        }
+        finally
+        {
+            Running.Release();
+        }
+    }
+
+    /// <summary>The summary adds the trial end and plan. If it fails, the list's status is enough to start with.</summary>
+    private async Task<KavaniiPracticeSummary?> SummaryAsync(Guid practiceId, CancellationToken ct)
+    {
+        try
+        {
+            return await kavanii.GetPracticeSummaryAsync(practiceId, ct);
+        }
+        catch (KavaniiServiceException e)
+        {
+            logger.LogWarning("Couldn't read Kavanii's summary for practice {PracticeId}: {Error}", practiceId, e.Message);
+            return null;
+        }
+    }
+
+    private static DateTime AsUtc(DateTime t) =>
+        t.Kind == DateTimeKind.Local ? t.ToUniversalTime() : DateTime.SpecifyKind(t, DateTimeKind.Utc);
+
+    private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
+}
+
+/// <summary>Runs the Kavanii practice sync every 15 minutes and the outbox sender every 30 seconds.</summary>
+public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfiguration configuration,
+    TimeProvider clock, ILogger<BillingBackgroundService> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!configuration.GetValue(BillingJobSettings.Enabled, true)) return;
+
+        var syncEvery = TimeSpan.FromMinutes(Math.Max(1,
+            configuration.GetValue(BillingJobSettings.KavaniiSyncMinutes, BillingJobSettings.DefaultKavaniiSyncMinutes)));
+        var outboxEvery = TimeSpan.FromSeconds(Math.Max(5,
+            configuration.GetValue(BillingJobSettings.OutboxSeconds, BillingJobSettings.DefaultOutboxSeconds)));
+        var nextSync = clock.GetUtcNow();
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            if (clock.GetUtcNow() >= nextSync)
+            {
+                nextSync = clock.GetUtcNow() + syncEvery;
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    var kavanii = sp.GetRequiredService<KavaniiServiceClient>();
+                    if (!kavanii.IsConfigured) return;
+                    var result = await sp.GetRequiredService<KavaniiPracticeSync>().RunAsync(stoppingToken);
+                    if (result.Created > 0 || result.Renamed > 0)
+                        await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-sync",
+                            "Kavanii sync", BillingAuditActions.KavaniiSync, "GET /service/v1/practices",
+                            AuditStatus.Success,
+                            $"Checked {result.Seen} practices: {result.Created} new, {result.Renamed} renamed.");
+                });
+            }
+
+            await RunSafely(stoppingToken, sp => sp.GetRequiredService<KavaniiOutboxSender>().SendDueAsync(stoppingToken));
+            // Likely-to-convert trials get a sales task (once each).
+            await RunSafely(stoppingToken, sp => global::Kavanii.BackOffice.Api.Trials.TrialTasks.RunAsync(
+                sp.GetRequiredService<BackOfficeDbContext>(), clock, stoppingToken));
+
+            try { await Task.Delay(outboxEvery, clock, stoppingToken); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+
+    private async Task RunSafely(CancellationToken ct, Func<IServiceProvider, Task> work)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await work(scope.ServiceProvider);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            // A failed run is retried on the next tick; never let it stop the loop.
+            logger.LogWarning(e, "A billing background job failed; it will run again.");
+        }
+    }
+}
+
+public static class BillingAuditActions
+{
+    public const string KavaniiSync = "billing.kavanii-sync";
+    public const string Webhook = "billing.stripe-webhook";
+    public const string ExtendTrial = "billing.extend-trial";
+    public const string LegacyPrice = "billing.legacy-price";
+    public const string CancelAtPeriodEnd = "billing.cancel-at-period-end";
+    public const string Resume = "billing.resume";
+    public const string CheckoutLink = "billing.checkout-link";
+    public const string PlanUpdate = "billing.plan-update";
+    public const string PlanSync = "billing.plan-sync";
+}

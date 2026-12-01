@@ -1,0 +1,85 @@
+using System.Net;
+using System.Security.Cryptography.X509Certificates;
+using Kavanii.BackOffice.Api.Security;
+using Microsoft.AspNetCore.HttpOverrides;
+
+namespace Kavanii.BackOffice.Api.Infrastructure;
+
+/// <summary>
+/// Which proxies may set X-Forwarded-For/-Proto: <c>ForwardedHeaders:KnownNetworks</c> (CIDRs) and
+/// <c>ForwardedHeaders:KnownProxies</c> (IPs), comma separated. They're added to the defaults (loopback only); the lists
+/// are never cleared, so an unknown caller can't choose its own IP.
+/// </summary>
+public static class ForwardedHeadersSetup
+{
+    public static void Configure(ForwardedHeadersOptions options, IConfiguration configuration)
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        foreach (var network in ParseNetworks(configuration[ConfigKeys.ForwardedKnownNetworks]))
+            options.KnownIPNetworks.Add(network);
+        foreach (var proxy in ParseProxies(configuration[ConfigKeys.ForwardedKnownProxies]))
+            options.KnownProxies.Add(proxy);
+    }
+
+    /// <summary>"10.0.0.0/8, 172.16.0.0/12" to networks. A bad entry stops the app starting (rather than trusting less than meant).</summary>
+    public static List<System.Net.IPNetwork> ParseNetworks(string? value) =>
+        Split(value).Select(v => System.Net.IPNetwork.TryParse(v, out var n)
+            ? n
+            : throw new InvalidOperationException(
+                $"{ConfigKeys.ForwardedKnownNetworks} has an entry that isn't a network in CIDR form (for example 10.0.0.0/8): \"{v}\".")).ToList();
+
+    /// <summary>"10.0.0.5, 10.0.0.6" to addresses. A bad entry stops the app starting.</summary>
+    public static List<IPAddress> ParseProxies(string? value) =>
+        Split(value).Select(v => IPAddress.TryParse(v, out var ip)
+            ? ip
+            : throw new InvalidOperationException(
+                $"{ConfigKeys.ForwardedKnownProxies} has an entry that isn't an IP address: \"{v}\".")).ToList();
+
+    private static IEnumerable<string> Split(string? value) =>
+        (value ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+/// <summary>Data Protection keys encrypted at rest with a certificate (<c>DataProtection:CertificatePath</c>).</summary>
+public static class DataProtectionCertificate
+{
+    /// <summary>The certificate (with its private key), or null when no path is set.</summary>
+    public static X509Certificate2? Load(IConfiguration configuration, IHostEnvironment env)
+    {
+        var path = configuration[ConfigKeys.DataProtectionCertificatePath];
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (!Path.IsPathRooted(path)) path = Path.Combine(env.ContentRootPath, path);
+        if (!File.Exists(path))
+            throw new InvalidOperationException($"{ConfigKeys.DataProtectionCertificatePath} points to a file that doesn't exist.");
+
+        var certificate = X509CertificateLoader.LoadPkcs12FromFile(path,
+            configuration[ConfigKeys.DataProtectionCertificatePassword], X509KeyStorageFlags.EphemeralKeySet);
+        if (!certificate.HasPrivateKey)
+            throw new InvalidOperationException($"The {ConfigKeys.DataProtectionCertificatePath} certificate has no private key.");
+        return certificate;
+    }
+}
+
+/// <summary>Settings that are fine on a developer's machine but not on a real server. Logged at startup; never fatal.</summary>
+public static class StartupWarnings
+{
+    public static List<string> For(IConfiguration configuration, IHostEnvironment env)
+    {
+        var warnings = new List<string>();
+        if (env.IsDevelopment()) return warnings;
+
+        if (string.IsNullOrWhiteSpace(configuration[ConfigKeys.ForwardedKnownNetworks]) &&
+            string.IsNullOrWhiteSpace(configuration[ConfigKeys.ForwardedKnownProxies]))
+            warnings.Add($"Neither {ConfigKeys.ForwardedKnownNetworks} nor {ConfigKeys.ForwardedKnownProxies} is set. " +
+                         "Behind a load balancer, forwarded headers are ignored, so rate limits and the audit log see the " +
+                         "proxy's IP for every caller.");
+
+        if (string.IsNullOrWhiteSpace(configuration[ConfigKeys.DataProtectionCertificatePath]))
+            warnings.Add($"{ConfigKeys.DataProtectionCertificatePath} is not set, so Data Protection keys (MFA tokens and " +
+                         "stored MFA secrets) are kept unencrypted on disk.");
+
+        if (!env.IsEnvironment("Testing") && string.IsNullOrWhiteSpace(configuration[ConfigKeys.SmtpHost]))
+            warnings.Add($"{ConfigKeys.SmtpHost} is not set, so support replies are only logged and never emailed.");
+
+        return warnings;
+    }
+}

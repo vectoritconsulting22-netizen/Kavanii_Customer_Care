@@ -1,0 +1,211 @@
+/* Trials page. Peach marks a rule-based suggestion ("likely to convert"). */
+:root {
+  --trials-peach-bg: #fff0e6;
+  --trials-peach-border: #f2b48c;
+  --trials-peach-text: #7a3a12;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --trials-peach-bg: #3a2519;
+    --trials-peach-border: #a8653d;
+    --trials-peach-text: #f7c9a8;
+  }
+}
+
+.trials-lanes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+@media (max-width: 1000px) {
+  .trials-lanes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .trials-lanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trials-lane {
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  min-width: 0;
+}
+
+.trials-lane-at-risk {
+  border-top: 4px solid var(--bad-text);
+}
+
+.trials-lane-ending {
+  border-top: 4px solid var(--warn-text);
+}
+
+.trials-lane-engaged {
+  border-top: 4px solid var(--ok-text);
+}
+
+.trials-lane-starting {
+  border-top: 4px solid var(--accent);
+}
+
+.trials-lane-title {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.trials-count {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.trials-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.trials-expired {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+.trials-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.trials-card:hover {
+  border-color: var(--accent);
+}
+
+.trials-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.trials-card.likely {
+  background: var(--trials-peach-bg);
+  border-color: var(--trials-peach-border);
+}
+
+.trials-card-name {
+  font-weight: 600;
+}
+
+.trials-likely {
+  color: var(--trials-peach-text);
+  font-weight: 600;
+}
+
+.trials-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.trials-detail-head h2 {
+  margin: 0;
+}
+
+.trials-score {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.8rem;
+  margin: 0.75rem 0;
+}
+
+.trials-score.likely {
+  background: var(--trials-peach-bg);
+  border-color: var(--trials-peach-border);
+}
+
+.trials-score p {
+  margin: 0.3rem 0;
+}
+
+.trials-score ul {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+
+.trials-actions {
+  margin: 0.75rem 0;
+}
+
+.trials-form {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.trials-form h3 {
+  margin-top: 0;
+}
+
+.trials-form textarea {
+  font: inherit;
+  width: 100%;
+}
+
+.trials-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0 1.5rem;
+  margin-top: 1rem;
+}
+
+.trials-history {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.trials-history li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.trials-tasks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.trials-tasks li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}

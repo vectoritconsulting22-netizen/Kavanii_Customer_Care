@@ -1,0 +1,239 @@
+using Kavanii.BackOffice.Api.Audit;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Security;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Kavanii.BackOffice.Api.Billing;
+
+public sealed record PlanDto(string Code, string Name, int Practitioners, long MonthlyExGst, long AnnualExGst);
+
+public sealed record PaymentMethodDto(string? Type, string? Label);
+
+public sealed record SubscriptionDto(
+    string Status,
+    string? PlanCode,
+    string? PlanName,
+    string Interval,
+    int Places,
+    DateTime? TrialEndsAt,
+    DateTime? CurrentPeriodEnd,
+    bool CancelAtPeriodEnd,
+    NextPayment? NextPayment,
+    PaymentMethodDto PaymentMethod,
+    DateTime? LegacyPriceUntil,
+    IReadOnlyList<PlanDto> Plans);
+
+public sealed record CheckoutRequest(string? PlanCode, string? Interval, string? ReturnUrl);
+
+public sealed record PortalRequest(string? ReturnUrl);
+
+public sealed record InvoiceDto(string Id, string? Number, DateTime Date, long TotalIncGst, string Status, string? PdfUrl);
+
+public sealed record InvoiceList(IReadOnlyList<InvoiceDto> Items);
+
+/// <summary>Contract 5.2 (Kavanii's Settings, Subscription) and 5.3 (Stripe webhook).</summary>
+public static class BillingServiceEndpoints
+{
+    public const string ReadScope = "subscriptions.read";
+    public const string WriteScope = "subscriptions.write";
+    public const int MaxInvoices = 24;
+    public const int WebhookBodyLimit = 256 * 1024;
+
+    public static void MapBillingServiceEndpoints(this IEndpointRouteBuilder app)
+    {
+        var practices = app.MapGroup("/api/v1/practices/{practiceId:guid}").WithTags("Service API: billing");
+
+        practices.MapGet("/subscription", GetSubscription).RequireAuthorization(Policies.SubscriptionsRead);
+        practices.MapPost("/checkout", Checkout).RequireAuthorization(Policies.SubscriptionsWrite);
+        practices.MapPost("/portal", Portal).RequireAuthorization(Policies.SubscriptionsWrite);
+        practices.MapGet("/invoices", Invoices).RequireAuthorization(Policies.SubscriptionsRead);
+
+        app.MapPost("/webhooks/stripe", Webhook)
+            .WithTags("Stripe webhook")
+            .AllowAnonymous()
+            .DisableAntiforgery() // held to the per-IP service limit (RateLimits), not the sign-in one
+            .WithMetadata(new RequestSizeLimitMetadata(WebhookBodyLimit));
+    }
+
+    // ---------- Shapes ----------
+
+    internal static PlanDto ToDto(Plan p) => new(p.Code, p.Name, p.Practitioners, p.MonthlyExGstCents, p.AnnualExGstCents);
+
+    internal static async Task<IReadOnlyList<PlanDto>> ActivePlans(BackOfficeDbContext db, CancellationToken ct) =>
+        (await db.Plans.AsNoTracking().Where(p => p.Active).OrderBy(p => p.SortOrder).ToListAsync(ct))
+        .Select(ToDto).ToList();
+
+    internal static IResult Error(int status, string error, string? message = null) =>
+        Results.Json(message is null
+            ? new Dictionary<string, string> { ["error"] = error }
+            : new Dictionary<string, string> { ["error"] = error, ["message"] = message }, statusCode: status);
+
+    internal static IResult NotConnected() =>
+        Error(StatusCodes.Status503ServiceUnavailable, "billing_not_connected", BillingMessages.NotConnected);
+
+    // ---------- Handlers ----------
+
+    private static async Task<IResult> GetSubscription(Guid practiceId, BackOfficeDbContext db, CancellationToken ct)
+    {
+        var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
+        if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
+
+        var plan = account.PlanCode is null ? null
+            : await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == account.PlanCode, ct);
+        return Results.Ok(new SubscriptionDto(
+            account.Status, account.PlanCode, plan?.Name, account.Interval, account.Places, account.TrialEndsUtc,
+            account.CurrentPeriodEndUtc, account.CancelAtPeriodEnd, BillingMath.Next(account, plan),
+            new PaymentMethodDto(account.PaymentMethodType, account.PaymentMethodLabel), account.LegacyPriceUntilUtc,
+            await ActivePlans(db, ct)));
+    }
+
+    private static async Task<IResult> Checkout(Guid practiceId, CheckoutRequest? request, BackOfficeDbContext db,
+        BillingService billing, IStripeGateway stripe, CancellationToken ct)
+    {
+        var account = await db.BillingAccounts.FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
+        if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
+
+        var interval = (request?.Interval ?? "").Trim().ToLowerInvariant();
+        if (!BillingIntervals.IsValid(interval))
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "interval must be month or year.");
+        var code = (request?.PlanCode ?? "").Trim().ToUpperInvariant();
+        var plan = await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code && p.Active, ct);
+        if (plan is null) return Error(StatusCodes.Status400BadRequest, "invalid_request", "Unknown or inactive planCode.");
+        if (!billing.IsAllowedReturnUrl(request?.ReturnUrl))
+            return Error(StatusCodes.Status400BadRequest, "invalid_return_url");
+        if (!stripe.IsConfigured) return NotConnected();
+
+        try
+        {
+            return await billing.CheckoutAsync(account, plan, interval, request!.ReturnUrl!, ct) switch
+            {
+                CheckoutOutcome.Url u => Results.Ok(new { url = u.CheckoutUrl }),
+                CheckoutOutcome.Changed => Results.Ok(new { url = (string?)null, changed = true }),
+                _ => Error(StatusCodes.Status409Conflict, "plan_not_ready",
+                    "That plan hasn't been set up in Stripe yet. Kavanii staff need to sync the plans."),
+            };
+        }
+        catch (StripeGatewayException e)
+        {
+            return Error(StatusCodes.Status502BadGateway, "stripe_error", e.Message);
+        }
+    }
+
+    private static async Task<IResult> Portal(Guid practiceId, PortalRequest? request, BackOfficeDbContext db,
+        BillingService billing, IStripeGateway stripe, IOptionsMonitor<StripeOptions> options, CancellationToken ct)
+    {
+        var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
+        if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
+        if (!billing.IsAllowedReturnUrl(request?.ReturnUrl))
+            return Error(StatusCodes.Status400BadRequest, "invalid_return_url");
+        if (account.StripeCustomerId is null) return Error(StatusCodes.Status409Conflict, "no_customer");
+        if (!stripe.IsConfigured) return NotConnected();
+
+        try
+        {
+            var url = await stripe.CreatePortalSessionAsync(account.StripeCustomerId, request!.ReturnUrl!,
+                options.CurrentValue.PortalConfigurationId, ct);
+            return Results.Ok(new { url });
+        }
+        catch (StripeGatewayException e)
+        {
+            return Error(StatusCodes.Status502BadGateway, "stripe_error", e.Message);
+        }
+    }
+
+    private static async Task<IResult> Invoices(Guid practiceId, BackOfficeDbContext db, IStripeGateway stripe,
+        CancellationToken ct)
+    {
+        var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
+        if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
+        if (account.StripeCustomerId is null) return Results.Ok(new InvoiceList([]));
+        if (!stripe.IsConfigured) return NotConnected();
+
+        try
+        {
+            return Results.Ok(new InvoiceList(await InvoicesFor(stripe, account.StripeCustomerId, ct)));
+        }
+        catch (StripeGatewayException e)
+        {
+            return Error(StatusCodes.Status502BadGateway, "stripe_error", e.Message);
+        }
+    }
+
+    /// <summary>Only that customer's issued invoices (no drafts), newest first, up to 24.</summary>
+    internal static async Task<IReadOnlyList<InvoiceDto>> InvoicesFor(IStripeGateway stripe, string customerId,
+        CancellationToken ct) =>
+        (await stripe.ListInvoicesAsync(customerId, MaxInvoices, ct))
+        .Where(i => i.CustomerId == customerId && i.Status is "paid" or "open" or "void" or "uncollectible")
+        .OrderByDescending(i => i.Date)
+        .Take(MaxInvoices)
+        .Select(i => new InvoiceDto(i.Id, i.Number, i.Date, i.TotalIncGst, i.Status, i.PdfUrl ?? i.HostedUrl))
+        .ToList();
+
+    // ---------- Webhook ----------
+
+    private static async Task<IResult> Webhook(HttpContext http, IStripeGateway stripe, BillingService billing,
+        AuditLog audit, Infrastructure.RepeatedFailureGate failures, ILoggerFactory logs, CancellationToken ct)
+    {
+        if (!stripe.IsConfigured)
+            return Results.Problem(title: BillingMessages.NotConnected, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            limit.MaxRequestBodySize = WebhookBodyLimit;
+        if (http.Request.ContentLength > WebhookBodyLimit) return TooLarge();
+
+        // Read at most the limit plus one byte, whatever the server's own limit is.
+        var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await http.Request.Body.ReadAsync(chunk, ct)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > WebhookBodyLimit) return TooLarge();
+        }
+        var body = System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+
+        StripeWebhookEvent stripeEvent;
+        try
+        {
+            stripeEvent = stripe.ParseWebhook(body, http.Request.Headers["Stripe-Signature"]);
+        }
+        catch (StripeWebhookRejectedException e)
+        {
+            // Only the first refusal per IP a minute is audited, so a flood of bad signatures can't fill the log.
+            var ip = http.Connection.RemoteIpAddress?.ToString();
+            if (failures.ShouldAudit("stripe-webhook", ip))
+                await audit.WriteAsync(AuditActorTypes.System, "stripe", "Stripe", BillingAuditActions.Webhook,
+                    "POST /webhooks/stripe", AuditStatus.Failure, "Refused: " + e.Message);
+            else failures.Warn("stripe-webhook", ip, "Stripe webhook with a bad signature");
+            return Results.Problem(title: "That isn't a signed Stripe event.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        try
+        {
+            var outcome = await billing.ProcessWebhookAsync(stripeEvent, ct);
+            await audit.WriteAsync(AuditActorTypes.System, "stripe", "Stripe", BillingAuditActions.Webhook,
+                $"{stripeEvent.Type} {stripeEvent.Id}", outcome.Duplicate ? "duplicate" : AuditStatus.Success,
+                outcome.Outcome);
+            return Results.Ok(new { received = true, duplicate = outcome.Duplicate });
+        }
+        catch (StripeGatewayException e)
+        {
+            // Not marked processed, so Stripe's retry handles it again.
+            logs.CreateLogger("Billing.Webhook").LogWarning("Stripe event {EventId} failed: {Error}", stripeEvent.Id, e.Message);
+            return Results.Problem(title: "The event couldn't be handled yet. Stripe will send it again.",
+                statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    private static IResult TooLarge() =>
+        Results.Problem(title: "That event is too large.", statusCode: StatusCodes.Status413PayloadTooLarge);
+}
+
+/// <summary>Sets the request body limit for one endpoint (Kestrel honours it before the body is read).</summary>
+internal sealed class RequestSizeLimitMetadata(long maxRequestBodySize) : IRequestSizeLimitMetadata
+{
+    public long? MaxRequestBodySize { get; } = maxRequestBodySize;
+}

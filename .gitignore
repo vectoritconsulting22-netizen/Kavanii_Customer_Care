@@ -1,0 +1,45 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+*.coverage
+publish/
+
+# Local settings and secrets (never commit real values)
+appsettings.*.local.json
+appsettings.Production.json
+*.env
+.env*
+secrets.json
+
+# SQLite databases (local runs and tests)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# ASP.NET Core Data Protection keys
+App_Data/
+**/keys/*.xml
+
+# Built web app (made by `npm run build` in web/)
+src/Kavanii.BackOffice.Api/wwwroot/
+
+# Node / Vite
+node_modules/
+web/dist/
+*.tsbuildinfo
+npm-debug.log*
+.vite/
+
+# Editors / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+.DS_Store

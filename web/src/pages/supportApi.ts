@@ -1,0 +1,322 @@
+// Types and labels for the phase 2 service desk (statuses, severity, SLA, assignment, triage, links, work items, CSAT).
+// Kept here rather than in api.ts so the support desk owns them.
+import type { Role, TicketDetail, TicketRow } from '../api';
+
+export type DeskStatus =
+  | 'new'
+  | 'assigned'
+  | 'acknowledged'
+  | 'in-progress'
+  | 'pending-customer'
+  | 'pending-technical'
+  | 'pending-third-party'
+  | 'resolved'
+  | 'customer-confirmation'
+  | 'closed'
+  | 'reopened'
+  | 'escalated'
+  | 'duplicate';
+
+/** Older rows (and Zoho import previews) may still show these until the upgrade has run. */
+export type AnyTicketStatus = DeskStatus | 'open' | 'pending' | 'solved';
+
+export const deskStatuses: DeskStatus[] = [
+  'new',
+  'assigned',
+  'acknowledged',
+  'in-progress',
+  'pending-customer',
+  'pending-technical',
+  'pending-third-party',
+  'resolved',
+  'customer-confirmation',
+  'closed',
+  'reopened',
+  'escalated',
+  'duplicate',
+];
+
+export const deskStatusLabels: Record<AnyTicketStatus, string> = {
+  new: 'New',
+  assigned: 'Assigned',
+  acknowledged: 'Acknowledged',
+  'in-progress': 'In progress',
+  'pending-customer': 'Pending customer',
+  'pending-technical': 'Pending technical team',
+  'pending-third-party': 'Pending third party',
+  resolved: 'Resolved',
+  'customer-confirmation': 'Customer confirmation',
+  closed: 'Closed',
+  reopened: 'Reopened',
+  escalated: 'Escalated',
+  duplicate: 'Duplicate',
+  open: 'Open',
+  pending: 'Waiting on customer',
+  solved: 'Solved',
+};
+
+export const deskStatusTone: Record<AnyTicketStatus, 'ok' | 'warn' | 'bad' | 'neutral'> = {
+  new: 'warn',
+  assigned: 'warn',
+  acknowledged: 'warn',
+  'in-progress': 'warn',
+  'pending-customer': 'neutral',
+  'pending-technical': 'neutral',
+  'pending-third-party': 'neutral',
+  resolved: 'ok',
+  'customer-confirmation': 'ok',
+  closed: 'neutral',
+  reopened: 'bad',
+  escalated: 'bad',
+  duplicate: 'neutral',
+  open: 'warn',
+  pending: 'neutral',
+  solved: 'ok',
+};
+
+export function statusLabel(status: string): string {
+  return deskStatusLabels[status as AnyTicketStatus] ?? status;
+}
+
+export function statusTone(status: string): 'ok' | 'warn' | 'bad' | 'neutral' {
+  return deskStatusTone[status as AnyTicketStatus] ?? 'neutral';
+}
+
+export function isClosedStatus(status: string): boolean {
+  return status === 'closed' || status === 'duplicate';
+}
+
+export function isFinishedStatus(status: string): boolean {
+  return ['resolved', 'customer-confirmation', 'closed', 'duplicate', 'solved'].includes(status);
+}
+
+/** What Kavanii shows the customer for each desk status (contract 6 knows only these four). */
+export const kavaniiStatusLabels: Record<string, string> = {
+  open: 'Open',
+  pending: 'Waiting on the customer',
+  solved: 'Solved',
+  closed: 'Closed',
+};
+
+export type Severity = 's1' | 's2' | 's3' | 's4';
+export const severities: Severity[] = ['s1', 's2', 's3', 's4'];
+export const severityLabels: Record<Severity, string> = {
+  s1: 'S1 Critical',
+  s2: 'S2 Major',
+  s3: 'S3 Moderate',
+  s4: 'S4 Minor',
+};
+
+export type Environment = 'production' | 'staging' | 'training';
+export const environmentLabels: Record<Environment, string> = {
+  production: 'Production',
+  staging: 'Staging',
+  training: 'Training',
+};
+
+export type SlaState = 'none' | 'running' | 'due-soon' | 'overdue' | 'paused' | 'met' | 'breached';
+
+export interface Sla {
+  policy: string | null;
+  responseDueUtc: string | null;
+  resolveDueUtc: string | null;
+  firstResponseUtc: string | null;
+  pausedUtc: string | null;
+  pausedMinutes: number;
+  responseMinutesLeft: number | null;
+  resolveMinutesLeft: number | null;
+  responseState: SlaState;
+  resolveState: SlaState;
+  state: SlaState;
+  nextDueUtc: string | null;
+  minutesLeft: number | null;
+}
+
+export interface DeskRow extends Omit<TicketRow, 'status'> {
+  status: DeskStatus;
+  severity: Severity;
+  deskCategory: string | null;
+  assignedTeam: string | null;
+  sla: Sla;
+}
+
+export interface DeskPage {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: DeskRow[];
+}
+
+export interface TicketRef {
+  id: string;
+  number: string;
+  subject: string;
+  status: DeskStatus;
+}
+
+export interface TicketLink {
+  id: string;
+  kind: 'related' | 'duplicate';
+  direction: 'to' | 'from';
+  ticket: TicketRef;
+  createdBy: string | null;
+  createdUtc: string;
+}
+
+export interface WorkItem {
+  id: string;
+  ref: string;
+  title: string | null;
+  url: string | null;
+  status: string | null;
+  release: string | null;
+  updatedUtc: string;
+}
+
+export interface TriageSuggestion {
+  category: string;
+  categoryName: string;
+  severity: Severity;
+  priority: TicketRow['priority'];
+  confidence: number;
+  reasons: string[];
+  assigneeId: string | null;
+  assigneeName: string | null;
+  team: string | null;
+}
+
+export interface DeskDetail extends Omit<TicketDetail, 'status'> {
+  status: DeskStatus;
+  severity: Severity;
+  deskCategory: string | null;
+  deskCategoryName: string | null;
+  environment: Environment;
+  assignedTeam: string | null;
+  sla: Sla;
+  resolvedUtc: string | null;
+  reopenedCount: number;
+  kavaniiStatus: 'open' | 'pending' | 'solved' | 'closed';
+  duplicateOf: TicketRef | null;
+  links: TicketLink[];
+  workItems: WorkItem[];
+  csatScore: number | null;
+  csatComment: string | null;
+  csatUtc: string | null;
+  canBeRated: boolean;
+  suggestion: TriageSuggestion | null;
+}
+
+export interface AssignmentDecision {
+  id: number;
+  kind: 'auto' | 'leave' | 'escalation' | 'manual';
+  ruleId: string | null;
+  ruleName: string | null;
+  chosenStaffId: string | null;
+  chosenName: string | null;
+  team: string | null;
+  reason: string;
+  candidates: string | null;
+  createdUtc: string;
+}
+
+export type AssignmentAction = 'team' | 'person' | 'previous-owner';
+export type AssignmentMethod = 'round-robin' | 'skill-workload' | 'ownership' | 'lead-on-duty';
+
+export const assignmentActionLabels: Record<AssignmentAction, string> = {
+  team: 'Team or skill group',
+  person: 'A named person',
+  'previous-owner': 'Previous owner',
+};
+
+export const assignmentMethodLabels: Record<AssignmentMethod, string> = {
+  'round-robin': 'Round robin',
+  'skill-workload': 'Skill and workload',
+  ownership: 'Ownership (previous owner first)',
+  'lead-on-duty': 'Team lead on duty',
+};
+
+export interface AssignmentRule {
+  id: string;
+  order: number;
+  name: string;
+  severity: Severity | null;
+  category: string | null;
+  module: string | null;
+  planCode: string | null;
+  source: string | null;
+  action: AssignmentAction;
+  team: string | null;
+  skill: string | null;
+  staffId: string | null;
+  staffName: string | null;
+  method: AssignmentMethod;
+  isActive: boolean;
+  updatedUtc: string;
+}
+
+export interface TeamMember {
+  staffId: string;
+  name: string;
+  role: Role;
+  team: string | null;
+  isTeamLead: boolean;
+  maxOpenTickets: number | null;
+  onLeaveUntilUtc: string | null;
+  onLeave: boolean;
+  skills: string[];
+  openTickets: number;
+}
+
+export interface SlaPolicy {
+  id: string;
+  severity: Severity;
+  planCode: string | null;
+  respondMinutes: number;
+  resolveMinutes: number;
+  businessHoursOnly: boolean;
+  updatedUtc: string;
+}
+
+export interface DeskCategory {
+  id: string;
+  key: string;
+  name: string;
+  keywords: string | null;
+  order: number;
+  isActive: boolean;
+}
+
+/** "45 min", "3 h 10 min", "2 d 4 h"; negative is overdue. */
+export function formatLeft(minutes: number): string {
+  const m = Math.abs(minutes);
+  let text: string;
+  if (m < 60) text = `${m} min`;
+  else if (m < 60 * 24) text = `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  else text = `${Math.floor(m / 1440)} d${Math.floor((m % 1440) / 60) ? ` ${Math.floor((m % 1440) / 60)} h` : ''}`;
+  return minutes < 0 ? `${text} overdue` : `${text} left`;
+}
+
+/** The colour of an SLA clock: amber under 30 minutes, red when overdue. */
+export function slaTone(state: SlaState): 'ok' | 'warn' | 'bad' | 'neutral' {
+  switch (state) {
+    case 'overdue':
+    case 'breached':
+      return 'bad';
+    case 'due-soon':
+      return 'warn';
+    case 'met':
+      return 'ok';
+    default:
+      return 'neutral';
+  }
+}
+
+export const slaStateLabels: Record<SlaState, string> = {
+  none: 'No target',
+  running: 'On track',
+  'due-soon': 'Due soon',
+  overdue: 'Overdue',
+  paused: 'Paused',
+  met: 'Met',
+  breached: 'Missed',
+};

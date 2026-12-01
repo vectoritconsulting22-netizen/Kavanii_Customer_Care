@@ -1,0 +1,260 @@
+/* Customers and Customer 360. Uses the tokens in styles.css. */
+
+.customers-org {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Header band ---------- */
+
+.customers-band {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.customers-band-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.customers-title {
+  font-size: 1.35rem;
+  font-weight: 400;
+  margin: 0;
+  min-width: 0;
+}
+
+.customers-title strong {
+  font-weight: 700;
+}
+
+.customers-title-bit {
+  color: var(--muted);
+}
+
+.customers-band-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.9rem 0 0;
+}
+
+.customers-band-facts div {
+  min-width: 0;
+}
+
+.customers-band-facts dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.customers-band-facts dd {
+  margin: 0.1rem 0 0;
+  font-weight: 600;
+}
+
+.customers-profile {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+/* ---------- Tabs ---------- */
+
+.customers-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.customers-tabs button {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0.6rem 0.9rem;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.customers-tabs button:hover {
+  color: var(--text);
+}
+
+.customers-tabs button[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.customers-count {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.4rem;
+}
+
+.customers-panel > .card:first-child,
+.customers-panel > .customers-cards:first-child > .card {
+  margin-top: 1rem;
+}
+
+/* Subscription and Support side by side on the Overview; stacked on narrow screens. */
+.customers-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 0 1rem;
+}
+
+.customers-cards > .card {
+  margin-bottom: 0;
+}
+
+.customers-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.customers-card-head h2 {
+  margin: 0;
+}
+
+.customers-pre {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.customers-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.customers-meter progress {
+  width: 8rem;
+  max-width: 100%;
+}
+
+/* ---------- Timeline ---------- */
+
+.customers-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.customers-timeline li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.customers-timeline li:first-child {
+  border-top: none;
+}
+
+.customers-tl-kind {
+  align-self: start;
+  justify-self: start;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.customers-tl-ticket .customers-tl-kind {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.customers-tl-billing .customers-tl-kind {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.customers-tl-note .customers-tl-kind {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.customers-tl-body p {
+  margin: 0;
+}
+
+.customers-tl-title {
+  font-weight: 600;
+}
+
+.customers-tl-detail {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 520px) {
+  .customers-timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+/* ---------- Contacts and notes ---------- */
+
+.customers-contacts,
+.customers-notes {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.customers-contacts > li,
+.customers-notes > li {
+  border-top: 1px solid var(--border);
+  padding: 0.9rem 0;
+}
+
+.customers-contacts > li.archived {
+  opacity: 0.75;
+}
+
+.customers-contact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.customers-contact-form,
+.customers-note-form {
+  margin-bottom: 1rem;
+}
+
+.customers-contact-form textarea,
+.customers-note-form textarea {
+  width: 100%;
+}

@@ -1,0 +1,208 @@
+/* Practice master password reset (support). Uses the tokens in styles.css, plus peach and yellow notes. */
+
+.pa-root {
+  --pa-peach-bg: #ffe6d5;
+  --pa-peach-border: #f2a77a;
+  --pa-peach-text: #6e2f0c;
+  --pa-yellow-bg: #fff6c7;
+  --pa-yellow-border: #e6c84a;
+  --pa-yellow-text: #5a4600;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pa-root {
+    --pa-peach-bg: #3f2418;
+    --pa-peach-border: #a8613c;
+    --pa-peach-text: #ffcfb2;
+    --pa-yellow-bg: #3a3313;
+    --pa-yellow-border: #8f7a22;
+    --pa-yellow-text: #f6e39a;
+  }
+}
+
+.pa-heading {
+  font-size: 1.2rem;
+  margin: 0 0 0.75rem;
+}
+
+.pa-heading-sub {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.pa-note {
+  background: var(--pa-yellow-bg);
+  border: 1px solid var(--pa-yellow-border);
+  color: var(--pa-yellow-text);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.85rem;
+  margin: 0 0 0.75rem;
+}
+
+.pa-risk {
+  background: var(--pa-peach-bg);
+  border: 1px solid var(--pa-peach-border);
+  border-left-width: 4px;
+  color: var(--pa-peach-text);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.85rem;
+  margin: 0 0 0.75rem;
+}
+
+.pa-risk ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.pa-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .pa-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pa-col {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  min-width: 0;
+}
+
+.pa-col h3 {
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.pa-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+}
+
+.pa-stack > button {
+  align-self: flex-start;
+}
+
+.pa-checks {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.pa-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.2rem 0;
+  color: var(--muted);
+}
+
+.pa-check-done {
+  color: var(--ok-text);
+  font-weight: 600;
+}
+
+.pa-tick {
+  display: inline-block;
+  width: 1.1rem;
+  text-align: center;
+}
+
+.pa-option {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+
+.pa-options {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.pa-options legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 0.4rem;
+}
+
+.pa-options > button {
+  align-self: flex-start;
+}
+
+.pa-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+}
+
+.pa-facts dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pa-facts dd {
+  margin: 0;
+}
+
+.pa-waiting {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.7rem;
+  margin: 0;
+}
+
+.pa-state {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.05rem 0.6rem;
+  background: var(--surface-2);
+  font-size: 0.9rem;
+}
+
+.pa-state-sent {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.pa-state-needs-approval,
+.pa-state-ready {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.pa-state-failed,
+.pa-state-locked,
+.pa-state-revoked {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+
+.pa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+}
+
+.pa-small {
+  font-size: 0.85rem;
+  margin: 0;
+}

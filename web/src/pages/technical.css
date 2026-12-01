@@ -1,0 +1,282 @@
+/* Technical workspace: views | ticket list | ticket panel. Reuses desk.css (severity, SLA clocks, link lists) and the
+   colour variables from styles.css. */
+
+.tech-title {
+  margin-top: 0;
+}
+
+.tech-privacy {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-text);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.tech-grid {
+  display: grid;
+  grid-template-columns: 200px 280px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.tech-views ul,
+.tech-cards,
+.tech-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tech-views ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+button.tech-view {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  padding: 0.4rem 0.6rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+button.tech-view:hover {
+  background: var(--surface-2);
+}
+
+button.tech-view.on {
+  background: var(--surface);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+button.tech-view.alarm .tech-count {
+  color: var(--bad-text);
+  font-weight: 700;
+}
+
+.tech-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tech-list {
+  min-width: 0;
+}
+
+.tech-search {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+
+.tech-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tech-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tech-cards a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.tech-cards a:hover {
+  border-color: var(--accent);
+}
+
+.tech-cards a[aria-current='true'] {
+  border-left-color: var(--accent);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+}
+
+.tech-card-top,
+.tech-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.tech-card-top {
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.tech-card-subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tech-panel {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.tech-ticket-head h2 {
+  font-size: 1.2rem;
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
+.tech-ticket-head p {
+  margin: 0 0 0.5rem;
+}
+
+.tech-diag {
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.tech-sla {
+  margin: 0.5rem 0;
+}
+
+.tech-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.tech-box {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.tech-box.note {
+  border-color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.tech-box .field {
+  margin-bottom: 0.5rem;
+}
+
+.tech-section {
+  margin-top: 1rem;
+}
+
+.tech-section h3 {
+  font-size: 0.95rem;
+  margin: 0 0 0.35rem;
+}
+
+.tech-section textarea,
+.tech-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.tech-record-foot {
+  margin-top: 0.75rem;
+}
+
+.tech-release {
+  max-width: 12rem;
+  margin-bottom: 0.5rem;
+}
+
+.tech-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.tech-inline input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.tech-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tech-message.internal {
+  border-left-color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.tech-message.customer {
+  border-left-color: var(--accent);
+}
+
+.tech-message .message-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0 0 0.25rem;
+}
+
+.tech-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+@media (max-width: 1000px) {
+  .tech-grid {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .tech-views {
+    grid-column: 1 / -1;
+  }
+
+  .tech-views ul {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  button.tech-view {
+    width: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .tech-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tech-panel {
+    padding: 0.75rem;
+  }
+}

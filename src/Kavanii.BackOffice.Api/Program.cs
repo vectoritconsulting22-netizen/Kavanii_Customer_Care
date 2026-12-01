@@ -1,0 +1,194 @@
+using Kavanii.BackOffice.Api.Technical;
+using Kavanii.BackOffice.Api.Knowledge;
+using Kavanii.BackOffice.Api.PracticeAccess;
+using Kavanii.BackOffice.Api.Pricing;
+using Kavanii.BackOffice.Api.Dashboard;
+using Kavanii.BackOffice.Api.Trials;
+using Kavanii.BackOffice.Api.Customers;
+using Kavanii.BackOffice.Api.Audit;
+using Kavanii.BackOffice.Api.Auth;
+using Kavanii.BackOffice.Api.Billing;
+using Kavanii.BackOffice.Api.Cli;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Infrastructure;
+using Kavanii.BackOffice.Api.Kavanii;
+using Kavanii.BackOffice.Api.Security;
+using Kavanii.BackOffice.Api.ServiceApi;
+using Kavanii.BackOffice.Api.Staff;
+using Kavanii.BackOffice.Api.Support;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+
+var isCli = args.Length > 0 && args[0] == CreateStaffCommand.Name;
+
+// The command's own arguments aren't configuration, so the builder doesn't see them.
+var builder = WebApplication.CreateBuilder(isCli ? [] : args);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddProblemDetails();
+builder.Services.AddBackOfficeDatabase();
+builder.Services.AddBackOfficeAuth();
+builder.Services.AddBackOfficeRateLimits();
+
+// Data Protection keys (MFA tokens and stored MFA secrets) live in a folder from config, encrypted at rest with a
+// certificate when DataProtection:CertificatePath is set.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Kavanii.BackOffice");
+if (DataProtectionCertificate.Load(builder.Configuration, builder.Environment) is { } keyCertificate)
+    dataProtection.ProtectKeysWithCertificate(keyCertificate);
+builder.Services.AddOptions<KeyManagementOptions>()
+    .Configure<IConfiguration, IWebHostEnvironment, ILoggerFactory>((o, cfg, env, logs) =>
+    {
+        var path = cfg[ConfigKeys.DataProtectionKeysPath];
+        if (string.IsNullOrWhiteSpace(path)) path = Path.Combine(env.ContentRootPath, "App_Data", "keys");
+        else if (!Path.IsPathRooted(path)) path = Path.Combine(env.ContentRootPath, path);
+        o.XmlRepository = new FileSystemXmlRepository(Directory.CreateDirectory(path), logs);
+    });
+
+builder.Services.AddSingleton<IPasswordHasher<StaffUser>, PasswordHasher<StaffUser>>();
+builder.Services.AddSingleton<MfaTokenService>();
+builder.Services.AddSingleton<MfaSecretProtector>();
+builder.Services.AddSingleton<TokenFactory>();
+builder.Services.AddSingleton<ServiceClientStore>();
+builder.Services.AddScoped<AuditLog>();
+
+builder.Services.AddOptions<KavaniiOptions>().BindConfiguration(KavaniiOptions.Section);
+builder.Services.AddSingleton<KavaniiTokenCache>();
+builder.Services.AddHttpClient<KavaniiServiceClient>(http => http.Timeout = TimeSpan.FromSeconds(10));
+
+// Billing on Stripe. Every Stripe call goes through IStripeGateway (tests swap in a fake).
+builder.Services.AddOptions<StripeOptions>().BindConfiguration(StripeOptions.Section);
+builder.Services.AddSingleton<IStripeGateway, StripeGateway>();
+builder.Services.AddScoped<BillingService>();
+builder.Services.AddScoped<PlanSyncService>();
+builder.Services.AddScoped<KavaniiPracticeSync>();
+builder.Services.AddScoped<KavaniiOutboxSender>();
+if (!isCli) builder.Services.AddHostedService<BillingBackgroundService>();
+
+// Support desk and live chat (contract 6). Emails go through IEmailSender (a logging fake unless SMTP is set up).
+builder.Services.AddSignalR();
+builder.Services.AddSupportEmail(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton<SupportLive>();
+builder.Services.AddSingleton<SupportOutboxSignal>();
+builder.Services.AddScoped<SupportDesk>();
+builder.Services.AddScoped<SupportOutboxSender>();
+builder.Services.AddScoped<ZohoDeskImport>();
+builder.Services.AddSingleton<IKnowledgeDrafter, TemplateKnowledgeDrafter>();
+if (!isCli) builder.Services.AddHostedService<SupportBackgroundService>();
+
+// Only proxies in ForwardedHeaders:KnownNetworks / KnownProxies (plus loopback) may set the caller's IP.
+builder.Services.AddOptions<ForwardedHeadersOptions>()
+    .Configure<IConfiguration>((o, cfg) => ForwardedHeadersSetup.Configure(o, cfg));
+
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen();
+    builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+        .WithOrigins(builder.Configuration[ConfigKeys.WebDevOrigin] ?? "http://localhost:5173")
+        .AllowCredentials()
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
+}
+
+// The website chat widget runs on Kavanii's public website: only the origins in Web:ChatOrigins (comma separated) may
+// call /api/public/chat from a browser. No cookies are involved (the widget uses its own chat token).
+var chatOrigins = (builder.Configuration["Web:ChatOrigins"] ?? "")
+    .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+builder.Services.AddCors(o => o.AddPolicy("public-chat", p => p
+    .WithOrigins(chatOrigins)
+    .WithMethods("GET", "POST")
+    .WithHeaders("Content-Type", "Authorization", "X-Requested-With")));
+
+var app = builder.Build();
+
+// Fail fast: a missing or short signing key stops the app here, not on the first sign-in.
+SigningKeys.Validate(app.Configuration, app.Environment);
+ForwardedHeadersSetup.ParseNetworks(app.Configuration[ConfigKeys.ForwardedKnownNetworks]); // a bad entry stops here
+ForwardedHeadersSetup.ParseProxies(app.Configuration[ConfigKeys.ForwardedKnownProxies]);
+foreach (var warning in StartupWarnings.For(app.Configuration, app.Environment))
+    app.Logger.LogWarning("Before go-live: {Warning}", warning);
+await DatabaseSetup.InitialiseAsync(app.Services);
+
+if (isCli)
+{
+    Environment.ExitCode = await CreateStaffCommand.RunAsync(app.Services, args[1..],
+        Environment.GetEnvironmentVariable(CreateStaffCommand.PasswordVariable), Console.Out, Console.Error);
+    return;
+}
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler(); // ProblemDetails, never a stack trace
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
+{
+    app.UseHsts();
+}
+
+app.UseStaticFiles(); // the built web app in wwwroot (production)
+// The website chat widget: <script src="https://<back office>/widget/chat-widget.js" data-api="https://<back office>">
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+        Path.Combine(app.Environment.ContentRootPath, "wwwroot-widget")),
+    RequestPath = "/widget",
+});
+app.UseRouting();
+// Outside Development there's no default policy, so only endpoints that name one (the public chat) get CORS headers.
+app.UseCors();
+app.UseRateLimiter();
+app.UseMiddleware<RequireBackOfficeHeaderMiddleware>();
+app.UseAuthentication();
+app.UseMiddleware<ServiceCallAuditMiddleware>();
+app.UseAuthorization();
+
+app.MapAuthEndpoints();
+app.MapStaffEndpoints();
+app.MapAuditEndpoints();
+app.MapConnectionEndpoints();
+app.MapServiceApiEndpoints();
+app.MapBillingServiceEndpoints();
+app.MapBillingStaffEndpoints();
+app.MapSupportServiceEndpoints();
+app.MapSupportStaffEndpoints();
+app.MapSupportTicketToolsEndpoints();
+app.MapDashboardEndpoints();
+app.MapCustomerEndpoints();
+app.MapTrialEndpoints();
+app.MapPricingEndpoints();
+app.MapKnowledgeEndpoints();
+app.MapPracticeAccessEndpoints();
+app.MapTechnicalEndpoints();
+app.MapEmailInbound();
+app.MapHub<SupportHub>(SupportHub.Path).RequireAuthorization(Policies.SupportView);
+
+// Anything else: unknown API paths are 404; other GETs get the web app so its own routes work on refresh.
+app.MapFallback(async (HttpContext http, IWebHostEnvironment env) =>
+{
+    var path = http.Request.Path;
+    var file = env.WebRootFileProvider.GetFileInfo("index.html");
+    if (!HttpMethods.IsGet(http.Request.Method) || path.StartsWithSegments("/api") ||
+        path.StartsWithSegments("/connect") || path.StartsWithSegments("/health") ||
+        path.StartsWithSegments("/webhooks") || path.StartsWithSegments("/hubs") || !file.Exists)
+    {
+        http.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    http.Response.ContentType = "text/html; charset=utf-8";
+    http.Response.Headers.CacheControl = "no-cache";
+    await http.Response.SendFileAsync(file);
+});
+
+app.Run();
+
+public partial class Program;

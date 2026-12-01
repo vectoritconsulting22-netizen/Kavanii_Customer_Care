@@ -1,0 +1,471 @@
+using System.Security.Claims;
+using Kavanii.BackOffice.Api.Audit;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Kavanii;
+using Kavanii.BackOffice.Api.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kavanii.BackOffice.Api.Billing;
+
+public sealed record BillingSummaryDto(long MrrCents, int Active, int Trial, int PastDue, int CancelledThisMonth,
+    int Total, bool StripeConnected, bool KavaniiConnected, DateTime? LastKavaniiSyncUtc);
+
+public sealed record AccountRowDto(Guid Id, Guid PracticeId, string PracticeName, string Status, string? PlanCode,
+    string? PlanName, string Interval, int Places, long MrrCents, DateTime? TrialEndsUtc, DateTime? CurrentPeriodEndUtc,
+    bool CancelAtPeriodEnd);
+
+public sealed record AccountPageDto(int Page, int PageSize, int Total, IReadOnlyList<AccountRowDto> Items);
+
+public sealed record KavaniiPushDto(string State, DateTime? SentUtc, DateTime? LastAttemptUtc, DateTime? NextAttemptUtc,
+    int Attempts, string? LastError);
+
+public sealed record AccountDetailDto(
+    Guid Id, Guid PracticeId, string PracticeName, string Status, string? PlanCode, string? PlanName, string Interval,
+    int Places, long MrrCents, DateTime? TrialEndsUtc, DateTime? CurrentPeriodEndUtc, bool CancelAtPeriodEnd,
+    DateTime? CancelledUtc, NextPayment? NextPayment, string? PaymentMethodType, string? PaymentMethodLabel,
+    string? StripeCustomerId, string? StripeSubscriptionId, bool HasStripeCustomer, bool HasLiveSubscription,
+    long? LegacyAmountOffCents, decimal? LegacyPercentOff, DateTime? LegacyPriceUntilUtc, bool HasLegacyCoupon,
+    DateTime? LastKavaniiSyncUtc, DateTime CreatedUtc, DateTime UpdatedUtc, KavaniiPushDto KavaniiPush,
+    bool StripeConnected);
+
+public sealed record ExtendTrialRequest(DateTime? TrialEndsUtc);
+
+public sealed record LegacyPriceRequest(long? AmountOffCents, decimal? PercentOff);
+
+public sealed record CheckoutLinkRequest(string? PlanCode, string? Interval);
+
+public sealed record StaffPlanDto(string Code, string Name, int Practitioners, long MonthlyExGstCents,
+    long AnnualExGstCents, bool Active, bool NeedsSync, DateTime? SyncedUtc, bool HasStripePrices, int SortOrder);
+
+public sealed record PlanListDto(IReadOnlyList<StaffPlanDto> Plans, bool StripeConnected);
+
+public sealed record UpdatePlanRequest(string? Name, long? MonthlyExGstCents, long? AnnualExGstCents, bool? Active);
+
+/// <summary>
+/// Staff screens: Billing and Admin can view and act; Support can only view. Every action is audited.
+/// </summary>
+public static class BillingStaffEndpoints
+{
+    public const long MaxPriceCents = 10_000_000; // $100,000
+    public static readonly TimeSpan LongestTrialExtension = TimeSpan.FromDays(365);
+
+    public static void MapBillingStaffEndpoints(this IEndpointRouteBuilder app)
+    {
+        var view = app.MapGroup("/api/billing").WithTags("Billing").RequireAuthorization(Policies.BillingView);
+        view.MapGet("/summary", Summary);
+        view.MapGet("/accounts", Accounts);
+        view.MapGet("/accounts/{id:guid}", Account);
+        view.MapGet("/accounts/{id:guid}/invoices", AccountInvoices);
+        view.MapGet("/plans", Plans);
+
+        var act = app.MapGroup("/api/billing").WithTags("Billing").RequireAuthorization(Policies.Billing);
+        act.MapPost("/sync-kavanii", SyncKavanii);
+        act.MapPost("/accounts/{id:guid}/extend-trial", ExtendTrial);
+        act.MapPost("/accounts/{id:guid}/legacy-price", LegacyPrice);
+        act.MapPost("/accounts/{id:guid}/cancel-at-period-end", (Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
+            BillingService billing, IStripeGateway stripe, AuditLog audit, CancellationToken ct) =>
+            SetCancel(id, true, user, db, billing, stripe, audit, ct));
+        act.MapPost("/accounts/{id:guid}/resume", (Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
+            BillingService billing, IStripeGateway stripe, AuditLog audit, CancellationToken ct) =>
+            SetCancel(id, false, user, db, billing, stripe, audit, ct));
+        act.MapPost("/accounts/{id:guid}/checkout-link", CheckoutLink);
+        // Prices are Platform Owner only (also through /api/pricing, which records versions).
+        act.MapPut("/plans/{code}", UpdatePlan).RequireAuthorization(Policies.Pricing);
+        act.MapPost("/plans/sync", SyncPlans);
+    }
+
+    private static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);
+
+    private static IResult NotConnected() => Problem(StatusCodes.Status503ServiceUnavailable, BillingMessages.NotConnected);
+
+    private static bool HasLiveSubscription(BillingAccount a) =>
+        a.StripeSubscriptionId is not null && a.Status != BillingStatuses.Cancelled;
+
+    /// <summary>cus_ABCDEFGH1234 becomes cus_…1234. Enough to match with Stripe's dashboard, not to copy.</summary>
+    public static string? Mask(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        var underscore = id.IndexOf('_');
+        var prefix = underscore > 0 ? id[..(underscore + 1)] : "";
+        return id.Length - prefix.Length <= 4 ? id : $"{prefix}…{id[^4..]}";
+    }
+
+    private static string Money(long cents) => (cents / 100m).ToString("$#,##0.00");
+
+    private static string Date(DateTime? value) => value?.ToString("d MMM yyyy") ?? "none";
+
+    // ---------- Views ----------
+
+    private static async Task<IResult> Summary(BackOfficeDbContext db, IStripeGateway stripe,
+        KavaniiServiceClient kavanii, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var accounts = await db.BillingAccounts.AsNoTracking().ToListAsync(ct);
+        var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
+
+        var mrr = accounts.Sum(a => BillingMath.MrrCents(a, PlanOf(a, plans), now));
+        return Results.Ok(new BillingSummaryDto(
+            BillingMath.RoundCents(mrr),
+            accounts.Count(a => a.Status == BillingStatuses.Active),
+            accounts.Count(a => a.Status == BillingStatuses.Trial),
+            accounts.Count(a => a.Status == BillingStatuses.PastDue),
+            accounts.Count(a => a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthStart),
+            accounts.Count,
+            stripe.IsConfigured,
+            kavanii.IsConfigured,
+            accounts.Max(a => a.LastKavaniiSyncUtc)));
+    }
+
+    private static Plan? PlanOf(BillingAccount a, IReadOnlyDictionary<string, Plan> plans) =>
+        a.PlanCode is not null && plans.TryGetValue(a.PlanCode, out var plan) ? plan : null;
+
+    private static async Task<IResult> Accounts(BackOfficeDbContext db, TimeProvider clock, string? search,
+        string? status, int? page, int? pageSize, CancellationToken ct)
+    {
+        var size = Math.Clamp(pageSize ?? 50, 1, 200);
+        var current = Math.Max(page ?? 1, 1);
+        var query = db.BillingAccounts.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var wanted = status.Trim().ToLowerInvariant();
+            if (!BillingStatuses.All.Contains(wanted))
+                return Problem(StatusCodes.Status400BadRequest,
+                    "Status must be trial, active, past_due, cancelled or trial_expired.");
+            query = query.Where(a => a.Status == wanted);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var lower = term.ToLowerInvariant();
+            Guid.TryParse(term, out var asGuid);
+            query = query.Where(a => a.PracticeName.ToLower().Contains(lower) || a.PracticeId == asGuid ||
+                                     a.StripeCustomerId == term);
+        }
+
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(a => a.PracticeName).ThenBy(a => a.Id)
+            .Skip((current - 1) * size).Take(size).ToListAsync(ct);
+        var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        var items = rows.Select(a =>
+        {
+            var plan = PlanOf(a, plans);
+            return new AccountRowDto(a.Id, a.PracticeId, a.PracticeName, a.Status, a.PlanCode, plan?.Name, a.Interval,
+                a.Places, BillingMath.RoundCents(BillingMath.MrrCents(a, plan, now)), a.TrialEndsUtc,
+                a.CurrentPeriodEndUtc, a.CancelAtPeriodEnd);
+        }).ToList();
+        return Results.Ok(new AccountPageDto(current, size, total, items));
+    }
+
+    private static async Task<IResult> Account(Guid id, BackOfficeDbContext db, IStripeGateway stripe,
+        TimeProvider clock, CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+        return Results.Ok(await Detail(a, db, stripe, clock, ct));
+    }
+
+    private static async Task<AccountDetailDto> Detail(BillingAccount a, BackOfficeDbContext db, IStripeGateway stripe,
+        TimeProvider clock, CancellationToken ct)
+    {
+        var plan = a.PlanCode is null ? null : await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == a.PlanCode, ct);
+        var lastSent = await db.KavaniiOutbox.AsNoTracking()
+            .Where(o => o.PracticeId == a.PracticeId && o.SentUtc != null)
+            .OrderByDescending(o => o.Id).FirstOrDefaultAsync(ct);
+        var pending = await db.KavaniiOutbox.AsNoTracking()
+            .Where(o => o.PracticeId == a.PracticeId && o.SentUtc == null)
+            .OrderByDescending(o => o.Id).FirstOrDefaultAsync(ct);
+
+        var push = pending is not null
+            ? new KavaniiPushDto(pending.LastError is null ? "pending" : "failing", lastSent?.SentUtc,
+                pending.LastAttemptUtc, pending.NextAttemptUtc, pending.Attempts, pending.LastError)
+            : lastSent is not null
+                ? new KavaniiPushDto("sent", lastSent.SentUtc, lastSent.LastAttemptUtc, null, lastSent.Attempts, null)
+                : new KavaniiPushDto("never", null, null, null, 0, null);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        return new AccountDetailDto(a.Id, a.PracticeId, a.PracticeName, a.Status, a.PlanCode, plan?.Name, a.Interval,
+            a.Places, BillingMath.RoundCents(BillingMath.MrrCents(a, plan, now)), a.TrialEndsUtc, a.CurrentPeriodEndUtc,
+            a.CancelAtPeriodEnd, a.CancelledUtc, BillingMath.Next(a, plan), a.PaymentMethodType, a.PaymentMethodLabel,
+            Mask(a.StripeCustomerId), Mask(a.StripeSubscriptionId), a.StripeCustomerId is not null, HasLiveSubscription(a),
+            a.LegacyAmountOffCents, a.LegacyPercentOff, a.LegacyPriceUntilUtc, a.LegacyCouponId is not null,
+            a.LastKavaniiSyncUtc, a.CreatedUtc, a.UpdatedUtc, push, stripe.IsConfigured);
+    }
+
+    private static async Task<IResult> AccountInvoices(Guid id, BackOfficeDbContext db, IStripeGateway stripe,
+        CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+        if (a.StripeCustomerId is null) return Results.Ok(new InvoiceList([]));
+        if (!stripe.IsConfigured) return NotConnected();
+        try
+        {
+            return Results.Ok(new InvoiceList(await BillingServiceEndpoints.InvoicesFor(stripe, a.StripeCustomerId, ct)));
+        }
+        catch (StripeGatewayException e)
+        {
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
+    }
+
+    private static async Task<IResult> Plans(BackOfficeDbContext db, IStripeGateway stripe, CancellationToken ct)
+    {
+        var plans = await db.Plans.AsNoTracking().OrderBy(p => p.SortOrder).ToListAsync(ct);
+        return Results.Ok(new PlanListDto(plans.Select(ToStaffDto).ToList(), stripe.IsConfigured));
+    }
+
+    private static StaffPlanDto ToStaffDto(Plan p) => new(p.Code, p.Name, p.Practitioners, p.MonthlyExGstCents,
+        p.AnnualExGstCents, p.Active, p.NeedsSync, p.SyncedUtc,
+        p.StripeMonthlyPriceId is not null && p.StripeAnnualPriceId is not null, p.SortOrder);
+
+    // ---------- Actions ----------
+
+    private static async Task<IResult> SyncKavanii(ClaimsPrincipal user, KavaniiPracticeSync sync,
+        KavaniiServiceClient kavanii, AuditLog audit, CancellationToken ct)
+    {
+        if (!kavanii.IsConfigured)
+            return Problem(StatusCodes.Status503ServiceUnavailable, "The Kavanii connection isn't set up on this server.");
+        try
+        {
+            var result = await sync.RunAsync(ct);
+            await audit.WriteStaffAsync(user, BillingAuditActions.KavaniiSync, "GET /service/v1/practices",
+                AuditStatus.Success,
+                $"Sync now: checked {result.Seen} practices, {result.Created} new, {result.Renamed} renamed.");
+            return Results.Ok(result);
+        }
+        catch (KavaniiServiceException e)
+        {
+            await audit.WriteStaffAsync(user, BillingAuditActions.KavaniiSync, "GET /service/v1/practices",
+                AuditStatus.Failure, e.Message);
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
+    }
+
+    private static async Task<IResult> ExtendTrial(Guid id, ExtendTrialRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, BillingService billing, AuditLog audit, TimeProvider clock, CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+        if (a.Status is not (BillingStatuses.Trial or BillingStatuses.TrialExpired))
+            return Problem(StatusCodes.Status409Conflict, "Only a practice on a trial (or whose trial ended) can have its trial extended.");
+        if (HasLiveSubscription(a))
+            return Problem(StatusCodes.Status409Conflict,
+                "This practice already has a Stripe subscription, so its trial is set in Stripe, not here.");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (request?.TrialEndsUtc is not { } wanted)
+            return Problem(StatusCodes.Status400BadRequest, "Choose the date the trial should end.");
+        var ends = wanted.Kind == DateTimeKind.Local ? wanted.ToUniversalTime() : DateTime.SpecifyKind(wanted, DateTimeKind.Utc);
+        if (ends <= now) return Problem(StatusCodes.Status400BadRequest, "The new trial end must be in the future.");
+        if (ends - now > LongestTrialExtension)
+            return Problem(StatusCodes.Status400BadRequest, "A trial can be extended by up to a year from today.");
+
+        var previous = a.TrialEndsUtc;
+        a.TrialEndsUtc = ends;
+        billing.SetStatus(a, BillingStatuses.Trial);
+        a.UpdatedUtc = now;
+        await billing.EnqueuePushAsync(a, ct);
+        await db.SaveChangesAsync(ct);
+
+        await audit.WriteStaffAsync(user, BillingAuditActions.ExtendTrial, $"{a.PracticeName} ({a.PracticeId})",
+            AuditStatus.Success,
+            $"Trial end moved from {Date(previous)} to {Date(ends)}. Kavanii only; nothing changed in Stripe.");
+        return Results.Ok(await Detail(a, db, billing.Stripe, clock, ct));
+    }
+
+    private static async Task<IResult> LegacyPrice(Guid id, LegacyPriceRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, BillingService billing, IStripeGateway stripe, AuditLog audit, TimeProvider clock,
+        CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+
+        var amountOff = request?.AmountOffCents;
+        var percentOff = request?.PercentOff;
+        if ((amountOff is null) == (percentOff is null))
+            return Problem(StatusCodes.Status400BadRequest, "Enter either a dollar amount off or a percentage off, not both.");
+        if (amountOff is not null && amountOff is < 1 or > MaxPriceCents)
+            return Problem(StatusCodes.Status400BadRequest, "The amount off must be more than $0.");
+        if (percentOff is not null && (percentOff <= 0 || percentOff > 100))
+            return Problem(StatusCodes.Status400BadRequest, "The percentage off must be more than 0 and at most 100.");
+        if (!stripe.IsConfigured) return NotConnected();
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var until = now.AddMonths(12);
+        var describe = amountOff is not null ? $"{Money(amountOff.Value)} off each invoice" : $"{percentOff:0.##}% off";
+        try
+        {
+            var couponId = await stripe.CreateCouponAsync(
+                new StripeCouponRequest($"Legacy price {a.PracticeName}", amountOff, percentOff, 12), ct);
+            var appliedNow = HasLiveSubscription(a);
+            if (appliedNow) await stripe.ApplyCouponAsync(a.StripeSubscriptionId!, couponId, ct);
+
+            a.LegacyCouponId = couponId;
+            a.LegacyAmountOffCents = amountOff;
+            a.LegacyPercentOff = percentOff;
+            a.LegacyPriceUntilUtc = until;
+            a.UpdatedUtc = now;
+            await db.SaveChangesAsync(ct);
+
+            await audit.WriteStaffAsync(user, BillingAuditActions.LegacyPrice, $"{a.PracticeName} ({a.PracticeId})",
+                AuditStatus.Success,
+                $"Legacy price: {describe} for 12 months, until {Date(until)}. " +
+                (appliedNow ? "Applied to the Stripe subscription." : "Will apply when they subscribe."));
+            return Results.Ok(await Detail(a, db, stripe, clock, ct));
+        }
+        catch (StripeGatewayException e)
+        {
+            await audit.WriteStaffAsync(user, BillingAuditActions.LegacyPrice, $"{a.PracticeName} ({a.PracticeId})",
+                AuditStatus.Failure, e.Message);
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
+    }
+
+    private static async Task<IResult> SetCancel(Guid id, bool cancel, ClaimsPrincipal user, BackOfficeDbContext db,
+        BillingService billing, IStripeGateway stripe, AuditLog audit, CancellationToken ct)
+    {
+        var action = cancel ? BillingAuditActions.CancelAtPeriodEnd : BillingAuditActions.Resume;
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+        if (!HasLiveSubscription(a))
+            return Problem(StatusCodes.Status409Conflict, "This practice has no Stripe subscription to change.");
+        if (a.CancelAtPeriodEnd == cancel)
+            return Problem(StatusCodes.Status409Conflict, cancel
+                ? "This subscription is already set to cancel at the end of the period."
+                : "This subscription isn't set to cancel, so there's nothing to resume.");
+        if (!stripe.IsConfigured) return NotConnected();
+
+        try
+        {
+            var info = await stripe.SetCancelAtPeriodEndAsync(a.StripeSubscriptionId!, cancel, ct);
+            var before = BillingService.PayloadFor(a);
+            await billing.ApplySubscriptionAsync(a, info, ct);
+            a.CancelAtPeriodEnd = cancel;
+            if (BillingService.PayloadFor(a) != before) await billing.EnqueuePushAsync(a, ct);
+            await db.SaveChangesAsync(ct);
+
+            await audit.WriteStaffAsync(user, action, $"{a.PracticeName} ({a.PracticeId})", AuditStatus.Success,
+                cancel
+                    ? $"Set to cancel at the end of the period ({Date(a.CurrentPeriodEndUtc)}). No refund; access continues until then."
+                    : "Cancellation withdrawn. The subscription renews as normal.");
+            return Results.Ok(await Detail(a, db, stripe, billing.Clock, ct));
+        }
+        catch (StripeGatewayException e)
+        {
+            await audit.WriteStaffAsync(user, action, $"{a.PracticeName} ({a.PracticeId})", AuditStatus.Failure, e.Message);
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
+    }
+
+    private static async Task<IResult> CheckoutLink(Guid id, CheckoutLinkRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, BillingService billing, IStripeGateway stripe, AuditLog audit, CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+
+        var interval = (request?.Interval ?? "").Trim().ToLowerInvariant();
+        if (!BillingIntervals.IsValid(interval))
+            return Problem(StatusCodes.Status400BadRequest, "Choose monthly or annual.");
+        var code = (request?.PlanCode ?? "").Trim().ToUpperInvariant();
+        var plan = await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code && p.Active, ct);
+        if (plan is null) return Problem(StatusCodes.Status400BadRequest, "Choose one of the active plans.");
+        if (HasLiveSubscription(a))
+            return Problem(StatusCodes.Status409Conflict,
+                "This practice already has a Stripe subscription. They can change plan in Kavanii's Settings, Subscription.");
+        var returnUrl = billing.ReturnUrls.FirstOrDefault();
+        if (returnUrl is null)
+            return Problem(StatusCodes.Status409Conflict,
+                "Kavanii:ReturnUrls isn't set on this server, so there's nowhere to send the practice after paying.");
+        if (!stripe.IsConfigured) return NotConnected();
+
+        try
+        {
+            var outcome = await billing.CheckoutAsync(a, plan, interval, returnUrl, ct);
+            if (outcome is not CheckoutOutcome.Url link)
+                return Problem(StatusCodes.Status409Conflict,
+                    "That plan hasn't been set up in Stripe yet. Use Sync plans to Stripe on the Plans page first.");
+
+            await audit.WriteStaffAsync(user, BillingAuditActions.CheckoutLink, $"{a.PracticeName} ({a.PracticeId})",
+                AuditStatus.Success,
+                $"Checkout link made for {plan.Name}, {(interval == BillingIntervals.Year ? "annual" : "monthly")}.");
+            return Results.Ok(new { url = link.CheckoutUrl });
+        }
+        catch (StripeGatewayException e)
+        {
+            await audit.WriteStaffAsync(user, BillingAuditActions.CheckoutLink, $"{a.PracticeName} ({a.PracticeId})",
+                AuditStatus.Failure, e.Message);
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
+    }
+
+    private static async Task<IResult> UpdatePlan(string code, UpdatePlanRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, AuditLog audit, CancellationToken ct)
+    {
+        var plan = await db.Plans.FirstOrDefaultAsync(p => p.Code == code.ToUpper(), ct);
+        if (plan is null) return Problem(StatusCodes.Status404NotFound, "That plan wasn't found.");
+        if (request is null) return Problem(StatusCodes.Status400BadRequest, "Nothing to change.");
+
+        var name = request.Name?.Trim();
+        if (name is not null && name.Length is 0 or > 100)
+            return Problem(StatusCodes.Status400BadRequest, "Enter a plan name (up to 100 characters).");
+        foreach (var amount in new[] { request.MonthlyExGstCents, request.AnnualExGstCents })
+            if (amount is not null && amount is < 100 or > MaxPriceCents)
+                return Problem(StatusCodes.Status400BadRequest, "Prices must be at least $1.00 and at most $100,000.");
+
+        var changes = new List<string>();
+        var stripeChange = false;
+        if (name is not null && name != plan.Name)
+        {
+            changes.Add($"name \"{plan.Name}\" to \"{name}\"");
+            plan.Name = name;
+            stripeChange = true;
+        }
+        if (request.MonthlyExGstCents is { } monthly && monthly != plan.MonthlyExGstCents)
+        {
+            changes.Add($"monthly {Money(plan.MonthlyExGstCents)} to {Money(monthly)} ex GST");
+            plan.MonthlyExGstCents = monthly;
+            stripeChange = true;
+        }
+        if (request.AnnualExGstCents is { } annual && annual != plan.AnnualExGstCents)
+        {
+            changes.Add($"annual {Money(plan.AnnualExGstCents)} to {Money(annual)} ex GST");
+            plan.AnnualExGstCents = annual;
+            stripeChange = true;
+        }
+        if (request.Active is { } active && active != plan.Active)
+        {
+            changes.Add(active ? "made active" : "made inactive");
+            plan.Active = active;
+        }
+
+        if (changes.Count == 0) return Results.Ok(ToStaffDto(plan));
+        if (stripeChange) plan.NeedsSync = true;
+        await db.SaveChangesAsync(ct);
+        await audit.WriteStaffAsync(user, BillingAuditActions.PlanUpdate, plan.Code, AuditStatus.Success,
+            "Changed " + string.Join("; ", changes) + (stripeChange ? ". Needs syncing to Stripe." : "."));
+        return Results.Ok(ToStaffDto(plan));
+    }
+
+    private static async Task<IResult> SyncPlans(ClaimsPrincipal user, PlanSyncService sync, IStripeGateway stripe,
+        AuditLog audit, CancellationToken ct)
+    {
+        if (!stripe.IsConfigured) return NotConnected();
+        try
+        {
+            var result = await sync.RunAsync(ct);
+            await audit.WriteStaffAsync(user, BillingAuditActions.PlanSync, "Stripe", AuditStatus.Success,
+                string.Join("; ", result.Plans.Select(p => $"{p.Code}: {p.Result}")) + ". " + result.TaxRate);
+            return Results.Ok(result);
+        }
+        catch (StripeGatewayException e)
+        {
+            await audit.WriteStaffAsync(user, BillingAuditActions.PlanSync, "Stripe", AuditStatus.Failure, e.Message);
+            return Problem(StatusCodes.Status502BadGateway, e.Message);
+        }
+    }
+}

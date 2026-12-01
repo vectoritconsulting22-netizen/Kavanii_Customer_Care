@@ -1,0 +1,95 @@
+/* Subscription configuration (Billing, Plans): tabs, notes and small layout helpers. Colours come from styles.css. */
+
+.pricing-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  margin: 0.5rem 0 0.5rem;
+}
+
+.pricing-tabs button {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0.6rem 1rem;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pricing-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.pricing-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pricing-note {
+  margin: 0 0 1rem;
+}
+
+.pricing-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pricing-heading-row h2 {
+  margin: 0;
+}
+
+.pricing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pricing-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+.pricing-fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: contents;
+}
+
+fieldset.field.pricing-fieldset {
+  display: block;
+}
+
+.pricing-fieldset legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.pricing-version-group + .pricing-version-group {
+  margin-top: 1.25rem;
+}
+
+.pricing-wide {
+  grid-column: 1 / -1;
+}
+
+.pricing-history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pricing-history li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}

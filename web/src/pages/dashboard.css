@@ -1,0 +1,125 @@
+/* Executive dashboard on Home. Builds on .stats / .stat / .card in styles.css. */
+
+.dash-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dash-stats.large .stat-value {
+  font-size: 1.9rem;
+}
+
+a.stat {
+  color: inherit;
+  text-decoration: none;
+  height: 100%;
+}
+
+a.stat:hover {
+  border-color: var(--accent);
+}
+
+a.stat:focus-visible {
+  outline: 3px solid var(--focus, var(--accent));
+  outline-offset: 2px;
+}
+
+.stat-sub {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.dash-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.dash-lower > .card {
+  margin: 0;
+}
+
+.bars {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 7rem;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.bar-name {
+  min-width: 0;
+}
+
+.bar-track {
+  background: var(--surface-2);
+  border-radius: 4px;
+  height: 0.9rem;
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+  border-radius: 4px;
+}
+
+.bar-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.attention {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.attention li + li {
+  border-top: 1px solid var(--border);
+}
+
+.attention a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+}
+
+@media (max-width: 960px) {
+  .dash-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dash-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .dash-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bar-row {
+    grid-template-columns: minmax(0, 1fr) 6rem;
+  }
+
+  .bar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.dash-lower.single {
+  grid-template-columns: minmax(0, 1fr);
+}
