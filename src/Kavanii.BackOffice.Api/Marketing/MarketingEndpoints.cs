@@ -23,7 +23,7 @@ public sealed record PlaceSearchRequest(string? Specialty, string? Area, double?
 
 public sealed record LeadSummaryDto(Guid Id, string PracticeName, string? ContactName, string? Specialty, string? Suburb,
     string? State, string Status, string Source, int Score, Guid? OwnerId, string? OwnerName, bool EmailConsent,
-    bool CallConsent, bool DoNotCall, Guid? LinkedAccountId, DateTime UpdatedUtc);
+    bool CallConsent, bool DoNotCall, Guid? LinkedAccountId, DateTime UpdatedUtc, string Stage);
 
 public sealed record LeadDetailDto(Guid Id, string Source, string? PlaceId, string PracticeName, string? ContactName,
     string? ContactEmail, string? ContactPhone, string? Website, string? Specialty, string? Suburb, string? State,
@@ -31,7 +31,7 @@ public sealed record LeadDetailDto(Guid Id, string Source, string? PlaceId, stri
     string? OwnerName, int Score, IReadOnlyList<ScoreReason> Reasons, string? ScoreExplanation,
     ConsentDto Email, ConsentDto Sms, ConsentDto Call, bool DoNotCall, string? Notes, DateTime? WonUtc,
     Guid? LinkedAccountId, string? LinkedAccountName, DateTime? LastContactedUtc, CallCheckDto CallCheck,
-    DateTime CreatedUtc, DateTime UpdatedUtc);
+    DateTime CreatedUtc, DateTime UpdatedUtc, string Stage, string? CurrentSoftware, string? Result = null);
 
 public sealed record ConsentDto(bool Given, DateTime? GivenUtc, string? Source);
 
@@ -39,7 +39,7 @@ public sealed record CallCheckDto(bool Allowed, string Reason, string? Link);
 
 public sealed record LeadRequest(string? Source, string? PracticeName, string? ContactName, string? ContactEmail,
     string? ContactPhone, string? Website, string? Specialty, string? Suburb, string? State, string? Postcode,
-    string? SizeEstimate, string? Notes);
+    string? SizeEstimate, string? Notes, string? CurrentSoftware = null);
 
 public sealed record LeadStatusRequest(string? Status);
 
@@ -131,6 +131,8 @@ public static partial class MarketingEndpoints
 
         MapInsightEndpoints(view, manage);
         MapContentEndpoints(view, manage);
+        MapProspectEndpoints(view, manage);
+        MapQualificationEndpoints(view);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>
@@ -341,12 +343,9 @@ public static partial class MarketingEndpoints
 
     // ---------- Leads ----------
 
-    private static async Task RescoreAsync(BackOfficeDbContext db, Lead lead, CancellationToken ct)
-    {
-        var score = MarketingRules.Score(lead, await MarketingRules.CustomerLocationsAsync(db, ct));
-        lead.Score = score.Score;
-        lead.ScoreReasons = JsonSerializer.Serialize(score.Reasons, MarketingJobs.JsonOptions);
-    }
+    /// <summary>ICP fit plus intent (<see cref="LeadQualification"/>); moves the lead to MQL at the threshold.</summary>
+    private static Task RescoreAsync(BackOfficeDbContext db, Lead lead, CancellationToken ct) =>
+        LeadQualification.RescoreAsync(db, lead, LeadQualification.Threshold(db), lead.UpdatedUtc, ct);
 
     private static IReadOnlyList<ScoreReason> Reasons(Lead lead)
     {
@@ -367,7 +366,7 @@ public static partial class MarketingEndpoints
     private static LeadSummaryDto Summary(Lead l, IReadOnlyDictionary<Guid, string> names) =>
         new(l.Id, l.PracticeName, l.ContactName, l.Specialty, l.Suburb, l.State, l.Status, l.Source, l.Score, l.OwnerId,
             l.OwnerId is { } o ? names.GetValueOrDefault(o) : null, l.EmailConsent, l.CallConsent, l.DoNotCall,
-            l.LinkedAccountId, l.UpdatedUtc);
+            l.LinkedAccountId, l.UpdatedUtc, l.Stage);
 
     private static async Task<LeadDetailDto> LeadDetailAsync(BackOfficeDbContext db, Lead l, CancellationToken ct)
     {
@@ -385,7 +384,8 @@ public static partial class MarketingEndpoints
             new ConsentDto(l.SmsConsent, l.SmsConsentUtc, l.SmsConsentSource),
             new ConsentDto(l.CallConsent, l.CallConsentUtc, l.CallConsentSource), l.DoNotCall, l.Notes, l.WonUtc,
             l.LinkedAccountId, linkedName, l.LastContactedUtc,
-            new CallCheckDto(allowed, reason, allowed ? MarketingRules.CallLink(l) : null), l.CreatedUtc, l.UpdatedUtc);
+            new CallCheckDto(allowed, reason, allowed ? MarketingRules.CallLink(l) : null), l.CreatedUtc, l.UpdatedUtc,
+            l.Stage, l.CurrentSoftware);
     }
 
     private static async Task<IResult> Leads(string? status, Guid? ownerId, string? q, string? specialty, string? state,
@@ -458,6 +458,7 @@ public static partial class MarketingEndpoints
         lead.Postcode = Clean(r.Postcode, 10);
         lead.SizeEstimate = size;
         lead.Notes = Clean(r.Notes, MaxText);
+        lead.CurrentSoftware = Clean(r.CurrentSoftware, 100);
         return null;
     }
 
@@ -474,11 +475,9 @@ public static partial class MarketingEndpoints
                 statusCode: StatusCodes.Status409Conflict,
                 extensions: new Dictionary<string, object?> { ["code"] = "already_customer", ["accountId"] = m.AccountId });
         if (user.IsInRole(nameof(StaffRole.Sales))) lead.OwnerId = StaffId(user);
-        await RescoreAsync(db, lead, ct);
-        db.Set<Lead>().Add(lead);
-        await db.SaveChangesAsync(ct);
-        await audit.WriteStaffAsync(user, MarketingAuditActions.LeadCreate, $"lead {lead.Id}", AuditStatus.Success, lead.Source);
-        return Results.Ok(await LeadDetailAsync(db, lead, ct));
+        // A lead with the same email or phone is merged into the existing one (result "merged").
+        var (saved, merged) = await SaveOrMergeLeadAsync(db, lead, user, "a lead added by hand", audit, now, ct);
+        return Results.Ok(await LeadDetailAsync(db, saved, ct) with { Result = merged ? "merged" : "created" });
     }
 
     private static async Task<IResult> UpdateLead(Guid id, LeadRequest? request, ClaimsPrincipal user,

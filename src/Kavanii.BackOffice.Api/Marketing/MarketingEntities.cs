@@ -80,7 +80,7 @@ public sealed class Competitor
 }
 
 /// <summary>A sales lead: a business (practice) and its business contact. Never patient data.</summary>
-public sealed class Lead
+public sealed partial class Lead
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 

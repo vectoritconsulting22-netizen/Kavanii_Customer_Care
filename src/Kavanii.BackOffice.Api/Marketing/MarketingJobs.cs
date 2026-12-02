@@ -38,7 +38,8 @@ public static class MarketingJobs
         }
 
         var linked = await MarketingRules.LinkWonLeadsAsync(db, now, ct);
-        var rescored = await RescoreAsync(db, now, ct);
+        var rescored = await RescoreAsync(db, now, ct,
+            sp.GetService<LeadQualificationSettings>()?.MqlThreshold ?? LeadQualificationSettings.DefaultThreshold);
         return new MarketingDailyResult(refreshed, cleared, snapshots, linked, rescored, scError);
     }
 
@@ -132,18 +133,25 @@ public static class MarketingJobs
     }
 
     /// <summary>Re-scores every open lead (scores depend on nearby customers, which change).</summary>
-    public static async Task<int> RescoreAsync(BackOfficeDbContext db, DateTime now, CancellationToken ct)
+    public static async Task<int> RescoreAsync(BackOfficeDbContext db, DateTime now, CancellationToken ct,
+        int mqlThreshold = LeadQualificationSettings.DefaultThreshold)
     {
         var locations = await MarketingRules.CustomerLocationsAsync(db, ct);
         var leads = await db.Set<Lead>().Where(l => LeadStatuses.Open.Contains(l.Status)).ToListAsync(ct);
         var changed = 0;
         foreach (var l in leads)
         {
-            var score = MarketingRules.Score(l, locations);
+            var score = LeadQualification.Score(l, locations);
             var reasons = JsonSerializer.Serialize(score.Reasons, JsonOptions);
             if (l.Score == score.Score && l.ScoreReasons == reasons) continue;
             l.Score = score.Score;
             l.ScoreReasons = reasons;
+            if (LeadQualification.ApplyStage(l, mqlThreshold, now))
+                db.Set<LeadEvent>().Add(new LeadEvent
+                {
+                    LeadId = l.Id, Kind = LeadEventKinds.Stage, Code = LeadStages.Mql, CreatedBy = "Kavanii",
+                    Detail = $"Marketing-qualified: score {l.Score} reached the threshold of {mqlThreshold}.", OccurredUtc = now,
+                });
             changed++;
         }
         if (changed > 0) await db.SaveChangesAsync(ct);

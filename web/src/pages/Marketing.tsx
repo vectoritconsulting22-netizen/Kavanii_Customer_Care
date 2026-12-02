@@ -4,11 +4,13 @@ import { connections, canManageMarketing, runDaily, type Connections } from './m
 import { CampaignsTab, ContentTab } from './marketingContent';
 import { AdsTab, AnalyticsTab, CompetitorsTab, SeoTab, VisibilityTab } from './marketingInsights';
 import { LeadsTab, ResearchTab } from './marketingLeads';
+import { ProspectsTab } from './marketingProspects';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import './marketing.css';
 
 const tabs = [
   { id: 'research', label: 'Market research' },
+  { id: 'prospects', label: 'Prospects' },
   { id: 'leads', label: 'Leads' },
   { id: 'competitors', label: 'Competitors' },
   { id: 'seo', label: 'SEO' },
@@ -79,6 +81,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
       {conn && (
         <>
           {tab === 'research' && <ResearchTab conn={conn} />}
+          {tab === 'prospects' && <ProspectsTab conn={conn} manage={manage} />}
           {tab === 'leads' && <LeadsTab me={me} conn={conn} id={id} />}
           {tab === 'competitors' && <CompetitorsTab conn={conn} manage={manage} />}
           {tab === 'seo' && <SeoTab conn={conn} manage={manage} />}
