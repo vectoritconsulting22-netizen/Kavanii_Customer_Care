@@ -26,6 +26,8 @@ import {
   type KbVersion,
 } from './knowledgeApi';
 import { Markdown } from './knowledgeMarkdown';
+import { SearchIcon, rowOpens } from './Support';
+import './desk.css';
 import './knowledge.css';
 
 const pageSize = 50;
@@ -113,6 +115,31 @@ function KnowledgeList({ me }: { me: Me }) {
     setModule(moduleText.trim());
   }
 
+  // Search as you type, a moment after the typing stops.
+  useEffect(() => {
+    const q = search.trim();
+    if (q === query) return;
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setQuery(q);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search, query]);
+
+  const filtered = query !== '' || kind !== '' || status !== 'active' || audience !== '' || module !== '' || owner !== '' || reviewDue !== '';
+  function clearFilters() {
+    setPage(1);
+    setSearch('');
+    setQuery('');
+    setKind('');
+    setStatus('active');
+    setAudience('');
+    setModuleText('');
+    setModule('');
+    setOwner('');
+    setReviewDue('');
+  }
+
   function change(set: (v: string) => void) {
     return (value: string) => {
       setPage(1);
@@ -124,10 +151,13 @@ function KnowledgeList({ me }: { me: Me }) {
 
   return (
     <>
-      <div className="toolbar">
-        <h1>Knowledge base</h1>
+      <header className="dk-page-head">
+        <div className="dk-page-title">
+          <h1>Knowledge base</h1>
+          <p className="dk-purpose">Help articles, FAQs, known issues and release notes for the team, customers and the AI agent.</p>
+        </div>
         {canEdit && (
-          <div className="row">
+          <div className="dk-page-actions">
             <button type="button" className="secondary" onClick={() => setDrafting((d) => !d)} aria-expanded={drafting}>
               AI draft from tickets
             </button>
@@ -136,13 +166,14 @@ function KnowledgeList({ me }: { me: Me }) {
             </button>
           </div>
         )}
-      </div>
+      </header>
       {technical && <p className="muted small">Technical staff see published articles only.</p>}
 
-      <form className="kb-search" role="search" onSubmit={submitSearch}>
+      <form className="kb-search dk-search" role="search" onSubmit={submitSearch}>
         <label htmlFor="kb-search" className="visually-hidden">
           Search help, FAQs, known issues and release notes
         </label>
+        <SearchIcon />
         <input
           id="kb-search"
           type="search"
@@ -162,8 +193,8 @@ function KnowledgeList({ me }: { me: Me }) {
         <h2 id="kb-articles-heading" className="visually-hidden">
           Articles
         </h2>
-        <div className="toolbar filters">
-          <div className="field inline">
+        <div className="dk-toolbar kb-filters">
+          <div className="dk-filter">
             <label htmlFor="kb-kind">Kind</label>
             <select id="kb-kind" value={kind} onChange={(e) => change(setKind)(e.target.value)}>
               <option value="">Any</option>
@@ -175,7 +206,7 @@ function KnowledgeList({ me }: { me: Me }) {
             </select>
           </div>
           {!technical && (
-            <div className="field inline">
+            <div className="dk-filter">
               <label htmlFor="kb-status">Status</label>
               <select id="kb-status" value={status} onChange={(e) => change(setStatus)(e.target.value)}>
                 <option value="active">Not archived</option>
@@ -187,7 +218,7 @@ function KnowledgeList({ me }: { me: Me }) {
               </select>
             </div>
           )}
-          <div className="field inline">
+          <div className="dk-filter">
             <label htmlFor="kb-audience">Audience</label>
             <select id="kb-audience" value={audience} onChange={(e) => change(setAudience)(e.target.value)}>
               <option value="">Any</option>
@@ -198,7 +229,7 @@ function KnowledgeList({ me }: { me: Me }) {
               ))}
             </select>
           </div>
-          <div className="field inline">
+          <div className="dk-filter">
             <label htmlFor="kb-module">Module</label>
             <input
               id="kb-module"
@@ -210,7 +241,7 @@ function KnowledgeList({ me }: { me: Me }) {
             />
           </div>
           {!technical && (
-            <div className="field inline">
+            <div className="dk-filter">
               <label htmlFor="kb-owner">Owner</label>
               <select id="kb-owner" value={owner} onChange={(e) => change(setOwner)(e.target.value)}>
                 <option value="">Anyone</option>
@@ -225,7 +256,7 @@ function KnowledgeList({ me }: { me: Me }) {
             </div>
           )}
           {!technical && (
-            <div className="field inline">
+            <div className="dk-filter">
               <label htmlFor="kb-review">Review</label>
               <select id="kb-review" value={reviewDue} onChange={(e) => change(setReviewDue)(e.target.value)}>
                 <option value="">Any time</option>
@@ -234,6 +265,11 @@ function KnowledgeList({ me }: { me: Me }) {
               </select>
             </div>
           )}
+          {filtered && (
+            <button type="button" className="link dk-clear" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
 
         {error && (
@@ -241,10 +277,20 @@ function KnowledgeList({ me }: { me: Me }) {
             {error}
           </p>
         )}
-        {!data && !error && <p>Loading…</p>}
-        {data && data.items.length === 0 && <p>No articles match.</p>}
+        {!data && !error && <p className="dk-loading">Loading…</p>}
+        {data && data.items.length === 0 && (
+          <div className="dk-empty">
+            <p className="dk-empty-title">No articles match</p>
+            <p className="muted small">{filtered ? 'Try other words, or clear the filters.' : 'Nothing written yet.'}</p>
+            {filtered && (
+              <button type="button" className="secondary" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
         {data && data.items.length > 0 && (
-          <table className="responsive kb-table">
+          <table className={`responsive kb-table dk-table${loading ? ' dk-stale' : ''}`}>
             <thead>
               <tr>
                 <th scope="col">Title</th>
@@ -262,7 +308,7 @@ function KnowledgeList({ me }: { me: Me }) {
           </table>
         )}
         {data && pages > 1 && (
-          <div className="row">
+          <div className="row pager">
             <button type="button" className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
               Previous
             </button>
@@ -282,12 +328,12 @@ function KnowledgeList({ me }: { me: Me }) {
 function ArticleRow({ a }: { a: KbArticle }) {
   const overdue = a.status !== 'archived' && isOverdue(a.reviewDueUtc);
   return (
-    <tr>
-      <td data-label="Title" className="break">
-        <a href={`#/knowledge/${a.id}`}>
-          <strong>{a.title}</strong>
+    <tr className="dk-row" onClick={rowOpens(`#/knowledge/${a.id}`)}>
+      <td data-label="Title" className="break kb-title-cell">
+        <a href={`#/knowledge/${a.id}`} className="dk-subject">
+          {a.title}
         </a>
-        {a.summary && <div className="muted small">{a.summary}</div>}
+        {a.summary && <div className="muted small kb-row-summary">{a.summary}</div>}
         {a.tags.length > 0 && (
           <div className="kb-tags">
             {a.tags.map((t) => (
@@ -321,7 +367,7 @@ function ArticleRow({ a }: { a: KbArticle }) {
         {a.publishedVersion !== null && a.status !== 'published' && a.status !== 'archived' && (
           <div className="muted small">v{a.publishedVersion} is live</div>
         )}
-        {a.isAiDraft && a.publishedVersion === null && <div className="kb-ai-flag small">AI draft</div>}
+        {a.isAiDraft && a.publishedVersion === null && <div className="kb-ai-flag small">✦ AI draft</div>}
       </td>
     </tr>
   );
@@ -428,10 +474,17 @@ function DraftFromTickets({ onCancel }: { onCancel: () => void }) {
 function NewArticle() {
   return (
     <>
-      <p>
-        <a href="#/knowledge">Knowledge base</a>
+      <p className="kb-crumb">
+        <a href="#/knowledge" className="dk-back">
+          <span aria-hidden="true">←</span> Knowledge base
+        </a>
       </p>
-      <h1>New article</h1>
+      <header className="dk-page-head">
+        <div className="dk-page-title">
+          <h1>New article</h1>
+          <p className="dk-purpose">Saved as a draft. The owner approves it before readers or the AI agent see it.</p>
+        </div>
+      </header>
       <ArticleForm detail={null} onSaved={(d) => go(d.article.id)} onCancel={() => go('')} />
     </>
   );
@@ -459,8 +512,10 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
   }, [id]);
   useEffect(load, [load]);
 
-  async function act(run: () => Promise<KbArticleDetail>, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const [confirmArchive, setConfirmArchive] = useState(false);
+
+  async function act(run: () => Promise<KbArticleDetail>) {
+    setConfirmArchive(false);
     setBusy(true);
     setActionError(null);
     try {
@@ -486,15 +541,17 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
   if (error)
     return (
       <>
-        <p>
-          <a href="#/knowledge">Knowledge base</a>
+        <p className="kb-crumb">
+          <a href="#/knowledge" className="dk-back">
+            <span aria-hidden="true">←</span> Knowledge base
+          </a>
         </p>
         <p className="error" role="alert">
           {error}
         </p>
       </>
     );
-  if (!detail) return <p>Loading…</p>;
+  if (!detail) return <p className="dk-loading">Loading…</p>;
 
   const a = detail.article;
   const editor = canEditKnowledge(me);
@@ -503,26 +560,41 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
 
   return (
     <>
-      <p>
-        <a href="#/knowledge">Knowledge base</a>
+      <p className="kb-crumb">
+        <a href="#/knowledge" className="dk-back">
+          <span aria-hidden="true">←</span> Knowledge base
+        </a>
       </p>
-      <div className="toolbar">
-        <h1 className="break">{a.title}</h1>
-        <div className="row">
+      <header className="dk-page-head kb-head">
+        <div className="dk-page-title">
+          <h1 className="break">{a.title}</h1>
+          <p className="kb-meta-line small">
+            <span>{kbKindLabels[a.kind]}</span>
+            <span>{kbAudienceLabels[a.audience]}</span>
+            {a.module && <span>{a.module}</span>}
+            <span>Owner {a.ownerName ?? 'nobody'}</span>
+            <span>
+              Review due{' '}
+              <span className={isOverdue(a.reviewDueUtc) ? 'kb-overdue' : undefined}>{formatDay(a.reviewDueUtc, 'not set')}</span>
+            </span>
+            <span>{a.aiUsable ? 'Used by the AI support agent' : 'Not used by the AI support agent'}</span>
+          </p>
+        </div>
+        <div className="dk-page-actions">
           <KbStatusBadge status={a.status} />
           {a.kind === 'known-issue' && a.issueState && (
             <span className={`badge ${a.issueState === 'active' ? 'bad' : 'ok'}`}>
               {a.issueState === 'active' ? 'Active issue' : 'Resolved issue'}
             </span>
           )}
+          {editor && detail.canEdit && a.status !== 'archived' && !editing && (
+            <button type="button" className="primary" onClick={() => setEditing(true)}>
+              Edit article
+            </button>
+          )}
         </div>
-      </div>
-      <p className="muted small">
-        {kbKindLabels[a.kind]} · {kbAudienceLabels[a.audience]}
-        {a.module && ` · ${a.module}`} · Owner {a.ownerName ?? 'nobody'} · Review due{' '}
-        <span className={isOverdue(a.reviewDueUtc) ? 'kb-overdue' : undefined}>{formatDay(a.reviewDueUtc, 'not set')}</span>{' '}
-        · {a.aiUsable ? 'Used by the AI support agent' : 'Not used by the AI support agent'}
-      </p>
+      </header>
+      <StatusStepper status={a.status} publishedVersion={a.publishedVersion} currentVersion={a.currentVersion} />
 
       {showAiCard && (
         <aside className="kb-peach kb-ai-card" aria-label="AI draft">
@@ -586,11 +658,6 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
               <section className="card" aria-labelledby="kb-actions-heading">
                 <h2 id="kb-actions-heading">Actions</h2>
                 <div className="kb-actions">
-                  {detail.canEdit && (
-                    <button type="button" className="secondary" onClick={() => setEditing(true)}>
-                      Edit
-                    </button>
-                  )}
                   {a.status === 'draft' && a.publishedVersion !== a.currentVersion && (
                     <button type="button" className="primary" disabled={busy} onClick={() => act(() => knowledgeApi.submit(id))}>
                       Submit for review
@@ -608,17 +675,23 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
                       {a.issueState === 'active' ? 'Mark resolved' : 'Mark active again'}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="secondary danger"
-                    disabled={busy}
-                    onClick={() =>
-                      act(() => knowledgeApi.archive(id), 'Archive this article? It stops showing in search and to the AI agent.')
-                    }
-                  >
-                    Archive
-                  </button>
+                  {!confirmArchive && (
+                    <button type="button" className="secondary danger" disabled={busy} onClick={() => setConfirmArchive(true)}>
+                      Archive
+                    </button>
+                  )}
                 </div>
+                {confirmArchive && (
+                  <div className="dk-confirm kb-confirm" role="group" aria-label="Confirm archive">
+                    <span>Archive this article? It stops showing in search and to the AI agent.</span>
+                    <button type="button" className="danger small-button" disabled={busy} onClick={() => act(() => knowledgeApi.archive(id))}>
+                      Archive
+                    </button>
+                    <button type="button" className="secondary small-button" onClick={() => setConfirmArchive(false)}>
+                      Keep
+                    </button>
+                  </div>
+                )}
                 {a.status === 'in-review' && (
                   <div className="kb-review">
                     <p className="small">
@@ -721,6 +794,52 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Draft → In review → Published, with the current step marked. Archived greys the steps out. */
+function StatusStepper({
+  status,
+  publishedVersion,
+  currentVersion,
+}: {
+  status: KbStatus;
+  publishedVersion: number | null;
+  currentVersion: number;
+}) {
+  const steps: { key: KbStatus; label: string; hint: string }[] = [
+    { key: 'draft', label: 'Draft', hint: 'Being written' },
+    { key: 'in-review', label: 'In review', hint: 'Waiting for the owner' },
+    { key: 'published', label: 'Published', hint: publishedVersion !== null ? `Version ${publishedVersion} is live` : 'Readers see it' },
+  ];
+  const at = status === 'archived' ? -1 : steps.findIndex((s) => s.key === status);
+  return (
+    <div className={`kb-stepper${status === 'archived' ? ' archived' : ''}`}>
+      <ol aria-label="Publishing status">
+        {steps.map((s, i) => {
+          const state = at < 0 ? 'off' : i < at ? 'done' : i === at ? 'current' : 'todo';
+          return (
+            <li key={s.key} className={`kb-step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+              <span className="kb-step-mark" aria-hidden="true">
+                {state === 'done' ? '✓' : i + 1}
+              </span>
+              <span className="kb-step-text">
+                <span className="kb-step-label">
+                  {s.label}
+                  <span className="visually-hidden">
+                    {state === 'done' ? ' (done)' : state === 'current' ? ' (current)' : state === 'todo' ? ' (to do)' : ''}
+                  </span>
+                </span>
+                <span className="kb-step-hint">
+                  {s.key === 'draft' && state === 'current' ? `Version ${currentVersion}` : s.hint}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {status === 'archived' && <p className="kb-step-note small">Archived: hidden from search and from the AI agent.</p>}
+    </div>
   );
 }
 

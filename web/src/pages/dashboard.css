@@ -1,4 +1,4 @@
-/* Executive dashboard on Home. Builds on .stats / .stat / .card in styles.css. */
+/* Executive dashboard on Home. Builds on .stats / .stat / .card in styles.css and core.css. */
 
 .dash-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -6,6 +6,7 @@
 
 .dash-stats.large .stat-value {
   font-size: 1.9rem;
+  line-height: 2.25rem;
 }
 
 a.stat {
@@ -14,8 +15,19 @@ a.stat {
   height: 100%;
 }
 
-a.stat:hover {
-  border-color: var(--accent);
+a.dash-tile {
+  position: relative;
+  padding: 1.1rem 1.25rem 1rem;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+a.dash-tile:hover {
+  border-color: var(--accent-strong);
+  box-shadow: var(--shadow);
+  color: inherit;
 }
 
 a.stat:focus-visible {
@@ -23,9 +35,89 @@ a.stat:focus-visible {
   outline-offset: 2px;
 }
 
+.dash-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dash-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  flex: none;
+}
+
+.dash-tile-go {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.9rem;
+  color: var(--muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+  display: inline-flex;
+}
+
+a.dash-tile:hover .dash-tile-go,
+a.dash-tile:focus-visible .dash-tile-go {
+  opacity: 1;
+  transform: none;
+  color: var(--accent-strong);
+}
+
 .stat-sub {
   color: var(--muted);
   font-size: 0.8125rem;
+}
+
+.dash-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-right: 1.25rem;
+}
+
+.dash-hint.warn::before,
+.dash-hint.bad::before,
+.dash-hint.ok::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.dash-hint.warn {
+  color: var(--warn-text);
+}
+
+.dash-hint.warn::before {
+  background: var(--warn-text);
+}
+
+.dash-hint.bad {
+  color: var(--bad-text);
+}
+
+.dash-hint.bad::before {
+  background: var(--bad-text);
+}
+
+.dash-hint.ok::before {
+  background: var(--ok-text);
+}
+
+.dash-tile-skel {
+  min-height: 118px;
 }
 
 .dash-lower {
@@ -33,35 +125,56 @@ a.stat:focus-visible {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 1rem;
   align-items: start;
+  margin-top: 0.25rem;
 }
 
 .dash-lower > .card {
   margin: 0;
 }
 
+.dash-lower h2,
+.dash-kavanii h2 {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+}
+
+.dash-more {
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dash-more:hover {
+  text-decoration: underline;
+}
+
+/* MRR by plan: name and amount on one line, a thin bar under them. */
 .bars {
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.6rem;
+  gap: 0.9rem;
 }
 
 .bar-row {
   display: grid;
-  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 7rem;
-  gap: 0.75rem;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
 }
 
 .bar-name {
   min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
 .bar-track {
+  grid-column: 1 / -1;
   background: var(--surface-2);
-  border-radius: 4px;
-  height: 0.9rem;
+  border-radius: 999px;
+  height: 8px;
   overflow: hidden;
 }
 
@@ -69,19 +182,45 @@ a.stat:focus-visible {
   display: block;
   background: var(--accent);
   height: 100%;
-  border-radius: 4px;
+  border-radius: 999px;
 }
 
 .bar-value {
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  color: var(--heading);
+  white-space: nowrap;
 }
 
+.bar-share {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  display: inline-block;
+  min-width: 2.75rem;
+  text-align: right;
+}
+
+.bar-total {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.bar-total .bar-value {
+  padding-right: 2.75rem;
+}
+
+/* Needs attention: icon, words, a count pill and a chevron, no underlines. */
 .attention {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0 -0.75rem;
 }
 
 .attention li + li {
@@ -89,17 +228,99 @@ a.stat:focus-visible {
 }
 
 .attention a {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: 0.75rem;
-  padding: 0.6rem 0;
+  padding: 0.7rem 0.75rem;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
 }
 
-@media (max-width: 960px) {
+.attention a:hover {
+  background: var(--accent-soft);
+  color: var(--heading);
+}
+
+.attention-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.attention-count {
+  min-width: 1.75rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.attention-go {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.attention a:hover .attention-go {
+  color: var(--accent-strong);
+}
+
+.dash-clear {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+}
+
+.dash-how {
+  margin-top: 1rem;
+}
+
+.dash-how summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.dash-updated {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+}
+
+.dash-updated button.link {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+.dash-kavanii {
+  margin-top: 1.5rem;
+}
+
+.dash-kavanii .facts {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 1100px) {
   .dash-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+@media (max-width: 960px) {
   .dash-lower {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -108,15 +329,6 @@ a.stat:focus-visible {
 @media (max-width: 480px) {
   .dash-stats {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bar-row {
-    grid-template-columns: minmax(0, 1fr) 6rem;
-  }
-
-  .bar-track {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 }
 

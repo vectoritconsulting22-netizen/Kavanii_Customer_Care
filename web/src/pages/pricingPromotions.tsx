@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, canEditPricing, errorMessage, formatDay, formatMoney, parseDollars, type Me } from '../api';
 import { canActOnBilling } from './Billing';
+import { EmptyState, Skeleton, useInlineConfirm } from './coreUi';
 import {
   audienceLabels,
   promotionKindLabels,
@@ -57,6 +58,8 @@ export function PromotionsTab({ me }: { me: Me }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const canAct = canActOnBilling(me);
   const isOwner = canEditPricing(me);
+  const [ask, confirmUi] = useInlineConfirm();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   async function load() {
     setError(null);
@@ -77,7 +80,13 @@ export function PromotionsTab({ me }: { me: Me }) {
       approve: `Make ${p.code} live?\n\nThis creates the coupon and code in Stripe. Practices can use it straight away.`,
       end: `End ${p.code}?\n\nThe code stops working for new customers. Customers already on it keep their discount.`,
     };
-    if (!window.confirm(prompts[action])) return;
+    setConfirmingId(p.id);
+    const ok = await ask(prompts[action], {
+      confirmLabel: action === 'submit' ? 'Send for approval' : action === 'approve' ? 'Make it live' : `End ${p.code}`,
+      danger: action === 'end',
+    });
+    setConfirmingId(null);
+    if (!ok) return;
     setBusyId(p.id);
     setError(null);
     setMessage(null);
@@ -103,7 +112,7 @@ export function PromotionsTab({ me }: { me: Me }) {
 
   return (
     <>
-      <div role="status">{message && <p className="notice">{message}</p>}</div>
+      <div role="status">{message && <p className="notice ok">{message}</p>}</div>
 
       {editing && (
         <PromotionForm
@@ -142,10 +151,15 @@ export function PromotionsTab({ me }: { me: Me }) {
             {error}
           </p>
         )}
-        {!rows && !error && <p>Loading promotions…</p>}
-        {rows && rows.length === 0 && <p>No promotions yet.</p>}
+        {!rows && !error && <Skeleton lines={4} label="Loading promotions…" />}
+        {rows && rows.length === 0 && (
+          <EmptyState icon="marketing" title="No promotions yet">
+            <p>{canAct ? 'Use New promotion to draft a code such as SPRING25.' : 'Billing staff draft promotion codes here.'}</p>
+          </EmptyState>
+        )}
+        {confirmUi && confirmingId && <div className="pricing-confirm">{confirmUi}</div>}
         {rows && rows.length > 0 && (
-          <table className="responsive">
+          <table className="responsive core-table pricing-table">
             <thead>
               <tr>
                 <th scope="col">Code</th>
@@ -266,6 +280,7 @@ function PromotionForm({
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [promotion?.id]);
+  const [ask, confirmUi] = useInlineConfirm();
 
   useEffect(() => {
     api<PricingPlanList>('/api/pricing/plans')
@@ -318,7 +333,7 @@ function PromotionForm({
           ? `Replace ${promotion!.code} with a new code?\n\nThe new code goes live in Stripe now and ${promotion!.code} stops working for new customers. Customers already on it keep it.`
           : `Make ${code.toUpperCase()} live?\n\nThis creates the coupon and code in Stripe. Practices can use it straight away.`
         : null;
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !(await ask(confirmText, { confirmLabel: live ? 'Save as a new code' : 'Make it live' }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -500,6 +515,7 @@ function PromotionForm({
             Cancel
           </button>
         </div>
+        {confirmUi && <div className="pricing-wide">{confirmUi}</div>}
       </form>
     </section>
   );

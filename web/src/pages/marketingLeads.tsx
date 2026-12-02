@@ -33,7 +33,20 @@ import {
   type LeadStatus,
   type MarketPlace,
 } from './marketingApi';
-import { blank, ConnectedNote, ErrorText, NotConnected, Score, useLoad } from './marketingShared';
+import {
+  blank,
+  ConfirmButton,
+  ConnectedNote,
+  EmptyState,
+  ErrorText,
+  Icon,
+  InlineConfirm,
+  NotConnected,
+  ScoreBar,
+  Skeleton,
+  useDebounced,
+  useLoad,
+} from './marketingShared';
 
 // ---------- Market research ----------
 
@@ -48,6 +61,7 @@ export function ResearchTab({ conn }: { conn: Connections }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [heading, setHeading] = useState('Results');
+  const [adding, setAdding] = useState<string | null>(null);
 
   async function search(pageToken?: string) {
     setBusy(true);
@@ -87,11 +101,13 @@ export function ResearchTab({ conn }: { conn: Connections }) {
   }
 
   async function addLead(p: MarketPlace) {
+    setAdding(p.id);
     try {
       const lead = await placeToLead(p.id);
       window.location.hash = `#/marketing/leads/${lead.id}`;
     } catch (e) {
       setError(errorMessage(e));
+      setAdding(null);
     }
   }
 
@@ -102,25 +118,45 @@ export function ResearchTab({ conn }: { conn: Connections }) {
 
   return (
     <section aria-labelledby="mkt-research">
-      <h2 id="mkt-research">Find practices by specialty and area</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-research">Find practices by specialty and area</h2>
+          <p>Search Google Places, then add the promising practices as leads.</p>
+        </div>
+      </div>
       {conn.places.connected ? (
         <ConnectedNote status={conn.places} />
       ) : (
-        <NotConnected status={conn.places} what="Searching Google Places needs a Places API (New) key. Leads you add by hand still work." />
+        <NotConnected
+          status={conn.places}
+          what="Connecting a Google Places API (New) key lets you search for practices by specialty and suburb."
+          still="Saved places and leads you add by hand still work."
+        />
       )}
-      <form className="card grid-form" onSubmit={submit}>
-        <div className="field">
+      <form className="gx-toolbar mkt-search" onSubmit={submit} aria-label="Search Google Places">
+        <span className="gx-field">
           <label htmlFor="mkt-specialty">Specialty</label>
           <select id="mkt-specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)}>
             {specialties.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
-        </div>
-        <div className="field">
-          <label htmlFor="mkt-area">Suburb or postcode</label>
-          <input id="mkt-area" value={area} onChange={(e) => setArea(e.target.value)} placeholder="Parramatta NSW 2150" />
-        </div>
+        </span>
+        <span className="gx-search">
+          <Icon name="search" size={16} />
+          <label htmlFor="mkt-area" className="visually-hidden">
+            Suburb or postcode
+          </label>
+          <input id="mkt-area" value={area} onChange={(e) => setArea(e.target.value)} placeholder="Suburb or postcode, e.g. Parramatta NSW 2150" />
+        </span>
+        <span className="gx-toolbar-end">
+          <button type="submit" className="primary" disabled={busy || !conn.places.connected}>
+            {busy && !next ? 'Searching…' : 'Search Google Places'}
+          </button>
+          <button type="button" className="secondary" onClick={showSaved} disabled={busy}>
+            Show saved places
+          </button>
+        </span>
         <details className="mkt-radius">
           <summary>Search around a point instead</summary>
           <div className="row">
@@ -138,87 +174,85 @@ export function ResearchTab({ conn }: { conn: Connections }) {
             </div>
           </div>
         </details>
-        <div className="row">
-          <button type="submit" className="primary" disabled={busy || !conn.places.connected}>
-            Search Google Places
-          </button>
-          <button type="button" className="secondary" onClick={showSaved} disabled={busy}>
-            Show saved places
-          </button>
-        </div>
       </form>
       <p className="muted small">
         Google lets us keep a place's ID, but other details only for a short time: details older than 30 days are
         fetched again when you view them, or hidden until you search again.
       </p>
       <ErrorText error={error} />
+      {busy && !results && <Skeleton rows={6} variant="cards" label="Searching…" />}
+      {!busy && !results && (
+        <EmptyState
+          icon="search"
+          title="Search for practices"
+          text="Pick a specialty and a suburb or postcode, or open the places you've already saved."
+        />
+      )}
       {results && (
-        <div className="card">
+        <>
           <h3>
-            {heading} ({results.length})
+            {heading} <span className="badge neutral">{results.length}</span>
           </h3>
           {results.length === 0 ? (
-            <p className="muted">Nothing found.</p>
+            <EmptyState icon="mapPin" title="Nothing found" text="Try a nearby suburb, a postcode, or a wider radius." />
           ) : (
-            <table className="responsive">
-              <thead>
-                <tr>
-                  <th scope="col">Practice</th>
-                  <th scope="col">Area</th>
-                  <th scope="col">Phone and website</th>
-                  <th scope="col">Reviews</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      {p.detailsExpired ? (
-                        <span className="muted">Details expired (search again)</span>
-                      ) : (
-                        <strong>{p.name}</strong>
-                      )}
-                      <div className="muted small">{blank(p.specialtyGuess, 'specialty unknown')}</div>
-                    </td>
-                    <td>
-                      {blank([p.suburb, p.state, p.postcode].filter(Boolean).join(' '))}
-                    </td>
-                    <td className="break">
-                      {blank(p.phone)}
-                      {p.website && (
-                        <div>
-                          <a href={p.website} target="_blank" rel="noreferrer noopener">
-                            Website
-                          </a>
-                        </div>
-                      )}
-                    </td>
-                    <td>{p.rating != null ? `${p.rating.toFixed(1)} (${p.reviewCount ?? 0})` : '—'}</td>
-                    <td className="actions">
-                      {p.alreadyCustomer ? (
-                        <span className="badge ok" title={`Matched by ${p.matchedBy}`}>
-                          Already a customer{p.customerName ? `: ${p.customerName}` : ''}
-                        </span>
-                      ) : p.leadId ? (
+            <ul className="mkt-results">
+              {results.map((p) => (
+                <li key={p.id} className="card mkt-place">
+                  <h4>{p.detailsExpired ? <span className="muted">Details expired (search again)</span> : p.name}</h4>
+                  <p className="mkt-place-meta">{blank(p.specialtyGuess, 'specialty unknown')}</p>
+                  <p className="mkt-place-meta">
+                    <Icon name="mapPin" size={15} /> {blank([p.suburb, p.state, p.postcode].filter(Boolean).join(' '))}
+                  </p>
+                  {p.phone && (
+                    <p className="mkt-place-meta">
+                      <Icon name="phone" size={15} /> {p.phone}
+                    </p>
+                  )}
+                  {p.website && (
+                    <p className="mkt-place-meta">
+                      <Icon name="globe" size={15} />
+                      <a href={p.website} target="_blank" rel="noreferrer noopener">
+                        Website
+                      </a>
+                    </p>
+                  )}
+                  <p className="mkt-place-meta">
+                    {p.rating != null ? (
+                      <>
+                        <Icon name="star" size={15} className="mkt-stars" /> {p.rating.toFixed(1)}{' '}
+                        <span>({p.reviewCount ?? 0} reviews)</span>
+                      </>
+                    ) : (
+                      'No Google rating'
+                    )}
+                  </p>
+                  <div className="mkt-place-foot">
+                    {p.alreadyCustomer ? (
+                      <span className="badge ok" title={`Matched by ${p.matchedBy}`}>
+                        <Icon name="check" size={14} /> Already a customer{p.customerName ? `: ${p.customerName}` : ''}
+                      </span>
+                    ) : p.leadId ? (
+                      <>
+                        <span className="badge info">Lead</span>
                         <a href={`#/marketing/leads/${p.leadId}`}>View lead</a>
-                      ) : (
-                        <button type="button" className="secondary" disabled={p.detailsExpired} onClick={() => addLead(p)}>
-                          Add as lead
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </>
+                    ) : (
+                      <button type="button" className="secondary" disabled={p.detailsExpired || adding !== null} onClick={() => addLead(p)}>
+                        {adding === p.id ? 'Adding…' : 'Add as lead'}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
           {next && (
             <button type="button" className="secondary" disabled={busy} onClick={() => search(next)}>
-              More results
+              {busy ? 'Loading…' : 'More results'}
             </button>
           )}
-        </div>
+        </>
       )}
     </section>
   );
@@ -231,6 +265,23 @@ export function LeadsTab({ me, conn, id }: { me: Me; conn: Connections; id?: str
   return <LeadsList />;
 }
 
+function leadTone(s: LeadStatus): string {
+  return s === 'do-not-contact' ? 'bad' : s === 'won' ? 'ok' : s === 'trial' || s === 'demo-booked' ? 'info' : 'neutral';
+}
+
+function ConsentChip({ kind, given }: { kind: 'email' | 'call'; given: boolean }) {
+  const what = kind === 'email' ? 'Email' : 'Calls';
+  return (
+    <span className={`mkt-consent ${given ? 'yes' : 'no'}`} title={`${what}: ${given ? 'consent given' : 'no consent'}`}>
+      <Icon name={kind === 'email' ? 'mail' : 'phone'} size={13} />
+      <Icon name={given ? 'check' : 'x'} size={12} />
+      <span className="visually-hidden">
+        {what} {given ? 'consent given' : 'no consent'}
+      </span>
+    </span>
+  );
+}
+
 function LeadsList() {
   const [view, setView] = useState<'pipeline' | 'shortlist'>('pipeline');
   const [status, setStatus] = useState<LeadStatus | ''>('');
@@ -240,10 +291,14 @@ function LeadsList() {
   const [perArea, setPerArea] = useState(5);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const leads = useLoad(() => getLeads({ status, q, mine, state }), [status, q, mine, state]);
+  const query = useDebounced(q, 300);
+  const leads = useLoad(() => getLeads({ status, q: query, mine, state }), [status, query, mine, state]);
   const shortlist = useLoad(() => (view === 'shortlist' ? getShortlist(perArea, state) : Promise.resolve(null)), [view, perArea, state]);
 
   const items = view === 'pipeline' ? leads.data?.items : shortlist.data?.items;
+  const counts = leads.data?.counts;
+  const total = counts ? leadStatuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : null;
+  const filtered = status !== '' || q.trim() !== '' || mine || state !== '';
 
   async function link() {
     try {
@@ -257,18 +312,25 @@ function LeadsList() {
 
   return (
     <section aria-labelledby="mkt-leads">
-      <div className="toolbar">
-        <h2 id="mkt-leads">Leads</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-leads">Leads</h2>
+          <p>Practices we could talk to, from first look to signed up.</p>
+        </div>
         <div className="row">
-          <button type="button" className="primary" onClick={() => setAdding((a) => !a)}>
-            {adding ? 'Close' : 'New lead'}
-          </button>
           <button type="button" className="secondary" onClick={link}>
             Link won leads to new customers
           </button>
+          <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+            {adding ? 'Close' : 'New lead'}
+          </button>
         </div>
       </div>
-      {message && <p className="notice">{message}</p>}
+      {message && (
+        <p className="notice" role="status">
+          {message}
+        </p>
+      )}
       {adding && (
         <LeadForm
           onSaved={(lead) => {
@@ -276,31 +338,31 @@ function LeadsList() {
           }}
         />
       )}
-      <div className="mkt-pipeline" role="group" aria-label="Pipeline by status">
-        <button type="button" className={status === '' ? 'primary' : 'secondary'} onClick={() => setStatus('')}>
-          All
+      <div className="gx-pills mkt-pipeline" role="group" aria-label="Pipeline by status">
+        <button type="button" className="gx-pill" aria-pressed={status === ''} onClick={() => setStatus('')}>
+          All {total !== null && <span className="gx-pill-count">{total}</span>}
         </button>
         {leadStatuses.map((s) => (
-          <button key={s} type="button" className={status === s ? 'primary' : 'secondary'} onClick={() => setStatus(s)}>
-            {leadStatusLabels[s]} <span className="mkt-count">{leads.data?.counts[s] ?? 0}</span>
+          <button key={s} type="button" className={`gx-pill tone-${leadTone(s)}`} aria-pressed={status === s} onClick={() => setStatus(s)}>
+            {leadStatusLabels[s]} <span className="gx-pill-count">{counts?.[s] ?? 0}</span>
           </button>
         ))}
       </div>
-      <div className="row filters mkt-filters">
-        <div className="field inline">
+      <div className="gx-toolbar mkt-filters" role="search" aria-label="Filter leads">
+        <span className="gx-field">
           <label htmlFor="mkt-view">View</label>
           <select id="mkt-view" value={view} onChange={(e) => setView(e.target.value as 'pipeline' | 'shortlist')}>
             <option value="pipeline">Pipeline</option>
             <option value="shortlist">Shortlist (top per area)</option>
           </select>
-        </div>
+        </span>
         {view === 'shortlist' && (
-          <div className="field inline">
+          <span className="gx-field">
             <label htmlFor="mkt-per-area">Top</label>
             <input id="mkt-per-area" type="number" min={1} max={50} value={perArea} onChange={(e) => setPerArea(Number(e.target.value) || 5)} />
-          </div>
+          </span>
         )}
-        <div className="field inline">
+        <span className="gx-field">
           <label htmlFor="mkt-state">State</label>
           <select id="mkt-state" value={state} onChange={(e) => setState(e.target.value)}>
             <option value="">All</option>
@@ -308,24 +370,40 @@ function LeadsList() {
               <option key={s}>{s}</option>
             ))}
           </select>
-        </div>
+        </span>
         {view === 'pipeline' && (
           <>
-            <div className="field inline grow">
-              <label htmlFor="mkt-q">Search</label>
-              <input id="mkt-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Practice, contact or suburb" />
-            </div>
-            <label className="field checkbox">
+            <span className="gx-search">
+              <Icon name="search" size={16} />
+              <label htmlFor="mkt-q" className="visually-hidden">
+                Search
+              </label>
+              <input id="mkt-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search practice, contact or suburb" />
+            </span>
+            <label className="gx-toggle">
               <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Mine only
             </label>
           </>
         )}
       </div>
       <ErrorText error={view === 'pipeline' ? leads.error : shortlist.error} />
-      {!items && <p>Loading leads…</p>}
-      {items && items.length === 0 && <p className="muted">No leads here yet.</p>}
+      {!items && <Skeleton rows={5} variant="table" label="Loading leads…" />}
+      {items && items.length === 0 && (
+        <EmptyState
+          icon="users"
+          title={filtered ? 'No leads match' : 'No leads here yet'}
+          text={filtered ? 'Try another status, state or search.' : 'Add one by hand, or find practices in Market research.'}
+          action={
+            !filtered && (
+              <a className="gx-empty-link" href="#/marketing/research">
+                Go to Market research
+              </a>
+            )
+          }
+        />
+      )}
       {items && items.length > 0 && (
-        <table className="responsive card">
+        <table className="responsive card mkt-leads">
           <thead>
             <tr>
               <th scope="col">Score</th>
@@ -339,26 +417,27 @@ function LeadsList() {
           <tbody>
             {items.map((l) => (
               <tr key={l.id}>
-                <td>
-                  <Score value={l.score} />
+                <td data-label="Score">
+                  <ScoreBar value={l.score} />
                 </td>
-                <td>
-                  <a href={`#/marketing/leads/${l.id}`}>{l.practiceName}</a>
-                  <div className="muted small">
-                    {[l.contactName, l.specialty].filter(Boolean).join(' · ') || l.source}
-                  </div>
+                <td data-label="Practice">
+                  <a className="mkt-practice" href={`#/marketing/leads/${l.id}`}>
+                    {l.practiceName}
+                  </a>
+                  <div className="muted small">{[l.contactName, l.specialty].filter(Boolean).join(' · ') || l.source}</div>
                 </td>
-                <td>{blank([l.suburb, l.state].filter(Boolean).join(' '))}</td>
-                <td>
-                  <span className={`badge ${l.status === 'do-not-contact' ? 'bad' : l.status === 'won' ? 'ok' : 'neutral'}`}>
-                    {leadStatusLabels[l.status]}
-                  </span>
+                <td data-label="Area">{blank([l.suburb, l.state].filter(Boolean).join(' '))}</td>
+                <td data-label="Status">
+                  <span className={`badge ${leadTone(l.status)}`}>{leadStatusLabels[l.status]}</span>
                   {l.linkedAccountId && <div className="muted small">Now a customer</div>}
                 </td>
-                <td>{blank(l.ownerName, 'Unassigned')}</td>
-                <td className="small">
-                  {l.emailConsent ? 'Email ✓' : 'Email ✗'} · {l.callConsent ? 'Calls ✓' : 'Calls ✗'}
-                  {l.doNotCall && <div className="badge bad">Do not call</div>}
+                <td data-label="Owner">{l.ownerName ?? <span className="muted">Unassigned</span>}</td>
+                <td data-label="Consent">
+                  <span className="mkt-consents">
+                    <ConsentChip kind="email" given={l.emailConsent} />
+                    <ConsentChip kind="call" given={l.callConsent} />
+                    {l.doNotCall && <span className="badge bad">Do not call</span>}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -479,6 +558,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
   const [editing, setEditing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDnc, setConfirmDnc] = useState(false);
 
   async function act(work: () => Promise<LeadDetail>) {
     setBusy(true);
@@ -493,39 +573,50 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
   }
 
   if (error) return <ErrorText error={error} />;
-  if (!lead) return <p>Loading lead…</p>;
+  if (!lead) return <Skeleton rows={4} variant="cards" label="Loading lead…" />;
+  const area = [lead.suburb, lead.state, lead.postcode].filter(Boolean).join(' ');
 
   return (
     <section aria-labelledby="mkt-lead-title">
-      <p>
-        <a href="#/marketing/leads">← All leads</a>
-      </p>
-      <div className="toolbar">
-        <h2 id="mkt-lead-title">
-          {lead.practiceName} <Score value={lead.score} />
-        </h2>
-        <div className="row">
-          <button type="button" className="secondary" onClick={() => setEditing((e) => !e)}>
+      <a className="gx-back" href="#/marketing/leads">
+        <Icon name="back" size={16} /> All leads
+      </a>
+      <div className="mkt-band">
+        <div>
+          <h2 id="mkt-lead-title">{lead.practiceName}</h2>
+          <div className="mkt-band-meta">
+            <span className={`badge ${leadTone(lead.status)}`}>{leadStatusLabels[lead.status]}</span>
+            <span className="mkt-band-score">
+              <ScoreBar value={lead.score} /> <span>score</span>
+            </span>
+            {area && (
+              <span>
+                <Icon name="mapPin" size={14} /> {area}
+              </span>
+            )}
+            <span>Owner: {blank(lead.ownerName, 'Unassigned')}</span>
+            {lead.doNotCall && <span className="badge bad">Do not call</span>}
+          </div>
+        </div>
+        <div className="mkt-band-actions">
+          <button type="button" className="secondary" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
             {editing ? 'Close' : 'Edit'}
           </button>
           {lead.status !== 'won' && lead.status !== 'do-not-contact' && (
-            <button
-              type="button"
+            <ConfirmButton
               className="primary"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm('Mark this lead won? It waits for the practice to sign up to Kavanii, and a sales task is made.'))
-                  void act(() => convertLead(lead.id));
-              }}
-            >
-              Convert (won)
-            </button>
+              label="Convert (won)"
+              question="Mark this lead won? It waits for the practice to sign up to Kavanii, and a sales task is made."
+              confirmLabel="Yes, mark won"
+              onConfirm={() => void act(() => convertLead(lead.id))}
+            />
           )}
         </div>
       </div>
       <ErrorText error={actionError} />
       {lead.status === 'won' && (
-        <p className="notice">
+        <p className="notice ok">
           Won {formatDay(lead.wonUtc)}.{' '}
           {lead.linkedAccountId ? (
             <>
@@ -568,7 +659,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
             <dt>Specialty</dt>
             <dd>{blank(lead.specialty)}</dd>
             <dt>Area</dt>
-            <dd>{blank([lead.suburb, lead.state, lead.postcode].filter(Boolean).join(' '))}</dd>
+            <dd>{blank(area)}</dd>
             <dt>Size</dt>
             <dd>{lead.sizeEstimate ? sizeLabels[lead.sizeEstimate] : '—'}</dd>
             <dt>Google</dt>
@@ -590,7 +681,11 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
               disabled={busy || lead.status === 'won'}
               onChange={(e) => {
                 const s = e.target.value as LeadStatus;
-                if (s === 'do-not-contact' && !window.confirm('Do not contact withdraws all consent and suppresses their email and phone. Continue?')) return;
+                if (s === 'do-not-contact') {
+                  setConfirmDnc(true);
+                  return;
+                }
+                setConfirmDnc(false);
                 void act(() => setLeadStatus(lead.id, s));
               }}
             >
@@ -602,6 +697,18 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
                   </option>
                 ))}
             </select>
+            {confirmDnc && (
+              <InlineConfirm
+                tone="bad"
+                question="Do not contact withdraws all consent and suppresses their email and phone. Continue?"
+                confirmLabel="Yes, do not contact"
+                onConfirm={() => {
+                  setConfirmDnc(false);
+                  void act(() => setLeadStatus(lead.id, 'do-not-contact'));
+                }}
+                onCancel={() => setConfirmDnc(false)}
+              />
+            )}
           </div>
           <div className="field">
             <label htmlFor="lead-owner-set">Owner</label>
@@ -621,14 +728,20 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
           </div>
           <h3>Call</h3>
           {lead.callCheck.allowed && lead.callCheck.link ? (
-            <p>
-              <CallButton phone={lead.contactPhone} relatedType="lead" relatedId={lead.id} />{' '}
+            <div className="mkt-callcheck">
+              <CallButton phone={lead.contactPhone} relatedType="lead" relatedId={lead.id} />
+              <span className="badge ok">
+                <Icon name="check" size={14} /> Can call
+              </span>
               <span className="muted small">{lead.callCheck.reason}</span>
-            </p>
+            </div>
           ) : (
-            <p>
-              <span className="badge bad">Can't call</span> {lead.callCheck.reason}
-            </p>
+            <div className="mkt-callcheck">
+              <span className="badge bad">
+                <Icon name="x" size={14} /> Can't call
+              </span>
+              <span>{lead.callCheck.reason}</span>
+            </div>
           )}
           <label className="field checkbox">
             <input
@@ -643,7 +756,9 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
       </div>
       <div className="mkt-two">
         <div className="card">
-          <h3>Score {lead.score} / 100</h3>
+          <h3>
+            Score {lead.score} / 100
+          </h3>
           <ul className="mkt-reasons">
             {lead.reasons.map((r) => (
               <li key={r.label}>
@@ -660,7 +775,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
             </div>
           )}
           <button type="button" className="secondary" disabled={busy || !conn.ai.connected} onClick={() => void act(() => explainLead(lead.id))}>
-            Explain with AI
+            <Icon name="sparkles" size={16} /> Explain with AI
           </button>
           {!conn.ai.connected && <p className="muted small">{conn.ai.message}</p>}
         </div>
@@ -695,14 +810,20 @@ function ConsentCard({ lead, busy, act }: { lead: LeadDetail; busy: boolean; act
           <tr>
             <th scope="col">Channel</th>
             <th scope="col">Consent</th>
-            <th scope="col" />
+            <th scope="col">
+              <span className="visually-hidden">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td>{r.label}</td>
-              <td>
+              <td data-label="Channel">
+                <span className="mkt-channel">
+                  <Icon name={r.id === 'email' ? 'mail' : r.id === 'sms' ? 'sms' : 'phone'} size={16} /> {r.label}
+                </span>
+              </td>
+              <td data-label="Consent">
                 {r.c.given ? (
                   <>
                     <span className="badge ok">Yes</span>{' '}

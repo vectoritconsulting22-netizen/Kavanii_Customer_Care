@@ -1,6 +1,40 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { api, errorMessage, type EnrolStart, type Me, type SignInStep } from '../api';
+import { Skeleton } from './coreUi';
+
+/** The Kavanii wordmark, as in the sidebar: "Kavan" in white and "ii" in orange, with "Back Office" under it. */
+export function SignInBrand() {
+  return (
+    <div className="core-signin-brand">
+      <span className="wordmark" aria-hidden="true">
+        Kavan<span className="wordmark-ii">ii</span>
+      </span>
+      <span className="core-signin-sub" aria-hidden="true">
+        Back Office
+      </span>
+    </div>
+  );
+}
+
+/** Where the person is in signing in: password, then their code. */
+function Progress({ step, enrol }: { step: 1 | 2; enrol: boolean }) {
+  const labels = ['Email and password', enrol ? 'Set up authenticator' : 'Code from your app'];
+  return (
+    <ol className="core-progress" aria-label="Sign-in steps">
+      {labels.map((label, i) => (
+        <li
+          key={label}
+          className={i + 1 < step ? 'done' : undefined}
+          aria-current={i + 1 === step ? 'step' : undefined}
+        >
+          <span className="visually-hidden">Step {i + 1} of 2{i + 1 < step ? ', done' : ''}: </span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 type Stage =
   | { kind: 'password' }
@@ -118,9 +152,12 @@ export function SignIn({ notice, onSignedIn }: { notice: string | null; onSigned
   );
 
   return (
-    <main className="sign-in">
-      <div className="card sign-in-card">
-        <p className="brand">Kavanii Back Office</p>
+    <main className="sign-in core-signin">
+      <div className="core-signin-wrap">
+      <div className="card sign-in-card core-signin-card">
+        <SignInBrand />
+        <p className="brand visually-hidden">Kavanii Back Office</p>
+        <Progress step={stage.kind === 'password' ? 1 : 2} enrol={stage.kind === 'enrol'} />
 
         {notice && stage.kind === 'password' && !error && (
           <p className="notice" role="status">
@@ -138,7 +175,7 @@ export function SignIn({ notice, onSignedIn }: { notice: string | null; onSigned
             <h1 ref={heading} tabIndex={-1}>
               Sign in
             </h1>
-            <p className="muted">For Kavanii staff only.</p>
+            <p className="muted">For Kavanii staff only. You'll need your authenticator app next.</p>
             <div className="field">
               <label htmlFor="email">Email</label>
               <input
@@ -193,10 +230,12 @@ export function SignIn({ notice, onSignedIn }: { notice: string | null; onSigned
               Google Authenticator. You only do this once.
             </p>
             {!stage.setup ? (
-              <p aria-busy="true">Preparing your set-up code…</p>
+              <div aria-busy="true">
+                <Skeleton lines={4} label="Preparing your set-up code…" />
+              </div>
             ) : (
               <>
-                <ol className="steps">
+                <ol className="steps core-steps">
                   <li>In your authenticator app, choose to add an account, then scan this QR code.</li>
                   <li>Then type the 6-digit code the app shows.</li>
                 </ol>
@@ -224,6 +263,8 @@ export function SignIn({ notice, onSignedIn }: { notice: string | null; onSigned
             </button>
           </form>
         )}
+      </div>
+      <p className="core-signin-foot">Trouble signing in? Ask an Admin to reset your password or MFA.</p>
       </div>
     </main>
   );

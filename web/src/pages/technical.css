@@ -1,22 +1,18 @@
-/* Technical workspace: views | ticket list | ticket panel. Reuses desk.css (severity, SLA clocks, link lists) and the
-   colour variables from styles.css. */
+/* Technical workspace: views | ticket list | ticket panel. Reuses desk.css (page header, severity, SLA chips and clocks,
+   link lists, avatars) and the Kavanii tokens from styles.css. */
 
 .tech-title {
-  margin-top: 0;
+  margin: 0;
 }
 
 .tech-privacy {
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  border: 1px solid var(--warn-text);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  margin: 0 0 1rem;
+  margin: 0 0 1.25rem;
+  font-size: 0.9375rem;
 }
 
 .tech-grid {
   display: grid;
-  grid-template-columns: 200px 280px minmax(0, 1fr);
+  grid-template-columns: 220px 300px minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -29,89 +25,109 @@
   padding: 0;
 }
 
+/* Views: a quiet vertical menu with count pills. */
+.tech-views {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 0.5rem;
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+}
+
 .tech-views ul {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
 }
 
 button.tech-view {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   width: 100%;
+  min-height: 38px;
   text-align: left;
   background: none;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   padding: 0.4rem 0.6rem;
-  font-weight: 400;
+  font-weight: 500;
+  white-space: normal;
   cursor: pointer;
 }
 
-button.tech-view:hover {
-  background: var(--surface-2);
+button.tech-view:hover:not(:disabled) {
+  background: var(--accent-soft);
 }
 
 button.tech-view.on {
-  background: var(--surface);
-  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--heading);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent-strong);
+}
+
+button.tech-view.on .tech-count {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 button.tech-view.alarm .tech-count {
+  background: var(--bad-bg);
   color: var(--bad-text);
-  font-weight: 700;
 }
 
-.tech-count {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
+/* The list */
 .tech-list {
   min-width: 0;
 }
 
 .tech-search {
-  display: flex;
-  gap: 0.35rem;
   margin-bottom: 0.6rem;
 }
 
 .tech-search input {
-  flex: 1;
-  min-width: 0;
+  min-height: 40px;
 }
 
 .tech-cards {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .tech-cards a {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 0.55rem 0.65rem;
+  padding: 0.65rem 0.75rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 3px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius);
   color: var(--text);
   text-decoration: none;
   min-width: 0;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .tech-cards a:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-soft-border);
+  border-left-color: var(--kv-border-strong);
+  box-shadow: var(--shadow-sm);
 }
 
 .tech-cards a[aria-current='true'] {
-  border-left-color: var(--accent);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  background: var(--accent-soft);
+  border-color: var(--accent-soft-border);
+  border-left-color: var(--accent-strong);
+  box-shadow: var(--shadow-sm);
 }
 
 .tech-card-top,
@@ -124,61 +140,105 @@ button.tech-view.alarm .tech-count {
 
 .tech-card-top {
   justify-content: space-between;
-  font-size: 0.85rem;
+}
+
+.tech-card-top .dk-ref {
+  display: inline;
 }
 
 .tech-card-subject {
   font-weight: 600;
+  color: var(--heading);
   overflow-wrap: anywhere;
+  font-size: 0.9375rem;
 }
 
+.tech-card-foot .badge,
+.tech-card-foot .sla-chip {
+  font-size: 0.75rem;
+  padding: 0 0.45rem;
+}
+
+/* The ticket */
 .tech-panel {
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+  padding: 1.25rem 1.5rem;
+}
+
+.tech-panel > .dk-empty {
+  border: none;
+  background: none;
 }
 
 .tech-ticket-head h2 {
-  font-size: 1.2rem;
-  margin: 0 0 0.35rem;
+  font-size: 1.375rem;
+  line-height: 1.875rem;
+  margin: 0 0 0.25rem;
   overflow-wrap: anywhere;
-  font-weight: 400;
 }
 
-.tech-ticket-head p {
-  margin: 0 0 0.5rem;
+.tech-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0;
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+
+.tech-meta span + span::before {
+  content: '·';
+  margin: 0 0.5rem;
 }
 
 .tech-diag {
-  background: var(--surface-2);
-  border-radius: 6px;
-  padding: 0.45rem 0.65rem;
-  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius);
+  padding: 0.55rem 0.8rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
+.tech-diag strong {
+  color: var(--info-text);
+}
+
 .tech-sla {
-  margin: 0.5rem 0;
+  margin: 0.75rem 0 0.35rem;
 }
 
 .tech-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.75rem 0;
+  margin: 1rem 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.tech-actions .primary {
+  margin-left: auto;
 }
 
 .tech-box {
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  padding: 0.75rem;
-  margin-bottom: 0.75rem;
+  border: 1px solid var(--accent-soft-border);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
 }
 
 .tech-box.note {
-  border-color: var(--warn-text);
+  border-color: var(--warn-border);
+  border-left: 4px solid var(--warn-text);
   background: var(--warn-bg);
 }
 
@@ -186,13 +246,30 @@ button.tech-view.alarm .tech-count {
   margin-bottom: 0.5rem;
 }
 
+.tech-record {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.25rem;
+}
+
+.tech-record > .tech-record-foot,
+.tech-record > .tech-section:last-child {
+  grid-column: 1 / -1;
+}
+
 .tech-section {
-  margin-top: 1rem;
+  margin-top: 1.1rem;
 }
 
 .tech-section h3 {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   margin: 0 0 0.35rem;
+}
+
+.tech-section h3 label {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--heading);
 }
 
 .tech-section textarea,
@@ -200,6 +277,7 @@ button.tech-view.alarm .tech-count {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
+  font-size: 0.9375rem;
 }
 
 .tech-record-foot {
@@ -221,29 +299,44 @@ button.tech-view.alarm .tech-count {
 .tech-inline input {
   flex: 1 1 8rem;
   min-width: 0;
+  min-height: 38px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.875rem;
 }
 
 .tech-messages {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
+}
+
+.tech-message {
+  border-left-width: 1px !important;
+  box-shadow: var(--shadow-sm);
 }
 
 .tech-message.internal {
-  border-left-color: var(--warn-text);
+  border-color: var(--warn-border);
+  border-left: 4px solid var(--warn-text) !important;
   background: var(--warn-bg);
+  color: var(--text);
 }
 
-.tech-message.customer {
-  border-left-color: var(--accent);
+.tech-message.support {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft-border);
 }
 
 .tech-message .message-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.4rem 0.5rem;
   align-items: center;
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.35rem;
+}
+
+.tech-message .message-head strong {
+  color: var(--heading);
 }
 
 .tech-pre {
@@ -252,13 +345,14 @@ button.tech-view.alarm .tech-count {
   margin: 0;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .tech-grid {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
   }
 
   .tech-views {
     grid-column: 1 / -1;
+    position: static;
   }
 
   .tech-views ul {
@@ -269,6 +363,10 @@ button.tech-view.alarm .tech-count {
   button.tech-view {
     width: auto;
   }
+
+  .tech-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 700px) {
@@ -277,6 +375,6 @@ button.tech-view.alarm .tech-count {
   }
 
   .tech-panel {
-    padding: 0.75rem;
+    padding: 0.9rem;
   }
 }

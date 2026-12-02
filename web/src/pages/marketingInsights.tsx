@@ -29,7 +29,7 @@ import {
   type TrackedKeyword,
   type VisibilityPrompt,
 } from './marketingApi';
-import { Bars, blank, ConnectedNote, ErrorText, NotConnected, useLoad } from './marketingShared';
+import { Bars, blank, ConfirmButton, ConnectedNote, EmptyState, ErrorText, Icon, NotConnected, Skeleton, useLoad } from './marketingShared';
 
 // ---------- Competitors ----------
 
@@ -40,18 +40,20 @@ export function CompetitorsTab({ conn, manage }: { conn: Connections; manage: bo
 
   return (
     <section aria-labelledby="mkt-comp">
-      <div className="toolbar">
-        <h2 id="mkt-comp">Competitors</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-comp">Competitors</h2>
+          <p>
+            Researched by hand. The AI brief only summarises text you paste in; the Back Office never browses or scrapes
+            competitor sites.
+          </p>
+        </div>
         {manage && (
           <button type="button" className="primary" onClick={() => setEditing('new')}>
             Add competitor
           </button>
         )}
       </div>
-      <p className="muted">
-        Researched by hand. The AI brief only summarises text you paste in; the Back Office never browses or scrapes
-        competitor sites.
-      </p>
       {editing && (
         <CompetitorForm
           competitor={editing === 'new' ? null : editing}
@@ -62,7 +64,8 @@ export function CompetitorsTab({ conn, manage }: { conn: Connections; manage: bo
         />
       )}
       <ErrorText error={list.error} />
-      {list.data?.length === 0 && <p className="muted">No competitors yet.</p>}
+      {!list.data && !list.error && <Skeleton rows={3} variant="table" label="Loading competitors…" />}
+      {list.data?.length === 0 && <EmptyState icon="chart" title="No competitors yet" text="Add the products practices compare us with, and what you've learned about them." />}
       {list.data?.map((c) => (
         <article key={c.id} className="card">
           <div className="toolbar">
@@ -146,11 +149,13 @@ function CompetitorDetail({ c, conn, manage, onChanged }: { c: Competitor; conn:
               Write AI research brief
             </button>
             {!conn.ai.connected && <span className="muted small">{conn.ai.message}</span>}
-            <button
-              type="button"
+            <ConfirmButton
               className="danger"
-              onClick={async () => {
-                if (!window.confirm(`Remove ${c.name}?`)) return;
+              tone="bad"
+              label="Remove"
+              question={`Remove ${c.name}?`}
+              confirmLabel="Yes, remove"
+              onConfirm={async () => {
                 try {
                   await deleteCompetitor(c.id);
                   onChanged();
@@ -158,9 +163,7 @@ function CompetitorDetail({ c, conn, manage, onChanged }: { c: Competitor; conn:
                   setError(errorMessage(err));
                 }
               }}
-            >
-              Remove
-            </button>
+            />
           </div>
         </form>
       )}
@@ -243,7 +246,12 @@ export function SeoTab({ conn, manage }: { conn: Connections; manage: boolean })
 
   return (
     <section aria-labelledby="mkt-seo">
-      <h2 id="mkt-seo">Search Console</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-seo">Search Console</h2>
+          <p>How kavanii.com.au shows up in Google search, and the keywords we track.</p>
+        </div>
+      </div>
       {conn.searchConsole.connected ? (
         <>
           <ConnectedNote status={conn.searchConsole} />
@@ -322,7 +330,11 @@ export function SeoTab({ conn, manage }: { conn: Connections; manage: boolean })
           )}
         </>
       ) : (
-        <NotConnected status={conn.searchConsole} what="Queries, pages, clicks and positions for kavanii.com.au come from Search Console." />
+        <NotConnected
+          status={conn.searchConsole}
+          what="Queries, pages, clicks and positions for kavanii.com.au come from Search Console."
+          still="Tracked keywords below still work; positions fill in once it's connected."
+        />
       )}
       <Keywords manage={manage} />
     </section>
@@ -451,7 +463,13 @@ export function AnalyticsTab({ conn }: { conn: Connections }) {
   const [days, setDays] = useState(28);
   const report = useLoad(() => (conn.analytics.connected ? getAnalytics(days) : Promise.resolve(null)), [days, conn.analytics.connected]);
   if (!conn.analytics.connected)
-    return <NotConnected status={conn.analytics} what="Sessions, users, key events and trial sign-ups come from Google Analytics 4." />;
+    return (
+      <NotConnected
+        status={conn.analytics}
+        what="Sessions, users, key events and trial sign-ups come from Google Analytics 4."
+        still="Leads, content and campaigns don't need it."
+      />
+    );
   const d = report.data;
   return (
     <section aria-labelledby="mkt-ga">
@@ -541,7 +559,13 @@ export function AdsTab({ conn }: { conn: Connections }) {
   const [days, setDays] = useState(30);
   const report = useLoad(() => (conn.ads.connected ? getAds(days) : Promise.resolve(null)), [days, conn.ads.connected]);
   if (!conn.ads.connected)
-    return <NotConnected status={conn.ads} what="Campaign spend, clicks and cost per trial come from Google Ads (read only)." />;
+    return (
+      <NotConnected
+        status={conn.ads}
+        what="Campaign spend, clicks and cost per trial come from Google Ads (read only)."
+        still="Leads, content and campaigns don't need it."
+      />
+    );
   const d = report.data;
   return (
     <section aria-labelledby="mkt-ads">
@@ -645,11 +669,15 @@ export function VisibilityTab({ conn, manage }: { conn: Connections; manage: boo
 
   return (
     <section aria-labelledby="mkt-vis">
-      <h2 id="mkt-vis">AI search visibility</h2>
-      <p className="muted">
-        Questions people might ask AI assistants. Ask them yourself (or, later, through an approved provider) and record
-        the answers here. The Back Office never calls AI search engines directly.
-      </p>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-vis">AI search visibility</h2>
+          <p>
+            Questions people might ask AI assistants. Ask them yourself (or, later, through an approved provider) and
+            record the answers here. The Back Office never calls AI search engines directly.
+          </p>
+        </div>
+      </div>
       {data.data && (
         <ul className="stats">
           <li className="stat">
@@ -688,7 +716,7 @@ export function VisibilityTab({ conn, manage }: { conn: Connections; manage: boo
         <div className="card">
           <h3>How to improve visibility</h3>
           <button type="button" className="secondary" disabled={busy || !conn.ai.connected} onClick={suggest}>
-            Suggest improvements with AI
+            <Icon name="sparkles" size={16} /> Suggest improvements with AI
           </button>
           {!conn.ai.connected && <p className="muted small">{conn.ai.message}</p>}
           {suggestions && (

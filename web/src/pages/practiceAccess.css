@@ -1,24 +1,8 @@
-/* Practice master password reset (support). Uses the tokens in styles.css, plus peach and yellow notes. */
+/* Practice master password reset (support): a three-step stepper over three columns. Uses the Kavanii tokens in
+   styles.css (info for the safety note, warning for risk and approval, ok / bad for results). */
 
 .pa-root {
-  --pa-peach-bg: #ffe6d5;
-  --pa-peach-border: #f2a77a;
-  --pa-peach-text: #6e2f0c;
-  --pa-yellow-bg: #fff6c7;
-  --pa-yellow-border: #e6c84a;
-  --pa-yellow-text: #5a4600;
   overflow-wrap: anywhere;
-}
-
-@media (prefers-color-scheme: dark) {
-  .pa-root {
-    --pa-peach-bg: #3f2418;
-    --pa-peach-border: #a8613c;
-    --pa-peach-text: #ffcfb2;
-    --pa-yellow-bg: #3a3313;
-    --pa-yellow-border: #8f7a22;
-    --pa-yellow-text: #f6e39a;
-  }
 }
 
 .pa-heading {
@@ -32,22 +16,124 @@
 }
 
 .pa-note {
-  background: var(--pa-yellow-bg);
-  border: 1px solid var(--pa-yellow-border);
-  color: var(--pa-yellow-text);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-left: 4px solid var(--info-text);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.85rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.pa-risk {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-left: 4px solid var(--warn-text);
+  color: var(--text);
   border-radius: var(--radius);
   padding: 0.6rem 0.85rem;
   margin: 0 0 0.75rem;
 }
 
-.pa-risk {
-  background: var(--pa-peach-bg);
-  border: 1px solid var(--pa-peach-border);
-  border-left-width: 4px;
-  color: var(--pa-peach-text);
+.pa-risk strong {
+  color: var(--warn-text);
+}
+
+/* The stepper: done (green tick), current (indigo), blocked (red), not yet (grey). */
+.pa-stepper {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.6rem 0.85rem;
-  margin: 0 0 0.75rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.pa-step {
+  flex: 1 1 12rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.pa-step:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  min-width: 1rem;
+  height: 2px;
+  margin: 0 0.25rem;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.pa-step-done:not(:last-child)::after {
+  background: var(--ok-text);
+}
+
+.pa-step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pa-step-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.pa-step-current .pa-step-title,
+.pa-step-done .pa-step-title {
+  color: var(--heading);
+}
+
+.pa-step-blocked .pa-step-title {
+  color: var(--bad-text);
+}
+
+.pa-step-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.pa-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.pa-mark-done {
+  background: var(--ok-text);
+  border-color: var(--ok-text);
+  color: var(--surface);
+}
+
+.pa-mark-current {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.pa-mark-blocked {
+  background: var(--bad-bg);
+  border-color: var(--bad-text);
+  color: var(--bad-text);
 }
 
 .pa-risk ul {
@@ -70,14 +156,69 @@
 .pa-col {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 3px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   padding: 0.9rem 1rem;
   min-width: 0;
 }
 
+.pa-col-current {
+  border-top-color: var(--accent-strong);
+}
+
+.pa-col-done {
+  border-top-color: var(--ok-text);
+}
+
+.pa-col-blocked {
+  border-top-color: var(--bad-text);
+}
+
+.pa-col-todo {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
 .pa-col h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 1rem;
+  margin: 0 0 0.85rem;
+}
+
+.pa-col h3 .pa-mark {
+  width: 24px;
+  height: 24px;
+  font-size: 0.75rem;
+  box-shadow: none;
+}
+
+.pa-confirm {
   margin: 0 0 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--accent-soft-border);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+
+.pa-confirm p {
+  margin: 0 0 0.5rem;
+  font-weight: 500;
+}
+
+.pa-confirm-bad {
+  border-color: var(--bad-border);
+  background: var(--bad-bg);
+}
+
+.pa-confirm .field {
+  margin-bottom: 0.5rem;
+}
+
+.pa-confirm .pa-actions {
+  margin: 0;
 }
 
 .pa-stack {
@@ -101,9 +242,14 @@
 .pa-check {
   display: flex;
   gap: 0.5rem;
-  align-items: baseline;
-  padding: 0.2rem 0;
+  align-items: center;
+  padding: 0.35rem 0;
   color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.pa-check:last-child {
+  border-bottom: none;
 }
 
 .pa-check-done {
@@ -112,9 +258,20 @@
 }
 
 .pa-tick {
-  display: inline-block;
-  width: 1.1rem;
-  text-align: center;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  font-size: 0.75rem;
+}
+
+.pa-check-done .pa-tick {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
 }
 
 .pa-option {
@@ -146,23 +303,36 @@
 .pa-facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.45rem;
+  gap: 0;
   margin: 0 0 0.85rem;
+}
+
+.pa-facts > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 42%) minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.pa-facts > div:last-child {
+  border-bottom: none;
 }
 
 .pa-facts dt {
   color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font-size: 0.8125rem;
 }
 
 .pa-facts dd {
   margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
 .pa-waiting {
   background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
   color: var(--warn-text);
   border-radius: var(--radius);
   padding: 0.5rem 0.7rem;
@@ -173,8 +343,11 @@
   display: inline-block;
   border-radius: 999px;
   padding: 0.05rem 0.6rem;
-  background: var(--surface-2);
-  font-size: 0.9rem;
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+  border: 1px solid var(--border);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .pa-state-sent {

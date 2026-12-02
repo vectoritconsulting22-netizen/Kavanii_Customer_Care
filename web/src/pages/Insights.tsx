@@ -6,6 +6,7 @@ import { HealthView } from './insightsHealth';
 import { ForecastView } from './insightsForecast';
 import { FollowUpsView } from './insightsFollowUps';
 import { AiSettingsView } from './insightsAi';
+import { PageHeader, Skeleton } from './marketingShared';
 import './insights.css';
 
 type Tab = 'ask' | 'health' | 'forecast' | 'follow-ups' | 'ai';
@@ -34,7 +35,10 @@ export function InsightsPage({ me, subPath }: { me: Me; subPath: string }) {
 
   return (
     <>
-      <h1>Ask & insights</h1>
+      <PageHeader
+        title="Ask & insights"
+        purpose="Ask questions of the Back Office's own figures, and see customer health, the forecast and who to follow up."
+      />
       <nav aria-label="Insights" className="tabs">
         {visible.map((t) => (
           <a key={t.id} href={`#/insights/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
@@ -47,7 +51,7 @@ export function InsightsPage({ me, subPath }: { me: Me; subPath: string }) {
           {error}
         </p>
       )}
-      {!overview && !error && <p>Loading…</p>}
+      {!overview && !error && <Skeleton rows={4} label="Loading insights…" />}
       {overview && tab === 'ask' && <AskView overview={overview} />}
       {overview && tab === 'health' && <HealthView overview={overview} />}
       {overview && tab === 'forecast' && <ForecastView overview={overview} />}

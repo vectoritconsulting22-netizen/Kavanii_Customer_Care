@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, canSeeCustomers, errorMessage, isAdminLike, roleLabels, type Me } from '../api';
+import { api, canEditPricing, canActOnSupport, canSeeCustomers, errorMessage, isAdminLike, roleLabels, type Me } from '../api';
 import { Home } from './Home';
 import { BillingPage } from './Billing';
 import { StaffPage } from './Staff';
@@ -14,6 +14,11 @@ import { TechnicalPage } from './Technical';
 import { ContactCentrePage } from './ContactCentre';
 import { MarketingPage } from './Marketing';
 import { InsightsPage } from './Insights';
+import { canEditKnowledge } from './knowledgeApi';
+import { Icon, type IconName } from './shellIcons';
+import { GlobalSearch } from './shellSearch';
+import { TopMenu } from './shellMenu';
+import './shell.css';
 
 type PageId =
   | 'home'
@@ -31,9 +36,21 @@ type PageId =
   | 'audit'
   | 'password';
 
+type GroupId = 'overview' | 'customers' | 'support' | 'growth' | 'admin';
+
+const groups: { id: GroupId; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'customers', label: 'Customers' },
+  { id: 'support', label: 'Support' },
+  { id: 'growth', label: 'Growth' },
+  { id: 'admin', label: 'Admin' },
+];
+
 const pages: {
   id: PageId;
   label: string;
+  icon?: IconName;
+  group?: GroupId;
   adminOnly?: boolean;
   needsCustomers?: boolean;
   /** Hidden from Technical staff, who only use the technical workspace and the knowledge base. */
@@ -42,23 +59,55 @@ const pages: {
   roles?: Me['role'][];
   inMenu?: false;
 }[] = [
-  { id: 'home', label: 'Home' },
-  { id: 'customers', label: 'Customers', needsCustomers: true },
-  { id: 'trials', label: 'Trials', roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'] },
+  { id: 'home', label: 'Home', icon: 'home', group: 'overview' },
+  {
+    id: 'insights',
+    label: 'Ask & insights',
+    icon: 'insights',
+    group: 'overview',
+    roles: ['Admin', 'PlatformOwner', 'Billing', 'Sales', 'Support', 'Marketing'],
+  },
+  { id: 'customers', label: 'Customers', icon: 'customers', group: 'customers', needsCustomers: true },
+  {
+    id: 'trials',
+    label: 'Trials',
+    icon: 'trials',
+    group: 'customers',
+    roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'],
+  },
   {
     id: 'billing',
     label: 'Subscriptions & billing',
+    icon: 'billing',
+    group: 'customers',
     roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'],
   },
-  { id: 'support', label: 'Support desk', notTechnical: true },
-  { id: 'chats', label: 'Chats', notTechnical: true },
-  { id: 'calls', label: 'Contact centre', roles: ['Support', 'Sales', 'Admin', 'PlatformOwner'] },
-  { id: 'technical', label: 'Tech workspace', roles: ['Technical', 'Support', 'Admin', 'PlatformOwner'] },
-  { id: 'marketing', label: 'Marketing', roles: ['Marketing', 'Sales', 'Admin', 'PlatformOwner'] },
-  { id: 'insights', label: 'Ask & insights', roles: ['Admin', 'PlatformOwner', 'Billing', 'Sales', 'Support', 'Marketing'] },
-  { id: 'knowledge', label: 'Knowledge base' },
-  { id: 'staff', label: 'Staff', adminOnly: true },
-  { id: 'audit', label: 'Audit log', adminOnly: true },
+  { id: 'support', label: 'Support desk', icon: 'support', group: 'support', notTechnical: true },
+  { id: 'chats', label: 'Chats', icon: 'chats', group: 'support', notTechnical: true },
+  {
+    id: 'calls',
+    label: 'Contact centre',
+    icon: 'calls',
+    group: 'support',
+    roles: ['Support', 'Sales', 'Admin', 'PlatformOwner'],
+  },
+  {
+    id: 'technical',
+    label: 'Tech workspace',
+    icon: 'technical',
+    group: 'support',
+    roles: ['Technical', 'Support', 'Admin', 'PlatformOwner'],
+  },
+  { id: 'knowledge', label: 'Knowledge base', icon: 'knowledge', group: 'support' },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    icon: 'marketing',
+    group: 'growth',
+    roles: ['Marketing', 'Sales', 'Admin', 'PlatformOwner'],
+  },
+  { id: 'staff', label: 'Staff', icon: 'staff', group: 'admin', adminOnly: true },
+  { id: 'audit', label: 'Audit log', icon: 'audit', group: 'admin', adminOnly: true },
   // Reached from the person's own menu under their name, not the main list.
   { id: 'password', label: 'Change password', inMenu: false },
 ];
@@ -69,6 +118,48 @@ function routeFromHash(): { page: PageId; subPath: string } {
   return pages.some((p) => p.id === id)
     ? { page: id as PageId, subPath: rest.join('/') }
     : { page: 'home', subPath: '' };
+}
+
+/** A sub-path segment as people read it: ids shortened, words capitalised. */
+function crumbLabel(segment: string): string {
+  let s = segment;
+  try {
+    s = decodeURIComponent(segment);
+  } catch {
+    // keep it as it is
+  }
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) || (s.length >= 20 && /\d/.test(s) && !/\s/.test(s))) {
+    return `${s.slice(0, 8)}…`;
+  }
+  const words = s.replace(/[-_]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const storageKeys = { collapsed: 'bo.shell.collapsed', groups: 'bo.shell.closedGroups' };
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? fallback : (JSON.parse(raw) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage blocked or full: the setting just isn't remembered.
+  }
+}
+
+const phoneQuery = '(max-width: 760px)';
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
 export function Shell({
@@ -83,22 +174,51 @@ export function Shell({
   const [passwordChanged, setPasswordChanged] = useState(false);
   const [route, setRoute] = useState(routeFromHash);
   const page = route.page;
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => readStored<boolean>(storageKeys.collapsed, false));
+  const [closedGroups, setClosedGroups] = useState<GroupId[]>(() => readStored<GroupId[]>(storageKeys.groups, []));
+  const [isPhone, setIsPhone] = useState(() => window.matchMedia(phoneQuery).matches);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const mainHeading = useRef<HTMLParagraphElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const isAdmin = isAdminLike(me);
   const seesCustomers = canSeeCustomers(me);
 
   useEffect(() => {
     const onHash = () => {
       setRoute(routeFromHash());
-      setMenuOpen(false);
+      setDrawerOpen(false);
       setPasswordChanged(false);
       mainHeading.current?.focus();
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia(phoneQuery);
+    const onChange = () => {
+      setIsPhone(mq.matches);
+      if (!mq.matches) setDrawerOpen(false);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // The phone drawer: Escape closes it, and focus moves into it while it is open.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    nav.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
   // Support and Admin staff check in every minute while the Back Office is open, so "available for chat" means someone
   // is really here. Away staff check in too; only Available ones count.
@@ -129,6 +249,25 @@ export function Shell({
     }
   }
 
+  function toggleMenu() {
+    if (isPhone) {
+      setDrawerOpen((o) => !o);
+    } else {
+      setCollapsed((c) => {
+        writeStored(storageKeys.collapsed, !c);
+        return !c;
+      });
+    }
+  }
+
+  function toggleGroup(id: GroupId) {
+    setClosedGroups((g) => {
+      const next = g.includes(id) ? g.filter((x) => x !== id) : [...g, id];
+      writeStored(storageKeys.groups, next);
+      return next;
+    });
+  }
+
   const visible = pages.filter(
     (p) =>
       p.inMenu !== false &&
@@ -137,102 +276,222 @@ export function Shell({
       (!p.notTechnical || me.role !== 'Technical') &&
       (!p.roles || p.roles.includes(me.role)),
   );
+  const isVisible = (id: PageId) => visible.some((p) => p.id === id);
+
+  const newItems: { href: string; label: string }[] = [
+    isVisible('marketing') ? { href: '#/marketing/leads', label: 'New lead' } : null,
+    canEditKnowledge(me) ? { href: '#/knowledge/new', label: 'New article' } : null,
+    canActOnSupport(me) && isVisible('support') ? { href: '#/support/macros', label: 'New macro' } : null,
+    canEditPricing(me) && isVisible('billing') ? { href: '#/billing/plans', label: 'Promotions' } : null,
+  ].filter((x): x is { href: string; label: string } => x !== null);
+
+  const crumbs = route.subPath.split('/').filter(Boolean).map(crumbLabel);
+  const firstName = me.name.trim().split(/\s+/)[0] || me.name;
+  const wide = page === 'support' && route.subPath.startsWith('tickets/');
 
   return (
-    <div className="shell">
+    <div className={`shell${collapsed && !isPhone ? ' collapsed' : ''}${drawerOpen ? ' drawer-open' : ''}`}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="topbar">
-        <span className="brand">Kavanii Back Office</span>
-        <button
-          type="button"
-          className="menu-button"
-          aria-expanded={menuOpen}
-          aria-controls="main-nav"
-          onClick={() => setMenuOpen((o) => !o)}
-        >
-          {menuOpen ? 'Close menu' : 'Menu'}
-        </button>
-      </header>
 
-      <nav id="main-nav" className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Main">
-        <span className="brand sidebar-brand">Kavanii Back Office</span>
-        <ul>
-          {visible.map((p) => (
-            <li key={p.id}>
-              <a href={`#/${p.id}`} aria-current={p.id === page ? 'page' : undefined}>
-                {p.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <div className="sidebar-foot">
-          <p className="who">
-            {me.name}
-            <span className="muted"> · {roleLabels[me.role]}</span>
-          </p>
-          <a href="#/password" aria-current={page === 'password' ? 'page' : undefined}>
-            Change password
-          </a>
-          <button type="button" className="secondary" onClick={signOut}>
-            Sign out
-          </button>
-          {signOutError && (
-            <p className="error" role="alert">
-              {signOutError}
-            </p>
-          )}
+      <nav id="main-nav" ref={nav} className="sidebar" aria-label="Main">
+        <a className="sidebar-brand" href="#/home" aria-label="Kavanii Back Office, Home">
+          <span className="wordmark" aria-hidden="true">
+            Kavan<span className="wordmark-ii">ii</span>
+          </span>
+          <span className="sidebar-sub" aria-hidden="true">
+            Back Office
+          </span>
+        </a>
+        <div className="sidebar-groups">
+          {groups.map((g) => {
+            const items = visible.filter((p) => p.group === g.id);
+            if (!items.length) return null;
+            const open = (collapsed && !isPhone) || !closedGroups.includes(g.id);
+            const listId = `nav-group-${g.id}`;
+            return (
+              <div className="nav-group" key={g.id}>
+                <button
+                  type="button"
+                  className="nav-group-label"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  onClick={() => toggleGroup(g.id)}
+                >
+                  <span>{g.label}</span>
+                  <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
+                </button>
+                <ul id={listId} hidden={!open}>
+                  {items.map((p) => (
+                    <li key={p.id}>
+                      <a
+                        href={`#/${p.id}`}
+                        aria-current={p.id === page ? 'page' : undefined}
+                        title={collapsed && !isPhone ? p.label : undefined}
+                      >
+                        {p.icon && <Icon name={p.icon} />}
+                        <span className="nav-label">{p.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       </nav>
+      {drawerOpen && <div className="shell-scrim" aria-hidden="true" onClick={() => setDrawerOpen(false)} />}
 
-      <main
-        id="main"
-        className={`content${page === 'support' && route.subPath.startsWith('tickets/') ? ' wide' : ''}`}
-      >
-        {/* Where focus lands after moving to another page: visually hidden text, read out by screen readers. */}
-        <p ref={mainHeading} tabIndex={-1} className="focus-target sr-only">
-          {current.label}
-        </p>
-        {page === 'home' && <Home me={me} />}
-        {page === 'customers' && <CustomersPage me={me} subPath={route.subPath} />}
-        {page === 'trials' && <TrialsPage me={me} subPath={route.subPath} />}
-        {page === 'billing' && <BillingPage me={me} subPath={route.subPath} />}
-        {page === 'support' && <SupportPage me={me} subPath={route.subPath} />}
-        {page === 'chats' && <ChatsPage me={me} subPath={route.subPath} />}
-        {page === 'knowledge' && <KnowledgePage me={me} subPath={route.subPath} />}
-        {page === 'technical' && <TechnicalPage me={me} subPath={route.subPath} />}
-        {page === 'calls' && <ContactCentrePage me={me} subPath={route.subPath} />}
-        {page === 'marketing' && <MarketingPage me={me} subPath={route.subPath} />}
-        {page === 'insights' && <InsightsPage me={me} subPath={route.subPath} />}
-        {page === 'staff' && (isAdmin ? <StaffPage me={me} /> : <AdminOnly title="Staff" />)}
-        {page === 'audit' && (isAdmin ? <AuditPage /> : <AdminOnly title="Audit log" />)}
-        {page === 'password' &&
-          (passwordChanged ? (
-            <>
-              <h1>Change your password</h1>
-              <p className="notice" role="status">
-                Your password has been changed. You've been signed out of the Back Office everywhere else.
-              </p>
-              <p>
-                <a href="#/home">Back to Home</a>
-              </p>
-            </>
-          ) : (
-            <section className="card">
-              <ChangePasswordForm
-                required={false}
-                onChanged={(updated) => {
-                  setPasswordChanged(true);
-                  onMeChanged(updated);
-                }}
-                onCancel={() => {
-                  window.location.hash = '#/home';
-                }}
-              />
-            </section>
-          ))}
-      </main>
+      <div className="shell-main">
+        <header className="topbar">
+          <button
+            ref={menuButton}
+            type="button"
+            className="top-icon-button menu-button"
+            aria-controls="main-nav"
+            aria-expanded={isPhone ? drawerOpen : !collapsed}
+            aria-label={isPhone ? (drawerOpen ? 'Close the menu' : 'Open the menu') : collapsed ? 'Expand the menu' : 'Collapse the menu to icons'}
+            title={isPhone ? 'Menu' : collapsed ? 'Expand the menu' : 'Collapse the menu'}
+            onClick={toggleMenu}
+          >
+            <Icon name="menu" size={20} />
+          </button>
+
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
+            <ol>
+              <li>
+                {crumbs.length ? (
+                  <a href={`#/${page}`}>{current.label}</a>
+                ) : (
+                  <span aria-current="page">{current.label}</span>
+                )}
+              </li>
+              {crumbs.map((c, i) => (
+                <li key={i}>
+                  <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c}</span>
+                </li>
+              ))}
+            </ol>
+          </nav>
+
+          <div className="topbar-tools">
+            <GlobalSearch me={me} />
+            {newItems.length > 0 && (
+              <TopMenu
+                label="New"
+                buttonContent={
+                  <>
+                    <Icon name="plus" size={16} />
+                    <span className="top-button-text">New</span>
+                  </>
+                }
+              >
+                {(close) => (
+                  <ul className="top-menu-list">
+                    {newItems.map((n) => (
+                      <li key={n.href}>
+                        <a href={n.href} onClick={close}>
+                          {n.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TopMenu>
+            )}
+            <a className="top-button help" href="#/knowledge" aria-label="Help: knowledge base">
+              <Icon name="help" size={16} />
+              <span className="top-button-text">Help</span>
+            </a>
+            <TopMenu
+              label={`Your account: ${me.name}, ${roleLabels[me.role]}`}
+              buttonClass="top-user"
+              buttonContent={
+                <>
+                  <span className="avatar" aria-hidden="true">
+                    {initials(me.name)}
+                  </span>
+                  <span className="top-user-name">Hi, {firstName}</span>
+                  <Icon name="chevron-down" size={14} />
+                </>
+              }
+            >
+              {(close) => (
+                <>
+                  <div className="top-menu-head">
+                    <strong>{me.name}</strong>
+                    <span className="muted small">{me.email}</span>
+                    <span className="badge neutral">{roleLabels[me.role]}</span>
+                  </div>
+                  <ul className="top-menu-list">
+                    <li>
+                      <a href="#/password" onClick={close} aria-current={page === 'password' ? 'page' : undefined}>
+                        <Icon name="key" size={16} /> Change password
+                      </a>
+                    </li>
+                    <li>
+                      <button type="button" onClick={signOut}>
+                        <Icon name="sign-out" size={16} /> Sign out
+                      </button>
+                    </li>
+                  </ul>
+                </>
+              )}
+            </TopMenu>
+          </div>
+        </header>
+        {signOutError && (
+          <p className="error shell-alert" role="alert">
+            Couldn't sign out: {signOutError}
+          </p>
+        )}
+
+        <main id="main" className={`content${wide ? ' wide' : ''}`}>
+          {/* Where focus lands after moving to another page: visually hidden text, read out by screen readers. */}
+          <p ref={mainHeading} tabIndex={-1} className="focus-target sr-only">
+            {current.label}
+          </p>
+          {page === 'home' && <Home me={me} />}
+          {page === 'customers' && <CustomersPage me={me} subPath={route.subPath} />}
+          {page === 'trials' && <TrialsPage me={me} subPath={route.subPath} />}
+          {page === 'billing' && <BillingPage me={me} subPath={route.subPath} />}
+          {page === 'support' && <SupportPage me={me} subPath={route.subPath} />}
+          {page === 'chats' && <ChatsPage me={me} subPath={route.subPath} />}
+          {page === 'knowledge' && <KnowledgePage me={me} subPath={route.subPath} />}
+          {page === 'technical' && <TechnicalPage me={me} subPath={route.subPath} />}
+          {page === 'calls' && <ContactCentrePage me={me} subPath={route.subPath} />}
+          {page === 'marketing' && <MarketingPage me={me} subPath={route.subPath} />}
+          {page === 'insights' && <InsightsPage me={me} subPath={route.subPath} />}
+          {page === 'staff' && (isAdmin ? <StaffPage me={me} /> : <AdminOnly title="Staff" />)}
+          {page === 'audit' && (isAdmin ? <AuditPage /> : <AdminOnly title="Audit log" />)}
+          {page === 'password' &&
+            (passwordChanged ? (
+              <>
+                <h1>Change your password</h1>
+                <p className="notice" role="status">
+                  Your password has been changed. You've been signed out of the Back Office everywhere else.
+                </p>
+                <p>
+                  <a href="#/home">Back to Home</a>
+                </p>
+              </>
+            ) : (
+              <section className="card">
+                <ChangePasswordForm
+                  required={false}
+                  onChanged={(updated) => {
+                    setPasswordChanged(true);
+                    onMeChanged(updated);
+                  }}
+                  onCancel={() => {
+                    window.location.hash = '#/home';
+                  }}
+                />
+              </section>
+            ))}
+        </main>
+      </div>
     </div>
   );
 }

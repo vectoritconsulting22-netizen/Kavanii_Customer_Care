@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, errorMessage, minimumPasswordLength, type Me } from '../api';
+import { SignInBrand } from './SignIn';
 
 /**
  * Change your own password. Shown on its own after signing in with a temporary password (required), and from the
@@ -19,7 +20,10 @@ export function ChangePasswordForm({
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const longEnough = next.length >= minimumPasswordLength;
+  const matches = confirm.length > 0 && confirm === next;
   useEffect(() => heading.current?.focus(), []);
 
   async function submit(event: FormEvent) {
@@ -51,7 +55,12 @@ export function ChangePasswordForm({
   }
 
   return (
-    <form onSubmit={submit} aria-describedby={error ? 'password-error' : undefined}>
+    <form
+      onSubmit={submit}
+      aria-describedby={error ? 'password-error' : undefined}
+      className={`core-password${required ? ' required' : ''}`}
+    >
+      {required && <SignInBrand />}
       <h1 ref={heading} tabIndex={-1}>
         {required ? 'Choose your own password' : 'Change your password'}
       </h1>
@@ -69,7 +78,7 @@ export function ChangePasswordForm({
         <label htmlFor="current-password">{required ? 'Temporary password' : 'Current password'}</label>
         <input
           id="current-password"
-          type="password"
+          type={show ? 'text' : 'password'}
           autoComplete="current-password"
           required
           value={current}
@@ -80,7 +89,7 @@ export function ChangePasswordForm({
         <label htmlFor="new-password">New password</label>
         <input
           id="new-password"
-          type="password"
+          type={show ? 'text' : 'password'}
           autoComplete="new-password"
           required
           minLength={minimumPasswordLength}
@@ -89,21 +98,31 @@ export function ChangePasswordForm({
           value={next}
           onChange={(e) => setNext(e.target.value)}
         />
-        <p id="new-password-help" className="muted small">
-          At least {minimumPasswordLength} characters. A short sentence you'll remember works well.
+        <p id="new-password-help" className={`small core-pw-hint${next && longEnough ? ' ok' : ''}`}>
+          {next && longEnough ? '✓ Long enough. ' : ''}At least {minimumPasswordLength} characters
+          {next && !longEnough ? ` (${minimumPasswordLength - next.length} more)` : ''}. A short sentence you'll
+          remember works well.
         </p>
       </div>
       <div className="field">
         <label htmlFor="confirm-password">Type the new password again</label>
         <input
           id="confirm-password"
-          type="password"
+          type={show ? 'text' : 'password'}
           autoComplete="new-password"
           required
+          aria-describedby="confirm-password-hint"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
         />
+        <p id="confirm-password-hint" className={`small core-pw-hint${matches ? ' ok' : ''}`} aria-live="polite">
+          {confirm.length === 0 ? '' : matches ? '✓ The passwords match.' : "These don't match yet."}
+        </p>
       </div>
+      <label className="choice core-pw-show">
+        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        Show passwords
+      </label>
       <div className="row">
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Saving…' : 'Save new password'}

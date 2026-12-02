@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorMessage, formatDay } from '../api';
+import { EmptyState, Icon, Skeleton } from './marketingShared';
 import { getAiStatus, getAiUsage, purposeLabels, type AiStatus, type AiUsage } from './insightsApi';
 
 const number = new Intl.NumberFormat('en-AU');
@@ -25,93 +26,100 @@ export function AiSettingsView() {
         {error}
       </p>
     );
-  if (!status) return <p>Loading…</p>;
+  if (!status) return <Skeleton rows={5} variant="table" label="Loading AI settings…" />;
 
   return (
     <section aria-labelledby="ai-heading">
-      <h2 id="ai-heading">AI settings and usage</h2>
-      <p className="muted">
-        These come from the server configuration (<code>Ai:*</code>) and can't be changed here. Model:{' '}
-        <code>{status.model}</code>.
-      </p>
-      <p className={`notice ${status.sensitiveProvider ? '' : 'insights-warn'}`}>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="ai-heading">AI settings and usage</h2>
+          <p>
+            These come from the server configuration (<code>Ai:*</code>) and can't be changed here. Model:{' '}
+            <code>{status.model}</code>.
+          </p>
+        </div>
+      </div>
+      <p className={`notice ${status.sensitiveProvider ? 'ok' : 'warn'}`}>
         <strong>Australian hosting for customer-sensitive features: </strong>
         {status.sensitiveProvider ? 'On. ' : 'Not set up. '}
         {status.note}
       </p>
 
-      <h3>Providers</h3>
-      <table className="responsive">
-        <thead>
-          <tr>
-            <th>Provider</th>
-            <th>Where</th>
-            <th>Australian-hosted</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
+      <div className="card insights-rows-card">
+        <h3>Providers</h3>
+        <ul className="insights-rows">
           {status.providers.map((p) => (
-            <tr key={p.name}>
-              <td data-label="Provider">
-                {p.name === 'bedrock' ? 'Amazon Bedrock' : 'Claude API'} <code className="small">{p.model}</code>
-              </td>
-              <td data-label="Where">{p.location}</td>
-              <td data-label="Australian-hosted">{p.australianHosted ? 'Yes' : 'No'}</td>
-              <td data-label="Status">
-                <span className={`badge ${p.configured ? 'ok' : 'neutral'}`}>
-                  {p.configured ? 'Connected' : 'Not set up'}
+            <li key={p.name} className="insights-row">
+              <span className={`insights-row-icon ${p.configured ? 'ok' : ''}`} aria-hidden="true">
+                <Icon name={p.configured ? 'check' : 'plug'} size={16} />
+              </span>
+              <div className="insights-row-main">
+                <p className="insights-row-title">
+                  {p.name === 'bedrock' ? 'Amazon Bedrock' : 'Claude API'} <code className="small">{p.model}</code>
+                </p>
+                <p className="muted small">
+                  {p.location}
+                  {status.defaultRoute === p.name && ' · used for other features'}
+                </p>
+              </div>
+              <div className="insights-row-badges">
+                <span className={`badge ${p.australianHosted ? 'info' : 'neutral'}`}>
+                  {p.australianHosted ? 'Australian-hosted' : 'Not Australian-hosted'}
                 </span>
-                {status.defaultRoute === p.name && <span className="muted small"> · used for other features</span>}
-              </td>
-            </tr>
+                <span className={`badge ${p.configured ? 'ok' : 'neutral'}`}>{p.configured ? 'Connected' : 'Not set up'}</span>
+              </div>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      </div>
 
-      <h3>Features this month (from {formatDay(status.monthStartUtc)})</h3>
-      <table className="responsive">
-        <thead>
-          <tr>
-            <th>Feature</th>
-            <th>Switch</th>
-            <th>Where it can go</th>
-            <th>Tokens used</th>
-            <th>Monthly allowance</th>
-          </tr>
-        </thead>
-        <tbody>
-          {status.features.map((f) => (
-            <tr key={f.purpose}>
-              <td data-label="Feature">{purposeLabels[f.purpose] ?? f.purpose}</td>
-              <td data-label="Switch">
-                <span className={`badge ${f.on ? 'ok' : 'neutral'}`}>{f.on ? 'On' : 'Off'}</span>
-              </td>
-              <td data-label="Where it can go">{f.customerSensitive ? 'Australian-hosted only' : 'Default provider'}</td>
-              <td data-label="Tokens used">{number.format(f.usedThisMonth)}</td>
-              <td data-label="Monthly allowance">
-                {f.monthlyTokenBudget > 0 ? number.format(f.monthlyTokenBudget) : 'No limit'}
-                {f.monthlyTokenBudget > 0 && (
-                  <span className="insights-bar-track insights-budget" aria-hidden="true">
-                    <span
-                      className={`insights-bar ${f.usedThisMonth >= f.monthlyTokenBudget ? 'bad' : ''}`}
-                      style={{ width: `${Math.min(100, (f.usedThisMonth / f.monthlyTokenBudget) * 100)}%` }}
-                    />
+      <div className="card insights-rows-card">
+        <h3>Features this month (from {formatDay(status.monthStartUtc)})</h3>
+        <ul className="insights-rows">
+          {status.features.map((f) => {
+            const over = f.monthlyTokenBudget > 0 && f.usedThisMonth >= f.monthlyTokenBudget;
+            return (
+              <li key={f.purpose} className="insights-row">
+                <span className={`insights-row-icon ${f.on ? 'ok' : ''}`} aria-hidden="true">
+                  <Icon name={f.on ? 'check' : 'x'} size={16} />
+                </span>
+                <div className="insights-row-main">
+                  <p className="insights-row-title">{purposeLabels[f.purpose] ?? f.purpose}</p>
+                  <p className="muted small">{f.customerSensitive ? 'Australian-hosted only' : 'Default provider'}</p>
+                </div>
+                <div className="insights-row-usage">
+                  <span className="small">
+                    {number.format(f.usedThisMonth)} tokens used
+                    <span className="muted">
+                      {f.monthlyTokenBudget > 0 ? ` of ${number.format(f.monthlyTokenBudget)}` : ' · no limit'}
+                    </span>
                   </span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                  {f.monthlyTokenBudget > 0 && (
+                    <span className="insights-bar-track insights-budget" aria-hidden="true">
+                      <span
+                        className={`insights-bar ${over ? 'bad' : ''}`}
+                        style={{ width: `${Math.min(100, (f.usedThisMonth / f.monthlyTokenBudget) * 100)}%` }}
+                      />
+                    </span>
+                  )}
+                </div>
+                <div className="insights-row-badges">
+                  {over && <span className="badge bad">Allowance used</span>}
+                  <span className={`badge ${f.on ? 'ok' : 'neutral'}`}>{f.on ? 'On' : 'Off'}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {usage && (
         <>
           <h3>Calls by feature and provider ({usage.month})</h3>
           {usage.rows.length === 0 ? (
-            <p className="muted">No AI calls this month.</p>
+            <EmptyState icon="chart" title="No AI calls this month" />
           ) : (
-            <table className="responsive">
+            <table className="responsive card">
               <thead>
                 <tr>
                   <th>Feature</th>

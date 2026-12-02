@@ -14,6 +14,7 @@ import { AddOnsTab } from './pricingAddOns';
 import type { PricingPlan, PricingPlanList } from './pricingApi';
 import { PoliciesTab, VersionsTab } from './pricingPolicies';
 import { PromotionsTab } from './pricingPromotions';
+import { SkeletonRows, useInlineConfirm } from './coreUi';
 import './pricing.css';
 
 type Tab = 'plans' | 'addons' | 'promotions' | 'versions' | 'policies';
@@ -119,7 +120,7 @@ function PlansTab({ me }: { me: Me }) {
 
   return (
     <>
-      <div role="status">{message && <p className="notice">{message}</p>}</div>
+      <div role="status">{message && <p className="notice ok">{message}</p>}</div>
 
       {editing && (
         <EditPlan
@@ -147,15 +148,25 @@ function PlansTab({ me }: { me: Me }) {
             {error}
           </p>
         )}
-        {!data && !error && <p>Loading plans…</p>}
-        {data && (
-          <table className="responsive">
+        {!data && !error && (
+          <p className="visually-hidden" role="status">
+            Loading plans…
+          </p>
+        )}
+        {(data || !error) && (
+          <table className="responsive core-table pricing-table">
             <thead>
               <tr>
                 <th scope="col">Plan</th>
-                <th scope="col">Month</th>
-                <th scope="col">Year</th>
-                <th scope="col">Practitioners</th>
+                <th scope="col" className="num">
+                  Month
+                </th>
+                <th scope="col" className="num">
+                  Year
+                </th>
+                <th scope="col" className="num">
+                  Practitioners
+                </th>
                 <th scope="col">Extra each</th>
                 <th scope="col">Version</th>
                 <th scope="col">Status</th>
@@ -166,6 +177,9 @@ function PlansTab({ me }: { me: Me }) {
                 )}
               </tr>
             </thead>
+            {!data ? (
+              <SkeletonRows columns={canEdit ? 8 : 7} rows={5} />
+            ) : (
             <tbody>
               {data.plans.map((p) => (
                 <tr key={p.code}>
@@ -174,13 +188,13 @@ function PlansTab({ me }: { me: Me }) {
                     <br />
                     <span className="muted small">{p.code}</span>
                   </td>
-                  <td data-label="Month">
+                  <td data-label="Month" className="num">
                     <Price cents={p.monthlyExGstCents} />
                   </td>
-                  <td data-label="Year">
+                  <td data-label="Year" className="num">
                     <Price cents={p.annualExGstCents} />
                   </td>
-                  <td data-label="Practitioners">
+                  <td data-label="Practitioners" className="num">
                     {p.includedPractitioners}
                     <br />
                     <span className="muted small">
@@ -221,6 +235,7 @@ function PlansTab({ me }: { me: Me }) {
                 </tr>
               ))}
             </tbody>
+            )}
           </table>
         )}
       </section>
@@ -255,9 +270,10 @@ function SyncPlans({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PlanSyncResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ask, confirmUi] = useInlineConfirm();
 
   async function sync() {
-    const ok = window.confirm(
+    const ok = await ask(
       'Sync plans to Stripe?\n\nStripe gets a product for each plan and a monthly and annual price. A changed price becomes a new Stripe price and the old one is archived. Practices already paying stay on their current price until their plan is changed.',
     );
     if (!ok) return;
@@ -285,6 +301,7 @@ function SyncPlans({
       <button type="button" className="primary" onClick={sync} disabled={busy || !stripeConnected}>
         {busy ? 'Syncing…' : 'Sync plans to Stripe'}
       </button>
+      {confirmUi}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -292,7 +309,7 @@ function SyncPlans({
       )}
       <div role="status">
         {result && (
-          <div className="notice">
+          <div className="notice ok">
             <p>Synced to Stripe. {result.taxRate}</p>
             <ul>
               {result.plans.map((p) => (
@@ -333,6 +350,7 @@ function EditPlan({
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [plan.code]);
+  const [ask, confirmUi] = useInlineConfirm();
 
   const monthlyCents = parseDollars(monthly);
   const annualCents = parseDollars(annual);
@@ -360,9 +378,10 @@ function EditPlan({
       extraLocationCents !== plan.extraLocationCents;
     if (
       versionChanged &&
-      !window.confirm(
+      !(await ask(
         `Make version ${plan.version + 1} of ${plan.name}: ${formatMoney(monthlyCents)} a month and ${formatMoney(annualCents)} a year (ex GST)?\n\nNew checkouts use it after you sync plans to Stripe. Existing customers keep their current price until they're moved.`,
-      )
+        { confirmLabel: `Make version ${plan.version + 1}` },
+      ))
     )
       return;
     setBusy(true);
@@ -491,6 +510,7 @@ function EditPlan({
             Cancel
           </button>
         </div>
+        {confirmUi && <div className="pricing-wide">{confirmUi}</div>}
       </form>
       <p className="muted small">
         A price change makes a new version. Customers already paying stay on their current price until they're moved.

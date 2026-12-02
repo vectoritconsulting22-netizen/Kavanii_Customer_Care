@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   api,
+  canSeeCustomers,
   errorMessage,
   formatDate,
   formatDay,
@@ -17,6 +18,7 @@ import {
 } from '../api';
 import { canActOnBilling, StatusBadge } from './Billing';
 import { GiveDiscountCard } from './pricingDiscount';
+import { EmptyState, Skeleton, SkeletonRows, useInlineConfirm } from './coreUi';
 
 export function AccountView({ me, id }: { me: Me; id: string }) {
   const [account, setAccount] = useState<AccountDetail | null>(null);
@@ -42,26 +44,77 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
 
   return (
     <>
-      <p>
-        <a href="#/billing">Back to all accounts</a>
-      </p>
+      <a className="core-back" href="#/billing">
+        Back to all accounts
+      </a>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {!account && !error && <p>Loading the account…</p>}
+      {!account && !error && (
+        <div className="core-band">
+          <Skeleton lines={3} label="Loading the account…" />
+        </div>
+      )}
       {account && (
         <>
-          <h2 ref={heading} tabIndex={-1} className="account-title">
-            {account.practiceName} <StatusBadge status={account.status} />
-          </h2>
-          <div role="status">{message && <p className="notice">{message}</p>}</div>
-          <SubscriptionCard account={account} />
-          <KavaniiCard account={account} />
-          {canActOnBilling(me) && <Actions account={account} onDone={done} />}
-          <GiveDiscountCard me={me} account={account} />
-          <InvoicesCard account={account} />
+          <section className="core-band billing-band" aria-labelledby="account-heading">
+            <div className="core-band-top">
+              <div>
+                <h2 id="account-heading" ref={heading} tabIndex={-1} className="core-band-h">
+                  {account.practiceName} <StatusBadge status={account.status} />
+                  {account.cancelAtPeriodEnd && <span className="badge warn">Cancels at period end</span>}
+                </h2>
+                <p className="core-band-meta">
+                  {account.planName ? `${account.planName} · ${intervalLabel(account.interval)}` : 'No plan yet'}
+                </p>
+              </div>
+              {canSeeCustomers(me) && (
+                <a className="core-button" href={`#/customers/${account.id}`}>
+                  Customer 360
+                </a>
+              )}
+            </div>
+            <dl className="core-facts">
+              <div>
+                <dt>MRR</dt>
+                <dd>{formatMoney(account.mrrCents)}</dd>
+              </div>
+              <div>
+                <dt>Places</dt>
+                <dd>{account.places}</dd>
+              </div>
+              <div>
+                <dt>Next payment</dt>
+                <dd>
+                  {account.nextPayment
+                    ? `${formatMoney(account.nextPayment.amountIncGst)} on ${formatDay(account.nextPayment.dueAt)}`
+                    : 'None due'}
+                </dd>
+              </div>
+              <div>
+                <dt>Pays by</dt>
+                <dd>{account.paymentMethodLabel ?? 'Not set up yet'}</dd>
+              </div>
+            </dl>
+            <div role="status">{message && <p className="notice ok billing-saved">{message}</p>}</div>
+          </section>
+          <div className="core-grid billing-grid">
+            <SubscriptionCard account={account} />
+            <div className="billing-side">
+              <KavaniiCard account={account} />
+              <InvoicesCard account={account} />
+            </div>
+            {canActOnBilling(me) && (
+              <div className="core-span">
+                <Actions account={account} onDone={done} />
+              </div>
+            )}
+            <div className="core-span">
+              <GiveDiscountCard me={me} account={account} />
+            </div>
+          </div>
         </>
       )}
     </>
@@ -176,15 +229,25 @@ function InvoicesCard({ account }: { account: AccountDetail }) {
           {error}
         </p>
       )}
-      {account.hasStripeCustomer && !invoices && !error && <p>Loading invoices…</p>}
-      {invoices && invoices.length === 0 && <p>No invoices yet.</p>}
+      {account.hasStripeCustomer && !invoices && !error && (
+        <table className="responsive core-table billing-invoices" aria-label="Loading invoices">
+          <SkeletonRows columns={4} rows={3} />
+        </table>
+      )}
+      {invoices && invoices.length === 0 && (
+        <EmptyState icon="billing" title="No invoices yet">
+          <p>Stripe invoices show here once the practice is billed.</p>
+        </EmptyState>
+      )}
       {invoices && invoices.length > 0 && (
-        <table className="responsive">
+        <table className="responsive core-table billing-invoices">
           <thead>
             <tr>
               <th scope="col">Invoice</th>
               <th scope="col">Date</th>
-              <th scope="col">Total (inc GST)</th>
+              <th scope="col" className="num">
+                Total (inc GST)
+              </th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -202,7 +265,9 @@ function InvoicesCard({ account }: { account: AccountDetail }) {
                   )}
                 </td>
                 <td data-label="Date">{formatDay(i.date)}</td>
-                <td data-label="Total (inc GST)">{formatMoney(i.totalIncGst)}</td>
+                <td data-label="Total (inc GST)" className="num">
+                  {formatMoney(i.totalIncGst)}
+                </td>
                 <td data-label="Status">
                   <span className={`badge ${i.status === 'paid' ? 'ok' : i.status === 'open' ? 'warn' : 'neutral'}`}>
                     {i.status === 'uncollectible' ? 'Uncollectible' : i.status[0].toUpperCase() + i.status.slice(1)}
@@ -226,6 +291,7 @@ function Actions({ account, onDone }: { account: AccountDetail; onDone: DoneHand
     <section className="card" aria-labelledby="actions-heading">
       <h3 id="actions-heading">Actions</h3>
       <p className="muted small">Each action asks you to confirm first and is written to the audit log.</p>
+      <div className="billing-actions">
       {!account.stripeConnected && (
         <p className="notice">
           Billing isn't connected to Stripe on this server, so only Extend trial works here.
@@ -235,6 +301,7 @@ function Actions({ account, onDone }: { account: AccountDetail; onDone: DoneHand
       <CheckoutLink account={account} />
       <LegacyPrice account={account} onDone={onDone} />
       <CancelOrResume account={account} onDone={onDone} />
+      </div>
     </section>
   );
 }
@@ -258,12 +325,13 @@ function ExtendTrial({ account: a, onDone }: { account: AccountDetail; onDone: D
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const allowed = (a.status === 'trial' || a.status === 'trial_expired') && !a.hasLiveSubscription;
+  const [ask, confirmUi] = useInlineConfirm();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!date) return;
     const shown = formatDay(`${date}T00:00:00Z`);
-    const ok = window.confirm(
+    const ok = await ask(
       `Extend ${a.practiceName}'s trial to ${shown}?\n\nThis changes Kavanii only: the practice keeps full access until that day. Nothing is charged and nothing changes in Stripe.`,
     );
     if (!ok) return;
@@ -304,6 +372,7 @@ function ExtendTrial({ account: a, onDone }: { account: AccountDetail; onDone: D
           <button type="submit" className="secondary" disabled={busy || !date}>
             {busy ? 'Extending…' : 'Extend trial'}
           </button>
+          {confirmUi}
         </>
       ) : (
         <p className="muted small">
@@ -336,11 +405,12 @@ function CheckoutLink({ account: a }: { account: AccountDetail }) {
   const [error, setError] = useState<string | null>(null);
   const plan = plans.find((p) => p.code === planCode);
   const price = plan ? (interval === 'year' ? plan.annualExGstCents : plan.monthlyExGstCents) : 0;
+  const [ask, confirmUi] = useInlineConfirm();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!plan) return;
-    const ok = window.confirm(
+    const ok = await ask(
       `Make a Stripe checkout link for ${a.practiceName}: ${plan.name}, ${intervalLabel(interval).toLowerCase()}, ${formatMoney(price)} + ${formatMoney(gstOf(price))} GST?\n\nNothing is charged until the practice opens the link and pays. Stripe links stop working after 24 hours.`,
     );
     if (!ok) return;
@@ -414,6 +484,7 @@ function CheckoutLink({ account: a }: { account: AccountDetail }) {
           <button type="submit" className="secondary" disabled={busy || !plan || !a.stripeConnected}>
             {busy ? 'Making the link…' : 'Make a checkout link'}
           </button>
+          {confirmUi}
           {url && (
             <div className="link-result">
               <p className="secret">
@@ -435,6 +506,7 @@ function CheckoutLink({ account: a }: { account: AccountDetail }) {
 
 function LegacyPrice({ account: a, onDone }: { account: AccountDetail; onDone: DoneHandler }) {
   const [kind, setKind] = useState<'amount' | 'percent'>('amount');
+  const [ask, confirmUi] = useInlineConfirm();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -463,7 +535,7 @@ function LegacyPrice({ account: a, onDone }: { account: AccountDetail; onDone: D
     }
     const until = new Date();
     until.setFullYear(until.getFullYear() + 1);
-    const ok = window.confirm(
+    const ok = await ask(
       `Give ${a.practiceName} ${described} for 12 months, until ${formatDay(until.toISOString())}?\n\n` +
         (a.hasLiveSubscription
           ? 'Stripe applies it to their subscription from the next invoice.'
@@ -516,6 +588,7 @@ function LegacyPrice({ account: a, onDone }: { account: AccountDetail; onDone: D
       <button type="submit" className="secondary" disabled={busy || !a.stripeConnected}>
         {busy ? 'Applying…' : 'Apply legacy price'}
       </button>
+      {confirmUi}
     </form>
   );
 }
@@ -525,12 +598,14 @@ function CancelOrResume({ account: a, onDone }: { account: AccountDetail; onDone
   const [error, setError] = useState<string | null>(null);
   const cancelling = a.cancelAtPeriodEnd;
   const periodEnd = formatDay(a.currentPeriodEndUtc, 'the end of the current period');
+  const [ask, confirmUi] = useInlineConfirm();
 
   async function go() {
-    const ok = window.confirm(
+    const ok = await ask(
       cancelling
         ? `Resume ${a.practiceName}'s subscription?\n\nIt will renew on ${periodEnd} and keep charging as normal.`
         : `Cancel ${a.practiceName}'s subscription at the end of the period (${periodEnd})?\n\nThey keep access until then and won't be charged again. There's no refund. You can resume it before that date.`,
+      cancelling ? { confirmLabel: 'Resume subscription' } : { confirmLabel: 'Cancel at period end', danger: true },
     );
     if (!ok) return;
     setBusy(true);
@@ -570,6 +645,7 @@ function CancelOrResume({ account: a, onDone }: { account: AccountDetail; onDone
           >
             {busy ? 'Saving…' : cancelling ? 'Resume subscription' : 'Cancel at period end'}
           </button>
+          {confirmUi}
         </>
       ) : (
         <p className="muted small">There's no Stripe subscription to cancel.</p>

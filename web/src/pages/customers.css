@@ -5,111 +5,66 @@
   white-space: nowrap;
 }
 
-/* ---------- Header band ---------- */
-
-.customers-band {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-  margin: 0 0 1rem;
-  overflow-wrap: anywhere;
-}
-
-.customers-band-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.customers-title {
-  font-size: 1.35rem;
-  font-weight: 400;
-  margin: 0;
-  min-width: 0;
-}
-
-.customers-title strong {
-  font-weight: 700;
-}
-
-.customers-title-bit {
-  color: var(--muted);
-}
-
-.customers-band-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 0.5rem 1rem;
-  margin: 0.9rem 0 0;
-}
-
-.customers-band-facts div {
-  min-width: 0;
-}
-
-.customers-band-facts dt {
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.customers-band-facts dd {
-  margin: 0.1rem 0 0;
-  font-weight: 600;
-}
-
 .customers-profile {
   border-top: 1px solid var(--border);
   margin-top: 1rem;
   padding-top: 1rem;
 }
 
-/* ---------- Tabs ---------- */
+/* ---------- Tabs (same look as .tabs in styles.css) ---------- */
 
 .customers-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0;
   border-bottom: 1px solid var(--border);
+  margin: 1rem 0 1.25rem;
 }
 
 .customers-tabs button {
   background: none;
   border: none;
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 0;
   margin-bottom: -1px;
-  padding: 0.6rem 0.9rem;
+  padding: 0.5rem 0.85rem;
   min-height: 44px;
   font: inherit;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--muted);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
 }
 
 .customers-tabs button:hover {
-  color: var(--text);
+  color: var(--heading);
+  background: var(--accent-soft);
 }
 
 .customers-tabs button[aria-selected='true'] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
+  color: var(--heading);
+  font-weight: 600;
+  border-bottom-color: var(--accent-strong);
+}
+
+.customers-tabs button:focus-visible {
+  outline-offset: -2px;
 }
 
 .customers-count {
   display: inline-block;
-  margin-left: 0.35rem;
+  margin-left: 0.4rem;
+  min-width: 1.35rem;
   padding: 0 0.45rem;
   border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
   font-size: 0.75rem;
-  line-height: 1.4rem;
+  font-weight: 600;
+  line-height: 1.35rem;
+  text-align: center;
 }
 
 .customers-panel > .card:first-child,
@@ -257,4 +212,128 @@
 .customers-contact-form textarea,
 .customers-note-form textarea {
   width: 100%;
+}
+
+/* ---------- Polish: header band, cards, contacts and notes ---------- */
+
+.customers-band .core-facts {
+  margin-top: 1rem;
+}
+
+.customers-saved {
+  margin: 0.75rem 0 0;
+}
+
+.customers-panel > .card,
+.customers-panel > .core-grid {
+  margin-top: 0;
+}
+
+.customers-panel .core-grid .core-span > .card {
+  margin: 0;
+}
+
+.customers-card-link {
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.customers-card-link:hover {
+  text-decoration: underline;
+}
+
+.customers-panel .card h2 {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+}
+
+.customers-reset summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.customers-reset[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.customers-privacy {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+}
+
+.customers-contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 0.75rem;
+}
+
+.customers-contacts > li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  background: var(--surface);
+  transition: border-color 0.15s;
+}
+
+.customers-contacts > li:hover {
+  border-color: var(--accent-soft-border);
+}
+
+.customers-contacts > li:has(form) {
+  grid-column: 1 / -1;
+}
+
+.customers-contacts .facts {
+  margin-bottom: 0.5rem;
+}
+
+.customers-contact-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-soft-border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.customers-contact-form {
+  border: 1px solid var(--accent-soft-border);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.customers-contacts > li .customers-contact-form {
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+}
+
+.customers-notes > li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.customers-note-by {
+  margin: 0.25rem 0 0.15rem;
+}
+
+.customers-note-by strong {
+  color: var(--text);
+}
+
+.customers-tickets td,
+.customers-tickets th {
+  padding-left: 0.75rem;
 }

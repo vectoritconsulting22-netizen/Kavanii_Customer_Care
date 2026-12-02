@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, formatDate, type Me } from '../api';
 import { maxNoteLength, type Note } from './customersApi';
+import { EmptyState, Skeleton } from './coreUi';
+import { initialsOf } from './customersContacts';
 
 export function NotesTab({ me, customerId, onChanged }: { me: Me; customerId: string; onChanged: () => void }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
@@ -61,8 +63,8 @@ export function NotesTab({ me, customerId, onChanged }: { me: Me; customerId: st
             {error}
           </p>
         )}
-        <div role="status">{message && <p className="notice">{message}</p>}</div>
-        <button type="submit" disabled={busy || !text.trim()}>
+        <div role="status">{message && <p className="notice ok customers-saved">{message}</p>}</div>
+        <button type="submit" className="primary" disabled={busy || !text.trim()}>
           {busy ? 'Adding…' : 'Add note'}
         </button>
       </form>
@@ -71,16 +73,25 @@ export function NotesTab({ me, customerId, onChanged }: { me: Me; customerId: st
           {loadError}
         </p>
       )}
-      {!notes && !loadError && <p>Loading notes…</p>}
-      {notes && notes.length === 0 && <p>No notes yet.</p>}
+      {!notes && !loadError && <Skeleton lines={3} label="Loading notes…" />}
+      {notes && notes.length === 0 && (
+        <EmptyState icon="knowledge" title="No notes yet">
+          <p>Notes you add above are kept here for the whole team, newest first.</p>
+        </EmptyState>
+      )}
       {notes && notes.length > 0 && (
         <ol className="customers-notes">
           {notes.map((n) => (
             <li key={n.id}>
-              <p className="customers-pre">{n.text}</p>
-              <p className="muted small">
-                {n.staffName} · {formatDate(n.createdUtc)}
-              </p>
+              <span className="customers-contact-avatar" aria-hidden="true">
+                {initialsOf(n.staffName)}
+              </span>
+              <div>
+                <p className="muted small customers-note-by">
+                  <strong>{n.staffName}</strong> · {formatDate(n.createdUtc)}
+                </p>
+                <p className="customers-pre">{n.text}</p>
+              </div>
             </li>
           ))}
         </ol>

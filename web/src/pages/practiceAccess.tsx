@@ -27,6 +27,18 @@ function Tick({ done, children }: { done: boolean; children: ReactNode }) {
   );
 }
 
+type StepState = 'done' | 'current' | 'blocked' | 'todo';
+
+const stepWords: Record<StepState, string> = { done: 'done', current: 'current step', blocked: 'blocked', todo: 'not yet' };
+
+function StepMark({ n, state }: { n: number; state: StepState }) {
+  return (
+    <span className={`pa-mark pa-mark-${state}`} aria-hidden="true">
+      {state === 'done' ? '✓' : state === 'blocked' ? '!' : n}
+    </span>
+  );
+}
+
 export function PracticePasswordReset({
   accountId,
   me,
@@ -59,6 +71,9 @@ export function PracticePasswordReset({
   const [signOutAll, setSignOutAll] = useState(true);
   const [resetMfa, setResetMfa] = useState(false);
   const [reason, setReason] = useState('');
+
+  const [confirmResend, setConfirmResend] = useState(false);
+  const [revoking, setRevoking] = useState<string | null>(null);
 
   const allowed = me.role === 'Support' || me.role === 'Admin' || me.role === 'PlatformOwner';
 
@@ -177,18 +192,59 @@ export function PracticePasswordReset({
   const retry = () => run(() => api<PasswordReset>(`${url}/retry`, { method: 'POST' }), 'Tried again.');
 
   const resend = () => {
-    if (!window.confirm('Send a new reset link? The earlier link will stop working.')) return;
+    setConfirmResend(false);
     run(() => api<PasswordReset>(`${url}/resend`, { method: 'POST' }), 'A new link is on its way.');
   };
 
-  const revoke = () => {
-    const why = window.prompt('Why revoke this request? (optional)') ?? undefined;
-    if (why === undefined) return;
+  const revoke = (e: FormEvent) => {
+    e.preventDefault();
+    const why = revoking ?? '';
+    setRevoking(null);
     run(
       () => api<PasswordReset>(`${url}/revoke`, { method: 'POST', body: { reason: why.trim() || null } }),
       'Revoked.',
     );
   };
+
+  // Where the three steps stand: done, the current one, blocked, or not reached yet.
+  const st = r?.state;
+  const step1: StepState = !r || st === 'verifying' || st === 'revoked' ? 'current' : st === 'locked' ? 'blocked' : 'done';
+  const step2: StepState = step1 !== 'done' ? 'todo' : st === 'ready' || st === 'needs-approval' ? 'current' : 'done';
+  const step3: StepState = step2 !== 'done' ? 'todo' : st === 'sent' ? 'done' : st === 'failed' ? 'blocked' : 'current';
+  const steps: { id: string; title: string; state: StepState; hint: string }[] = [
+    {
+      id: 'pa-col1',
+      title: 'Verify requester',
+      state: step1,
+      hint:
+        step1 === 'done'
+          ? 'Caller verified'
+          : step1 === 'blocked'
+            ? 'Locked after 3 wrong codes'
+            : r && st === 'verifying'
+              ? 'Name, ABN and the email code'
+              : 'Start verification',
+    },
+    {
+      id: 'pa-col2',
+      title: 'Reset',
+      state: step2,
+      hint:
+        st === 'needs-approval'
+          ? 'Waiting for a team lead'
+          : step2 === 'current'
+            ? 'Choose options and send'
+            : step2 === 'done'
+              ? 'Reset link requested'
+              : 'Verify the caller first',
+    },
+    {
+      id: 'pa-col3',
+      title: 'Result & audit',
+      state: step3,
+      hint: step3 === 'done' ? 'Link sent, owner alerted' : step3 === 'blocked' ? 'Sending failed: try again' : 'Nothing sent yet',
+    },
+  ];
 
   const master = overview?.master;
 
@@ -203,6 +259,21 @@ export function PracticePasswordReset({
           </span>
         )}
       </h2>
+
+      <ol className="pa-stepper" aria-label="Reset steps">
+        {steps.map((x, i) => (
+          <li key={x.id} className={`pa-step pa-step-${x.state}`} aria-current={x.state === 'current' ? 'step' : undefined}>
+            <StepMark n={i + 1} state={x.state} />
+            <span className="pa-step-text">
+              <span className="pa-step-title">
+                {x.title}
+                <span className="visually-hidden"> ({stepWords[x.state]})</span>
+              </span>
+              <span className="pa-step-hint">{x.hint}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
 
       <p className="pa-note">
         Support never sees, sets or reads a password. Kavanii emails a one-time reset link to the owner's registered
@@ -234,8 +305,11 @@ export function PracticePasswordReset({
 
       <div className="pa-columns">
         {/* ---------- 1 · Verify requester ---------- */}
-        <div className="pa-col" aria-labelledby="pa-col1">
-          <h3 id="pa-col1">1 · Verify requester</h3>
+        <div className={`pa-col pa-col-${step1}`} aria-labelledby="pa-col1">
+          <h3 id="pa-col1">
+            <StepMark n={1} state={step1} />
+            <span>1 · Verify requester</span>
+          </h3>
           {!r || r.state === 'locked' || r.state === 'revoked' ? (
             <div className="pa-stack">
               {r?.state === 'locked' && (
@@ -249,7 +323,7 @@ export function PracticePasswordReset({
                 <label htmlFor="pa-callref">Call reference</label>
                 <input id="pa-callref" value={callRef} onChange={(e) => setCallRef(e.target.value)} />
               </div>
-              <button type="button" onClick={start} disabled={busy || !master}>
+              <button type="button" className="primary" onClick={start} disabled={busy || !master}>
                 Start verification
               </button>
             </div>
@@ -291,6 +365,7 @@ export function PracticePasswordReset({
                   <div className="pa-stack">
                     <button
                       type="button"
+                      className="primary"
                       onClick={sendCode}
                       disabled={busy || !passed('name') || !passed('abn-last3')}
                     >
@@ -313,7 +388,7 @@ export function PracticePasswordReset({
                           Expires {formatDate(r.codeExpiresUtc)} · {r.codeTriesLeft}{' '}
                           {r.codeTriesLeft === 1 ? 'try' : 'tries'} left
                         </p>
-                        <button type="submit" disabled={busy || code.length !== 6}>
+                        <button type="submit" className="primary" disabled={busy || code.length !== 6}>
                           Verify
                         </button>
                       </form>
@@ -326,8 +401,11 @@ export function PracticePasswordReset({
         </div>
 
         {/* ---------- 2 · Reset ---------- */}
-        <div className="pa-col" aria-labelledby="pa-col2">
-          <h3 id="pa-col2">2 · Reset</h3>
+        <div className={`pa-col pa-col-${step2}`} aria-labelledby="pa-col2">
+          <h3 id="pa-col2">
+            <StepMark n={2} state={step2} />
+            <span>2 · Reset</span>
+          </h3>
           <dl className="pa-facts">
             <div>
               <dt>Registered email</dt>
@@ -357,7 +435,7 @@ export function PracticePasswordReset({
                 Waiting for team lead approval: {r.approvalReasons.join(', ')}. Requested by {r.requestedByName}.
               </p>
               {r.canApprove ? (
-                <button type="button" onClick={approve} disabled={busy}>
+                <button type="button" className="primary" onClick={approve} disabled={busy}>
                   Approve and send link
                 </button>
               ) : (
@@ -405,7 +483,9 @@ export function PracticePasswordReset({
                     onChange={(e) => setReason(e.target.value)}
                   />
                 </div>
-                <button type="submit">{needsApproval ? 'Send for approval' : 'Send reset link'}</button>
+                <button type="submit" className="primary">
+                  {needsApproval ? 'Send for approval' : 'Send reset link'}
+                </button>
               </fieldset>
               {r?.state !== 'ready' && <p className="muted pa-small">Verify the caller first, including the email code.</p>}
             </form>
@@ -413,8 +493,11 @@ export function PracticePasswordReset({
         </div>
 
         {/* ---------- 3 · Result & audit ---------- */}
-        <div className="pa-col" aria-labelledby="pa-col3">
-          <h3 id="pa-col3">3 · Result &amp; audit</h3>
+        <div className={`pa-col pa-col-${step3}`} aria-labelledby="pa-col3">
+          <h3 id="pa-col3">
+            <StepMark n={3} state={step3} />
+            <span>3 · Result &amp; audit</span>
+          </h3>
           <dl className="pa-facts">
             <div>
               <dt>Status</dt>
@@ -454,22 +537,62 @@ export function PracticePasswordReset({
           )}
           <div className="pa-actions">
             {r?.state === 'failed' && (
-              <button type="button" onClick={retry} disabled={busy}>
+              <button type="button" className="primary" onClick={retry} disabled={busy}>
                 Try again
               </button>
             )}
-            <button type="button" className="secondary" onClick={resend} disabled={busy || !r?.canResend}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setRevoking(null);
+                setConfirmResend(true);
+              }}
+              disabled={busy || !r?.canResend || confirmResend}
+            >
               Resend
             </button>
             <button
               type="button"
-              className="secondary"
-              onClick={revoke}
-              disabled={busy || !r || r.state === 'revoked' || r.state === 'locked'}
+              className="secondary danger"
+              onClick={() => {
+                setConfirmResend(false);
+                setRevoking('');
+              }}
+              disabled={busy || !r || r.state === 'revoked' || r.state === 'locked' || revoking !== null}
             >
               Revoke
             </button>
           </div>
+          {confirmResend && (
+            <div className="pa-confirm" role="group" aria-label="Confirm resend">
+              <p>Send a new reset link? The earlier link will stop working.</p>
+              <div className="pa-actions">
+                <button type="button" className="primary" onClick={resend} disabled={busy}>
+                  Send a new link
+                </button>
+                <button type="button" className="secondary" onClick={() => setConfirmResend(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+          {revoking !== null && (
+            <form className="pa-confirm pa-confirm-bad" onSubmit={revoke} aria-label="Revoke this request">
+              <div className="field">
+                <label htmlFor="pa-revoke-why">Why revoke this request? (optional)</label>
+                <input id="pa-revoke-why" maxLength={500} value={revoking} onChange={(e) => setRevoking(e.target.value)} autoFocus />
+              </div>
+              <div className="pa-actions">
+                <button type="submit" className="danger" disabled={busy}>
+                  Revoke
+                </button>
+                <button type="button" className="secondary" onClick={() => setRevoking(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
           {r?.checksValidUntilUtc && (
             <p className="muted pa-small">Checks can be reused for a resend until {formatDate(r.checksValidUntilUtc)}.</p>
           )}

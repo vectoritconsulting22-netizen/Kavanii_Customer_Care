@@ -9,6 +9,13 @@ import {
   type ForecastAssumption,
   type InsightsOverview,
 } from './insightsApi';
+import { Icon, Skeleton } from './marketingShared';
+
+const sourceTone: Record<ForecastAssumption['source'], string> = {
+  edited: 'info',
+  observed: 'ok',
+  default: 'warn',
+};
 
 const sourceLabels: Record<ForecastAssumption['source'], string> = {
   edited: 'Edited',
@@ -41,13 +48,23 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
         {error}
       </p>
     );
-  if (!forecast) return <p>Loading…</p>;
+  if (!forecast) return <Skeleton rows={5} variant="table" label="Loading the forecast…" />;
 
   const max = Math.max(forecast.currentMrrCents, ...forecast.months.map((m) => m.endMrrCents), 1);
 
   return (
     <section aria-labelledby="forecast-heading">
-      <h2 id="forecast-heading">Revenue forecast</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="forecast-heading">Revenue forecast</h2>
+          <p>A plain model of monthly recurring revenue (ex GST), built from the assumptions below.</p>
+        </div>
+        {overview.canEditForecast && !editing && (
+          <button type="button" className="secondary" onClick={() => setEditing(true)}>
+            <Icon name="edit" size={16} /> Edit assumptions
+          </button>
+        )}
+      </div>
       <ul className="stats">
         <li className="stat">
           <span className="stat-label">MRR today</span>
@@ -58,7 +75,7 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
             <span className="stat-label">In {s.months} months</span>
             <span className="stat-value">{formatMoney(s.mrrCents)}</span>
             <span className={`small ${s.changeCents < 0 ? 'insights-down' : 'insights-up'}`}>
-              {s.changeCents >= 0 ? '+' : ''}
+              {s.changeCents >= 0 ? '▲ +' : '▼ '}
               {formatMoney(s.changeCents)}
             </span>
           </li>
@@ -68,6 +85,13 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
       <div className="card">
         <h3>MRR by month (ex GST)</h3>
         <ol className="insights-bars">
+          <li className="insights-bars-now">
+            <span className="insights-bar-label">Today</span>
+            <span className="insights-bar-track" aria-hidden="true">
+              <span className="insights-bar now" style={{ width: `${(forecast.currentMrrCents / max) * 100}%` }} />
+            </span>
+            <span className="insights-bar-value">{formatMoney(forecast.currentMrrCents)}</span>
+          </li>
           {forecast.months.map((m) => (
             <li key={m.month}>
               <span className="insights-bar-label">{m.label}</span>
@@ -80,7 +104,11 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
         </ol>
       </div>
 
-      <div className="insights-table-wrap">
+      <details className="card insights-breakdown">
+        <summary>
+          <h3>Month by month: what moves the number</h3>
+        </summary>
+        <div className="insights-table-wrap">
         <table className="responsive insights-forecast-table">
           <thead>
             <tr>
@@ -113,9 +141,10 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </details>
 
-      <div className="card">
+      <div className={`card insights-assumptions-card${editing ? ' editing' : ''}`}>
         <h3>Assumptions</h3>
         {editing ? (
           <AssumptionsForm
@@ -130,10 +159,11 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
           <>
             <dl className="insights-assumptions">
               {forecast.assumptions.map((a) => (
-                <div key={a.key}>
-                  <dt>{a.label}</dt>
+                <div key={a.key} className="insights-assumption">
+                  <dt>{isCents(a.key) ? a.label.replace('(cents)', '($)') : a.label}</dt>
                   <dd>
-                    <strong>{display(a)}</strong> <span className="muted small">{sourceLabels[a.source]}</span>
+                    <span className="insights-assumption-value">{display(a)}</span>{' '}
+                    <span className={`badge ${sourceTone[a.source]}`}>{sourceLabels[a.source]}</span>
                     <div className="muted small">{a.note}</div>
                   </dd>
                 </div>
@@ -145,13 +175,13 @@ export function ForecastView({ overview }: { overview: InsightsOverview }) {
               </p>
             )}
             {overview.canEditForecast && (
-              <button type="button" onClick={() => setEditing(true)}>
-                Edit assumptions
+              <button type="button" className="secondary" onClick={() => setEditing(true)}>
+                <Icon name="edit" size={16} /> Edit assumptions
               </button>
             )}
           </>
         )}
-        <ul className="muted small">
+        <ul className="muted small insights-notes">
           {forecast.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
@@ -207,10 +237,10 @@ function AssumptionsForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid-form">
+    <form onSubmit={submit} className="grid-form insights-assumptions-form">
       <p className="muted">Leave a box empty to use what the data shows.</p>
       {forecast.assumptions.map((a) => (
-        <label key={a.key}>
+        <label key={a.key} className="field">
           {isCents(a.key) ? a.label.replace('(cents)', '($)') : a.label}
           <input
             inputMode="decimal"
@@ -226,7 +256,7 @@ function AssumptionsForm({
         </p>
       )}
       <div>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Saving…' : 'Save and recalculate'}
         </button>{' '}
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>

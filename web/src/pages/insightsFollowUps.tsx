@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage, formatDate } from '../api';
 import {
   createDraft,
@@ -9,6 +9,9 @@ import {
   type FollowUpSuggestion,
   type InsightsOverview,
 } from './insightsApi';
+import { EmptyState, Icon, Skeleton } from './marketingShared';
+
+const kindTone: Record<FollowUpSuggestion['kind'], string> = { trial: 'info', 'at-risk': 'bad', lead: 'neutral' };
 
 const kindLabels: Record<FollowUpSuggestion['kind'], string> = {
   trial: 'Trial',
@@ -54,12 +57,19 @@ export function FollowUpsView({ overview }: { overview: InsightsOverview }) {
         {error}
       </p>
     );
-  if (!data) return <p>Loading…</p>;
+  if (!data) return <Skeleton rows={4} variant="cards" label="Loading follow-ups…" />;
 
   return (
     <section aria-labelledby="follow-heading">
-      <h2 id="follow-heading">Sales follow-ups</h2>
-      <p className="notice">{data.note}</p>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="follow-heading">Sales follow-ups</h2>
+          <p>Who to contact next, with a short email drafted for you to edit and send yourself.</p>
+        </div>
+      </div>
+      <p className="notice insights-nothing-sent">
+        <Icon name="shield" size={16} /> <span>{data.note}</span>
+      </p>
       {!data.aiAvailable && (
         <p className="muted small">AI isn't connected for this, so drafts start from a plain template.</p>
       )}
@@ -71,7 +81,9 @@ export function FollowUpsView({ overview }: { overview: InsightsOverview }) {
 
       {data.drafts.length > 0 && (
         <>
-          <h3>Drafts waiting for you</h3>
+          <h3 className="insights-group">
+            Drafts waiting for you <span className="badge info">{data.drafts.length}</span>
+          </h3>
           <ul className="insights-drafts">
             {data.drafts.map((d) => (
               <DraftCard
@@ -86,47 +98,43 @@ export function FollowUpsView({ overview }: { overview: InsightsOverview }) {
         </>
       )}
 
-      <h3>Suggested next actions</h3>
-      {data.suggestions.length === 0 && <p className="muted">Nothing to follow up right now.</p>}
+      <h3 className="insights-group">
+        Suggested next actions <span className="badge neutral">{data.suggestions.length}</span>
+      </h3>
+      {data.suggestions.length === 0 && <EmptyState icon="check" title="Nothing to follow up right now" />}
       {data.suggestions.length > 0 && (
-        <table className="responsive">
-          <thead>
-            <tr>
-              <th>Who</th>
-              <th>Why</th>
-              <th>Next action</th>
-              <th>
-                <span className="visually-hidden">Draft</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.suggestions.map((s) => (
-              <tr key={s.key}>
-                <td data-label="Who">
-                  {s.accountId ? <a href={`#/customers/${s.accountId}`}>{s.practiceName}</a> : s.practiceName}
-                  <div className="muted small">
-                    {kindLabels[s.kind]}
-                    {s.orgNumber ? ` · ${s.orgNumber}` : ''}
-                  </div>
-                </td>
-                <td data-label="Why">{s.reason}</td>
-                <td data-label="Next action">{s.action}</td>
-                <td className="actions">
-                  {s.draftId ? (
-                    <button type="button" className="secondary" onClick={() => setOpenId(s.draftId)}>
-                      See draft
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => void draft(s)} disabled={busyKey !== null}>
-                      {busyKey === s.key ? 'Drafting…' : 'Draft an email'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="insights-suggest-list">
+          {data.suggestions.map((s) => (
+            <li key={s.key} className="insights-suggest">
+              <div className="insights-suggest-main">
+                <p className="insights-suggest-who">
+                  {s.accountId ? <a href={`#/customers/${s.accountId}`}>{s.practiceName}</a> : <strong>{s.practiceName}</strong>}{' '}
+                  <span className={`badge ${kindTone[s.kind]}`}>{kindLabels[s.kind]}</span>
+                  {s.orgNumber && <span className="muted small">{s.orgNumber}</span>}
+                </p>
+                <p className="small">
+                  <span className="muted">Why: </span>
+                  {s.reason}
+                </p>
+                <p className="small">
+                  <span className="muted">Next: </span>
+                  {s.action}
+                </p>
+              </div>
+              <div className="insights-suggest-action">
+                {s.draftId ? (
+                  <button type="button" className="secondary" onClick={() => setOpenId(s.draftId)}>
+                    See draft
+                  </button>
+                ) : (
+                  <button type="button" className="primary" onClick={() => void draft(s)} disabled={busyKey !== null}>
+                    <Icon name="mail" size={16} /> {busyKey === s.key ? 'Drafting…' : 'Draft an email'}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -147,6 +155,11 @@ function DraftCard({
   const [body, setBody] = useState(draft.body);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const ref = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (open) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open]);
 
   async function save(status?: FollowUpDraft['status']) {
     setBusy(true);
@@ -172,41 +185,63 @@ function DraftCard({
   }
 
   return (
-    <li className="card insights-draft">
-      <button type="button" className="insights-link" aria-expanded={open} onClick={onToggle}>
-        <strong>{draft.practiceName}</strong> · {draft.subject}
-      </button>
-      <div className="muted small">
-        {draft.reason} · {draft.source === 'ai' ? 'Drafted by AI' : 'From a template'} for {draft.createdByName},{' '}
-        {formatDate(draft.createdUtc)}
-        {draft.contactName ? ` · To ${draft.contactName}` : ''}
+    <li ref={ref} className={`card insights-draft${open ? ' open' : ''}`}>
+      <div className="insights-draft-head">
+        <div>
+          <p className="insights-draft-to">
+            <strong>{draft.practiceName}</strong>
+            {draft.contactName ? <span className="muted"> · To {draft.contactName}</span> : ''}
+          </p>
+          <p className="muted small">
+            {draft.reason} · {draft.source === 'ai' ? 'Drafted by AI' : 'From a template'} for {draft.createdByName},{' '}
+            {formatDate(draft.createdUtc)}
+          </p>
+        </div>
+        <span className={`badge ${draft.source === 'ai' ? 'info' : 'neutral'}`}>{draft.source === 'ai' ? 'AI draft' : 'Template'}</span>
       </div>
+      {!open && (
+        <div className="insights-draft-preview">
+          <p className="insights-draft-subject">{subject}</p>
+          <p className="insights-draft-body">{body}</p>
+        </div>
+      )}
       {open && (
         <div className="grid-form insights-draft-edit">
-          <label>
+          <label className="field">
             Subject
             <input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />
           </label>
-          <label>
+          <label className="field">
             Email
             <textarea rows={9} value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
           </label>
-          <div>
-            <button type="button" onClick={() => void copy()}>
-              Copy to send yourself
-            </button>{' '}
-            <button type="button" className="secondary" onClick={() => void save()} disabled={busy}>
-              Save changes
-            </button>{' '}
-            <button type="button" className="secondary" onClick={() => void save('done')} disabled={busy}>
-              I've sent it
-            </button>{' '}
-            <button type="button" className="secondary" onClick={() => void save('dismissed')} disabled={busy}>
-              Dismiss
-            </button>
-          </div>
-          {message && <p className="muted small">{message}</p>}
         </div>
+      )}
+      <div className="insights-draft-actions">
+        <button type="button" className="primary" onClick={() => void copy()}>
+          <Icon name="copy" size={16} /> Copy to send yourself
+        </button>
+        <button type="button" className="secondary" aria-expanded={open} onClick={onToggle}>
+          <Icon name="edit" size={16} /> {open ? 'Close editor' : 'Edit'}
+        </button>
+        {open && (
+          <button type="button" className="secondary" onClick={() => void save()} disabled={busy}>
+            Save changes
+          </button>
+        )}
+        <span className="insights-draft-end">
+          <button type="button" className="secondary" onClick={() => void save('done')} disabled={busy}>
+            <Icon name="check" size={16} /> I've sent it
+          </button>
+          <button type="button" className="link insights-dismiss" onClick={() => void save('dismissed')} disabled={busy}>
+            Dismiss
+          </button>
+        </span>
+      </div>
+      {message && (
+        <p className="muted small" role="status">
+          {message}
+        </p>
       )}
     </li>
   );

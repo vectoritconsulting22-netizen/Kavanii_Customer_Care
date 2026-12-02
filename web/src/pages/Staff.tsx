@@ -1,5 +1,31 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, errorMessage, formatDate, type CreatedStaff, type Me, type Role, type StaffMember, roleLabels } from '../api';
+import {
+  EmptyState,
+  FilterChips,
+  PageHeader,
+  SearchBox,
+  SkeletonRows,
+  SortHeader,
+  useInlineConfirm,
+  useSort,
+} from './coreUi';
+import { initialsOf } from './customersContacts';
+
+type StatusKey = 'active' | 'setup' | 'blocked';
+
+/** The status badge for a person, and which filter chip it belongs to. */
+function staffStatus(p: StaffMember): { label: string; tone: 'ok' | 'warn' | 'bad'; key: StatusKey } {
+  if (!p.isActive) return { label: 'Inactive', tone: 'bad', key: 'blocked' };
+  if (p.lockedUntilUtc && new Date(p.lockedUntilUtc) > new Date()) return { label: 'Locked', tone: 'bad', key: 'blocked' };
+  if (p.mustChangePassword && p.temporaryPasswordExpiresUtc && new Date(p.temporaryPasswordExpiresUtc) <= new Date())
+    return { label: 'Temporary password expired', tone: 'bad', key: 'blocked' };
+  if (p.mfaEnabled && !p.mustChangePassword) return { label: 'Active', tone: 'ok', key: 'active' };
+  if (p.mfaEnabled) return { label: 'New password needed', tone: 'warn', key: 'setup' };
+  return { label: 'MFA not set up', tone: 'warn', key: 'setup' };
+}
+
+type SortKey = 'name' | 'role' | 'signin';
 
 const roles: { value: Role; help: string }[] = [
   { value: 'PlatformOwner', help: 'Everything an Admin can do, plus prices, plans and promotions' },
@@ -17,6 +43,13 @@ export function StaffPage({ me }: { me: Me }) {
   const [message, setMessage] = useState<string | null>(null);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [created, setCreated] = useState<(CreatedStaff & { reset?: boolean }) | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const { sort, toggle } = useSort<SortKey>('name');
+  const [ask, confirmUi] = useInlineConfirm();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   async function load() {
     setLoadError(null);
@@ -32,9 +65,12 @@ export function StaffPage({ me }: { me: Me }) {
   }, []);
 
   async function newPassword(person: StaffMember) {
-    const ok = window.confirm(
-      `Give ${person.name} a new temporary password? Their current password stops working, they are signed out everywhere, and they must choose their own password after signing in.`,
+    setConfirmingId(person.id);
+    const ok = await ask(
+      `Give ${person.name} a new temporary password?\n\nTheir current password stops working, they are signed out everywhere, and they must choose their own password after signing in.`,
+      { confirmLabel: 'Make a new password', danger: true },
     );
+    setConfirmingId(null);
     if (!ok) return;
     try {
       const result = await api<CreatedStaff>(`/api/staff/${person.id}/reset-password`, { method: 'POST' });
@@ -47,9 +83,12 @@ export function StaffPage({ me }: { me: Me }) {
   }
 
   async function resetMfa(person: StaffMember) {
-    const ok = window.confirm(
-      `Reset MFA for ${person.name}? They will be signed out everywhere and must set up their authenticator app again at next sign-in.`,
+    setConfirmingId(person.id);
+    const ok = await ask(
+      `Reset MFA for ${person.name}?\n\nThey will be signed out everywhere and must set up their authenticator app again at next sign-in.`,
+      { confirmLabel: 'Reset MFA', danger: true },
     );
+    setConfirmingId(null);
     if (!ok) return;
     try {
       await api(`/api/staff/${person.id}/reset-mfa`, { method: 'POST' });
@@ -60,13 +99,40 @@ export function StaffPage({ me }: { me: Me }) {
     }
   }
 
+  const needle = search.trim().toLowerCase();
+  const shown = (staff ?? [])
+    .filter(
+      (p) =>
+        (!needle || p.name.toLowerCase().includes(needle) || p.email.toLowerCase().includes(needle)) &&
+        (!roleFilter || p.role === roleFilter) &&
+        (!statusFilter || staffStatus(p).key === statusFilter),
+    )
+    .sort((a, b) => {
+      const dir = sort.dir === 'asc' ? 1 : -1;
+      if (sort.key === 'role') return dir * roleLabels[a.role].localeCompare(roleLabels[b.role]) || a.name.localeCompare(b.name);
+      if (sort.key === 'signin')
+        return dir * ((a.lastSignInUtc ? Date.parse(a.lastSignInUtc) : 0) - (b.lastSignInUtc ? Date.parse(b.lastSignInUtc) : 0));
+      return dir * a.name.localeCompare(b.name);
+    });
+  const countOf = (key: StatusKey) => (staff ?? []).filter((p) => staffStatus(p).key === key).length;
+  const filtering = needle !== '' || roleFilter !== '' || statusFilter !== '';
+
   return (
     <>
-      <h1>Staff</h1>
-      <p className="muted">Kavanii staff who can sign in to the Back Office. Everyone must use MFA.</p>
+      <PageHeader
+        title="Staff"
+        sub="Kavanii staff who can sign in to the Back Office. Everyone must use MFA."
+        actions={
+          !created && (
+            <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+              {adding ? 'Close the form' : 'Add a staff member'}
+            </button>
+          )
+        }
+      />
 
       {message && (
-        <p className="notice" role="status">
+        <p className="notice ok staff-message" role="status">
           {message}
         </p>
       )}
@@ -74,13 +140,17 @@ export function StaffPage({ me }: { me: Me }) {
       {created ? (
         <TemporaryPassword created={created} onDone={() => setCreated(null)} />
       ) : (
-        <AddStaff
-          onCreated={async (result) => {
-            setCreated(result);
-            setMessage(null);
-            await load();
-          }}
-        />
+        adding && (
+          <AddStaff
+            onCancel={() => setAdding(false)}
+            onCreated={async (result) => {
+              setCreated(result);
+              setAdding(false);
+              setMessage(null);
+              await load();
+            }}
+          />
+        )
       )}
 
       {editing && (
@@ -96,68 +166,148 @@ export function StaffPage({ me }: { me: Me }) {
         />
       )}
 
-      <section className="card" aria-labelledby="staff-list-heading">
-        <h2 id="staff-list-heading">Everyone</h2>
+      <section className="card core-table-card" aria-labelledby="staff-list-heading">
+        <div className="core-card-pad">
+          <h2 id="staff-list-heading" className="staff-title">
+            Everyone
+          </h2>
+        </div>
+        <div className="core-toolbar" role="search" aria-label="Filter staff">
+          <SearchBox
+            id="staff-search"
+            label="Filter staff by name or email"
+            placeholder="Filter by name or email"
+            value={search}
+            onChange={setSearch}
+          />
+          <div className="core-select">
+            <label htmlFor="staff-role-filter">Role</label>
+            <select id="staff-role-filter" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+              <option value="">All roles</option>
+              {roles.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {roleLabels[r.value]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <FilterChips
+            label="Status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: '', label: 'All', count: staff?.length ?? null },
+              { value: 'active', label: 'Active', count: staff ? countOf('active') : null },
+              { value: 'setup', label: 'Needs set-up', count: staff ? countOf('setup') : null },
+              { value: 'blocked', label: 'Inactive or locked', count: staff ? countOf('blocked') : null },
+            ]}
+          />
+          {staff && filtering && (
+            <p className="core-toolbar-end" role="status">
+              Showing {shown.length} of {staff.length}
+            </p>
+          )}
+        </div>
         {loadError && (
           <p className="error" role="alert">
             {loadError}
           </p>
         )}
-        {!staff && !loadError && <p>Loading staff…</p>}
-        {staff && (
-          <table className="responsive">
+        {!staff && !loadError && (
+          <p className="visually-hidden" role="status">
+            Loading staff…
+          </p>
+        )}
+        {staff && shown.length === 0 && (
+          <EmptyState icon="staff" title={filtering ? 'Nobody matches' : 'No staff yet'}>
+            {filtering ? (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setSearch('');
+                  setRoleFilter('');
+                  setStatusFilter('');
+                }}
+              >
+                Clear filters
+              </button>
+            ) : (
+              <p>Use Add a staff member to give someone access.</p>
+            )}
+          </EmptyState>
+        )}
+        {(!staff || shown.length > 0) && (
+          <table className="responsive core-table staff-table">
             <thead>
               <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Role</th>
+                <SortHeader label="Name" sortKey="name" sort={sort} onSort={toggle} />
+                <SortHeader label="Role" sortKey="role" sort={sort} onSort={toggle} />
                 <th scope="col">Status</th>
-                <th scope="col">Last sign-in</th>
+                <SortHeader label="Last sign-in" sortKey="signin" sort={sort} onSort={toggle} />
                 <th scope="col">
                   <span className="visually-hidden">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
-              {staff.map((p) => (
-                <tr key={p.id}>
-                  <td data-label="Name">
-                    <strong>{p.name}</strong>
-                    <br />
-                    <span className="muted break">{p.email}</span>
-                  </td>
-                  <td data-label="Role">{roleLabels[p.role]}</td>
-                  <td data-label="Status">
-                    {!p.isActive ? (
-                      <span className="badge bad">Inactive</span>
-                    ) : p.lockedUntilUtc && new Date(p.lockedUntilUtc) > new Date() ? (
-                      <span className="badge bad">Locked</span>
-                    ) : p.mustChangePassword &&
-                      p.temporaryPasswordExpiresUtc &&
-                      new Date(p.temporaryPasswordExpiresUtc) <= new Date() ? (
-                      <span className="badge bad">Temporary password expired</span>
-                    ) : p.mfaEnabled && !p.mustChangePassword ? (
-                      <span className="badge ok">Active</span>
-                    ) : p.mfaEnabled ? (
-                      <span className="badge warn">New password needed</span>
-                    ) : (
-                      <span className="badge warn">MFA not set up</span>
-                    )}
-                  </td>
-                  <td data-label="Last sign-in">{formatDate(p.lastSignInUtc)}</td>
-                  <td data-label="Actions" className="actions">
-                    <button type="button" className="secondary" onClick={() => setEditing(p)}>
-                      Edit<span className="visually-hidden"> {p.name}</span>
-                    </button>
-                    <button type="button" className="secondary" onClick={() => newPassword(p)}>
-                      New password<span className="visually-hidden"> for {p.name}</span>
-                    </button>
-                    <button type="button" className="secondary" onClick={() => resetMfa(p)}>
-                      Reset MFA<span className="visually-hidden"> for {p.name}</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            {!staff ? (
+              <SkeletonRows columns={5} rows={5} />
+            ) : (
+              <tbody>
+                {shown.map((p) => {
+                  const st = staffStatus(p);
+                  return (
+                    <Fragment key={p.id}>
+                      <tr className={editing?.id === p.id ? 'staff-editing' : undefined}>
+                        <td data-label="Name">
+                          <div className="staff-person">
+                            <span className="staff-avatar" aria-hidden="true">
+                              {initialsOf(p.name)}
+                            </span>
+                            <div>
+                              <strong>{p.name}</strong>
+                              {p.id === me.id && <span className="badge info staff-you">You</span>}
+                              <br />
+                              <span className="muted break small">{p.email}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td data-label="Role">{roleLabels[p.role]}</td>
+                        <td data-label="Status">
+                          <span className={`badge ${st.tone}`}>{st.label}</span>
+                        </td>
+                        <td data-label="Last sign-in">
+                          {p.lastSignInUtc ? formatDate(p.lastSignInUtc) : <span className="muted">Never</span>}
+                        </td>
+                        <td data-label="Actions" className="actions staff-actions">
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => {
+                              setEditing(p);
+                              setAdding(false);
+                            }}
+                          >
+                            Edit<span className="visually-hidden"> {p.name}</span>
+                          </button>
+                          <button type="button" className="secondary" onClick={() => newPassword(p)}>
+                            New password<span className="visually-hidden"> for {p.name}</span>
+                          </button>
+                          <button type="button" className="secondary" onClick={() => resetMfa(p)}>
+                            Reset MFA<span className="visually-hidden"> for {p.name}</span>
+                          </button>
+                        </td>
+                      </tr>
+                      {confirmingId === p.id && confirmUi && (
+                        <tr className="staff-confirm-row">
+                          <td colSpan={5}>{confirmUi}</td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            )}
           </table>
         )}
       </section>
@@ -165,7 +315,15 @@ export function StaffPage({ me }: { me: Me }) {
   );
 }
 
-function AddStaff({ onCreated }: { onCreated: (created: CreatedStaff) => void | Promise<void> }) {
+function AddStaff({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (created: CreatedStaff) => void | Promise<void>;
+  onCancel: () => void;
+}) {
+  const nameField = useRef<HTMLInputElement>(null);
+  useEffect(() => nameField.current?.focus(), []);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('Support');
@@ -190,12 +348,20 @@ function AddStaff({ onCreated }: { onCreated: (created: CreatedStaff) => void | 
   }
 
   return (
-    <section className="card" aria-labelledby="add-heading">
+    <section className="card highlight" aria-labelledby="add-heading">
       <h2 id="add-heading">Add a staff member</h2>
+      <p className="muted small">They get a temporary password to sign in with, then choose their own and set up MFA.</p>
       <form onSubmit={submit} className="grid-form">
         <div className="field">
           <label htmlFor="new-name">Full name</label>
-          <input id="new-name" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            id="new-name"
+            ref={nameField}
+            required
+            maxLength={200}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
         <div className="field">
           <label htmlFor="new-email">Work email</label>
@@ -214,9 +380,12 @@ function AddStaff({ onCreated }: { onCreated: (created: CreatedStaff) => void | 
             {error}
           </p>
         )}
-        <div>
+        <div className="row">
           <button type="submit" className="primary" disabled={busy}>
             {busy ? 'Adding…' : 'Add and create a temporary password'}
+          </button>
+          <button type="button" className="secondary" onClick={onCancel}>
+            Cancel
           </button>
         </div>
       </form>

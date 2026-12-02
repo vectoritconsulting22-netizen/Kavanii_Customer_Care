@@ -9,14 +9,31 @@ import {
   type KavaniiConnection,
   type Me,
 } from '../api';
-import type { Dashboard, DashboardMoney, PlanRevenue } from './dashboardApi';
+import type { AttentionItem, Dashboard, DashboardMoney, PlanRevenue } from './dashboardApi';
+import { PageHeader, Skeleton } from './coreUi';
+import { Icon, type IconName } from './shellIcons';
 import './dashboard.css';
 
 export function Home({ me }: { me: Me }) {
+  const sees = canSeeCustomers(me);
   return (
     <>
-      <h1>Hello, {me.name.split(' ')[0]}</h1>
-      {canSeeCustomers(me) ? (
+      <PageHeader
+        title={`Hello, ${me.name.split(' ')[0]}`}
+        sub={
+          sees
+            ? 'Revenue, trials and support at a glance. Select any tile to open the list behind it.'
+            : 'Your Back Office home. Use the menu to get to your work.'
+        }
+        actions={
+          sees ? (
+            <a className="core-button primary" href="#/customers">
+              Find a customer
+            </a>
+          ) : undefined
+        }
+      />
+      {sees ? (
         <ExecutiveDashboard />
       ) : (
         <p className="muted">The dashboard isn't part of your role. Use the menu to get to your work.</p>
@@ -53,6 +70,9 @@ interface Tile {
   sub?: string;
   href: string;
   title?: string;
+  icon?: IconName;
+  /** Colours the hint line: warn when something needs a look, ok when all is well. */
+  tone?: 'ok' | 'warn' | 'bad';
 }
 
 function Tiles({ tiles, label, large }: { tiles: Tile[]; label: string; large?: boolean }) {
@@ -60,10 +80,20 @@ function Tiles({ tiles, label, large }: { tiles: Tile[]; label: string; large?: 
     <ul className={`stats dash-stats${large ? ' large' : ''}`} aria-label={label}>
       {tiles.map((t) => (
         <li key={t.label}>
-          <a className="stat" href={t.href} title={t.title}>
-            <span className="stat-label">{t.label}</span>
+          <a className="stat dash-tile" href={t.href} title={t.title}>
+            <span className="dash-tile-top">
+              <span className="stat-label">{t.label}</span>
+              {t.icon && (
+                <span className="dash-tile-icon" aria-hidden="true">
+                  <Icon name={t.icon} size={16} />
+                </span>
+              )}
+            </span>
             <span className="stat-value">{t.value}</span>
-            {t.sub && <span className="stat-sub">{t.sub}</span>}
+            {t.sub && <span className={`stat-sub dash-hint${t.tone ? ` ${t.tone}` : ''}`}>{t.sub}</span>}
+            <span className="dash-tile-go" aria-hidden="true">
+              <Icon name="chevron-right" size={16} />
+            </span>
           </a>
         </li>
       ))}
@@ -92,7 +122,21 @@ function ExecutiveDashboard() {
     void load();
   }, []);
 
-  if (loading && !data) return <p aria-busy="true">Loading the dashboard…</p>;
+  if (loading && !data)
+    return (
+      <div aria-busy="true">
+        <p className="visually-hidden" role="status">
+          Loading the dashboard…
+        </p>
+        <ul className="stats dash-stats" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="stat dash-tile-skel">
+              <Skeleton lines={3} label="" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   if (error && !data)
     return (
       <div className="card">
@@ -112,12 +156,16 @@ function ExecutiveDashboard() {
     value: count(customers.activeTrials),
     sub: `${count(customers.trialsEndingIn7Days)} end within 7 days`,
     href: '#/trials',
+    icon: 'trials',
+    tone: customers.trialsEndingIn7Days > 0 ? 'warn' : undefined,
   };
   const ticketsTile: Tile = {
     label: 'Open tickets',
     value: count(support.openTickets),
     sub: `${count(support.waitingOnUs)} waiting on us`,
     href: '#/support',
+    icon: 'support',
+    tone: support.waitingOnUs > 0 ? 'warn' : 'ok',
   };
 
   return (
@@ -133,8 +181,9 @@ function ExecutiveDashboard() {
                 value: dollars(money.mrrCents),
                 sub: `${plural(money.payingAccounts, 'paying account', 'paying accounts')}, ex GST`,
                 href: '#/billing',
+                icon: 'billing',
               },
-              { label: 'ARR', value: dollars(money.arrCents), sub: 'MRR × 12', href: '#/billing' },
+              { label: 'ARR', value: dollars(money.arrCents), sub: 'MRR × 12', href: '#/billing', icon: 'insights' },
               trialsTile,
               ticketsTile,
             ]}
@@ -150,7 +199,9 @@ function ExecutiveDashboard() {
             {
               label: 'Trials ending this week',
               value: count(customers.trialsEndingIn7Days),
+              sub: 'Worth a call before they end',
               href: '#/trials',
+              icon: 'trials',
             },
             ticketsTile,
             {
@@ -158,6 +209,8 @@ function ExecutiveDashboard() {
               value: count(support.waitingOnUs),
               sub: 'Customer spoke last, over 4 hours ago',
               href: '#/support',
+              icon: 'chats',
+              tone: support.waitingOnUs > 0 ? 'warn' : 'ok',
             },
           ]}
         />
@@ -166,22 +219,40 @@ function ExecutiveDashboard() {
       <div className={`dash-lower${data.revenueByPlan ? '' : ' single'}`}>
         {data.revenueByPlan && (
           <section className="card" aria-labelledby="by-plan-heading">
-            <h2 id="by-plan-heading">MRR by plan</h2>
+            <div className="core-card-head">
+              <h2 id="by-plan-heading">MRR by plan</h2>
+              <a className="dash-more" href="#/billing/plans">
+                Plans
+              </a>
+            </div>
             <PlanBars plans={data.revenueByPlan} />
           </section>
         )}
         <section className="card" aria-labelledby="attention-heading">
-          <h2 id="attention-heading">Needs attention</h2>
+          <div className="core-card-head">
+            <h2 id="attention-heading">Needs attention</h2>
+            {data.attention.length > 0 && (
+              <span className="badge warn">{count(data.attention.reduce((n, a) => n + a.count, 0))}</span>
+            )}
+          </div>
           {data.attention.length === 0 ? (
-            <p className="muted">Nothing needs attention right now.</p>
+            <p className="dash-clear">
+              <span className="badge ok">All clear</span> Nothing needs attention right now.
+            </p>
           ) : (
             <ul className="attention">
               {data.attention.map((a) => (
                 <li key={a.key}>
                   <a href={a.link}>
-                    <span>{a.text}</span>
-                    <span className="badge warn" aria-hidden="true">
+                    <span className="attention-icon" aria-hidden="true">
+                      <Icon name={attentionIcon(a)} size={18} />
+                    </span>
+                    <span className="attention-text">{a.text}</span>
+                    <span className="attention-count" aria-hidden="true">
                       {count(a.count)}
+                    </span>
+                    <span className="attention-go" aria-hidden="true">
+                      <Icon name="chevron-right" size={16} />
                     </span>
                   </a>
                 </li>
@@ -192,7 +263,7 @@ function ExecutiveDashboard() {
       </div>
 
       {money && (
-        <details className="small muted">
+        <details className="small muted dash-how">
           <summary>How these are worked out</summary>
           <ul>
             <li>MRR counts active and past-due accounts, ex GST. Annual plans count as a twelfth a month.</li>
@@ -202,14 +273,22 @@ function ExecutiveDashboard() {
           </ul>
         </details>
       )}
-      <p className="small muted">
+      <p className="small muted dash-updated">
         Updated {formatDate(data.generatedUtc)}.{' '}
         <button type="button" className="link" onClick={load} disabled={loading}>
-          Refresh
+          {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </p>
     </div>
   );
+}
+
+function attentionIcon(a: AttentionItem): IconName {
+  if (a.key.includes('payment')) return 'billing';
+  if (a.key.includes('trial')) return 'trials';
+  if (a.key.includes('waiting') || a.link.includes('support')) return 'support';
+  if (a.key.includes('kavanii')) return 'technical';
+  return 'help';
 }
 
 function moneyHealthTiles(money: DashboardMoney): Tile[] {
@@ -220,6 +299,8 @@ function moneyHealthTiles(money: DashboardMoney): Tile[] {
       value: count(failedPayments.count),
       sub: failedPayments.count ? `${formatMoney(failedPayments.mrrCents)} MRR at risk` : 'None past due',
       href: '#/billing',
+      icon: 'billing',
+      tone: failedPayments.count ? 'bad' : 'ok',
     },
     {
       label: 'Churn, 30 days',
@@ -227,6 +308,7 @@ function moneyHealthTiles(money: DashboardMoney): Tile[] {
       sub: `${count(churn.cancelled)} of ${count(churn.activeAtStart)} cancelled (approx.)`,
       href: '#/billing',
       title: churn.note,
+      icon: 'customers',
     },
     {
       label: 'Trial conversion, 90 days',
@@ -234,6 +316,7 @@ function moneyHealthTiles(money: DashboardMoney): Tile[] {
       sub: `${count(trialConversion.converted)} of ${count(trialConversion.leftTrial)} converted (approx.)`,
       href: '#/trials',
       title: trialConversion.note,
+      icon: 'trials',
     },
     {
       label: 'GST this quarter',
@@ -241,6 +324,7 @@ function moneyHealthTiles(money: DashboardMoney): Tile[] {
       sub: `Estimated, ${gst.quarter}`,
       href: '#/billing',
       title: gst.note,
+      icon: 'audit',
     },
   ];
 }
@@ -258,12 +342,19 @@ function PlanBars({ plans }: { plans: PlanRevenue[] }) {
             {p.name}
             <span className="stat-sub"> · {plural(p.accounts, 'account', 'accounts')}</span>
           </span>
-          <span className="bar-track" aria-hidden="true">
-            <span className="bar-fill" style={{ width: `${max ? (p.mrrCents / max) * 100 : 0}%` }} />
+          <span className="bar-value">
+            {dollars(p.mrrCents)}
+            <span className="bar-share"> {Math.round((p.mrrCents / total) * 100)}%</span>
           </span>
-          <span className="bar-value">{dollars(p.mrrCents)}</span>
+          <span className="bar-track" aria-hidden="true">
+            <span className="bar-fill" style={{ width: `${max ? Math.max((p.mrrCents / max) * 100, p.mrrCents ? 2 : 0) : 0}%` }} />
+          </span>
         </li>
       ))}
+      <li className="bar-total">
+        <span>Total</span>
+        <span className="bar-value">{dollars(total)}</span>
+      </li>
     </ul>
   );
 }
@@ -297,9 +388,14 @@ function KavaniiStatus() {
   }
 
   return (
-    <section className="card" aria-labelledby="kavanii-heading" aria-busy={checking}>
-      <h2 id="kavanii-heading">Connection to Kavanii</h2>
-      {checking && <p>Checking the connection…</p>}
+    <section className="card dash-kavanii" aria-labelledby="kavanii-heading" aria-busy={checking}>
+      <div className="core-card-head">
+        <h2 id="kavanii-heading">Connection to Kavanii</h2>
+        <button type="button" className="secondary" onClick={check} disabled={checking}>
+          {checking ? 'Checking…' : 'Check again'}
+        </button>
+      </div>
+      {checking && <Skeleton lines={2} label="Checking the connection…" />}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -321,9 +417,6 @@ function KavaniiStatus() {
           )}
         </>
       )}
-      <button type="button" className="secondary" onClick={check} disabled={checking}>
-        Check again
-      </button>
     </section>
   );
 }

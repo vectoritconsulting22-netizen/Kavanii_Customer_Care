@@ -138,7 +138,7 @@ export function RulesView({ canEdit }: { canEdit: boolean }) {
       {!items && <p>Loading…</p>}
       {items && items.length === 0 && <p>No rules yet, so every new ticket waits in the Unassigned queue.</p>}
       {items && items.length > 0 && (
-        <table className="responsive">
+        <table className="responsive dk-table">
           <thead>
             <tr>
               <th scope="col">#</th>
@@ -419,7 +419,7 @@ export function TeamView({ canEdit }: { canEdit: boolean }) {
       {!items && <p>Loading…</p>}
       {items && items.length === 0 && <p>No active Support or Admin staff.</p>}
       {items && items.length > 0 && (
-        <table className="responsive">
+        <table className="responsive dk-table">
           <thead>
             <tr>
               <th scope="col">Name</th>
@@ -550,6 +550,7 @@ export function SlaView({ canEdit }: { canEdit: boolean }) {
   const [day, setDay] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<SlaPolicy | 'new' | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api<{ items: SlaPolicy[]; businessHours: SupportHours; businessDayMinutes: number }>('/api/support/sla-policies')
@@ -563,7 +564,7 @@ export function SlaView({ canEdit }: { canEdit: boolean }) {
   useEffect(load, [load]);
 
   async function remove(p: SlaPolicy) {
-    if (!window.confirm(`Remove the ${p.severity.toUpperCase()} targets for plan ${p.planCode}?`)) return;
+    setConfirming(null);
     try {
       await api(`/api/support/sla-policies/${p.id}`, { method: 'DELETE' });
       load();
@@ -601,7 +602,7 @@ export function SlaView({ canEdit }: { canEdit: boolean }) {
       )}
       {!items && <p>Loading…</p>}
       {items && (
-        <table className="responsive">
+        <table className="responsive dk-table">
           <thead>
             <tr>
               <th scope="col">Severity</th>
@@ -627,10 +628,23 @@ export function SlaView({ canEdit }: { canEdit: boolean }) {
                     <button type="button" className="secondary" onClick={() => setEditing(p)}>
                       Edit
                     </button>
-                    {p.planCode && (
-                      <button type="button" className="link" onClick={() => remove(p)}>
+                    {p.planCode && confirming !== p.id && (
+                      <button type="button" className="link" onClick={() => setConfirming(p.id)}>
                         Remove
                       </button>
+                    )}
+                    {p.planCode && confirming === p.id && (
+                      <span className="dk-confirm" role="group" aria-label="Confirm removal">
+                        <span>
+                          Remove the {p.severity.toUpperCase()} targets for plan {p.planCode}?
+                        </span>
+                        <button type="button" className="danger small-button" onClick={() => remove(p)}>
+                          Remove
+                        </button>
+                        <button type="button" className="secondary small-button" onClick={() => setConfirming(null)}>
+                          Keep
+                        </button>
+                      </span>
                     )}
                   </td>
                 )}
@@ -754,7 +768,7 @@ export function CategoriesView({ canEdit }: { canEdit: boolean }) {
       )}
       {!items && <p>Loading…</p>}
       {items && (
-        <table className="responsive">
+        <table className="responsive dk-table">
           <thead>
             <tr>
               <th scope="col">Name</th>

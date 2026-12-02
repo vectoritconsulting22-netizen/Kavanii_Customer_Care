@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   api,
+  canSeeCustomers,
   canWorkTrials,
   errorMessage,
   formatDate,
@@ -31,6 +32,7 @@ import {
   type TrialDetail,
   type TrialRep,
 } from './trialsApi';
+import { EmptyState, FilterChips, PageHeader, SearchBox, Skeleton } from './coreUi';
 import './trials.css';
 
 const shortDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' });
@@ -59,31 +61,94 @@ export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
 
   useEffect(load, [load]);
 
+  const [search, setSearch] = useState('');
+  const [show, setShow] = useState<'all' | 'likely' | 'mine' | 'norep'>('all');
+  const needle = search.trim().toLowerCase();
+  const keep = (c: TrialCard) =>
+    (!needle ||
+      c.practiceName.toLowerCase().includes(needle) ||
+      (c.orgNumber ?? '').toLowerCase().includes(needle) ||
+      (c.repName ?? '').toLowerCase().includes(needle)) &&
+    (show === 'all' ||
+      (show === 'likely' && c.likely) ||
+      (show === 'mine' && c.salesRepId === me.id) ||
+      (show === 'norep' && !c.salesRepId));
+  const all = board ? board.lanes.flatMap((l) => l.items) : [];
+  const filtering = needle !== '' || show !== 'all';
+  const openTasks = tasks?.length ?? 0;
+
+  function goToTasks() {
+    const el = document.getElementById('tasks-heading');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+  }
+
   return (
     <>
-      <h1>Trials</h1>
-      <p className="muted">
-        Practices try Kavanii without a card. Nobody is charged until they choose a plan in Stripe Checkout.
-      </p>
+      <PageHeader
+        title="Trials"
+        sub="Practices try Kavanii without a card. Nobody is charged until they choose a plan in Stripe Checkout."
+        actions={
+          <button type="button" className="primary" onClick={goToTasks}>
+            My tasks{tasks ? ` (${openTasks})` : ''}
+          </button>
+        }
+      />
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {!board && !error && <p>Loading trials…</p>}
+      {!board && !error && (
+        <div className="trials-lanes" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="trials-lane">
+              <Skeleton lines={4} label={i === 0 ? 'Loading trials…' : ''} />
+            </div>
+          ))}
+        </div>
+      )}
       {board && (
         <>
+          {selectedId && <DetailPanel me={me} id={selectedId} onChanged={load} />}
+          <div className="core-toolbar trials-toolbar" role="search" aria-label="Filter trials">
+            <SearchBox
+              id="trials-search"
+              label="Filter trials by practice, ORG number or rep"
+              placeholder="Filter by practice, ORG number or rep"
+              value={search}
+              onChange={setSearch}
+            />
+            <FilterChips
+              label="Show"
+              value={show}
+              onChange={(v) => setShow(v as typeof show)}
+              options={[
+                { value: 'all', label: 'All', count: all.length },
+                { value: 'likely', label: 'Likely to convert', count: all.filter((c) => c.likely).length },
+                { value: 'mine', label: 'My trials', count: all.filter((c) => c.salesRepId === me.id).length },
+                { value: 'norep', label: 'No rep', count: all.filter((c) => !c.salesRepId).length },
+              ]}
+            />
+            {filtering && (
+              <p className="core-toolbar-end" role="status">
+                Showing {all.filter(keep).length} of {all.length}
+              </p>
+            )}
+          </div>
           <div className="trials-lanes">
-            {board.lanes.map((lane) => (
+            {board.lanes.map((lane) => {
+              const items = lane.items.filter(keep);
+              return (
               <section key={lane.id} className={`trials-lane trials-lane-${lane.id}`} aria-labelledby={`lane-${lane.id}`}>
                 <h2 id={`lane-${lane.id}`} className="trials-lane-title">
-                  {lane.label} <span className="trials-count">{lane.count}</span>
+                  {lane.label} <span className="trials-count">{filtering ? `${items.length}/${lane.count}` : lane.count}</span>
                 </h2>
-                {lane.items.length === 0 ? (
-                  <p className="muted small">None right now.</p>
+                {items.length === 0 ? (
+                  <p className="muted small trials-none">{filtering ? 'None match.' : 'None right now.'}</p>
                 ) : (
                   <ul className="trials-cards">
-                    {lane.items.map((c) => (
+                    {items.map((c) => (
                       <li key={c.accountId}>
                         <TrialCardLink card={c} selected={c.accountId === selectedId} />
                       </li>
@@ -91,21 +156,21 @@ export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
                   </ul>
                 )}
               </section>
-            ))}
+              );
+            })}
           </div>
 
-          {selectedId && <DetailPanel me={me} id={selectedId} onChanged={load} />}
 
           <section className="card" aria-labelledby="expired-heading">
             <h2 id="expired-heading">
               Recently expired <span className="trials-count">{board.recentlyExpired.count}</span>
             </h2>
             <p className="muted small">Trials that ended in the last 30 days without subscribing.</p>
-            {board.recentlyExpired.items.length === 0 ? (
-              <p className="muted small">None.</p>
+            {board.recentlyExpired.items.filter(keep).length === 0 ? (
+              <p className="muted small">{filtering ? 'None match.' : 'None.'}</p>
             ) : (
               <ul className="trials-cards trials-expired">
-                {board.recentlyExpired.items.map((c) => (
+                {board.recentlyExpired.items.filter(keep).map((c) => (
                   <li key={c.accountId}>
                     <TrialCardLink card={c} selected={c.accountId === selectedId} />
                   </li>
@@ -134,7 +199,12 @@ function TrialCardLink({ card: c, selected }: { card: TrialCard; selected: boole
         {expired ? `Ended ${short(c.endsUtc)}` : `Day ${c.day} of ${c.lengthDays}`}
         {c.orgNumber && ` · ${c.orgNumber}`}
       </span>
-      <span className="small">Rep: {c.repName ?? 'none'}</span>
+      {!expired && c.lengthDays > 0 && (
+        <span className="trials-day-track" aria-hidden="true">
+          <span style={{ width: `${Math.min(100, Math.max(4, (c.day / c.lengthDays) * 100))}%` }} />
+        </span>
+      )}
+      <span className="small trials-rep">Rep: {c.repName ?? 'none'}</span>
       {c.hasSubscription && <span className="badge ok">Subscribed</span>}
       {c.likely && !expired && (
         <span className="trials-likely small">
@@ -182,7 +252,12 @@ function DetailPanel({ me, id, onChanged }: { me: Me; id: string; onChanged: () 
         {error}
       </p>
     );
-  if (!detail) return <p>Loading the trial…</p>;
+  if (!detail)
+    return (
+      <div className="card">
+        <Skeleton lines={4} label="Loading the trial…" />
+      </div>
+    );
 
   const t = detail.trial;
   const expired = t.status === 'trial_expired';
@@ -192,22 +267,56 @@ function DetailPanel({ me, id, onChanged }: { me: Me; id: string; onChanged: () 
   return (
     <section className="card trials-detail" aria-labelledby="trial-heading">
       <div className="trials-detail-head">
-        <h2 id="trial-heading" ref={heading} tabIndex={-1}>
-          Trial: {t.practiceName} <StatusBadge status={t.status} />
+        <h2 id="trial-heading" ref={heading} tabIndex={-1} className="core-band-h">
+          <span className="visually-hidden">Trial: </span>
+          {t.practiceName} <StatusBadge status={t.status} />
         </h2>
-        <a href="#/trials" className="small">
-          Close
-        </a>
+        <div className="row">
+          {canSeeCustomers(me) && (
+            <a href={`#/customers/${t.accountId}`} className="core-button">
+              Customer 360
+            </a>
+          )}
+          <a href="#/trials" className="core-button" aria-label="Close the trial">
+            Close
+          </a>
+        </div>
       </div>
-      <p>
-        {t.orgNumber && `${t.orgNumber} · `}started {short(t.startedUtc)} · {expired ? 'ended' : 'ends'} {short(t.endsUtc)} ·
-        rep {t.repName ?? 'none'} · onboarding {t.onboardingPercent == null ? 'not reported' : `${t.onboardingPercent}%`} ·
-        last active {t.lastActiveUtc ? formatDate(t.lastActiveUtc) : 'not reported'}
-      </p>
-      <div role="status">{message && <p className="notice">{message}</p>}</div>
+      <dl className="core-facts">
+        {t.orgNumber && (
+          <div>
+            <dt>Org</dt>
+            <dd>{t.orgNumber}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Started</dt>
+          <dd>{short(t.startedUtc)}</dd>
+        </div>
+        <div>
+          <dt>{expired ? 'Ended' : 'Ends'}</dt>
+          <dd>{short(t.endsUtc)}</dd>
+        </div>
+        <div>
+          <dt>Rep</dt>
+          <dd>{t.repName ?? 'none'}</dd>
+        </div>
+        <div>
+          <dt>Onboarding</dt>
+          <dd>{t.onboardingPercent == null ? 'not reported' : `${t.onboardingPercent}%`}</dd>
+        </div>
+        <div>
+          <dt>Last active</dt>
+          <dd>{t.lastActiveUtc ? formatDate(t.lastActiveUtc) : 'not reported'}</dd>
+        </div>
+      </dl>
+      <div role="status">{message && <p className="notice ok trials-saved">{message}</p>}</div>
 
       <div className={`trials-score${t.likely ? ' likely' : ''}`}>
-        <p>
+        <p className="trials-score-head">
+          <span className="trials-meter" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, t.likelihood)}%` }} />
+          </span>
           <strong>Likely to convert: {t.likelihood}%</strong>
           {t.taskMade && <span className="muted small"> · task made</span>}
         </p>
@@ -609,10 +718,16 @@ function MyTasks({ me, tasks, onChanged }: { me: Me; tasks: SalesTask[] | null; 
 
   return (
     <section className="card" aria-labelledby="tasks-heading">
-      <h2 id="tasks-heading">My tasks</h2>
+      <h2 id="tasks-heading" tabIndex={-1}>
+        My tasks
+      </h2>
       <FormError error={error} />
-      {!tasks && <p>Loading your tasks…</p>}
-      {tasks && tasks.length === 0 && <p className="muted">No open tasks for you.</p>}
+      {!tasks && <Skeleton lines={2} label="Loading your tasks…" />}
+      {tasks && tasks.length === 0 && (
+        <EmptyState icon="trials" title="No open tasks for you">
+          <p>Tasks are made when a trial looks likely to convert. They show here when assigned to you.</p>
+        </EmptyState>
+      )}
       {tasks && tasks.length > 0 && (
         <ul className="trials-tasks">
           {tasks.map((task) => (

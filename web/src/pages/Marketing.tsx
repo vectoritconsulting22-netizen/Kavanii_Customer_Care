@@ -4,7 +4,7 @@ import { connections, canManageMarketing, runDaily, type Connections } from './m
 import { CampaignsTab, ContentTab } from './marketingContent';
 import { AdsTab, AnalyticsTab, CompetitorsTab, SeoTab, VisibilityTab } from './marketingInsights';
 import { LeadsTab, ResearchTab } from './marketingLeads';
-import { ErrorText } from './marketingShared';
+import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import './marketing.css';
 
 const tabs = [
@@ -51,15 +51,22 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
 
   return (
     <>
-      <div className="toolbar">
-        <h1>Marketing</h1>
-        {manage && (
-          <button type="button" className="secondary" onClick={runUpkeep}>
-            Run daily upkeep now
-          </button>
-        )}
-      </div>
-      {daily && <p className="notice">{daily}</p>}
+      <PageHeader
+        title="Marketing"
+        purpose="Find practices, work your leads, watch search and ads, and run consent-checked campaigns."
+        actions={
+          manage && (
+            <button type="button" className="secondary" onClick={runUpkeep} disabled={daily === 'Running…'}>
+              Run daily upkeep now
+            </button>
+          )
+        }
+      />
+      {daily && (
+        <p className="notice" role="status">
+          {daily}
+        </p>
+      )}
       <nav aria-label="Marketing" className="tabs mkt-tabs">
         {tabs.map((t) => (
           <a key={t.id} href={`#/marketing/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
@@ -68,7 +75,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
         ))}
       </nav>
       <ErrorText error={error} />
-      {!conn && !error && <p>Loading…</p>}
+      {!conn && !error && <Skeleton rows={4} variant="table" label="Loading marketing…" />}
       {conn && (
         <>
           {tab === 'research' && <ResearchTab conn={conn} />}

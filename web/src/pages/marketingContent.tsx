@@ -35,7 +35,43 @@ import {
   type ContentStatus,
   type ContentType,
 } from './marketingApi';
-import { blank, ConnectedNote, ErrorText, NotConnected, useLoad } from './marketingShared';
+import { blank, ConfirmButton, ConnectedNote, EmptyState, ErrorText, Icon, NotConnected, Skeleton, useLoad } from './marketingShared';
+
+const campaignTone: Record<Campaign['status'], string> = {
+  draft: 'neutral',
+  scheduled: 'info',
+  recorded: 'ok',
+  sent: 'ok',
+  cancelled: 'bad',
+};
+
+const steps: ContentStatus[] = ['draft', 'in-review', 'approved', 'published'];
+
+/** Draft → In review → Approved → Published, with the current step marked. */
+function StatusStepper({ status }: { status: ContentStatus }) {
+  const at = steps.indexOf(status);
+  return (
+    <ol className="mkt-stepper" aria-label="Approval steps">
+      {steps.map((s, i) => {
+        const state = status === 'archived' ? '' : i < at || (status === 'published' && i === at) ? 'done' : i === at ? 'current' : '';
+        return (
+          <li key={s} className={state || undefined} aria-current={i === at ? 'step' : undefined}>
+            <span className="mkt-step-dot" aria-hidden="true">
+              {state === 'done' ? <Icon name="check" size={13} /> : i + 1}
+            </span>
+            {contentStatusLabels[s]}
+            {state === 'done' && <span className="visually-hidden"> (done)</span>}
+          </li>
+        );
+      })}
+      {status === 'archived' && (
+        <li className="current">
+          <span className="badge neutral">Archived</span>
+        </li>
+      )}
+    </ol>
+  );
+}
 
 const statusTone: Record<ContentStatus, string> = {
   draft: 'neutral',
@@ -59,38 +95,45 @@ function ContentList({ conn, manage }: { conn: Connections; manage: boolean }) {
 
   return (
     <section aria-labelledby="mkt-content">
-      <div className="toolbar">
-        <h2 id="mkt-content">Content</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-content">Content</h2>
+          <p>
+            Every piece needs approval from someone other than its author (Platform Owners may approve their own).
+            Publish records where it went live; there's no CMS connection yet.
+          </p>
+        </div>
         {manage && (
           <div className="row">
-            <button type="button" className="primary" onClick={() => setMode(mode === 'blank' ? 'none' : 'blank')}>
-              New draft
+            <button type="button" className="secondary" disabled={!conn.ai.connected} aria-expanded={mode === 'ai'} onClick={() => setMode(mode === 'ai' ? 'none' : 'ai')}>
+              <Icon name="sparkles" size={16} /> Draft with AI
             </button>
-            <button type="button" className="secondary" disabled={!conn.ai.connected} onClick={() => setMode(mode === 'ai' ? 'none' : 'ai')}>
-              Draft with AI
+            <button type="button" className="primary" aria-expanded={mode === 'blank'} onClick={() => setMode(mode === 'blank' ? 'none' : 'blank')}>
+              New draft
             </button>
           </div>
         )}
       </div>
-      <p className="muted">
-        Every piece needs approval from someone other than its author (Platform Owners may approve their own). Publish
-        records where it went live; there's no CMS connection yet.
-      </p>
       {manage && !conn.ai.connected && <p className="muted small">{conn.ai.message}</p>}
       {mode !== 'none' && <NewContent ai={mode === 'ai'} />}
-      <div className="field inline">
-        <label htmlFor="content-status">Show</label>
-        <select id="content-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Everything but archived</option>
-          {Object.entries(contentStatusLabels).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
+      <div className="gx-toolbar">
+        <span className="gx-field">
+          <label htmlFor="content-status">Show</label>
+          <select id="content-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Everything but archived</option>
+            {Object.entries(contentStatusLabels).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </span>
       </div>
       <ErrorText error={list.error} />
-      {list.data?.length === 0 && <p className="muted">No content here.</p>}
+      {!list.data && !list.error && <Skeleton rows={4} variant="table" label="Loading content…" />}
+      {list.data?.length === 0 && (
+        <EmptyState icon="edit" title="No content here" text={status ? 'Nothing has this status right now.' : 'Start a draft, or let AI write a first version from a brief.'} />
+      )}
       {list.data && list.data.length > 0 && (
         <table className="responsive card">
           <thead>
@@ -105,17 +148,19 @@ function ContentList({ conn, manage }: { conn: Connections; manage: boolean }) {
           <tbody>
             {list.data.map((d) => (
               <tr key={d.id}>
-                <td>
+                <td data-label="Title">
                   <a href={`#/marketing/content/${d.id}`}>{d.title}</a>
                   {d.aiDrafted && <span className="kb-ai-flag small"> AI draft</span>}
                   {d.targetKeyword && <div className="muted small">Keyword: {d.targetKeyword}</div>}
                 </td>
-                <td>{contentTypeLabels[d.type]}</td>
-                <td>
+                <td data-label="Type">{contentTypeLabels[d.type]}</td>
+                <td data-label="Status">
                   <span className={`badge ${statusTone[d.status]}`}>{contentStatusLabels[d.status]}</span>
                 </td>
-                <td>{d.ownerName}</td>
-                <td className="small">{formatDate(d.updatedUtc)}</td>
+                <td data-label="Author">{d.ownerName}</td>
+                <td data-label="Updated" className="small">
+                  {formatDate(d.updatedUtc)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -203,16 +248,16 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
   }
 
   if (error) return <ErrorText error={error} />;
-  if (!data) return <p>Loading…</p>;
+  if (!data) return <Skeleton rows={4} label="Loading the draft…" />;
   const d = data.draft;
   const editable = manage && d.status !== 'published' && d.status !== 'archived';
 
   return (
     <section aria-labelledby="mkt-draft-title">
-      <p>
-        <a href="#/marketing/content">← All content</a>
-      </p>
-      <div className="toolbar">
+      <a className="gx-back" href="#/marketing/content">
+        <Icon name="back" size={16} /> All content
+      </a>
+      <div className="gx-section-head">
         <h2 id="mkt-draft-title">
           {d.title} <span className={`badge ${statusTone[d.status]}`}>{contentStatusLabels[d.status]}</span>
         </h2>
@@ -243,14 +288,19 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
               </button>
             )}
             {d.status !== 'archived' && (
-              <button type="button" className="secondary" disabled={busy} onClick={() => act(() => contentAction(d.id, 'archive'))}>
-                Archive
-              </button>
+              <ConfirmButton
+                disabled={busy}
+                label="Archive"
+                question="Archive this piece? It leaves the content list."
+                confirmLabel="Yes, archive"
+                onConfirm={() => void act(() => contentAction(d.id, 'archive'))}
+              />
             )}
           </div>
         )}
       </div>
-      <p className="muted small">
+      <StatusStepper status={d.status} />
+      <p className="mkt-meta">
         {contentTypeLabels[d.type]} · v{d.version} · by {d.ownerName}
         {d.aiDrafted && ' (AI draft)'}
         {d.approverName && ` · approved by ${d.approverName} ${formatDate(d.approvedUtc)}`}
@@ -259,7 +309,7 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
       {data.approveBlockedReason && <p className="notice">{data.approveBlockedReason}</p>}
       <ErrorText error={actionError} />
       {d.status === 'published' && (
-        <p className="notice">
+        <p className="notice ok">
           Published {formatDate(d.publishedUtc)}
           {d.publishedUrl && (
             <>
@@ -354,10 +404,13 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
   if (id) return <CampaignView conn={conn} manage={manage} id={id} />;
   return (
     <section aria-labelledby="mkt-campaigns">
-      <div className="toolbar">
-        <h2 id="mkt-campaigns">Campaigns</h2>
+      <div className="gx-section-head">
+        <div>
+          <h2 id="mkt-campaigns">Campaigns</h2>
+          <p>Email and SMS go only to people who agreed; every send is checked against the Spam Act first.</p>
+        </div>
         {manage && (
-          <button type="button" className="primary" onClick={() => setAdding(!adding)}>
+          <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>
             {adding ? 'Close' : 'New campaign'}
           </button>
         )}
@@ -371,7 +424,8 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
         />
       )}
       <ErrorText error={list.error} />
-      {list.data?.length === 0 && <p className="muted">No campaigns yet.</p>}
+      {!list.data && !list.error && <Skeleton rows={3} variant="table" label="Loading campaigns…" />}
+      {list.data?.length === 0 && <EmptyState icon="send" title="No campaigns yet" text="Make one from approved content, then check who would get it." />}
       {list.data && list.data.length > 0 && (
         <table className="responsive card">
           <thead>
@@ -386,16 +440,18 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
           <tbody>
             {list.data.map((c) => (
               <tr key={c.id}>
-                <td>
+                <td data-label="Campaign">
                   <a href={`#/marketing/campaigns/${c.id}`}>{c.name}</a>
                   <div className="muted small">{c.contentTitle ? `Content: ${c.contentTitle}` : 'No content linked'}</div>
                 </td>
-                <td>{channelLabels[c.channel]}</td>
-                <td className="small">{audienceText(c)}</td>
-                <td>
-                  <span className="badge neutral">{c.status}</span>
+                <td data-label="Channel">{channelLabels[c.channel]}</td>
+                <td data-label="Audience" className="small">
+                  {audienceText(c)}
                 </td>
-                <td>{c.sends}</td>
+                <td data-label="Status">
+                  <span className={`badge ${campaignTone[c.status] ?? 'neutral'}`}>{c.status}</span>
+                </td>
+                <td data-label="Recorded sends">{c.sends}</td>
               </tr>
             ))}
           </tbody>
@@ -408,16 +464,19 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
 function SenderStatus({ conn }: { conn: Connections }) {
   return (
     <>
-      <p className="notice">
-        No email or SMS sender is connected, so campaigns are never actually sent from here: “Send” checks everything and
-        records who it would go to.
-      </p>
       {conn.sender.connected ? (
-        <ConnectedNote status={conn.sender} />
+        <>
+          <p className="notice">
+            No email or SMS sender is connected, so campaigns are never actually sent from here: “Send” checks everything
+            and records who it would go to.
+          </p>
+          <ConnectedNote status={conn.sender} />
+        </>
       ) : (
         <NotConnected
           status={conn.sender}
           what="The Spam Act needs every commercial email or SMS to say who sent it and to carry a working unsubscribe link."
+          still="Campaigns still work in record-only mode: “Send” runs every check and records who it would go to, but nothing is actually sent from here."
         />
       )}
     </>
@@ -585,10 +644,14 @@ function Checks({ checks }: { checks: ComplianceCheck[] }) {
     <ul className="mkt-checks">
       {checks.map((c) => (
         <li key={c.id} className={c.passed ? 'ok' : 'bad'}>
-          <strong>
-            {c.passed ? '✓' : '✗'} {c.label}
-          </strong>{' '}
-          <span className="small">{c.detail}</span>
+          <Icon name={c.passed ? 'check' : 'x'} size={16} />
+          <span>
+            <strong>
+              <span className="visually-hidden">{c.passed ? 'Passed: ' : 'Failed: '}</span>
+              {c.label}
+            </strong>{' '}
+            <span className="small">{c.detail}</span>
+          </span>
         </li>
       ))}
     </ul>
@@ -615,7 +678,6 @@ function CampaignView({ conn, manage, id }: { conn: Connections; manage: boolean
   }
 
   async function send() {
-    if (!window.confirm('Run the checks and record this campaign? Nothing is sent while no sender is connected.')) return;
     setBusy(true);
     try {
       setMessage((await sendCampaign(id)).message);
@@ -628,45 +690,56 @@ function CampaignView({ conn, manage, id }: { conn: Connections; manage: boolean
   }
 
   if (error) return <ErrorText error={error} />;
-  if (!data) return <p>Loading…</p>;
+  if (!data) return <Skeleton rows={4} label="Loading the campaign…" />;
   const c = data.campaign;
+  const passed = data.checks.filter((x) => x.passed).length;
   const open = c.status === 'draft' || c.status === 'scheduled';
 
   return (
     <section aria-labelledby="mkt-campaign-title">
-      <p>
-        <a href="#/marketing/campaigns">← All campaigns</a>
-      </p>
-      <div className="toolbar">
+      <a className="gx-back" href="#/marketing/campaigns">
+        <Icon name="back" size={16} /> All campaigns
+      </a>
+      <div className="gx-section-head">
         <h2 id="mkt-campaign-title">
-          {c.name} <span className="badge neutral">{c.status}</span>
+          {c.name} <span className={`badge ${campaignTone[c.status] ?? 'neutral'}`}>{c.status}</span>
         </h2>
         <div className="row">
           <button type="button" className="secondary" disabled={busy} onClick={runPreview}>
-            Who would get this?
+            <Icon name="users" size={16} /> Who would get this?
           </button>
           {manage && open && (
             <>
-              <button type="button" className="secondary" onClick={() => setEditing(!editing)}>
+              <button type="button" className="secondary" aria-expanded={editing} onClick={() => setEditing(!editing)}>
                 {editing ? 'Close' : 'Edit'}
               </button>
-              <button type="button" className="primary" disabled={busy} onClick={send}>
-                Send (record only)
-              </button>
-              <button
-                type="button"
-                className="danger"
+              <ConfirmButton
+                className="primary"
                 disabled={busy}
-                onClick={() => cancelCampaign(id).then(setData, (e) => setMessage(errorMessage(e)))}
-              >
-                Cancel campaign
-              </button>
+                label="Send (record only)"
+                question="Run the checks and record this campaign? Nothing is sent while no sender is connected."
+                confirmLabel="Run checks and record"
+                onConfirm={() => void send()}
+              />
+              <ConfirmButton
+                className="danger"
+                tone="bad"
+                disabled={busy}
+                label="Cancel campaign"
+                question="Cancel this campaign? It can't be sent afterwards."
+                confirmLabel="Yes, cancel it"
+                onConfirm={() => void cancelCampaign(id).then(setData, (e) => setMessage(errorMessage(e)))}
+              />
             </>
           )}
         </div>
       </div>
-      {message && <p className="notice">{message}</p>}
-      <p className="muted small">
+      {message && (
+        <p className="notice" role="status">
+          {message}
+        </p>
+      )}
+      <p className="mkt-meta">
         {channelLabels[c.channel]} · {audienceText(c)} · content {blank(c.contentTitle, 'not linked')} ·{' '}
         {c.scheduledUtc ? `scheduled ${formatDate(c.scheduledUtc)}` : 'not scheduled'} · created by {c.createdBy}
       </p>
@@ -679,9 +752,19 @@ function CampaignView({ conn, manage, id }: { conn: Connections; manage: boolean
           }}
         />
       )}
-      {!conn.sender.connected && (c.channel === 'email' || c.channel === 'sms') && <NotConnected status={conn.sender} />}
+      {!conn.sender.connected && (c.channel === 'email' || c.channel === 'sms') && (
+        <NotConnected
+          status={conn.sender}
+          what="Until a sender is connected, “Send” only runs the checks below and records who it would go to."
+        />
+      )}
       <div className="card">
-        <h3>Checks before it can go out</h3>
+        <h3>
+          Checks before it can go out{' '}
+          <span className={`badge ${passed === data.checks.length ? 'ok' : 'bad'}`}>
+            {passed} of {data.checks.length} pass
+          </span>
+        </h3>
         <Checks checks={data.checks} />
         {data.sends.length > 0 && (
           <p className="small">
@@ -690,23 +773,32 @@ function CampaignView({ conn, manage, id }: { conn: Connections; manage: boolean
         )}
       </div>
       {preview && (
-        <div className="card">
-          <h3>Dry run</h3>
+        <div className="card" aria-live="polite">
+          <h3>Who would get this (dry run)</h3>
           {preview.note ? (
             <p>{preview.note}</p>
           ) : (
             <>
-              <p>
-                <strong>{preview.included}</strong> would get this; <strong>{preview.excluded}</strong> left out.
-              </p>
-              {preview.footer && (
-                <p className="small">
-                  Footer on every message: <code className="break">{preview.footer}</code>
+              <div className="mkt-audience">
+                <p className="mkt-audience-stat ok">
+                  <strong>{preview.included}</strong> <span>would get this</span>
                 </p>
+                <p className="mkt-audience-stat warn">
+                  <strong>{preview.excluded}</strong> <span>left out, with the reason below</span>
+                </p>
+                <p className="mkt-audience-stat">
+                  <strong>{channelLabels[c.channel]}</strong> <span>{audienceText(c)}</span>
+                </p>
+              </div>
+              {preview.footer && (
+                <div className="mkt-footer-preview">
+                  <strong>Footer on every message:</strong> <code className="break">{preview.footer}</code>
+                </div>
               )}
               <div className="mkt-two">
                 <div>
-                  <h4>Included</h4>
+                  <h4>Included ({preview.recipients.length})</h4>
+                  {preview.recipients.length === 0 && <p className="muted small">Nobody.</p>}
                   <ul className="mkt-list small">
                     {preview.recipients.map((r) => (
                       <li key={r.recipientId + r.address}>
@@ -717,7 +809,8 @@ function CampaignView({ conn, manage, id }: { conn: Connections; manage: boolean
                   </ul>
                 </div>
                 <div>
-                  <h4>Left out</h4>
+                  <h4>Left out ({preview.exclusions.length})</h4>
+                  {preview.exclusions.length === 0 && <p className="muted small">Nobody.</p>}
                   <ul className="mkt-list small">
                     {preview.exclusions.map((x, i) => (
                       <li key={i}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import {
   api,
   canActOnSupport,
@@ -31,6 +31,7 @@ import {
   type DeskPage,
   type DeskRow,
 } from './supportApi';
+import './desk.css';
 
 const adminSections = ['rules', 'team', 'sla', 'categories'] as const;
 type AdminSection = (typeof adminSections)[number];
@@ -54,7 +55,20 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
 
   return (
     <>
-      <h1>Support desk</h1>
+      <header className="dk-page-head">
+        <div className="dk-page-title">
+          <h1>Support desk</h1>
+          <p className="dk-purpose">{viewPurpose[view]}</p>
+        </div>
+        <div className="dk-page-actions">
+          <a className="dk-button secondary" href="#/chats">
+            Open chats
+          </a>
+          <a className="dk-button secondary" href="#/knowledge">
+            Knowledge base
+          </a>
+        </div>
+      </header>
       <nav aria-label="Support desk" className="tabs">
         <a href="#/support" aria-current={view === 'queue' ? 'page' : undefined}>
           Tickets
@@ -82,7 +96,7 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
         )}
       </nav>
       {!canActOnSupport(me) && (
-        <p className="notice">You can look at tickets. Only Support staff and Admins can reply or make changes.</p>
+        <p className="notice dk-gap">You can look at tickets. Only Support staff and Admins can reply or make changes.</p>
       )}
       {view === 'queue' && <TicketQueue />}
       {view === 'macros' && <MacrosView canAct={canActOnSupport(me)} />}
@@ -95,35 +109,86 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
   );
 }
 
+const viewPurpose: Record<string, string> = {
+  queue: 'Every ticket from Kavanii, email and chat, newest activity first, with its SLA clock.',
+  macros: 'Saved replies the team can drop into a ticket and edit before sending.',
+  rules: 'Who new tickets go to, tried in order until one matches.',
+  team: 'Who is on the desk, their teams, skills and workload.',
+  sla: 'How quickly each severity must be answered and resolved.',
+  categories: 'The categories triage suggests, and the words that point to them.',
+  import: 'Bring old tickets across from a Zoho Desk export.',
+};
+
+/** Initials for an avatar: "Desk Tester" → "DT". */
+export function initials(name: string | null | undefined): string {
+  const parts = (name ?? '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return ((parts[0][0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+/** Makes a whole table row open its link, while the real link inside stays the keyboard and screen reader target. */
+export function rowOpens(href: string) {
+  return (event: MouseEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest('a, button, input, select, textarea, label, summary')) return;
+    if (window.getSelection()?.toString()) return;
+    if (event.ctrlKey || event.metaKey) window.open(href, '_blank', 'noopener');
+    else window.location.hash = href;
+  };
+}
+
+function ClockIcon() {
+  return (
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 4.5V8l2.5 1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function TicketStatusBadge({ status }: { status: string }) {
   return <span className={`badge ${statusTone(status)}`}>{statusLabel(status)}</span>;
 }
 
-/** S1 to S4 as a small tag. */
-export function SeverityTag({ severity }: { severity: string }) {
+/** S1 to S4 as a small badge in the severity's tone; the full label on hover, or shown with withLabel. */
+export function SeverityTag({ severity, withLabel }: { severity: string; withLabel?: boolean }) {
+  const label = severityLabels[severity as keyof typeof severityLabels];
   return (
-    <span className={`severity ${severity}`} title={severityLabels[severity as keyof typeof severityLabels]}>
-      {severity.toUpperCase()}
+    <span className={`severity ${severity}`} title={label}>
+      {withLabel && label ? label : severity.toUpperCase()}
     </span>
   );
 }
 
-/** The SLA clock that matters next: amber under 30 minutes, red when overdue. */
+/** The SLA clock that matters next, as a chip: amber under 30 minutes, red when overdue. */
 export function SlaMark({ row }: { row: Pick<DeskRow, 'sla'> }) {
   const { sla } = row;
-  if (sla.state === 'none') return <span className="muted">-</span>;
-  const tone = slaTone(sla.state);
+  if (sla.state === 'none') return <span className="muted small">No SLA</span>;
+  const live = sla.minutesLeft !== null && (sla.state === 'running' || sla.state === 'due-soon' || sla.state === 'overdue');
+  let tone = slaTone(sla.state);
+  if (live && sla.minutesLeft! < 0) tone = 'bad';
+  else if (live && sla.minutesLeft! < 30) tone = 'warn';
   return (
-    <span className={`sla-mark ${tone}`}>
-      {sla.minutesLeft !== null && (sla.state === 'running' || sla.state === 'due-soon' || sla.state === 'overdue')
-        ? formatLeft(sla.minutesLeft)
-        : slaStateLabels[sla.state]}
+    <span className={`sla-chip ${tone}`}>
+      <ClockIcon />
+      {live ? formatLeft(sla.minutesLeft!) : slaStateLabels[sla.state]}
     </span>
   );
 }
 
+const priorityTone: Record<TicketPriority, string> = { none: 'neutral', low: 'neutral', medium: 'info', high: 'warn', urgent: 'bad' };
+
 /** A coloured dot for the priority (nothing for "none"), with the word for screen readers or on request. */
-export function PriorityMark({ priority, withLabel }: { priority: TicketPriority; withLabel?: boolean }) {
+export function PriorityMark({ priority, withLabel, badge }: { priority: TicketPriority; withLabel?: boolean; badge?: boolean }) {
+  if (badge)
+    return priority === 'none' ? (
+      <span className="muted small">None</span>
+    ) : (
+      <span className={`badge ${priorityTone[priority]} priority ${priority}`}>
+        <span aria-hidden="true" className="priority-dot" />
+        {ticketPriorityLabels[priority]}
+        <span className="visually-hidden"> priority</span>
+      </span>
+    );
   if (priority === 'none') return withLabel ? <span>No priority</span> : null;
   return (
     <span className={`priority ${priority}`}>
@@ -170,6 +235,7 @@ function TicketQueue() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
+  const [counts, setCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +257,40 @@ function TicketQueue() {
     };
   }, [page, status, assignee, priority, query, queue, reload]);
 
+  // How many active tickets sit in each saved view, for the counts on the pills.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      queueViews.map((v) => {
+        const params = new URLSearchParams({
+          page: '1',
+          pageSize: '1',
+          status: v.value === 'pending-customer' || v.value === 'escalated' ? 'all' : 'active',
+        });
+        if (v.value) params.set('view', v.value);
+        return api<DeskPage>(`/api/support/tickets?${params}`)
+          .then((r) => [v.value, r.total] as [string, number])
+          .catch(() => null);
+      }),
+    ).then((rows) => {
+      if (!cancelled) setCounts(Object.fromEntries(rows.filter((r): r is [string, number] => r !== null)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
+
+  // Search as you type, a moment after the typing stops.
+  useEffect(() => {
+    const q = search.trim();
+    if (q === query) return;
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setQuery(q);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search, query]);
+
   const refresh = useCallback(() => setReload((r) => r + 1), []);
   const live = useSupportLive((c) => c.kind !== 'presence' && refresh(), refresh, 60000, 15000);
 
@@ -200,20 +300,33 @@ function TicketQueue() {
     setQuery(search.trim());
   }
 
+  const filtered = query !== '' || status !== 'active' || assignee !== 'anyone' || priority !== '';
+  function clearFilters() {
+    setPage(1);
+    setSearch('');
+    setQuery('');
+    setStatus('active');
+    setAssignee('anyone');
+    setPriority('');
+  }
+
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <section className="card" aria-labelledby="queue-heading" aria-busy={loading}>
-      <div className="toolbar">
+    <section className="card dk-queue" aria-labelledby="queue-heading" aria-busy={loading}>
+      <div className="dk-card-head">
         <h2 id="queue-heading">Tickets</h2>
-        <p className="muted small">{live ? 'Updates as they happen.' : 'Checks for updates every 15 seconds.'}</p>
+        <p className="dk-live small">
+          <span className={`dk-live-dot${live ? ' on' : ''}`} aria-hidden="true" />
+          {live ? 'Updates as they happen.' : 'Checks for updates every 15 seconds.'}
+        </p>
       </div>
-      <div className="queue-views" role="group" aria-label="Views">
+      <div className="dk-pills" role="group" aria-label="Views">
         {queueViews.map((v) => (
           <button
             key={v.value}
             type="button"
-            className={queue === v.value ? 'primary' : 'secondary'}
+            className={`dk-pill${queue === v.value ? ' on' : ''}${v.value === 'overdue' && (counts[v.value] ?? 0) > 0 ? ' alarm' : ''}`}
             aria-pressed={queue === v.value}
             onClick={() => {
               setPage(1);
@@ -221,26 +334,33 @@ function TicketQueue() {
             }}
           >
             {v.label}
+            {counts[v.value] !== undefined && (
+              <span className="dk-pill-count">
+                {counts[v.value]}
+                <span className="visually-hidden"> active</span>
+              </span>
+            )}
           </button>
         ))}
       </div>
-      <form className="toolbar filters" onSubmit={submitSearch} role="search">
-        <div className="field inline grow">
+      <form className="dk-toolbar" onSubmit={submitSearch} role="search">
+        <div className="dk-search">
           <label htmlFor="ticket-search" className="visually-hidden">
             Search by ticket number, subject, practice, name or email
           </label>
+          <SearchIcon />
           <input
             id="ticket-search"
             type="search"
-            placeholder="KAV-2026-000123, subject, practice or email"
+            placeholder="Search KAV-2026-000123, subject, practice or email"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <button type="submit" className="secondary">
+          <button type="submit" className="visually-hidden">
             Search
           </button>
         </div>
-        <div className="field inline">
+        <div className="dk-filter">
           <label htmlFor="ticket-status">Status</label>
           <select
             id="ticket-status"
@@ -259,7 +379,7 @@ function TicketQueue() {
             <option value="all">All</option>
           </select>
         </div>
-        <div className="field inline">
+        <div className="dk-filter">
           <label htmlFor="ticket-assignee">Assigned to</label>
           <select
             id="ticket-assignee"
@@ -279,7 +399,7 @@ function TicketQueue() {
             ))}
           </select>
         </div>
-        <div className="field inline">
+        <div className="dk-filter">
           <label htmlFor="ticket-priority">Priority</label>
           <select
             id="ticket-priority"
@@ -297,6 +417,11 @@ function TicketQueue() {
             ))}
           </select>
         </div>
+        {filtered && (
+          <button type="button" className="link dk-clear" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
       </form>
 
       {error && (
@@ -304,39 +429,56 @@ function TicketQueue() {
           {error}
         </p>
       )}
-      {loading && !data && <p>Loading tickets…</p>}
-      {data && data.items.length === 0 && <p>No tickets match.</p>}
+      {loading && !data && <p className="dk-loading">Loading tickets…</p>}
+      {data && data.items.length === 0 && (
+        <div className="dk-empty">
+          <p className="dk-empty-title">No tickets match</p>
+          <p className="muted small">
+            {filtered ? 'Try another view, or clear the search and filters.' : 'Nothing in this view right now.'}
+          </p>
+          {filtered && (
+            <button type="button" className="secondary" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
       {data && data.items.length > 0 && (
         <>
-          <p className="muted small" role="status">
+          <p className="muted small dk-count" role="status">
             {data.total} {data.total === 1 ? 'ticket' : 'tickets'}, latest activity first.
           </p>
-          <table className="responsive">
+          <table className={`responsive dk-table${loading ? ' dk-stale' : ''}`}>
             <thead>
               <tr>
                 <th scope="col">Ticket</th>
                 <th scope="col">Status</th>
                 <th scope="col">Severity</th>
-                <th scope="col">SLA</th>
                 <th scope="col">Priority</th>
-                <th scope="col">Practice</th>
-                <th scope="col">From</th>
+                <th scope="col">SLA</th>
                 <th scope="col">Assigned to</th>
                 <th scope="col">Last activity</th>
               </tr>
             </thead>
             <tbody>
               {data.items.map((t) => (
-                <tr key={t.id}>
-                  <td data-label="Ticket">
-                    <a href={`#/support/tickets/${t.id}`}>
-                      <strong>{t.number}</strong> {t.subject}
+                <tr key={t.id} className="dk-row" onClick={rowOpens(`#/support/tickets/${t.id}`)}>
+                  <td data-label="Ticket" className="dk-ticket-cell">
+                    <span className="dk-ref">{t.number}</span>
+                    <a href={`#/support/tickets/${t.id}`} className="dk-subject">
+                      {t.subject}
                     </a>
-                    <div className="muted small">
-                      {ticketSourceLabels[t.source]}
-                      {t.chatState === 'waiting' && ' · chat waiting'}
-                      {t.chatState === 'active' && ' · chat in progress'}
-                    </div>
+                    <span className="dk-requester">
+                      {t.requesterName ?? t.requesterEmail ?? 'Unknown requester'}
+                      <span className="muted">
+                        {' · '}
+                        {t.practiceName ?? 'No practice linked'}
+                        {' · '}
+                        {ticketSourceLabels[t.source]}
+                        {t.chatState === 'waiting' && ' · chat waiting'}
+                        {t.chatState === 'active' && ' · chat in progress'}
+                      </span>
+                    </span>
                   </td>
                   <td data-label="Status">
                     <TicketStatusBadge status={t.status} />
@@ -344,18 +486,27 @@ function TicketQueue() {
                   <td data-label="Severity">
                     <SeverityTag severity={t.severity} />
                   </td>
+                  <td data-label="Priority">
+                    <PriorityMark priority={t.priority} badge />
+                  </td>
                   <td data-label="SLA">
                     <SlaMark row={t} />
                   </td>
-                  <td data-label="Priority">
-                    {t.priority === 'none' ? <span className="muted">-</span> : <PriorityMark priority={t.priority} withLabel />}
+                  <td data-label="Assigned to">
+                    {t.assigneeName ? (
+                      <span className="dk-person">
+                        <span className="dk-avatar sm" aria-hidden="true">
+                          {initials(t.assigneeName)}
+                        </span>
+                        {t.assigneeName}
+                      </span>
+                    ) : (
+                      <span className="muted">Nobody</span>
+                    )}
                   </td>
-                  <td data-label="Practice">{t.practiceName ?? <span className="muted">Not linked</span>}</td>
-                  <td data-label="From" className="break">
-                    {t.requesterName ?? t.requesterEmail ?? <span className="muted">Unknown</span>}
+                  <td data-label="Last activity" className="dk-when">
+                    {formatDate(t.updatedUtc)}
                   </td>
-                  <td data-label="Assigned to">{t.assigneeName ?? <span className="muted">Nobody</span>}</td>
-                  <td data-label="Last activity">{formatDate(t.updatedUtc)}</td>
                 </tr>
               ))}
             </tbody>
@@ -379,38 +530,58 @@ function TicketQueue() {
   );
 }
 
+export function SearchIcon() {
+  return (
+    <svg className="dk-search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="7" cy="7" r="5" />
+      <path d="m11 11 3.5 3.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 // ---------- One ticket ----------
 
 export function Conversation({ ticketId, messages }: { ticketId: string; messages: TicketMessage[] }) {
-  if (messages.length === 0) return <p className="muted">No messages yet.</p>;
+  if (messages.length === 0) return <p className="muted dk-empty-line">No messages yet.</p>;
   return (
-    <ol className="conversation" aria-label="Conversation">
-      {messages.map((m) => (
-        <li key={m.id} className={`message ${m.visibility === 'internal' ? 'internal' : m.from}`}>
-          <p className="message-head">
-            <strong>{m.from === 'system' ? 'Kavanii support desk' : m.author}</strong>
-            <span className="muted small">
-              {' · '}
-              {m.visibility === 'internal' ? 'Internal note (staff only)' : labelFor(m)}
-              {' · '}
-              {formatDate(m.createdUtc)}
+    <ol className="dk-thread" aria-label="Conversation">
+      {messages.map((m) => {
+        const internal = m.visibility === 'internal';
+        const kind = internal ? 'internal' : m.from;
+        const name = m.from === 'system' ? 'Kavanii support desk' : m.author;
+        return (
+          <li key={m.id} className={`dk-msg ${kind}`}>
+            <span className={`dk-avatar ${kind}`} aria-hidden="true">
+              {m.from === 'system' ? 'K' : initials(m.author)}
             </span>
-          </p>
-          <p className="message-text">{m.text}</p>
-          {m.attachments.length > 0 && (
-            <ul className="attachments" aria-label="Attachments">
-              {m.attachments.map((a) => (
-                <li key={a.id}>
-                  <a href={`/api/support/tickets/${ticketId}/attachments/${a.id}`} download={a.fileName}>
-                    {a.fileName}
-                  </a>{' '}
-                  <span className="muted small">({sizeOf(a.size)})</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
-      ))}
+            <div className="dk-msg-card">
+              <p className="dk-msg-head">
+                <strong className="dk-msg-author">{name}</strong>
+                <span className={`dk-msg-kind ${kind}`}>
+                  {internal ? 'Internal note (staff only)' : m.from === 'customer' ? 'Customer' : m.from === 'system' ? 'Automatic' : 'Support'}
+                </span>
+                <span className="muted small dk-msg-meta">
+                  {!internal && <>{labelFor(m)} · </>}
+                  {formatDate(m.createdUtc)}
+                </span>
+              </p>
+              <p className="message-text">{m.text}</p>
+              {m.attachments.length > 0 && (
+                <ul className="dk-attachments" aria-label="Attachments">
+                  {m.attachments.map((a) => (
+                    <li key={a.id}>
+                      <a href={`/api/support/tickets/${ticketId}/attachments/${a.id}`} download={a.fileName}>
+                        {a.fileName}
+                      </a>{' '}
+                      <span className="muted small">({sizeOf(a.size)})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -632,7 +803,7 @@ function MacrosView({ canAct }: { canAct: boolean }) {
       {!items && <p>Loading…</p>}
       {items && items.length === 0 && !editing && <p>No macros yet.</p>}
       {items && items.length > 0 && (
-        <table className="responsive">
+        <table className="responsive dk-table">
           <thead>
             <tr>
               <th scope="col">Name</th>
@@ -648,11 +819,11 @@ function MacrosView({ canAct }: { canAct: boolean }) {
                 <td data-label="Name">
                   <strong>{m.name}</strong>
                 </td>
-                <td data-label="Reply" className="break">
+                <td data-label="Reply" className="break dk-clamp">
                   {m.text.length > 140 ? `${m.text.slice(0, 140)}…` : m.text}
                 </td>
                 <td data-label="Sets status">{macroStatusLabels[m.setStatus ?? ''] ?? statusLabel(m.setStatus ?? '')}</td>
-                <td data-label="In use">{m.isActive ? 'Yes' : 'Turned off'}</td>
+                <td data-label="In use">{m.isActive ? <span className="badge ok">In use</span> : <span className="badge neutral">Turned off</span>}</td>
                 {canAct && (
                   <td data-label="Actions" className="actions">
                     <button type="button" className="secondary" onClick={() => setEditing(m)}>
@@ -849,7 +1020,7 @@ function ImportView() {
           {result.preview.length > 0 && (
             <>
               <h4>The first {result.preview.length} tickets</h4>
-              <table className="responsive">
+              <table className="responsive dk-table">
                 <thead>
                   <tr>
                     <th scope="col">Zoho number</th>

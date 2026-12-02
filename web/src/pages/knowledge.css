@@ -1,17 +1,5 @@
-/* Knowledge base. Peach marks an AI draft that still needs a person's approval. */
-:root {
-  --kb-peach-bg: #fff0e6;
-  --kb-peach-border: #f2b48c;
-  --kb-peach-text: #7a3a12;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --kb-peach-bg: #3a2519;
-    --kb-peach-border: #a8653d;
-    --kb-peach-text: #f7c9a8;
-  }
-}
+/* Knowledge base. The info tone marks an AI draft that still needs a person's approval. Uses the Kavanii tokens from
+   styles.css and the shared header, toolbar and table pieces in desk.css. */
 
 .kb-search {
   display: flex;
@@ -22,14 +10,35 @@
 .kb-search input {
   flex: 1;
   min-width: 0;
-  font-size: 1.05rem;
-  padding: 0.65rem 0.85rem;
+  font-size: 1.0625rem;
+  min-height: 48px;
+  padding: 0.65rem 0.85rem 0.65rem 2.4rem;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.kb-search .dk-search-icon {
+  left: 0.9rem;
+}
+
+.kb-search button {
+  min-height: 48px;
+}
+
+.kb-filters {
+  margin-bottom: 1rem;
 }
 
 .kb-peach {
-  background: var(--kb-peach-bg);
-  border: 1px solid var(--kb-peach-border);
-  color: var(--kb-peach-text);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-left: 4px solid var(--info-text);
+  color: var(--text);
+}
+
+.kb-peach h2,
+.kb-peach strong {
+  color: var(--info-text);
 }
 
 .kb-ai-card {
@@ -41,11 +50,149 @@
 .kb-ai-flag {
   display: inline-block;
   margin-top: 0.25rem;
-  padding: 0 0.4rem;
-  border-radius: 4px;
-  background: var(--kb-peach-bg);
-  border: 1px solid var(--kb-peach-border);
-  color: var(--kb-peach-text);
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-text);
+  font-weight: 600;
+}
+
+.kb-title-cell {
+  min-width: 18rem;
+}
+
+.kb-row-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 0.1rem;
+}
+
+.kb-crumb {
+  margin: 0 0 0.5rem;
+}
+
+.kb-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
+.kb-meta-line > span + span::before {
+  content: '·';
+  margin: 0 0.5rem;
+}
+
+.kb-head .dk-page-actions {
+  padding-top: 0.25rem;
+}
+
+/* Draft → In review → Published */
+.kb-stepper {
+  margin: 0.75rem 0 1.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.kb-stepper ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kb-step {
+  position: relative;
+  flex: 1 1 10rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.kb-step:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  min-width: 1rem;
+  margin: 0 0.25rem;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.kb-step.done:not(:last-child)::after {
+  background: var(--ok-text);
+}
+
+.kb-step-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.kb-step.done .kb-step-mark {
+  background: var(--ok-text);
+  border-color: var(--ok-text);
+  color: var(--surface);
+}
+
+.kb-step.current .kb-step-mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.kb-step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kb-step-label {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.kb-step.current .kb-step-label,
+.kb-step.done .kb-step-label {
+  color: var(--heading);
+}
+
+.kb-step-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.kb-stepper.archived .kb-step {
+  opacity: 0.55;
+}
+
+.kb-step-note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+
+.kb-confirm {
+  margin-top: 0.75rem;
 }
 
 .kb-tags {
@@ -99,9 +246,20 @@
   margin-top: 1rem;
 }
 
+.kb-side .card {
+  margin: 0;
+}
+
 .kb-side h2 {
   font-size: 1rem;
   margin-top: 0;
+}
+
+.kb-versions button.link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
 }
 
 .kb-actions {
@@ -136,14 +294,55 @@
 }
 
 .kb-version-note {
-  background: var(--surface-2);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
   border-radius: var(--radius);
-  padding: 0.4rem 0.6rem;
+  padding: 0.45rem 0.75rem;
+}
+
+.kb-version-note button.link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+.kb-article {
+  padding: 2rem 2.5rem;
+}
+
+.kb-article > * {
+  max-width: 72ch;
 }
 
 .kb-summary {
-  font-size: 1.05rem;
+  font-size: 1.125rem;
+  line-height: 1.7rem;
   color: var(--muted);
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kb-article .kb-markdown {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.kb-markdown p,
+.kb-markdown ul,
+.kb-markdown ol {
+  margin: 0 0 1rem;
+}
+
+.kb-markdown li + li {
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 760px) {
+  .kb-article {
+    padding: 1.25rem 1rem;
+  }
 }
 
 .kb-help-link {
@@ -172,10 +371,11 @@
 }
 
 .kb-markdown blockquote {
-  margin: 0.75rem 0;
-  padding: 0.4rem 0.8rem;
-  border-left: 4px solid var(--border);
-  background: var(--surface-2);
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  border-left: 4px solid var(--info-text);
+  background: var(--info-bg);
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 
 .kb-markdown pre {

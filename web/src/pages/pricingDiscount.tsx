@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, canEditPricing, errorMessage, formatDay, type AccountDetail, type Me } from '../api';
 import { canActOnBilling } from './Billing';
 import { billingDiscountLimit, type CustomerDiscount, type DiscountResult } from './pricingApi';
+import { useInlineConfirm } from './coreUi';
 import './pricing.css';
 
 /**
@@ -18,6 +19,7 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
   const [message, setMessage] = useState<string | null>(null);
   const isOwner = canEditPricing(me);
   const canGive = canActOnBilling(me);
+  const [ask, confirmUi] = useInlineConfirm();
 
   async function load() {
     try {
@@ -52,7 +54,12 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
     const where = account.hasLiveSubscription
       ? 'It goes on their Stripe subscription straight away.'
       : 'It will apply when they subscribe.';
-    if (!window.confirm(`Give ${account.practiceName} ${percentValue}% off for ${monthsValue} month${monthsValue === 1 ? '' : 's'} (before GST)?\n\n${where}`))
+    if (
+      !(await ask(
+        `Give ${account.practiceName} ${percentValue}% off for ${monthsValue} month${monthsValue === 1 ? '' : 's'} (before GST)?\n\n${where}`,
+        { confirmLabel: 'Give discount' },
+      ))
+    )
       return;
     setBusy(true);
     setError(null);
@@ -125,12 +132,13 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
             {error}
           </p>
         )}
-        <div role="status">{message && <p className="notice">{message}</p>}</div>
+        <div role="status">{message && <p className="notice ok">{message}</p>}</div>
         <div className="row">
           <button type="submit" className="primary" disabled={busy || overLimit}>
             {busy ? 'Giving…' : 'Give discount'}
           </button>
         </div>
+        {confirmUi && <div className="pricing-wide">{confirmUi}</div>}
       </form>
       {history && history.length > 0 && (
         <>

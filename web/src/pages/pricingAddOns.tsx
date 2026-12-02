@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, canEditPricing, errorMessage, formatMoney, gstOf, parseDollars, type Me } from '../api';
+import { EmptyState, Skeleton, useInlineConfirm } from './coreUi';
 import { addOnKindLabels, type AddOn, type AddOnKind, type AddOnList, type AddOnSyncLine } from './pricingApi';
 
 const kinds = Object.keys(addOnKindLabels) as AddOnKind[];
@@ -12,6 +13,7 @@ export function AddOnsTab({ me }: { me: Me }) {
   const [syncing, setSyncing] = useState(false);
   const [syncLines, setSyncLines] = useState<AddOnSyncLine[] | null>(null);
   const canEdit = canEditPricing(me);
+  const [ask, confirmUi] = useInlineConfirm();
 
   async function load() {
     setError(null);
@@ -27,7 +29,13 @@ export function AddOnsTab({ me }: { me: Me }) {
   }, []);
 
   async function sync() {
-    if (!window.confirm('Sync add-ons to Stripe?\n\nA changed price becomes a new Stripe price and the old one is archived. Inactive add-ons have their Stripe price archived.')) return;
+    if (
+      !(await ask(
+        'Sync add-ons to Stripe?\n\nA changed price becomes a new Stripe price and the old one is archived. Inactive add-ons have their Stripe price archived.',
+        { confirmLabel: 'Sync to Stripe' },
+      ))
+    )
+      return;
     setSyncing(true);
     setError(null);
     setSyncLines(null);
@@ -46,9 +54,9 @@ export function AddOnsTab({ me }: { me: Me }) {
   return (
     <>
       <div role="status">
-        {message && <p className="notice">{message}</p>}
+        {message && <p className="notice ok">{message}</p>}
         {syncLines && (
-          <div className="notice">
+          <div className="notice ok">
             <p>{syncLines.length === 0 ? 'Nothing needed syncing.' : 'Synced to Stripe.'}</p>
             {syncLines.length > 0 && (
               <ul>
@@ -90,16 +98,24 @@ export function AddOnsTab({ me }: { me: Me }) {
             {error}
           </p>
         )}
-        {!data && !error && <p>Loading add-ons…</p>}
-        {data && data.addOns.length === 0 && <p>No add-ons yet.</p>}
+        {!data && !error && <Skeleton lines={4} label="Loading add-ons…" />}
+        {data && data.addOns.length === 0 && (
+          <EmptyState icon="billing" title="No add-ons yet">
+            <p>{canEdit ? 'Use New add-on to sell AI or SMS credit packs.' : 'A Platform Owner can add credit packs and extras.'}</p>
+          </EmptyState>
+        )}
         {data && data.addOns.length > 0 && (
-          <table className="responsive">
+          <table className="responsive core-table pricing-table">
             <thead>
               <tr>
                 <th scope="col">Add-on</th>
                 <th scope="col">Kind</th>
-                <th scope="col">Credits</th>
-                <th scope="col">Price</th>
+                <th scope="col" className="num">
+                  Credits
+                </th>
+                <th scope="col" className="num">
+                  Price
+                </th>
                 <th scope="col">Status</th>
                 {canEdit && (
                   <th scope="col">
@@ -117,8 +133,10 @@ export function AddOnsTab({ me }: { me: Me }) {
                     <span className="muted small">{a.code}</span>
                   </td>
                   <td data-label="Kind">{addOnKindLabels[a.kind] ?? a.kind}</td>
-                  <td data-label="Credits">{a.quantity ?? <span className="muted">None</span>}</td>
-                  <td data-label="Price">
+                  <td data-label="Credits" className="num">
+                    {a.quantity ?? <span className="muted">None</span>}
+                  </td>
+                  <td data-label="Price" className="num">
                     {formatMoney(a.priceExGstCents)} <span className="muted small">ex GST</span>
                     <br />
                     <span className="muted small">{a.recurring ? 'Each month' : 'One-off'}</span>
@@ -158,6 +176,7 @@ export function AddOnsTab({ me }: { me: Me }) {
           <button type="button" className="primary" onClick={sync} disabled={syncing || !data.stripeConnected}>
             {syncing ? 'Syncing…' : 'Sync add-ons to Stripe'}
           </button>
+          {confirmUi}
         </section>
       )}
     </>

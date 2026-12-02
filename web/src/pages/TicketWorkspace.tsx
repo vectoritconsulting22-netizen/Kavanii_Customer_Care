@@ -22,7 +22,18 @@ import {
 } from '../api';
 import { useSupportLive } from '../live';
 import './desk.css';
-import { Conversation, PracticePanel, PriorityMark, SeverityTag, SlaMark, TicketStatusBadge, sizeOf, useAgents } from './Support';
+import {
+  Conversation,
+  PracticePanel,
+  PriorityMark,
+  SearchIcon,
+  SeverityTag,
+  SlaMark,
+  TicketStatusBadge,
+  initials,
+  sizeOf,
+  useAgents,
+} from './Support';
 import {
   deskStatuses,
   environmentLabels,
@@ -143,11 +154,19 @@ function TicketList({ currentId }: { currentId: string }) {
   const refresh = useCallback(() => setReload((r) => r + 1), []);
   useSupportLive((c) => c.kind !== 'presence' && refresh(), refresh, 60000, 20000);
 
+  // Search as you type, a moment after the typing stops.
+  useEffect(() => {
+    const q = search.trim();
+    if (q === query) return;
+    const timer = window.setTimeout(() => setQuery(q), 350);
+    return () => window.clearTimeout(timer);
+  }, [search, query]);
+
   return (
     <nav className="desk-list" aria-label="Tickets">
       <div className="desk-list-head">
-        <a href="#/support" className="small">
-          ← All tickets
+        <a href="#/support" className="dk-back">
+          <span aria-hidden="true">←</span> All tickets
         </a>
         <label htmlFor="desk-view" className="visually-hidden">
           Which tickets
@@ -169,6 +188,7 @@ function TicketList({ currentId }: { currentId: string }) {
         </select>
         <form
           role="search"
+          className="dk-search"
           onSubmit={(e) => {
             e.preventDefault();
             setQuery(search.trim());
@@ -177,32 +197,39 @@ function TicketList({ currentId }: { currentId: string }) {
           <label htmlFor="desk-search" className="visually-hidden">
             Search tickets
           </label>
+          <SearchIcon />
           <input
             id="desk-search"
             type="search"
-            placeholder="Search"
+            placeholder="Search tickets"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </form>
       </div>
       {!data && <p className="muted small">Loading…</p>}
-      {data && data.items.length === 0 && <p className="muted small">No tickets.</p>}
+      {data && data.items.length === 0 && <p className="muted small dk-empty-line">No tickets in this view.</p>}
+      {data && data.items.length > 0 && (
+        <p className="muted small dk-list-count">
+          {data.total} {data.total === 1 ? 'ticket' : 'tickets'}
+        </p>
+      )}
       {data && (
         <ul className="desk-cards">
           {data.items.map((t) => (
             <li key={t.id}>
               <a href={`#/support/tickets/${t.id}`} aria-current={t.id === currentId ? 'true' : undefined}>
-                <span className="desk-card-subject">{t.subject}</span>
-                <span className="muted small">
-                  {t.number} · {t.requesterName ?? t.requesterEmail ?? 'Unknown'}
+                <span className="desk-card-top">
+                  <span className="dk-ref">{t.number}</span>
+                  <span className="muted small">{formatDay(t.updatedUtc)}</span>
                 </span>
+                <span className="desk-card-subject">{t.subject}</span>
+                <span className="desk-card-who">{t.requesterName ?? t.requesterEmail ?? 'Unknown'}</span>
                 <span className="desk-card-foot">
                   <TicketStatusBadge status={t.status} />
                   <SeverityTag severity={t.severity} />
                   <PriorityMark priority={t.priority} />
                   <SlaMark row={t} />
-                  <span className="muted small">{formatDay(t.updatedUtc)}</span>
                 </span>
               </a>
             </li>
@@ -218,7 +245,10 @@ function TicketList({ currentId }: { currentId: string }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="prop-section" open>
-      <summary>{title}</summary>
+      <summary>
+        <span>{title}</span>
+        <span className="prop-chevron" aria-hidden="true" />
+      </summary>
       <div className="prop-body">{children}</div>
     </details>
   );
@@ -441,7 +471,7 @@ function PropertiesPanel({
         <Prop label="Kavanii shows">{kavaniiStatusLabels[t.kavaniiStatus]}</Prop>
         {t.reopenedCount > 0 && <Prop label="Reopened">{t.reopenedCount === 1 ? 'Once' : `${t.reopenedCount} times`}</Prop>}
         <Prop label="Created">{formatDate(t.createdUtc)}</Prop>
-        <div className="prop wide">
+        <div className="prop wide stack">
           <span className="prop-label" id="tags-label">
             Tags
           </span>
@@ -526,6 +556,7 @@ function PropertiesPanel({
           {canAct ? (
             <input
               id="p-module"
+              placeholder="Add a module"
               maxLength={60}
               value={module}
               disabled={busy}
@@ -559,6 +590,7 @@ function PropertiesPanel({
           {canAct ? (
             <input
               id="p-team"
+              placeholder="Add a team"
               maxLength={60}
               value={team}
               disabled={busy}
@@ -569,7 +601,7 @@ function PropertiesPanel({
             <span className="prop-value">{t.assignedTeam ?? <Empty />}</span>
           )}
         </div>
-        <div className="prop wide sla-clocks" aria-live="polite">
+        <div className="prop wide stack sla-clocks" aria-live="polite">
           <SlaCountdown
             label="Respond"
             due={t.sla.responseDueUtc}
@@ -578,7 +610,7 @@ function PropertiesPanel({
           />
           <SlaCountdown label="Resolve" due={t.sla.resolveDueUtc} state={t.sla.resolveState} now={now} />
         </div>
-        <p className="muted small prop wide">
+        <p className="muted small prop wide stack">
           {t.sla.policy ?? 'No SLA target for this severity.'}
           {t.sla.pausedUtc && ` Paused since ${formatDate(t.sla.pausedUtc)}.`}
           {t.sla.pausedMinutes > 0 && ` Paused ${formatMinutes(t.sla.pausedMinutes)} so far.`}
@@ -593,7 +625,7 @@ function PropertiesPanel({
       <Section title="Ticket information">
         <Prop label="Product name">{t.productName ?? <Empty />}</Prop>
         <Prop label="Channel">{ticketChannelLabels[t.source]}</Prop>
-        <div className="prop wide">
+        <div className="prop wide stack">
           <span className="prop-label" id="cc-label">
             Secondary contacts (CCs)
           </span>
@@ -754,6 +786,7 @@ function TicketMain({
     setComposer(null);
     setNotice(null);
     setError(null);
+    setEscalating(null);
     heading.current?.focus();
   }, [t.id]);
 
@@ -785,10 +818,11 @@ function TicketMain({
     }
   }
 
-  async function escalate() {
-    const note = window.prompt('Escalate to the team lead. Add a note for them (optional, staff only):', '');
-    if (note === null) return;
-    await act('escalate', { note }, 'Escalated to the team lead.');
+  const [escalating, setEscalating] = useState<string | null>(null);
+
+  async function escalate(event: FormEvent) {
+    event.preventDefault();
+    if (await act('escalate', { note: escalating ?? '' }, 'Escalated to the team lead.')) setEscalating(null);
   }
 
   function open(mode: ComposerMode, text = '', status = '') {
@@ -827,11 +861,11 @@ function TicketMain({
     }
   }
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'conversations', label: `${publicCount} Conversation${publicCount === 1 ? '' : 's'}` },
+  const tabs: { id: Tab; label: string; count?: string }[] = [
+    { id: 'conversations', label: publicCount === 1 ? 'Conversation' : 'Conversations', count: String(publicCount) },
     { id: 'resolution', label: 'Resolution' },
-    { id: 'time', label: t.timeMinutes > 0 ? `Time entry (${formatMinutes(t.timeMinutes)})` : 'Time entry' },
-    { id: 'attachments', label: `Attachments (${attachments.length})` },
+    { id: 'time', label: 'Time entry', count: t.timeMinutes > 0 ? formatMinutes(t.timeMinutes) : undefined },
+    { id: 'attachments', label: 'Attachments', count: String(attachments.length) },
     { id: 'history', label: 'History' },
   ];
 
@@ -839,17 +873,24 @@ function TicketMain({
     <section className="desk-main" aria-labelledby="ticket-heading">
       <header className="desk-main-head">
         <div className="desk-title">
+          <p className="desk-kicker">
+            <span className="ticket-number">{t.number}</span>
+            <TicketStatusBadge status={t.status} />
+            <SeverityTag severity={t.severity} withLabel />
+            {t.priority !== 'none' && <PriorityMark priority={t.priority} badge />}
+          </p>
           <h2 id="ticket-heading" ref={heading} tabIndex={-1}>
             {t.subject}
           </h2>
           <p className="muted small desk-meta">
-            <span className="ticket-number">{t.number}</span>
-            {' · '}
-            {t.requesterName ?? t.requesterEmail ?? 'Unknown'}
-            {' · '}
-            {formatDate(t.createdUtc)}
-            {' · '}
-            <PriorityMark priority={t.priority} withLabel />
+            <span className="dk-avatar sm" aria-hidden="true">
+              {initials(t.requesterName ?? t.requesterEmail)}
+            </span>
+            <span>
+              {t.requesterName ?? t.requesterEmail ?? 'Unknown'}
+              {' · '}opened {formatDate(t.createdUtc)}
+              {t.assigneeName ? ` · owner ${t.assigneeName}` : ' · no owner yet'}
+            </span>
           </p>
         </div>
         <div className="desk-actions">
@@ -857,7 +898,7 @@ function TicketMain({
             <div className="timer" role="group" aria-label="Time spent on this ticket">
               <button
                 type="button"
-                className="secondary small-button"
+                className="timer-toggle"
                 onClick={() => timer.setRunning(!timer.running)}
                 aria-label={timer.running ? 'Pause the timer' : 'Start the timer'}
               >
@@ -866,7 +907,7 @@ function TicketMain({
               <span className="timer-clock" aria-live="off">
                 {clock(timer.seconds)}
               </span>
-              <button type="button" className="link small" disabled={timer.seconds < 1} onClick={logTimer}>
+              <button type="button" className="timer-log" disabled={timer.seconds < 1} onClick={logTimer}>
                 Log time
               </button>
             </div>
@@ -882,22 +923,56 @@ function TicketMain({
             </>
           )}
           {canAct && !finished && t.status !== 'escalated' && (
-            <button type="button" className="secondary" onClick={escalate}>
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={escalating !== null}
+              onClick={() => {
+                setDuplicateOf(null);
+                setEscalating(escalating === null ? '' : null);
+              }}
+            >
               Escalate
             </button>
           )}
           {canAct && !closed && (
-            <button type="button" className="secondary" onClick={() => setDuplicateOf(duplicateOf === null ? '' : null)}>
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={duplicateOf !== null}
+              onClick={() => {
+                setEscalating(null);
+                setDuplicateOf(duplicateOf === null ? '' : null);
+              }}
+            >
               Mark duplicate
             </button>
           )}
-          <TicketStatusBadge status={t.status} />
         </div>
       </header>
 
+      {escalating !== null && canAct && (
+        <form className="duplicate-form dk-inline-panel" onSubmit={escalate} aria-label="Escalate to the team lead">
+          <label htmlFor="esc-note">Note for the team lead (optional, staff only)</label>
+          <input
+            id="esc-note"
+            maxLength={2000}
+            value={escalating}
+            onChange={(e) => setEscalating(e.target.value)}
+            autoFocus
+          />
+          <button type="submit" className="primary small-button">
+            Escalate
+          </button>
+          <button type="button" className="secondary small-button" onClick={() => setEscalating(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
+
       {duplicateOf !== null && canAct && (
         <form
-          className="duplicate-form"
+          className="duplicate-form dk-inline-panel"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await act('duplicate', { of: duplicateOf }, 'Marked as a duplicate.')) setDuplicateOf(null);
@@ -916,7 +991,7 @@ function TicketMain({
       )}
 
       {t.duplicateOf && (
-        <p className="notice">
+        <p className="notice desk-banner">
           Duplicate of <a href={`#/support/tickets/${t.duplicateOf.id}`}>{t.duplicateOf.number}</a> {t.duplicateOf.subject}.
         </p>
       )}
@@ -924,7 +999,7 @@ function TicketMain({
       {t.suggestion && <SuggestionCard ticket={t} canAct={canAct} onChange={onChange} />}
 
       {t.chat && t.chat.state !== 'ended' && (
-        <p className="notice">
+        <p className="notice desk-banner">
           This ticket has a {t.chat.state === 'waiting' ? 'chat waiting for someone to take it' : 'live chat'}.{' '}
           <a href={`#/chats/${t.chat.id}`}>Open it in Chats</a>.
         </p>
@@ -942,6 +1017,7 @@ function TicketMain({
             onClick={() => setTab(x.id)}
           >
             {x.label}
+            {x.count !== undefined && <span className="desk-tab-count">{x.count}</span>}
           </button>
         ))}
       </div>
@@ -953,24 +1029,7 @@ function TicketMain({
             {error}
           </p>
         )}
-        {tab === 'conversations' && (
-          <>
-            {composer && canAct && (
-              <Composer
-                key={`${t.id}-${composer.mode}-${composer.text.length}`}
-                ticket={t}
-                initial={composer}
-                onCancel={() => setComposer(null)}
-                onSent={(updated, message) => {
-                  onChange(updated);
-                  setComposer(null);
-                  setNotice(message);
-                }}
-              />
-            )}
-            <Conversation ticketId={t.id} messages={[...t.messages].reverse()} />
-          </>
-        )}
+        {tab === 'conversations' && <Conversation ticketId={t.id} messages={[...t.messages].reverse()} />}
         {tab === 'resolution' && <ResolutionTab ticket={t} canAct={canAct} onChange={onChange} />}
         {tab === 'time' && <TimeTab me={me} ticket={t} canAct={canAct} onChanged={reload} />}
         {tab === 'attachments' &&
@@ -1006,7 +1065,35 @@ function TicketMain({
       </div>
 
       {canAct && (
-        <footer className="desk-foot">
+        <footer className={`desk-foot${composer && tab === 'conversations' ? ' composing' : ''}`}>
+          {composer && tab === 'conversations' ? (
+            <Composer
+              key={`${t.id}-${composer.mode}-${composer.text.length}`}
+              ticket={t}
+              initial={composer}
+              onCancel={() => setComposer(null)}
+              onSent={(updated, message) => {
+                onChange(updated);
+                setComposer(null);
+                setNotice(message);
+              }}
+            />
+          ) : (
+            !closed && (
+              <div className="desk-reply-bar">
+                <button type="button" className="desk-reply-prompt" onClick={() => open(t.ccEmails.length > 0 ? 'replyAll' : 'reply')}>
+                  <span className="dk-avatar sm me" aria-hidden="true">
+                    {initials(me.name)}
+                  </span>
+                  Reply to {t.requesterName ?? t.requesterEmail ?? 'the customer'}…
+                </button>
+                <button type="button" className="secondary small-button" onClick={() => open('note')}>
+                  Internal note
+                </button>
+              </div>
+            )
+          )}
+          <div className="desk-foot-row">
           <div className="field inline">
             <label htmlFor="apply-macro">Apply macro</label>
             <select
@@ -1031,6 +1118,7 @@ function TicketMain({
               Reopen ticket
             </button>
           )}
+          </div>
         </footer>
       )}
     </section>
@@ -1124,7 +1212,7 @@ function Composer({
       <textarea
         id="composer-text"
         ref={box}
-        rows={7}
+        rows={5}
         maxLength={20000}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -1280,8 +1368,10 @@ function TimeTab({
     }
   }
 
+  const [confirming, setConfirming] = useState<string | null>(null);
+
   async function remove(entry: TimeEntry) {
-    if (!window.confirm(`Remove ${formatMinutes(entry.minutes)} logged by ${entry.staffName}?`)) return;
+    setConfirming(null);
     setError(null);
     try {
       await api(`/api/support/tickets/${t.id}/time-entries/${entry.id}`, { method: 'DELETE' });
@@ -1348,11 +1438,24 @@ function TimeTab({
                   </td>
                   {canAct && (
                     <td data-label="Actions" className="actions">
-                      {(e.staffId === me.id || isAdminLike(me)) && (
-                        <button type="button" className="link" onClick={() => remove(e)}>
-                          Remove
-                        </button>
-                      )}
+                      {(e.staffId === me.id || isAdminLike(me)) &&
+                        (confirming === e.id ? (
+                          <span className="dk-confirm" role="group" aria-label="Confirm removal">
+                            <span>
+                              Remove {formatMinutes(e.minutes)} logged by {e.staffName}?
+                            </span>
+                            <button type="button" className="danger small-button" onClick={() => remove(e)}>
+                              Remove
+                            </button>
+                            <button type="button" className="secondary small-button" onClick={() => setConfirming(null)}>
+                              Keep
+                            </button>
+                          </span>
+                        ) : (
+                          <button type="button" className="link" onClick={() => setConfirming(e.id)}>
+                            Remove
+                          </button>
+                        ))}
                     </td>
                   )}
                 </tr>
@@ -1491,7 +1594,9 @@ function SuggestionCard({
   return (
     <aside className="suggestion" aria-label="Suggested triage">
       <p className="suggestion-line">
-        <span className="suggestion-tag">Suggested:</span> {s.categoryName} · {s.severity.toUpperCase()} ·{' '}
+        <span className="suggestion-tag">
+          <span aria-hidden="true">✦ </span>Suggested:
+        </span> {s.categoryName} · {s.severity.toUpperCase()} ·{' '}
         {ticketPriorityLabels[s.priority]}
         {s.assigneeName && <> → {s.assigneeName}</>}
         <span className="muted small"> ({Math.round(s.confidence * 100)}% sure)</span>
@@ -1549,7 +1654,7 @@ function LinksSection({ ticket: t, canAct, onChange }: { ticket: TicketDetail; c
 
   return (
     <Section title={`Related tickets${t.links.length ? ` (${t.links.length})` : ''}`}>
-      <ul className="link-list prop wide">
+      <ul className="link-list prop wide stack">
         {t.links.length === 0 && (
           <li>
             <Empty />
@@ -1572,7 +1677,7 @@ function LinksSection({ ticket: t, canAct, onChange }: { ticket: TicketDetail; c
       </ul>
       {canAct && (
         <form
-          className="chip-add prop wide"
+          className="chip-add prop wide stack"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await run('links', 'POST', { ticket: other.trim(), kind: 'related' })) setOther('');
@@ -1588,7 +1693,7 @@ function LinksSection({ ticket: t, canAct, onChange }: { ticket: TicketDetail; c
         </form>
       )}
       {error && (
-        <p className="error prop wide" role="alert">
+        <p className="error prop wide stack" role="alert">
           {error}
         </p>
       )}
@@ -1604,7 +1709,7 @@ function WorkItemsSection({ ticket: t, canAct, onChange }: { ticket: TicketDetai
 
   return (
     <Section title={`Development work${t.workItems.length ? ` (${t.workItems.length})` : ''}`}>
-      <ul className="link-list prop wide">
+      <ul className="link-list prop wide stack">
         {t.workItems.length === 0 && (
           <li>
             <Empty />
@@ -1638,7 +1743,7 @@ function WorkItemsSection({ ticket: t, canAct, onChange }: { ticket: TicketDetai
       )}
       {canAct && adding && (
         <form
-          className="prop wide work-form"
+          className="prop wide stack work-form"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await run('work-items', 'POST', form)) {
@@ -1678,7 +1783,7 @@ function WorkItemsSection({ ticket: t, canAct, onChange }: { ticket: TicketDetai
         </form>
       )}
       {error && (
-        <p className="error prop wide" role="alert">
+        <p className="error prop wide stack" role="alert">
           {error}
         </p>
       )}
@@ -1703,13 +1808,13 @@ function CsatSection({ ticket: t, canAct, onChange }: { ticket: TicketDetail; ca
           {t.csatComment && <span className="break csat-comment">“{t.csatComment}”</span>}
         </Prop>
       ) : (
-        <p className="muted small prop wide">
+        <p className="muted small prop wide stack">
           Not rated yet. The customer can rate it in Kavanii now that it&apos;s {isClosedStatus(t.status) ? 'closed' : 'resolved'}.
         </p>
       )}
       {canAct && t.csatScore === null && (
         <form
-          className="chip-add prop wide"
+          className="chip-add prop wide stack"
           onSubmit={(e) => {
             e.preventDefault();
             run('csat', 'POST', { score: parseInt(score, 10), comment });
@@ -1735,7 +1840,7 @@ function CsatSection({ ticket: t, canAct, onChange }: { ticket: TicketDetail; ca
         </form>
       )}
       {error && (
-        <p className="error prop wide" role="alert">
+        <p className="error prop wide stack" role="alert">
           {error}
         </p>
       )}

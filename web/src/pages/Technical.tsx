@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { errorMessage, formatDate, type Me } from '../api';
 import './desk.css';
 import './technical.css';
+import { SearchIcon, initials } from './Support';
 import {
   environmentLabels,
   formatLeft,
@@ -81,6 +82,14 @@ export function TechnicalPage({ me, subPath }: { me: Me; subPath: string }) {
   useEffect(loadViews, [loadViews]);
   useEffect(loadRows, [loadRows]);
 
+  // Search as you type, a moment after the typing stops.
+  useEffect(() => {
+    const q = search.trim();
+    if (q === query) return;
+    const timer = window.setTimeout(() => setQuery(q), 350);
+    return () => window.clearTimeout(timer);
+  }, [search, query]);
+
   function choose(key: TechnicalViewKey) {
     setView(key);
     setRows(null);
@@ -103,8 +112,18 @@ export function TechnicalPage({ me, subPath }: { me: Me; subPath: string }) {
 
   return (
     <div className="tech">
-      <h1 className="tech-title">Technical workspace</h1>
-      <p className="tech-privacy" role="note">
+      <header className="dk-page-head">
+        <div className="dk-page-title">
+          <h1 className="tech-title">Technical workspace</h1>
+          <p className="dk-purpose">Defects, incidents and feature requests that need the technical team, sanitised.</p>
+        </div>
+        <div className="dk-page-actions">
+          <a className="dk-button secondary" href="#/knowledge">
+            Knowledge base
+          </a>
+        </div>
+      </header>
+      <p className="tech-privacy notice warn" role="note">
         No access to practice databases or patient information. You see only what the customer sent, sanitised.
       </p>
       {error && (
@@ -124,7 +143,7 @@ export function TechnicalPage({ me, subPath }: { me: Me; subPath: string }) {
                   onClick={() => choose(v.key)}
                 >
                   <span>{v.label}</span>
-                  <span className="tech-count">({v.count})</span>
+                  <span className="tech-count dk-pill-count">{v.count}</span>
                 </button>
               </li>
             ))}
@@ -132,10 +151,11 @@ export function TechnicalPage({ me, subPath }: { me: Me; subPath: string }) {
         </nav>
 
         <section className="tech-list" aria-label="Tickets">
-          <form className="tech-search" onSubmit={onSearch} role="search">
+          <form className="tech-search dk-search" onSubmit={onSearch} role="search">
             <label htmlFor="tech-search" className="sr-only">
               Search by ticket number or subject
             </label>
+            <SearchIcon />
             <input
               id="tech-search"
               type="search"
@@ -143,21 +163,24 @@ export function TechnicalPage({ me, subPath }: { me: Me; subPath: string }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <button type="submit" className="secondary small-button">
+            <button type="submit" className="visually-hidden">
               Search
             </button>
           </form>
           {rows === null ? (
-            <p className="muted">Loading…</p>
+            <p className="muted dk-loading">Loading…</p>
           ) : rows.length === 0 ? (
-            <p className="muted">No tickets in this view.</p>
+            <div className="dk-empty">
+              <p className="dk-empty-title">Nothing here</p>
+              <p className="muted small">No tickets in this view{query ? ' match the search' : ''}.</p>
+            </div>
           ) : (
             <ul className="tech-cards">
               {rows.map((r) => (
                 <li key={r.id}>
                   <a href={`#/technical/${r.id}`} aria-current={r.id === ticketId ? 'true' : undefined}>
                     <span className="tech-card-top">
-                      <strong>{r.number}</strong>
+                      <span className="dk-ref">{r.number}</span>
                       <span className={`severity ${r.severity}`}>{r.severity.toUpperCase()}</span>
                     </span>
                     <span className="tech-card-subject">{r.subject}</span>
@@ -177,7 +200,10 @@ export function TechnicalPage({ me, subPath }: { me: Me; subPath: string }) {
           {ticketId ? (
             <TicketPanel key={ticketId} id={ticketId} me={me} onChanged={changed} />
           ) : (
-            <p className="muted">Choose a ticket.</p>
+            <div className="dk-empty">
+              <p className="dk-empty-title">Choose a ticket</p>
+              <p className="muted small">Pick one from the list to see the diagnostics and the technical record.</p>
+            </div>
           )}
         </section>
       </div>
@@ -189,7 +215,7 @@ function SlaText({ sla }: { sla: Sla }) {
   if (sla.state === 'none') return null;
   const tone = slaTone(sla.state);
   return (
-    <span className={`sla-mark ${tone}`}>
+    <span className={`sla-chip ${tone}`}>
       {sla.minutesLeft !== null && (sla.state === 'running' || sla.state === 'due-soon' || sla.state === 'overdue')
         ? formatLeft(sla.minutesLeft)
         : slaStateLabels[sla.state]}
@@ -341,21 +367,26 @@ function TicketPanel({ id, me, onChanged }: { id: string; me: Me; onChanged: () 
   return (
     <article className="tech-ticket">
       <header className="tech-ticket-head">
-        <h2>
-          <strong>{d.number}</strong> {d.subject} · {d.severity.toUpperCase()}
-        </h2>
-        <p className="row small">
+        <p className="desk-kicker">
+          <span className="ticket-number">{d.number}</span>
           <span className={`badge ${statusTone(d.status)}`}>{statusLabel(d.status)}</span>
           <span className={`severity ${d.severity}`}>{severityLabels[d.severity]}</span>
-          {d.orgNumber && <span className="muted">{d.orgNumber}</span>}
-          <span className="muted">Owner: {d.assigneeName ?? 'nobody'}</span>
-          {d.deskCategoryName && <span className="muted">{d.deskCategoryName}</span>}
-          {d.classification && <span className="muted">{d.classification}</span>}
+        </p>
+        <h2>
+          <span className="visually-hidden">{d.number} </span>
+          {d.subject}
+          <span className="visually-hidden"> · {d.severity.toUpperCase()}</span>
+        </h2>
+        <p className="tech-meta small">
+          {d.orgNumber && <span>{d.orgNumber}</span>}
+          <span>Owner: {d.assigneeName ?? 'nobody'}</span>
+          {d.deskCategoryName && <span>{d.deskCategoryName}</span>}
+          {d.classification && <span>{d.classification}</span>}
         </p>
       </header>
 
       <p className="tech-diag">
-        <strong>Diagnostics (sanitised):</strong> {diagParts.length > 0 ? diagParts.join(', ') : 'none sent'}
+        <strong>Diagnostics (sanitised)</strong> {diagParts.length > 0 ? diagParts.join(', ') : 'none sent'}
       </p>
 
       <div className="sla-clocks tech-sla">
@@ -591,6 +622,9 @@ function TicketPanel({ id, me, onChanged }: { id: string; me: Me; onChanged: () 
           {d.messages.map((m) => (
             <li key={m.id} className={`message tech-message ${m.visibility} ${m.from}`}>
               <p className="message-head small">
+                <span className={`dk-avatar sm ${m.visibility === 'internal' ? 'internal' : m.from === 'customer' ? 'customer' : 'support'}`} aria-hidden="true">
+                  {initials(m.author)}
+                </span>
                 <strong>{m.author}</strong>
                 {m.visibility === 'internal' && <span className="badge warn">Internal note</span>}
                 <span className="muted">{formatDate(m.createdUtc)}</span>

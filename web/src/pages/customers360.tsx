@@ -23,6 +23,7 @@ import { ContactsTab } from './customersContacts';
 import { NotesTab } from './customersNotes';
 import { PracticePasswordReset } from './practiceAccess';
 import { statusLabel, statusTone } from './supportApi';
+import { EmptyState, Skeleton, rowLink } from './coreUi';
 
 export function useCustomerOptions() {
   const [options, setOptions] = useState<CustomerOptions | null>(null);
@@ -80,15 +81,19 @@ export function Customer360({ me, id, initialTab }: { me: Me; id: string; initia
 
   return (
     <>
-      <p>
-        <a href="#/customers">Back to all customers</a>
-      </p>
+      <a className="core-back" href="#/customers">
+        Back to all customers
+      </a>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {!customer && !error && <p>Loading the customer…</p>}
+      {!customer && !error && (
+        <div className="core-band">
+          <Skeleton lines={3} label="Loading the customer…" />
+        </div>
+      )}
       {customer && (
         <>
           <HeaderBand customer={customer} headingRef={heading} onSaved={setCustomer} />
@@ -120,17 +125,17 @@ export function Customer360({ me, id, initialTab }: { me: Me; id: string; initia
             aria-labelledby={`customer-tab-${tab}`}
           >
             {tab === 'overview' && (
-              <>
-                <div className="customers-cards">
-                  <SubscriptionCard customer={customer} />
-                  <SupportCard customer={customer} />
+              <div className="core-grid">
+                <SubscriptionCard customer={customer} />
+                <SupportCard customer={customer} />
+                <div className="core-span">
+                  <TimelineCard items={customer.timeline} limit={15} onMore={() => setTab('timeline')} />
                 </div>
-                <TimelineCard items={customer.timeline} limit={15} onMore={() => setTab('timeline')} />
-              </>
+              </div>
             )}
             {tab === 'contacts' && <ContactsTab customerId={customer.id} onChanged={refresh} />}
             {tab === 'contacts' && canActOnSupport(me) && (
-              <details className="customers-panel">
+              <details className="card customers-reset">
                 <summary>Reset practice master password</summary>
                 <PracticePasswordReset accountId={customer.id} me={me} />
               </details>
@@ -167,17 +172,19 @@ function HeaderBand({
   ].filter(Boolean);
 
   return (
-    <section className="customers-band" aria-labelledby="customer-heading">
-      <div className="customers-band-top">
-        <h1 id="customer-heading" ref={headingRef} tabIndex={-1} className="customers-title">
-          <strong>{c.name}</strong>
-          {bits.map((b) => (
-            <span key={b} className="customers-title-bit">
-              {' · '}
-              {b}
-            </span>
-          ))}
-        </h1>
+    <section className="core-band customers-band" aria-labelledby="customer-heading">
+      <div className="core-band-top">
+        <div className="core-band-title">
+          <span className="core-avatar" aria-hidden="true">
+            {initials(c.name)}
+          </span>
+          <div>
+            <h1 id="customer-heading" ref={headingRef} tabIndex={-1}>
+              {c.name}
+            </h1>
+            {bits.length > 0 && <p className="core-band-meta">{bits.join(' · ')}</p>}
+          </div>
+        </div>
         {!editing && (
           <button
             type="button"
@@ -191,7 +198,7 @@ function HeaderBand({
           </button>
         )}
       </div>
-      <dl className="customers-band-facts">
+      <dl className="core-facts">
         <div>
           <dt>Plan</dt>
           <dd>{c.planName ? `${c.planName} · ${intervalLabel(c.interval)}` : 'No plan yet'}</dd>
@@ -215,7 +222,7 @@ function HeaderBand({
           <dd>{formatDay(c.customerSinceUtc)}</dd>
         </div>
       </dl>
-      <div role="status">{message && <p className="notice">{message}</p>}</div>
+      <div role="status">{message && <p className="notice ok customers-saved">{message}</p>}</div>
       {editing && (
         <ProfileForm
           customer={c}
@@ -229,6 +236,11 @@ function HeaderBand({
       )}
     </section>
   );
+}
+
+function initials(name: string): string {
+  const words = name.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')).toUpperCase() || '?';
 }
 
 function ProfileForm({
@@ -319,7 +331,7 @@ function ProfileForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Saving…' : 'Save profile'}
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
@@ -336,7 +348,12 @@ function SubscriptionCard({ customer: c, full = false }: { customer: CustomerDet
   const s = c.subscription;
   return (
     <section className="card" aria-labelledby="customer-sub-heading">
-      <h2 id="customer-sub-heading">Subscription</h2>
+      <div className="core-card-head">
+        <h2 id="customer-sub-heading">Subscription</h2>
+        <a className="customers-card-link" href={s.billingLink}>
+          Billing page
+        </a>
+      </div>
       <dl className="facts">
         <dt>Status</dt>
         <dd>
@@ -372,10 +389,11 @@ function SubscriptionCard({ customer: c, full = false }: { customer: CustomerDet
           </>
         )}
       </dl>
-      <p>
-        <a href={s.billingLink}>Open the billing page</a>
-        {full && <span className="muted small"> for invoices, checkout links, legacy prices and cancelling.</span>}
-      </p>
+      {full && (
+        <p className="muted small">
+          <a href={s.billingLink}>Open the billing page</a> for invoices, checkout links, legacy prices and cancelling.
+        </p>
+      )}
     </section>
   );
 }
@@ -384,7 +402,12 @@ function SupportCard({ customer: c }: { customer: CustomerDetail }) {
   const s = c.support;
   return (
     <section className="card" aria-labelledby="customer-support-heading">
-      <h2 id="customer-support-heading">Support</h2>
+      <div className="core-card-head">
+        <h2 id="customer-support-heading">Support</h2>
+        <a className="customers-card-link" href={s.link}>
+          Support desk
+        </a>
+      </div>
       <dl className="facts">
         <dt>Open tickets</dt>
         <dd>{s.openTickets > 0 ? <span className="badge warn">{s.openTickets}</span> : '0'}</dd>
@@ -406,9 +429,6 @@ function SupportCard({ customer: c }: { customer: CustomerDetail }) {
           )}
         </dd>
       </dl>
-      <p>
-        <a href={s.link}>Open the support desk</a>
-      </p>
     </section>
   );
 }
@@ -464,9 +484,11 @@ function TicketsCard({ customer: c }: { customer: CustomerDetail }) {
         <a href={s.link}>Open the support desk</a>
       </p>
       {s.recent.length === 0 ? (
-        <p>No tickets from this practice yet.</p>
+        <EmptyState icon="ticket" title="No tickets yet">
+          <p>Tickets this practice raises show here.</p>
+        </EmptyState>
       ) : (
-        <table className="responsive">
+        <table className="responsive core-table customers-tickets">
           <thead>
             <tr>
               <th scope="col">Ticket</th>
@@ -478,7 +500,7 @@ function TicketsCard({ customer: c }: { customer: CustomerDetail }) {
           </thead>
           <tbody>
             {s.recent.map((t: TicketBrief) => (
-              <tr key={t.id}>
+              <tr key={t.id} {...rowLink(t.link)}>
                 <td data-label="Ticket">
                   <a href={t.link}>{t.number}</a>
                 </td>
@@ -503,7 +525,9 @@ function TimelineCard({ items, limit, onMore }: { items: TimelineItem[]; limit?:
     <section className="card" aria-labelledby="customer-timeline-heading">
       <h2 id="customer-timeline-heading">Timeline</h2>
       {shown.length === 0 ? (
-        <p>Nothing has happened here yet.</p>
+        <EmptyState icon="audit" title="Nothing has happened here yet">
+          <p>Billing changes, tickets and notes appear here as they happen.</p>
+        </EmptyState>
       ) : (
         <ol className="customers-timeline">
           {shown.map((t, i) => (

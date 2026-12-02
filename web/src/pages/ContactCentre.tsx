@@ -19,7 +19,16 @@ import {
   type Verification,
 } from './contactCentreApi';
 import { softphone, useSoftphone } from './contactCentreSoftphone';
+import { EmptyState, Icon, PageHeader, SetupCard, Skeleton, useDebounced } from './marketingShared';
 import './contactCentre.css';
+
+const outcomeTone: Record<CallOutcome, string> = {
+  answered: 'ok',
+  voicemail: 'warn',
+  'no-answer': 'warn',
+  'wrong-number': 'neutral',
+  'follow-up': 'info',
+};
 
 const guidShape = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
@@ -77,10 +86,17 @@ export function ContactCentrePage({ me, subPath }: { me: Me; subPath: string }) 
 
   return (
     <>
-      <h1>Contact centre</h1>
+      <PageHeader
+        title="Contact centre"
+        purpose="Answer and make calls, see who might be calling, and follow up missed calls."
+        actions={status && configured ? <SoftphoneSwitch /> : undefined}
+      />
       <p className="cc-note" role="note">
-        Browser softphone (Twilio Voice). Caller ID never counts as identity: a number match only suggests who might be
-        calling. Verify the caller before discussing or changing their account, and never take patient details on a call.
+        <Icon name="shield" size={18} />
+        <span>
+          Browser softphone (Twilio Voice). Caller ID never counts as identity: a number match only suggests who might be
+          calling. Verify the caller before discussing or changing their account, and never take patient details on a call.
+        </span>
       </p>
       {error && (
         <p className="error" role="alert">
@@ -88,27 +104,43 @@ export function ContactCentrePage({ me, subPath }: { me: Me; subPath: string }) 
         </p>
       )}
 
+      {!status && !error && <Skeleton rows={2} label="Loading the contact centre…" />}
       {status && !configured && <NotConnected status={status} />}
 
       {status && configured && (
         <div className="cc-top">
           <PresenceToggle current={live?.myPresence ?? 'away'} onChanged={loadLive} />
-          <p className="muted small" role="status">
-            {status.open ? 'Within support hours' : 'Outside support hours'} ({status.hoursText}).{' '}
-            {live ? `${live.agentsAvailable} available to take calls.` : ''}
-            {status.recordCalls ? ' Calls are recorded, with an announcement.' : ' Calls aren’t recorded.'}
-            {status.aiFirst && status.aiConfigured ? ' The AI agent answers support calls first.' : ''}
+          <p className="cc-chips" role="status">
+            <span className={`cc-chip ${status.open ? 'ok' : 'warn'}`}>
+              <Icon name="clock" size={15} /> {status.open ? 'Within support hours' : 'Outside support hours'}{' '}
+              <span className="cc-chip-sub">({status.hoursText})</span>
+            </span>
+            {live && (
+              <span className="cc-chip">
+                <Icon name="users" size={15} /> {live.agentsAvailable} available to take calls
+              </span>
+            )}
+            <span className={`cc-chip ${status.recordCalls ? 'bad' : ''}`}>
+              <Icon name="mic" size={15} /> {status.recordCalls ? 'Calls are recorded, with an announcement' : 'Calls aren’t recorded'}
+            </span>
+            {status.aiFirst && status.aiConfigured && (
+              <span className="cc-chip info">
+                <Icon name="sparkles" size={15} /> The AI agent answers support calls first
+              </span>
+            )}
           </p>
-          <SoftphoneSwitch />
         </div>
       )}
 
       {live && live.missed.length > 0 && (
         <p className="cc-missed-banner" role="status">
-          {live.missed.length === 1 ? '1 missed call' : `${live.missed.length} missed calls`} to follow up.{' '}
-          <a href="#/calls" onClick={() => document.getElementById('cc-missed')?.scrollIntoView()}>
-            See missed calls
-          </a>
+          <Icon name="phoneIn" size={18} />
+          <span>
+            <strong>{live.missed.length === 1 ? '1 missed call' : `${live.missed.length} missed calls`}</strong> to follow up.{' '}
+            <a href="#/calls" onClick={() => document.getElementById('cc-missed')?.scrollIntoView()}>
+              See missed calls
+            </a>
+          </span>
         </p>
       )}
 
@@ -120,9 +152,13 @@ export function ContactCentrePage({ me, subPath }: { me: Me; subPath: string }) 
           {selectedId ? (
             <CustomerPanel key={selectedId} callId={selectedId} onChanged={refreshAll} active={sp.active?.callRecordId === selectedId} />
           ) : (
-            <div className="card">
+            <div className="card cc-caller-empty">
               <h2>Caller</h2>
-              <p className="muted">Choose a call to see who might be calling, their tickets and known issues.</p>
+              <EmptyState
+                icon="phone"
+                title="No call selected"
+                text="Choose a call to see who might be calling, their tickets and known issues."
+              />
             </div>
           )}
         </section>
@@ -137,26 +173,28 @@ export function ContactCentrePage({ me, subPath }: { me: Me; subPath: string }) 
 
 function NotConnected({ status }: { status: ContactCentreStatus }) {
   return (
-    <div className="card cc-not-connected" role="status">
-      <h2>Twilio isn’t connected</h2>
-      <p>
-        The softphone, queues and inbound routing start working once these settings are added on the server (environment
-        variables such as <code>Twilio__AccountSid</code>, or a secret store). Call history below still works.
-      </p>
-      <ul>
-        {status.missing.map((m) => (
-          <li key={m}>
-            <code>{m}</code>
-          </li>
-        ))}
-      </ul>
-      <p className="small muted">
-        Optional: <code>Twilio:SalesNumber</code> (caller ID for sales calls), <code>Twilio:RecordCalls</code> and{' '}
-        <code>Twilio:Transcribe</code> (off by default), <code>ContactCentre:AiFirst</code>. In Twilio, point the support
-        number’s Voice URL at <code>/webhooks/twilio/voice</code> and the TwiML App’s Voice URL at{' '}
-        <code>/webhooks/twilio/client</code>, with status callbacks to <code>/webhooks/twilio/status</code>.
-      </p>
-    </div>
+    <SetupCard
+      icon="phone"
+      title="Twilio"
+      unlocks="Connecting Twilio turns on the browser softphone, call queues and inbound routing."
+      settings={status.missing}
+      settingsNote={
+        <>
+          Add these on the server (environment variables such as <code>Twilio__AccountSid</code>, or a secret store):
+        </>
+      }
+      stillWorks="Call history, call-backs and missed calls below still work."
+    >
+      <details>
+        <summary>Optional settings and Twilio webhooks</summary>
+        <p className="small muted">
+          Optional: <code>Twilio:SalesNumber</code> (caller ID for sales calls), <code>Twilio:RecordCalls</code> and{' '}
+          <code>Twilio:Transcribe</code> (off by default), <code>ContactCentre:AiFirst</code>. In Twilio, point the support
+          number’s Voice URL at <code>/webhooks/twilio/voice</code> and the TwiML App’s Voice URL at{' '}
+          <code>/webhooks/twilio/client</code>, with status callbacks to <code>/webhooks/twilio/status</code>.
+        </p>
+      </details>
+    </SetupCard>
   );
 }
 
@@ -190,6 +228,7 @@ function PresenceToggle({ current, onChanged }: { current: 'available' | 'away';
   return (
     <div className="cc-presence" role="group" aria-label="Availability for calls">
       <span className={`badge ${current === 'available' ? 'ok' : 'warn'}`}>
+        <span className="cc-dot" aria-hidden="true" />
         {current === 'available' ? 'Available' : 'Away'}
       </span>
       <button type="button" className="secondary" disabled={busy}
@@ -206,11 +245,12 @@ function SoftphoneSwitch() {
   return (
     <div className="cc-presence">
       <span className={`badge ${sp.status === 'ready' ? 'ok' : sp.status === 'error' ? 'bad' : 'warn'}`}>
+        <span className="cc-dot" aria-hidden="true" />
         Softphone: {sp.status === 'ready' ? 'ready' : sp.status === 'starting' ? 'starting…' : sp.status === 'error' ? 'problem' : 'off'}
       </span>
       {sp.status !== 'ready' ? (
         <button type="button" className="primary" disabled={sp.status === 'starting'} onClick={() => void softphone.start()}>
-          Start softphone
+          <Icon name="phone" size={16} /> Start softphone
         </button>
       ) : (
         <button type="button" className="secondary" disabled={sp.active !== null} onClick={() => softphone.stop()}>
@@ -287,15 +327,61 @@ function SoftphonePanel({
     });
   };
 
+  const phoneState: 'off' | 'idle' | 'ringing' | 'active' = sp.active
+    ? 'active'
+    : sp.ringing || incoming.length > 0
+      ? 'ringing'
+      : sp.status === 'ready'
+        ? 'idle'
+        : 'off';
+  const stateLabel =
+    phoneState === 'active'
+      ? `${sp.active?.direction === 'outgoing' ? 'Calling' : 'On a call'} · ${timer}`
+      : phoneState === 'ringing'
+        ? 'Ringing'
+        : phoneState === 'idle'
+          ? 'Idle'
+          : 'Off';
+
   return (
-    <section className="cc-phone" aria-label="Softphone">
+    <section className={`card cc-phone is-${phoneState}`} aria-label="Softphone">
+      <div className="cc-phone-head">
+        <h2>
+          <Icon name="phone" size={18} /> Softphone
+        </h2>
+        <span className={`cc-state ${phoneState}`}>
+          <span className="cc-dot" aria-hidden="true" />
+          {stateLabel}
+        </span>
+      </div>
+
+      <div className="cc-queues" aria-label="Queues">
+        {(live?.queues ?? []).map((q) => (
+          <span key={q.name} className={`cc-stat ${q.waiting > 0 ? 'warn' : ''}`}>
+            <strong>{q.waiting}</strong>
+            <span>
+              <span className="visually-hidden">waiting in </span>
+              {q.name === 'support' ? 'Support' : 'Sales'} queue
+            </span>
+          </span>
+        ))}
+        {live && (
+          <span className="cc-stat">
+            <strong>{live.agentsAvailable}</strong>
+            <span>Agents free</span>
+          </span>
+        )}
+      </div>
+
       {sp.ringing && (
         <div className="cc-incoming" role="alert">
-          <p className="cc-incoming-title">Incoming transferred call</p>
-          <p>{sp.ringing.from}</p>
-          <div className="cc-actions">
-            <button type="button" className="primary" onClick={() => softphone.acceptRinging()}>
-              Answer
+          <p className="cc-incoming-title">
+            <Icon name="phoneIn" size={16} /> Incoming transferred call
+          </p>
+          <p className="cc-who">{sp.ringing.from}</p>
+          <div className="cc-big-actions">
+            <button type="button" className="cc-answer" onClick={() => softphone.acceptRinging()}>
+              <Icon name="phone" size={18} /> Answer
             </button>
             <button type="button" className="secondary" onClick={() => softphone.rejectRinging()}>
               Decline
@@ -306,25 +392,36 @@ function SoftphonePanel({
 
       {incoming.length > 0 && !sp.active && (
         <div className="cc-incoming" role="alert" aria-live="assertive">
-          <p className="cc-incoming-title">Incoming call{incoming.length > 1 ? `s (${incoming.length})` : ''}</p>
+          <p className="cc-incoming-title">
+            <Icon name="phoneIn" size={16} /> Incoming call{incoming.length > 1 ? `s (${incoming.length})` : ''}
+          </p>
           <ul className="cc-incoming-list">
             {incoming.slice(0, 5).map((c) => (
               <li key={c.id} className={c.id === selectedId ? 'selected' : undefined}>
-                <button type="button" className="cc-link" onClick={() => onSelect(c.id)}>
-                  <strong>{c.fromDisplay}</strong>
+                <button type="button" className="cc-link cc-who" onClick={() => onSelect(c.id)}>
+                  {c.fromDisplay}
                 </button>
-                <span className="cc-caller">{callerLabel(c)}</span>
-                <span className="small">
+                <span className="cc-caller">
+                  {c.customerName ? (
+                    <>
+                      {c.customerName}{' '}
+                      <span className={`badge ${c.verified ? 'ok' : 'warn'}`}>{c.matchLabel ?? 'matched by number, not verified'}</span>
+                    </>
+                  ) : (
+                    'Unknown caller'
+                  )}
+                </span>
+                <span className="small muted">
                   {c.handler === 'ai' ? 'With the AI agent' : `${c.queue} queue`} · waiting since {formatDate(c.startedUtc)}
                 </span>
-                <div className="cc-actions">
-                  <button type="button" className="primary" disabled={sp.status === 'starting'}
+                <div className="cc-big-actions">
+                  <button type="button" className="cc-answer" disabled={sp.status === 'starting'}
                     title="Takes the next caller waiting in this queue" onClick={() => void answer(c)}>
-                    Answer
+                    <Icon name="phone" size={18} /> Answer
                   </button>
                   {status.aiConfigured && c.handler !== 'ai' && (
                     <button type="button" className="secondary" onClick={() => void act(() => callsApi.toAi(c.id))}>
-                      Send to AI agent
+                      <Icon name="sparkles" size={16} /> Send to AI agent
                     </button>
                   )}
                 </div>
@@ -334,42 +431,34 @@ function SoftphonePanel({
         </div>
       )}
 
-      <div className="cc-queues" aria-label="Queues">
-        {(live?.queues ?? []).map((q) => (
-          <span key={q.name} className={`badge ${q.waiting > 0 ? 'warn' : 'ok'}`}>
-            {q.name === 'support' ? 'Support' : 'Sales'} queue: {q.waiting} waiting
-          </span>
-        ))}
-      </div>
-
       {sp.active && (
         <div className="cc-active">
           <p className="cc-incoming-title">
-            {sp.active.direction === 'outgoing' ? 'Calling' : 'On a call'} · {timer}
+            {sp.active.direction === 'outgoing' ? 'Calling' : 'On a call'} · <span className="cc-timer">{timer}</span>
           </p>
-          <p>{myCall ? `${otherParty(myCall)}: ${callerLabel(myCall)}` : sp.active.label}</p>
-          <div className="cc-actions" role="group" aria-label="Call controls">
+          <p className="cc-who">{myCall ? `${otherParty(myCall)}: ${callerLabel(myCall)}` : sp.active.label}</p>
+          <div className="cc-controls" role="group" aria-label="Call controls">
             <button type="button" className="secondary" disabled={!myCall || myCall.direction !== 'inbound'}
               onClick={() => myCall && void act(() => callsApi.hold(myCall.id, true))}>
-              Hold
+              <Icon name="pause" size={16} /> Hold
             </button>
             <button type="button" className="secondary" aria-pressed={sp.active.muted} onClick={() => softphone.toggleMute()}>
-              {sp.active.muted ? 'Unmute' : 'Mute'}
+              <Icon name="mic" size={16} /> {sp.active.muted ? 'Unmute' : 'Mute'}
             </button>
             <button type="button" className="secondary" disabled={!myCall || myCall.direction !== 'inbound'}
               aria-expanded={transferOpen} onClick={() => setTransferOpen((o) => !o)}>
-              Transfer
+              <Icon name="transfer" size={16} /> Transfer
             </button>
             <span className={`badge ${status.recordCalls ? 'bad' : 'neutral'}`} title="Set on the server (Twilio:RecordCalls)">
               {status.recordCalls ? 'Recording' : 'Not recording'}
             </span>
-            <button type="button" className="cc-hangup" onClick={() => softphone.hangUp()}>
-              Hang up
-            </button>
           </div>
           {transferOpen && myCall && (
             <TransferForm callId={myCall.id} onDone={() => { setTransferOpen(false); onChanged(); }} />
           )}
+          <button type="button" className="cc-hangup" onClick={() => softphone.hangUp()}>
+            <Icon name="hangup" size={18} /> Hang up
+          </button>
         </div>
       )}
 
@@ -377,7 +466,9 @@ function SoftphonePanel({
         <div className="cc-held">
           {held.map((c) => (
             <p key={c.id}>
-              On hold: {c.fromDisplay} {c.customerName ? `(${c.customerName})` : ''}{' '}
+              <span>
+                <span className="badge warn">On hold</span> {c.fromDisplay} {c.customerName ? `(${c.customerName})` : ''}
+              </span>
               <button type="button" className="secondary" disabled={sp.active !== null}
                 onClick={() => void act(() => softphone.takeFromQueue(`queue:hold_${c.id.replace(/-/g, '')}`, callerLabel(c), c.id))}>
                 Take back
@@ -387,13 +478,21 @@ function SoftphonePanel({
         </div>
       )}
 
+      {(phoneState === 'idle' || phoneState === 'off') && held.length === 0 && (
+        <p className="cc-idle">
+          {phoneState === 'idle'
+            ? 'No calls right now. Incoming calls ring here while you’re available.'
+            : 'Start the softphone (top right) to take and make calls in this browser.'}
+        </p>
+      )}
+
       <form className="cc-dial" onSubmit={dial}>
         <label htmlFor="cc-dial-number">Call a number</label>
         <div className="cc-actions">
           <input id="cc-dial-number" type="tel" inputMode="tel" autoComplete="off" placeholder="0412 345 678"
             value={dialNumber} onChange={(e) => setDialNumber(e.target.value)} disabled={sp.active !== null} />
           <button type="submit" className="primary" disabled={sp.active !== null || !dialNumber.trim()}>
-            Call
+            <Icon name="phoneOut" size={16} /> Call
           </button>
         </div>
         <p className="small muted">Caller ID: {status.salesNumber ?? status.supportNumber}</p>
@@ -481,17 +580,30 @@ function CustomerPanel({ callId, onChanged, active }: { callId: string; onChange
   };
 
   if (error) return <p className="error" role="alert">{error}</p>;
-  if (!pop) return <p className="muted">Loading the caller…</p>;
+  if (!pop)
+    return (
+      <div className="card">
+        <Skeleton rows={5} label="Loading the caller…" />
+      </div>
+    );
   const c = pop.call;
 
   return (
     <div className="card cc-pop">
       <div className="cc-pop-head">
-        <h2>{otherParty(c)}</h2>
+        <div>
+          <p className="cc-eyebrow">
+            {c.direction === 'inbound' ? 'Incoming call from' : 'Outgoing call to'} · {formatDate(c.startedUtc)}
+          </p>
+          <h2>{otherParty(c)}</h2>
+        </div>
         <span className={`badge ${callStateTone[c.state]}`}>{callStateLabels[c.state]}</span>
       </div>
       <p className={c.verified ? 'cc-verified' : 'cc-unverified'} role="status">
-        {pop.matchNote}
+        <Icon name={c.verified ? 'shield' : 'alert'} size={18} />
+        <span>
+          <strong>{c.verified ? 'Verified' : 'Not verified'}</strong> {pop.matchNote}
+        </span>
       </p>
 
       {pop.matches.length === 0 ? (
@@ -499,8 +611,9 @@ function CustomerPanel({ callId, onChanged, active }: { callId: string; onChange
       ) : (
         pop.matches.map((m) => (
           <div key={m.accountId} className="cc-match">
-            <p>
-              <strong>{m.name}</strong> <span className="muted">({m.matchLabel})</span>
+            <p className="cc-match-name">
+              <strong>{m.name}</strong>{' '}
+              <span className={`badge ${m.verified ? 'ok' : 'warn'}`}>{m.matchLabel}</span>
             </p>
             <dl className="facts">
               <dt>Org number</dt>
@@ -524,15 +637,17 @@ function CustomerPanel({ callId, onChanged, active }: { callId: string; onChange
               <a className="button secondary" href={m.link}>
                 Open Customer 360
               </a>
+              <VerifyCaller callId={c.id} accountId={m.accountId}
+                verification={pop.verifications.find((v) => v.accountId === m.accountId) ?? null} onChanged={changed} />
             </div>
-            <VerifyCaller callId={c.id} accountId={m.accountId}
-              verification={pop.verifications.find((v) => v.accountId === m.accountId) ?? null} onChanged={changed} />
           </div>
         ))
       )}
 
       <TicketFromCallForm call={c} accounts={pop.matches} onChanged={changed} />
 
+      <div className="cc-pop-sections">
+      <div className="cc-pop-section">
       <h3>Open tickets</h3>
       {pop.openTickets.length === 0 ? (
         <p className="muted small">None.</p>
@@ -547,6 +662,8 @@ function CustomerPanel({ callId, onChanged, active }: { callId: string; onChange
         </ul>
       )}
 
+      </div>
+      <div className="cc-pop-section">
       <h3>Known incidents{pop.issuesForTheirModules ? ' for their modules' : ''}</h3>
       {pop.knownIssues.length === 0 ? (
         <p className="muted small">None active.</p>
@@ -561,6 +678,8 @@ function CustomerPanel({ callId, onChanged, active }: { callId: string; onChange
         </ul>
       )}
 
+      </div>
+      <div className="cc-pop-section">
       <h3>Last interactions</h3>
       {pop.lastInteractions.length === 0 ? (
         <p className="muted small">None.</p>
@@ -575,6 +694,8 @@ function CustomerPanel({ callId, onChanged, active }: { callId: string; onChange
           ))}
         </ul>
       )}
+      </div>
+      </div>
 
       {pop.aiTurns.length > 0 && (
         <details className="cc-ai">
@@ -645,11 +766,16 @@ function VerifyCaller({
     }
   };
 
-  if (v?.verified) return <p className="cc-verified">Caller verified on this call.</p>;
+  if (v?.verified)
+    return (
+      <p className="cc-verified">
+        <Icon name="shield" size={18} /> <span>Caller verified on this call.</span>
+      </p>
+    );
   if (!open)
     return (
-      <button type="button" className="secondary" onClick={() => setOpen(true)}>
-        Verify caller
+      <button type="button" className="primary" onClick={() => setOpen(true)}>
+        <Icon name="shield" size={16} /> Verify caller
       </button>
     );
 
@@ -723,7 +849,7 @@ function TicketFromCallForm({
   if (!open)
     return (
       <button type="button" className="secondary" onClick={() => setOpen(true)}>
-        Ticket from this call
+        <Icon name="edit" size={16} /> Ticket from this call
       </button>
     );
 
@@ -818,10 +944,16 @@ function OutcomeForm({ call, onChanged }: { call: CallRow; onChanged: () => void
         Notes (no patient details)
         <textarea value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} rows={3} maxLength={4000} />
       </label>
-      <button type="submit" className="primary" disabled={!outcome}>
-        Save outcome
-      </button>
-      {saved && <span className="small"> Saved.</span>}
+      <span className="cc-actions">
+        <button type="submit" className="primary" disabled={!outcome}>
+          Save outcome
+        </button>
+        {saved && (
+          <span className="badge ok" role="status">
+            <Icon name="check" size={14} /> Saved
+          </span>
+        )}
+      </span>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   );
@@ -852,7 +984,13 @@ function Lists({
         {(['history', 'callbacks', 'missed'] as Tab[]).map((t) => (
           <a key={t} href="#/calls" aria-current={tab === t ? 'page' : undefined}
             onClick={(e) => { e.preventDefault(); setTab(t); }}>
-            {t === 'history' ? 'Call history' : t === 'callbacks' ? 'Call-backs to do' : `Missed calls${missed.length ? ` (${missed.length})` : ''}`}
+            {t === 'history' ? 'Call history' : t === 'callbacks' ? 'Call-backs to do' : 'Missed calls'}
+            {t === 'missed' && missed.length > 0 && (
+              <span className="cc-tab-count">
+                {missed.length}
+                <span className="visually-hidden"> missed</span>
+              </span>
+            )}
           </a>
         ))}
       </nav>
@@ -863,10 +1001,17 @@ function Lists({
   );
 }
 
-function CallTable({ rows, onSelect }: { rows: CallRow[]; onSelect: (id: string) => void }) {
-  if (rows.length === 0) return <p className="muted">No calls.</p>;
+function CallTable({ rows, onSelect, busy, filtered }: { rows: CallRow[]; onSelect: (id: string) => void; busy: boolean; filtered: boolean }) {
+  if (rows.length === 0)
+    return (
+      <EmptyState
+        icon="phone"
+        title={filtered ? 'No calls match' : 'No calls yet'}
+        text={filtered ? 'Try another number, or clear a filter.' : 'Calls made or taken in the Contact centre show up here.'}
+      />
+    );
   return (
-    <table>
+    <table className={`responsive card cc-table${busy ? ' is-busy' : ''}`} aria-busy={busy}>
       <thead>
         <tr>
           <th scope="col">When</th>
@@ -882,16 +1027,27 @@ function CallTable({ rows, onSelect }: { rows: CallRow[]; onSelect: (id: string)
         {rows.map((c) => (
           <tr key={c.id}>
             <td data-label="When">
-              <button type="button" className="cc-link" onClick={() => onSelect(c.id)}>
-                {formatDate(c.startedUtc)}
-              </button>
-              <span className="muted small"> {c.direction === 'inbound' ? 'in' : 'out'}{c.durationSeconds ? ` · ${formatDuration(c.durationSeconds)}` : ''}</span>
+              <span className="cc-when">
+                <span className={`cc-dir ${c.direction}`} title={c.direction === 'inbound' ? 'Incoming' : 'Outgoing'}>
+                  <Icon name={c.direction === 'inbound' ? 'phoneIn' : 'phoneOut'} size={14} />
+                </span>
+                <span>
+                  <button type="button" className="cc-link" onClick={() => onSelect(c.id)}>
+                    {formatDate(c.startedUtc)}
+                  </button>
+                  <span className="muted small cc-sub">
+                    {c.direction === 'inbound' ? 'in' : 'out'}
+                    {c.durationSeconds ? ` · ${formatDuration(c.durationSeconds)}` : ''}
+                  </span>
+                </span>
+              </span>
             </td>
-            <td data-label="Number">{otherParty(c)}</td>
+            <td data-label="Number" className="cc-num">{otherParty(c)}</td>
             <td data-label="Customer">
               {c.customerName ? (
                 <>
-                  {c.customerName} <span className="muted small">({c.verified ? 'verified' : c.matchLabel})</span>
+                  {c.customerName}{' '}
+                  <span className={`badge ${c.verified ? 'ok' : 'warn'} cc-mini`}>{c.verified ? 'verified' : c.matchLabel}</span>
                 </>
               ) : (
                 <span className="muted">Unknown</span>
@@ -900,7 +1056,13 @@ function CallTable({ rows, onSelect }: { rows: CallRow[]; onSelect: (id: string)
             <td data-label="State">
               <span className={`badge ${callStateTone[c.state]}`}>{callStateLabels[c.state]}</span>
             </td>
-            <td data-label="Outcome">{c.outcome ? callOutcomeLabels[c.outcome] : <span className="muted">Not set</span>}</td>
+            <td data-label="Outcome">
+              {c.outcome ? (
+                <span className={`badge ${outcomeTone[c.outcome]}`}>{callOutcomeLabels[c.outcome]}</span>
+              ) : (
+                <span className="muted small">Not set</span>
+              )}
+            </td>
             <td data-label="Staff">{c.staffName ?? (c.handler === 'ai' ? 'AI agent' : '')}</td>
             <td data-label="Ticket">{c.ticketId ? <a href={`#/support/tickets/${c.ticketId}`}>{c.ticketRef}</a> : ''}</td>
           </tr>
@@ -915,38 +1077,53 @@ function History({ me, onSelect }: { me: Me; onSelect: (id: string) => void }) {
   const [search, setSearch] = useState('');
   const [data, setData] = useState<CallPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const debounced = useDebounced(search.trim(), 350);
+
+  // Search as you type (after a pause); Enter searches straight away.
+  useEffect(() => {
+    setFilters((f) => ((f.search ?? '') === debounced ? f : { ...f, search: debounced || undefined, page: 1 }));
+  }, [debounced]);
 
   useEffect(() => {
+    setLoading(true);
     callsApi
       .list(filters)
       .then((d) => {
         setData(d);
         setError(null);
       })
-      .catch((e) => setError(errorMessage(e)));
+      .catch((e) => setError(errorMessage(e)))
+      .finally(() => setLoading(false));
   }, [filters]);
 
   const change = (patch: Partial<CallFilters>) => setFilters((f) => ({ ...f, ...patch, page: patch.page ?? 1 }));
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const filtered = !!(filters.search || filters.direction || filters.state || filters.outcome || filters.mine);
 
   return (
     <>
-      <form className="filters" onSubmit={(e) => { e.preventDefault(); change({ search }); }}>
-        <label>
-          Number or customer
-          <input value={search} onChange={(e) => setSearch(e.target.value)} />
-        </label>
-        <label>
-          Direction
-          <select value={filters.direction ?? ''} onChange={(e) => change({ direction: e.target.value || undefined })}>
+      <form className="gx-toolbar cc-filters" role="search" aria-label="Filter call history"
+        onSubmit={(e) => { e.preventDefault(); change({ search: search.trim() || undefined }); }}>
+        <span className="gx-search">
+          <Icon name="search" size={16} />
+          <label htmlFor="cc-search" className="visually-hidden">
+            Number or customer
+          </label>
+          <input id="cc-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search number or customer" />
+        </span>
+        <span className="gx-field">
+          <label htmlFor="cc-f-direction">Direction</label>
+          <select id="cc-f-direction" value={filters.direction ?? ''} onChange={(e) => change({ direction: e.target.value || undefined })}>
             <option value="">Any</option>
             <option value="inbound">Incoming</option>
             <option value="outbound">Outgoing</option>
           </select>
-        </label>
-        <label>
-          State
-          <select value={filters.state ?? ''} onChange={(e) => change({ state: e.target.value || undefined })}>
+        </span>
+        <span className="gx-field">
+          <label htmlFor="cc-f-state">State</label>
+          <select id="cc-f-state" value={filters.state ?? ''} onChange={(e) => change({ state: e.target.value || undefined })}>
             <option value="">Any</option>
             {Object.entries(callStateLabels).map(([k, v]) => (
               <option key={k} value={k}>
@@ -954,10 +1131,10 @@ function History({ me, onSelect }: { me: Me; onSelect: (id: string) => void }) {
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          Outcome
-          <select value={filters.outcome ?? ''} onChange={(e) => change({ outcome: e.target.value || undefined })}>
+        </span>
+        <span className="gx-field">
+          <label htmlFor="cc-f-outcome">Outcome</label>
+          <select id="cc-f-outcome" value={filters.outcome ?? ''} onChange={(e) => change({ outcome: e.target.value || undefined })}>
             <option value="">Any</option>
             <option value="none">Not set</option>
             {Object.entries(callOutcomeLabels).map(([k, v]) => (
@@ -966,24 +1143,25 @@ function History({ me, onSelect }: { me: Me; onSelect: (id: string) => void }) {
               </option>
             ))}
           </select>
-        </label>
-        <label className="cc-check">
+        </span>
+        <label className="gx-toggle" title={`Only calls handled by ${me.name}`}>
           <input type="checkbox" checked={filters.mine ?? false} onChange={(e) => change({ mine: e.target.checked })} /> Only
-          mine ({me.name})
+          mine
         </label>
-        <button type="submit" className="secondary">
-          Search
-        </button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
-      {data && <CallTable rows={data.items} onSelect={onSelect} />}
+      {!data && loading && <Skeleton rows={5} variant="table" label="Loading call history…" />}
+      {data && <CallTable rows={data.items} onSelect={onSelect} busy={loading} filtered={filtered} />}
       {data && pages > 1 && (
-        <p className="pager">
+        <p className="pager cc-pager">
           <button type="button" className="secondary" disabled={(filters.page ?? 1) <= 1}
             onClick={() => change({ page: (filters.page ?? 1) - 1 })}>
             Previous
-          </button>{' '}
-          Page {filters.page ?? 1} of {pages}{' '}
+          </button>
+          <span>
+            Page {filters.page ?? 1} of {pages}
+            <span className="muted"> · {data.total} calls</span>
+          </span>
           <button type="button" className="secondary" disabled={(filters.page ?? 1) >= pages}
             onClick={() => change({ page: (filters.page ?? 1) + 1 })}>
             Next
@@ -1027,21 +1205,26 @@ function Callbacks({ onChanged }: { onChanged: () => void }) {
       .catch((e) => setError(errorMessage(e)));
 
   if (error) return <p className="error" role="alert">{error}</p>;
-  if (!rows) return <p className="muted">Loading…</p>;
-  if (rows.length === 0) return <p className="muted">No call-backs to do.</p>;
+  if (!rows) return <Skeleton rows={3} variant="table" label="Loading call-backs…" />;
+  if (rows.length === 0) return <EmptyState icon="check" title="No call-backs to do" text="Call-backs asked for on tickets land here." />;
   return (
-    <ul className="cc-list cc-callbacks">
+    <ul className="cc-rows">
       {rows.map((c) => (
-        <li key={c.id}>
-          <p>
-            <strong>{c.name}</strong> {c.phone} · <a href={`#/support/tickets/${c.ticketId}`}>{c.ticketRef}</a>
-            <span className="muted small"> · {c.preferredTime ?? 'Any time'} · asked {formatDate(c.createdUtc)} by {c.requestedBy}</span>
-          </p>
-          {c.note && <p className="small">{c.note}</p>}
-          <div className="cc-actions">
+        <li key={c.id} className="cc-row">
+          <div className="cc-row-main">
+            <p className="cc-row-title">
+              <strong>{c.name}</strong> <span className="cc-num">{c.phone}</span> ·{' '}
+              <a href={`#/support/tickets/${c.ticketId}`}>{c.ticketRef}</a>
+            </p>
+            <p className="muted small">
+              <Icon name="clock" size={13} /> {c.preferredTime ?? 'Any time'} · asked {formatDate(c.createdUtc)} by {c.requestedBy}
+            </p>
+            {c.note && <p className="small cc-row-note">{c.note}</p>}
+          </div>
+          <div className="cc-row-actions">
             {c.phoneE164 && (
               <button type="button" className="primary" disabled={sp.active !== null} onClick={() => void call(c)}>
-                Call back
+                <Icon name="phoneOut" size={16} /> Call back
               </button>
             )}
             <button type="button" className="secondary" onClick={() => void done(c)}>
@@ -1056,21 +1239,25 @@ function Callbacks({ onChanged }: { onChanged: () => void }) {
 
 function Missed({ calls, onSelect, onChanged }: { calls: CallRow[]; onSelect: (id: string) => void; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  if (calls.length === 0) return <p className="muted">No missed calls to follow up.</p>;
+  if (calls.length === 0) return <EmptyState icon="check" title="No missed calls to follow up" text="Nice work. Missed calls show up here until someone deals with them." />;
   return (
     <>
       {error && <p className="error" role="alert">{error}</p>}
-      <ul className="cc-list cc-callbacks">
+      <ul className="cc-rows">
         {calls.map((c) => (
-          <li key={c.id}>
-            <p>
-              <button type="button" className="cc-link" onClick={() => onSelect(c.id)}>
-                <strong>{c.fromDisplay}</strong>
-              </button>{' '}
-              {callerLabel(c)} <span className={`badge ${callStateTone[c.state]}`}>{callStateLabels[c.state]}</span>
-              <span className="muted small"> · {formatDate(c.startedUtc)}</span>
-            </p>
-            <div className="cc-actions">
+          <li key={c.id} className="cc-row">
+            <div className="cc-row-main">
+              <p className="cc-row-title">
+                <button type="button" className="cc-link" onClick={() => onSelect(c.id)}>
+                  <strong>{c.fromDisplay}</strong>
+                </button>{' '}
+                <span className={`badge ${callStateTone[c.state]}`}>{callStateLabels[c.state]}</span>
+              </p>
+              <p className="muted small">
+                {callerLabel(c)} · {formatDate(c.startedUtc)}
+              </p>
+            </div>
+            <div className="cc-row-actions">
               <button type="button" className="secondary" onClick={() => onSelect(c.id)}>
                 Open
               </button>

@@ -3,6 +3,7 @@ import { CallButton } from './contactCentreCall';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, formatDate } from '../api';
 import type { Contact, ContactInput, ContactRole } from './customersApi';
+import { EmptyState, Skeleton, useInlineConfirm } from './coreUi';
 
 const roleOptions: { value: ContactRole; label: string }[] = [
   { value: 'owner', label: 'Owner' },
@@ -10,6 +11,18 @@ const roleOptions: { value: ContactRole; label: string }[] = [
   { value: 'billing', label: 'Billing contact' },
   { value: 'other', label: 'Other' },
 ];
+
+export function initialsOf(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase() || '?'
+  );
+}
 
 function blank(first: boolean): ContactInput {
   return { name: '', email: '', phone: '', role: 'owner', isPrimary: first, notes: '' };
@@ -33,6 +46,8 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
   const [message, setMessage] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [reload, setReload] = useState(0);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [ask, confirmUi] = useInlineConfirm();
 
   useEffect(() => {
     setError(null);
@@ -49,9 +64,12 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
   }
 
   async function archive(c: Contact) {
-    const ok = window.confirm(
+    setConfirming(c.id);
+    const ok = await ask(
       `Archive ${c.name}?\n\nThey'll no longer show as a contact${c.isPrimary ? ' or as the primary contact' : ''}. The record is kept.`,
+      { confirmLabel: 'Archive', danger: true },
     );
+    setConfirming(null);
     if (!ok) return;
     setError(null);
     try {
@@ -66,11 +84,12 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
 
   return (
     <section className="card" aria-labelledby="contacts-heading">
-      <div className="customers-card-head">
+      <div className="core-card-head">
         <h2 id="contacts-heading">Contacts</h2>
         {editing !== 'new' && (
           <button
             type="button"
+            className="primary"
             onClick={() => {
               setMessage(null);
               setEditing('new');
@@ -80,11 +99,11 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
           </button>
         )}
       </div>
-      <p className="notice">
+      <p className="notice customers-privacy">
         Business contacts only: owners, practice managers and billing contacts. Never record patients or patient
         details here.
       </p>
-      <div role="status">{message && <p className="notice">{message}</p>}</div>
+      <div role="status">{message && <p className="notice ok customers-saved">{message}</p>}</div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -98,8 +117,12 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
           onSaved={(c) => changed(`${c.name} added.`)}
         />
       )}
-      {!contacts && !error && <p>Loading contacts…</p>}
-      {contacts && contacts.length === 0 && <p>No contacts yet.</p>}
+      {!contacts && !error && <Skeleton lines={4} label="Loading contacts…" />}
+      {contacts && contacts.length === 0 && (
+        <EmptyState icon="customers" title="No contacts yet">
+          <p>Add the owner or practice manager so the team knows who to call.</p>
+        </EmptyState>
+      )}
       {contacts && contacts.length > 0 && (
         <ul className="customers-contacts">
           {contacts.map((c) =>
@@ -116,6 +139,9 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
             ) : (
               <li key={c.id} className={c.isArchived ? 'archived' : undefined}>
                 <div className="customers-contact-head">
+                  <span className="customers-contact-avatar" aria-hidden="true">
+                    {initialsOf(c.name)}
+                  </span>
                   <strong>{c.name}</strong>
                   <span className="badge neutral">{c.roleLabel}</span>
                   {c.isPrimary && <span className="badge ok">Primary</span>}
@@ -140,7 +166,8 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
                   )}
                 </dl>
                 <p className="muted small">Last changed {formatDate(c.updatedUtc)}</p>
-                {!c.isArchived && (
+                {confirming === c.id && confirmUi}
+                {!c.isArchived && confirming !== c.id && (
                   <div className="row">
                     <button
                       type="button"
@@ -152,7 +179,7 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
                     >
                       Edit<span className="visually-hidden"> {c.name}</span>
                     </button>
-                    <button type="button" className="secondary" onClick={() => archive(c)}>
+                    <button type="button" className="danger" onClick={() => archive(c)}>
                       Archive<span className="visually-hidden"> {c.name}</span>
                     </button>
                   </div>
@@ -276,7 +303,7 @@ function ContactForm({
         </p>
       )}
       <div className="row">
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Saving…' : contact ? 'Save contact' : 'Add contact'}
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>

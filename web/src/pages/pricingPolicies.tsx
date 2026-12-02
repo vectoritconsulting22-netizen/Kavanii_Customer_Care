@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, canEditPricing, errorMessage, formatDay, formatMoney, parseDollars, type Me } from '../api';
 import type { PriceVersion, PricingPolicies } from './pricingApi';
+import { Skeleton } from './coreUi';
 
 export function VersionsTab() {
   const [versions, setVersions] = useState<PriceVersion[] | null>(null);
@@ -27,16 +28,20 @@ export function VersionsTab() {
           {error}
         </p>
       )}
-      {!versions && !error && <p>Loading versions…</p>}
+      {!versions && !error && <Skeleton lines={4} label="Loading versions…" />}
       {[...byPlan.entries()].map(([plan, rows]) => (
         <div key={plan} className="pricing-version-group">
           <h3>{plan}</h3>
-          <table className="responsive">
+          <table className="responsive core-table pricing-table">
             <thead>
               <tr>
                 <th scope="col">Version</th>
-                <th scope="col">Month</th>
-                <th scope="col">Year</th>
+                <th scope="col" className="num">
+                  Month
+                </th>
+                <th scope="col" className="num">
+                  Year
+                </th>
                 <th scope="col">Practitioners</th>
                 <th scope="col">Extra each</th>
                 <th scope="col">Locations</th>
@@ -48,8 +53,12 @@ export function VersionsTab() {
               {rows.map((v) => (
                 <tr key={v.id}>
                   <td data-label="Version">v{v.version}</td>
-                  <td data-label="Month">{formatMoney(v.monthlyExGstCents)}</td>
-                  <td data-label="Year">{formatMoney(v.annualExGstCents)}</td>
+                  <td data-label="Month" className="num">
+                    {formatMoney(v.monthlyExGstCents)}
+                  </td>
+                  <td data-label="Year" className="num">
+                    {formatMoney(v.annualExGstCents)}
+                  </td>
                   <td data-label="Practitioners">{v.includedPractitioners}</td>
                   <td data-label="Extra each">
                     {v.extraPractitionerCents > 0 ? formatMoney(v.extraPractitionerCents) : 'None'}
@@ -153,7 +162,7 @@ export function PoliciesTab({ me }: { me: Me }) {
     <section className="card" aria-labelledby="policies-heading">
       <h2 id="policies-heading">Policies</h2>
       {!canEdit && <p className="muted small">Only Platform Owners can change these.</p>}
-      {!loaded && !error && <p>Loading policies…</p>}
+      {!loaded && !error && <Skeleton lines={4} label="Loading policies…" />}
       {loaded && (
         <form onSubmit={submit} className="grid-form">
           <fieldset disabled={!canEdit || busy} className="pricing-fieldset">
@@ -221,7 +230,7 @@ export function PoliciesTab({ me }: { me: Me }) {
               {error}
             </p>
           )}
-          <div role="status">{message && <p className="notice">{message}</p>}</div>
+          <div role="status">{message && <p className="notice ok">{message}</p>}</div>
           {canEdit && (
             <div className="row">
               <button type="submit" className="primary" disabled={busy}>

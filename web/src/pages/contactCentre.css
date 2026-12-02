@@ -1,54 +1,65 @@
-/* Contact centre: the softphone (blue) on the left, the caller's customer panel beside it, lists below. */
+/* Contact centre: the softphone card on the left, the caller's panel beside it, lists below. Shared kit pieces
+   (page header, setup card, toolbar, skeleton, empty state) come from marketing.css (gx-*). */
 
 .cc-grid,
-.cc-top,
-.cc-note,
-.cc-callbutton,
-.cc-missed-banner {
-  --cc-blue-bg: #e7f0fb;
-  --cc-blue-border: #8db6e6;
-  --cc-blue-text: #0b3d73;
-  --cc-yellow-bg: #fff6d6;
-  --cc-yellow-border: #e6c55a;
-  --cc-yellow-text: #5a4300;
-  --cc-hangup: #b3261e;
+.cc-callbutton {
+  --cc-answer: #1f7350;
+  --cc-answer-hover: #175c40;
+  --cc-hangup: #c83427;
+  --cc-hangup-hover: #a3271c;
+  --cc-on-fill: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   .cc-grid,
-  .cc-top,
-  .cc-note,
-  .cc-callbutton,
-  .cc-missed-banner {
-    --cc-blue-bg: #17283d;
-    --cc-blue-border: #36577f;
-    --cc-blue-text: #bcd8f7;
-    --cc-yellow-bg: #3a3214;
-    --cc-yellow-border: #7d6a25;
-    --cc-yellow-text: #f2dc91;
-    --cc-hangup: #e0675f;
+  .cc-callbutton {
+    --cc-answer: #86cfa6;
+    --cc-answer-hover: #a3dcbc;
+    --cc-hangup: #f0a49d;
+    --cc-hangup-hover: #f5beb8;
+    --cc-on-fill: #161829;
   }
 }
 
+/* ---------- Top of the page ---------- */
+
 .cc-note {
-  background: var(--cc-yellow-bg);
-  border: 1px solid var(--cc-yellow-border);
-  color: var(--cc-yellow-text);
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--text);
   border-radius: var(--radius);
-  padding: 0.6rem 0.8rem;
+  padding: 0.6rem 0.85rem;
   margin: 0 0 1rem;
+  font-size: 0.875rem;
+}
+
+.cc-note .gx-icon {
+  color: var(--warn-text);
+  margin-top: 0.1rem;
 }
 
 .cc-missed-banner {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
   background: var(--bad-bg);
-  color: var(--bad-text);
+  border: 1px solid var(--bad-border);
+  border-left: 4px solid var(--bad-text);
+  color: var(--text);
   border-radius: var(--radius);
-  padding: 0.5rem 0.8rem;
+  padding: 0.55rem 0.85rem;
   margin: 0 0 1rem;
 }
 
+.cc-missed-banner .gx-icon {
+  color: var(--bad-text);
+}
+
 .cc-missed-banner a {
-  color: inherit;
+  font-weight: 600;
 }
 
 .cc-top {
@@ -59,9 +70,54 @@
   margin-bottom: 1rem;
 }
 
-.cc-top > p {
+.cc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin: 0;
   flex: 1 1 18rem;
+}
+
+.cc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.cc-chip .gx-icon {
+  color: var(--muted);
+}
+
+.cc-chip.ok .gx-icon {
+  color: var(--ok-text);
+}
+
+.cc-chip.warn .gx-icon {
+  color: var(--warn-text);
+}
+
+.cc-chip.bad {
+  border-color: var(--bad-border);
+}
+
+.cc-chip.bad .gx-icon {
+  color: var(--bad-text);
+}
+
+.cc-chip.info .gx-icon {
+  color: var(--info-text);
+}
+
+.cc-chip-sub {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .cc-presence {
@@ -71,6 +127,15 @@
   align-items: center;
 }
 
+.cc-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: currentColor;
+  flex: none;
+}
+
 .cc-inline-error {
   color: var(--bad-text);
   font-size: 0.875rem;
@@ -78,7 +143,7 @@
 
 .cc-grid {
   display: grid;
-  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -91,7 +156,12 @@
   grid-column: 1 / -1;
 }
 
-@media (max-width: 900px) {
+.cc-grid > .card,
+.cc-customer > .card {
+  margin-top: 0;
+}
+
+@media (max-width: 1000px) {
   .cc-grid {
     grid-template-columns: 1fr;
   }
@@ -99,19 +169,127 @@
 
 /* ---------- Softphone ---------- */
 
-.cc-phone {
-  background: var(--cc-blue-bg);
-  border: 1px solid var(--cc-blue-border);
-  color: var(--cc-blue-text);
-  border-radius: var(--radius);
-  padding: 1rem;
-  margin: 1rem 0;
+.card.cc-phone {
+  padding: 1rem 1.1rem;
   overflow-wrap: anywhere;
+  border-top: 4px solid var(--border);
 }
 
-.cc-phone .muted {
-  color: inherit;
-  opacity: 0.85;
+.card.cc-phone.is-idle {
+  border-top-color: var(--ok-text);
+}
+
+.card.cc-phone.is-ringing {
+  border-top-color: var(--warn-text);
+  box-shadow: 0 0 0 3px var(--warn-bg), var(--shadow-sm);
+}
+
+.card.cc-phone.is-active {
+  border-top-color: var(--accent-strong);
+}
+
+.cc-phone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cc-phone-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  margin: 0;
+}
+
+.cc-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-state.idle {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: var(--ok-border);
+}
+
+.cc-state.ringing {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-border);
+}
+
+.cc-state.ringing .cc-dot {
+  animation: cc-pulse 1s ease-in-out infinite;
+}
+
+.cc-state.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: var(--accent-soft-border);
+}
+
+@keyframes cc-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-state.ringing .cc-dot {
+    animation: none;
+  }
+}
+
+.cc-queues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.cc-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.cc-stat strong {
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-stat span {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1rem;
+}
+
+.cc-stat.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.cc-stat.warn strong {
+  color: var(--warn-text);
 }
 
 .cc-incoming,
@@ -119,15 +297,42 @@
 .cc-held {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--cc-blue-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 0.75rem;
   margin-bottom: 0.75rem;
 }
 
+.cc-incoming {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.cc-active {
+  border-color: var(--accent-soft-border);
+  background: var(--accent-soft);
+}
+
 .cc-incoming-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-weight: 700;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--heading);
   margin: 0 0 0.25rem;
+}
+
+.cc-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-who {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--heading);
 }
 
 .cc-incoming p,
@@ -146,22 +351,107 @@
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--border);
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--warn-border);
 }
 
 .cc-incoming-list li:first-child {
   border-top: 0;
+  padding-top: 0.25rem;
 }
 
 .cc-incoming-list li.selected {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .cc-caller {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
+}
+
+.cc-big-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+button.cc-answer,
+button.cc-hangup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  padding: 0.7rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: var(--radius);
+  color: var(--cc-on-fill);
+}
+
+button.cc-answer {
+  flex: 1 1 8rem;
+  background: var(--cc-answer);
+  border-color: var(--cc-answer);
+}
+
+button.cc-answer:hover:not(:disabled) {
+  background: var(--cc-answer-hover);
+  border-color: var(--cc-answer-hover);
+}
+
+button.cc-hangup {
+  width: 100%;
+  margin-top: 0.75rem;
+  background: var(--cc-hangup);
+  border-color: var(--cc-hangup);
+}
+
+button.cc-hangup:hover:not(:disabled) {
+  background: var(--cc-hangup-hover);
+  border-color: var(--cc-hangup-hover);
+}
+
+.cc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.cc-controls button,
+.cc-actions button,
+.cc-row-actions button,
+.cc-big-actions button.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cc-controls button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.cc-held p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cc-idle {
+  margin: 0 0 0.85rem;
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
 }
 
 .cc-actions {
@@ -177,22 +467,9 @@
   min-width: 0;
 }
 
-.cc-queues {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.badge.neutral {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-button.cc-hangup {
-  background: var(--cc-hangup);
-  color: #fff;
-  font-weight: 600;
+.cc-actions > .cc-verify,
+.cc-actions > .cc-verified {
+  flex-basis: 100%;
 }
 
 button.cc-link {
@@ -200,15 +477,37 @@ button.cc-link {
   border: 0;
   padding: 0;
   min-height: auto;
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
+  text-underline-offset: 2px;
   text-align: left;
+  white-space: normal;
+}
+
+button.cc-link:hover {
+  background: none;
+  color: var(--accent-hover);
+}
+
+.cc-dial {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
 }
 
 .cc-dial label,
 .cc-transfer label {
   display: block;
   font-weight: 600;
+}
+
+.cc-dial p {
+  margin: 0.4rem 0 0;
+}
+
+.cc-dial button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .cc-transfer {
@@ -224,50 +523,96 @@ button.cc-link {
   min-width: 0;
 }
 
-/* ---------- Customer panel ---------- */
+/* ---------- Caller panel ---------- */
+
+.cc-caller-empty h2 {
+  margin-bottom: 0.5rem;
+}
+
+.cc-caller-empty .gx-empty {
+  margin-bottom: 0;
+  padding: 1.25rem 1rem;
+}
 
 .cc-pop h2 {
   margin: 0;
 }
 
 .cc-pop h3 {
-  font-size: 1rem;
-  margin: 1.25rem 0 0.4rem;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0 0 0.4rem;
 }
 
 .cc-pop-head {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+}
+
+.cc-eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
 }
 
 .cc-unverified,
 .cc-verified {
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
-  margin: 0.5rem 0 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  border-radius: var(--radius);
+  padding: 0.55rem 0.75rem;
+  margin: 0.75rem 0;
+  border: 1px solid;
 }
 
 .cc-unverified {
   background: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left: 4px solid var(--warn-text);
+  color: var(--text);
+}
+
+.cc-unverified .gx-icon,
+.cc-unverified strong {
   color: var(--warn-text);
 }
 
 .cc-verified {
   background: var(--ok-bg);
+  border-color: var(--ok-border);
   color: var(--ok-text);
 }
 
+.cc-unverified .gx-icon,
+.cc-verified .gx-icon {
+  margin-top: 0.1rem;
+}
+
 .cc-match {
-  border-top: 1px solid var(--border);
-  padding-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
   margin-bottom: 0.75rem;
 }
 
 .cc-match p {
   margin: 0 0 0.5rem;
+}
+
+.cc-match .facts {
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.cc-match-name strong {
+  font-size: 1.0625rem;
+  color: var(--heading);
 }
 
 .cc-pop a.button,
@@ -276,19 +621,26 @@ button.cc-link {
   align-items: center;
   min-height: 44px;
   padding: 0.6rem 1rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-strong);
+  background: var(--surface);
+  color: var(--accent-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
   text-decoration: none;
+}
+
+.cc-pop a.button:hover {
+  background: var(--accent-soft);
 }
 
 .cc-verify,
 .cc-ticket,
 .cc-outcome {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 0.85rem 1rem;
   margin: 0.75rem 0;
   display: flex;
   flex-direction: column;
@@ -299,6 +651,10 @@ button.cc-link {
 .cc-ticket h3,
 .cc-outcome h3 {
   margin: 0;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--heading);
 }
 
 .cc-verify label,
@@ -329,13 +685,37 @@ label.cc-check {
   align-self: flex-start;
 }
 
+.cc-pop-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.cc-pop-section {
+  border-top: 2px solid var(--border);
+  padding-top: 0.6rem;
+  min-width: 0;
+}
+
 .cc-list {
   margin: 0;
   padding-left: 1.1rem;
+  font-size: 0.9375rem;
 }
 
 .cc-list li {
   margin-bottom: 0.35rem;
+}
+
+.cc-ai {
+  margin: 0.75rem 0;
+}
+
+.cc-ai summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 500;
 }
 
 .cc-ai ol {
@@ -344,6 +724,18 @@ label.cc-check {
 
 .cc-ai p {
   margin: 0 0 0.25rem;
+}
+
+.cc-summary {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.cc-pop .cc-summary h3 {
+  color: var(--info-text);
 }
 
 .cc-pre {
@@ -356,32 +748,120 @@ label.cc-check {
   margin-top: 1.5rem;
 }
 
-.cc-lists .filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+.cc-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  margin-left: 0.4rem;
+  border-radius: 999px;
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
-.cc-lists .filters label:not(.cc-check) {
-  display: flex;
-  flex-direction: column;
+.cc-table td {
+  vertical-align: middle;
+}
+
+.cc-table.is-busy tbody {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.cc-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.cc-dir {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  flex: none;
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.cc-dir.outbound {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.cc-sub {
+  display: block;
+}
+
+.cc-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.badge.cc-mini {
+  font-size: 0.6875rem;
+  padding: 0 0.45rem;
   font-weight: 600;
-  min-width: 0;
 }
 
-.cc-callbacks {
+.cc-pager {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.cc-rows {
   list-style: none;
   padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
 }
 
-.cc-callbacks li {
-  border-bottom: 1px solid var(--border);
-  padding: 0.5rem 0;
+.cc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 0.75rem 1rem;
 }
 
-.cc-callbacks p {
-  margin: 0 0 0.25rem;
+.cc-row-main {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+.cc-row-main p {
+  margin: 0 0 0.2rem;
+}
+
+.cc-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.cc-row-note {
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.6rem;
+}
+
+.cc-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* ---------- CallButton on other screens ---------- */

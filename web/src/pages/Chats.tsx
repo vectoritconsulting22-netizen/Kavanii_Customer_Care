@@ -12,7 +12,7 @@ import {
   type TicketMessage,
 } from '../api';
 import { useSupportLive } from '../live';
-import { sizeOf, useAgents } from './Support';
+import { initials, sizeOf, useAgents } from './Support';
 import type { KbArticle } from './knowledgeApi';
 import {
   articleLink,
@@ -61,7 +61,17 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
 
   return (
     <>
-      <h1>Chats</h1>
+      <header className="dk-page-head">
+        <div className="dk-page-title">
+          <h1>Chats</h1>
+          <p className="dk-purpose">Live chats from Kavanii and the website. Every chat is also a ticket.</p>
+        </div>
+        {canAct && (
+          <div className="dk-page-actions">
+            <PresenceToggle onChanged={load} />
+          </div>
+        )}
+      </header>
       <nav aria-label="Support desk" className="tabs">
         <a href="#/support">Tickets</a>
         <a href="#/chats" aria-current="page">
@@ -69,15 +79,17 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
         </a>
       </nav>
       <div className="chats-top">
-        {canAct ? (
-          <PresenceToggle onChanged={load} />
-        ) : (
-          <p className="notice">You can look at chats. Only Support staff and Admins can take them.</p>
-        )}
+        {!canAct && <p className="notice">You can look at chats. Only Support staff and Admins can take them.</p>}
         {queue && (
-          <p className="muted small" role="status">
-            {availabilityText(queue.availability)} You have {queue.myActive} of {queue.maxChatsPerAgent} chats.{' '}
-            {live ? 'Updates as they happen.' : 'Checks for updates every 5 seconds.'}
+          <p className="chats-status small" role="status">
+            <span className={`dk-live-dot${live ? ' on' : ''}`} aria-hidden="true" />
+            <span>
+              {availabilityText(queue.availability)} You have{' '}
+              <strong>
+                {queue.myActive} of {queue.maxChatsPerAgent}
+              </strong>{' '}
+              chats. {live ? 'Updates as they happen.' : 'Checks for updates every 5 seconds.'}
+            </span>
           </p>
         )}
       </div>
@@ -115,7 +127,12 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
             onChanged={load}
           />
         )}
-        {!selected && queue && <p className="muted chats-missing">Choose a chat to see it here.</p>}
+        {!selected && queue && (
+          <div className="chats-missing dk-empty">
+            <p className="dk-empty-title">Choose a chat</p>
+            <p className="muted small">Pick someone from Waiting or Mine to see the conversation and the customer here.</p>
+          </div>
+        )}
       </div>
     </>
   );
@@ -158,8 +175,9 @@ function ChatList({
   const id = `chats-${title.replace(/\W+/g, '-').toLowerCase()}`;
   const body = (
     <>
-      <h2 id={id}>
-        {title} <span className="muted small">({chats.length})</span>
+      <h2 id={id} className="chats-list-title">
+        <span>{title}</span>
+        <span className="dk-pill-count">{chats.length}</span>
       </h2>
       {chats.length === 0 ? (
         <p className="muted small">{empty}</p>
@@ -168,14 +186,20 @@ function ChatList({
           {chats.map((c) => (
             <li key={c.id}>
               <a href={`#/chats/${c.id}`} aria-current={c.id === selected ? 'true' : undefined}>
-                <strong>{c.requesterName ?? 'Someone'}</strong>
+                <span className="chats-row-top">
+                  <span className="dk-avatar sm customer" aria-hidden="true">
+                    {initials(c.requesterName ?? 'Someone')}
+                  </span>
+                  <strong className="chats-row-name">{c.requesterName ?? 'Someone'}</strong>
+                  <WaitBadge c={c} now={now} />
+                </span>
                 <span className="chats-tags">
                   <span className={`chats-tag ${c.source}`}>{chatSourceLabels[c.source]}</span>
                   {c.source === 'website' && !c.verified && <span className="chats-tag">Not verified</span>}
                   {c.offeredToId === me.id && c.state === 'waiting' && <span className="chats-tag offer">Offered to you</span>}
                 </span>
                 {c.practiceName && <span className="muted small">{c.practiceName}</span>}
-                <span className="small break">{c.lastMessage ?? c.subject}</span>
+                <span className="small break chats-row-last">{c.lastMessage ?? c.subject}</span>
                 <span className="muted small">
                   {c.number} · {rowTiming(c, now)}
                   {c.agentName && c.state !== 'waiting' && ` · ${c.agentName}`}
@@ -193,6 +217,20 @@ function ChatList({
     <section className="card" aria-labelledby={id}>
       {body}
     </section>
+  );
+}
+
+/** How long they've waited, as a badge: amber while waiting, red once the first reply is overdue. */
+function WaitBadge({ c, now }: { c: ChatQueueRow; now: number }) {
+  if (c.state === 'ended') return <span className="badge neutral chats-wait">Ended</span>;
+  if (c.state === 'active') return <span className="badge ok chats-wait">Live</span>;
+  if (c.handler === 'ai') return <span className="badge info chats-wait">AI {formatWait(now - Date.parse(c.startedUtc))}</span>;
+  const overdue = now > Date.parse(c.firstReplyDueUtc);
+  return (
+    <span className={`badge ${overdue ? 'bad' : 'warn'} chats-wait`}>
+      {formatWait(now - Date.parse(c.queuedUtc))}
+      <span className="visually-hidden"> waiting</span>
+    </span>
   );
 }
 
@@ -241,7 +279,10 @@ function PresenceToggle({ onChanged }: { onChanged: () => void }) {
   const available = presence?.status === 'available';
   return (
     <div className="chats-presence">
-      <span role="status">{presence === null ? 'Checking…' : available ? 'You are Available for chats.' : 'You are Away.'}</span>
+      <span role="status" className={`chats-presence-state${available ? ' on' : ''}`}>
+        <span className="chats-presence-dot" aria-hidden="true" />
+        {presence === null ? 'Checking…' : available ? 'You are Available for chats.' : 'You are Away.'}
+      </span>
       <button
         type="button"
         className={available ? 'secondary' : 'primary'}
@@ -397,16 +438,23 @@ function ChatConversation({
 
   return (
     <section className="card chats-conversation" aria-labelledby="chat-heading">
-      <h2 id="chat-heading" className="account-title">
-        <span>
-          {chat.requesterName ?? 'Chat'}
-          {chat.practiceName && <span className="muted"> · {chat.practiceName}</span>}
+      <div className="chats-conv-head">
+        <span className="dk-avatar customer" aria-hidden="true">
+          {initials(chat.requesterName ?? 'Chat')}
         </span>
-        <span className={`chats-tag ${chat.source}`}>{chatSourceLabels[chat.source]}</span>
-      </h2>
-      <p className="muted small">
-        {chat.number} · {chat.subject}
-      </p>
+        <div className="chats-conv-title">
+          <h2 id="chat-heading" className="account-title">
+            <span>
+              {chat.requesterName ?? 'Chat'}
+              {chat.practiceName && <span className="muted"> · {chat.practiceName}</span>}
+            </span>
+            <span className={`chats-tag ${chat.source}`}>{chatSourceLabels[chat.source]}</span>
+          </h2>
+          <p className="muted small">
+            {chat.number} · {chat.subject}
+          </p>
+        </div>
+      </div>
       {chat.handler === 'person' && chat.handoverReason && (
         <p className="chats-handover" role="note">
           <strong>AI agent handed over: needs a person.</strong> {chat.handoverReason}
@@ -427,7 +475,7 @@ function ChatConversation({
       )}
 
       {canAct && chat.state === 'waiting' && (
-        <div className="row">
+        <div className="row chats-take">
           <button type="button" className="primary" disabled={busy || atLimit} onClick={() => run(() => chatsApi.accept(chat.id))}>
             {chat.handler === 'ai' ? 'Take over from the assistant' : 'Take this chat'}
           </button>
@@ -477,7 +525,9 @@ function ChatConversation({
           {tool === 'article' && <ArticlePicker baseUrl={context?.articleBaseUrl ?? null} onPick={insert} />}
           {tool === 'macro' && ticket && <MacroPicker me={me} ticket={ticket} onPick={insert} />}
           <div className="field">
-            <label htmlFor="chat-text">Reply</label>
+            <label htmlFor="chat-text" className="visually-hidden">
+              Reply
+            </label>
             <textarea
               id="chat-text"
               ref={box}
@@ -485,6 +535,7 @@ function ChatConversation({
               maxLength={2000}
               value={text}
               onChange={(e) => setText(e.target.value)}
+              placeholder="Write a reply…"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -492,9 +543,9 @@ function ChatConversation({
                 }
               }}
             />
-            <span className="muted small">Enter sends; Shift+Enter starts a new line. Never paste patient details.</span>
           </div>
-          <div className="row">
+          <div className="row chats-send-row">
+            <span className="muted small chats-hint">Enter sends; Shift+Enter starts a new line. Never paste patient details.</span>
             <button type="submit" className="primary" disabled={busy || !text.trim()}>
               Send
             </button>
@@ -513,34 +564,42 @@ function ChatConversation({
 function ChatMessages({ ticketId, messages }: { ticketId: string; messages: TicketMessage[] }) {
   if (messages.length === 0) return <p className="muted">No messages yet.</p>;
   return (
-    <ol className="conversation" aria-label="Conversation">
+    <ol className="chat-thread" aria-label="Conversation">
       {messages.map((m) => {
         const ai = m.channel === 'ai';
         const kind = m.visibility === 'internal' ? 'internal' : ai ? 'ai' : m.from;
+        const side = m.from === 'customer' || ai ? 'left' : m.from === 'system' ? 'centre' : 'right';
+        const name = ai ? 'Kavanii’s assistant (automated)' : m.from === 'system' ? 'Kavanii support desk' : m.author;
         return (
-          <li key={m.id} className={`message ${kind}`}>
-            <p className="message-head">
-              <strong>{ai ? 'Kavanii’s assistant (automated)' : m.from === 'system' ? 'Kavanii support desk' : m.author}</strong>
-              <span className="muted small">
-                {' · '}
-                {m.visibility === 'internal' ? 'Internal note (staff only)' : ai ? 'Automated answer' : m.from === 'customer' ? 'Customer' : m.from === 'system' ? 'Automatic' : 'Reply'}
-                {' · '}
-                {formatDate(m.createdUtc)}
+          <li key={m.id} className={`chat-row ${side} ${kind}`}>
+            {side !== 'centre' && (
+              <span className={`dk-avatar sm ${kind === 'internal' ? 'internal' : side === 'right' ? 'support' : 'customer'}`} aria-hidden="true">
+                {ai ? 'AI' : initials(m.author)}
               </span>
-            </p>
-            <p className="message-text">{m.text}</p>
-            {m.attachments.length > 0 && (
-              <ul className="attachments" aria-label="Attachments">
-                {m.attachments.map((a) => (
-                  <li key={a.id}>
-                    <a href={`/api/support/tickets/${ticketId}/attachments/${a.id}`} download={a.fileName}>
-                      {a.fileName}
-                    </a>{' '}
-                    <span className="muted small">({sizeOf(a.size)})</span>
-                  </li>
-                ))}
-              </ul>
             )}
+            <div className="chat-bubble">
+              <p className="chat-bubble-head">
+                <strong>{name}</strong>
+                <span className="small chat-bubble-meta">
+                  {m.visibility === 'internal' ? 'Internal note (staff only)' : ai ? 'Automated answer' : m.from === 'customer' ? 'Customer' : m.from === 'system' ? 'Automatic' : 'Reply'}
+                  {' · '}
+                  {formatDate(m.createdUtc)}
+                </span>
+              </p>
+              <p className="message-text">{m.text}</p>
+              {m.attachments.length > 0 && (
+                <ul className="dk-attachments" aria-label="Attachments">
+                  {m.attachments.map((a) => (
+                    <li key={a.id}>
+                      <a href={`/api/support/tickets/${ticketId}/attachments/${a.id}`} download={a.fileName}>
+                        {a.fileName}
+                      </a>{' '}
+                      <span className="muted small">({sizeOf(a.size)})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </li>
         );
       })}
@@ -704,6 +763,36 @@ function CustomerCard({
         </>
       )}
 
+      <div className="chats-actions" role="group" aria-label="Quick actions">
+        <a className="button dk-button secondary" href={`#/support/tickets/${context.ticketId}`} title="This chat is already a ticket: this opens it">
+          Make ticket
+        </a>
+        {canAct && (
+          <button type="button" className="secondary" onClick={() => setPanel(panel === 'callback' ? null : 'callback')}>
+            Call back
+          </button>
+        )}
+        {canAct && chat.state !== 'ended' && (mine || chat.state === 'waiting') && (
+          <button type="button" className="secondary" onClick={() => setPanel(panel === 'transfer' ? null : 'transfer')}>
+            Transfer chat
+          </button>
+        )}
+        {c ? (
+          <a className="button dk-button secondary" href={`#/customers/${c.accountId}`}>
+            Open Customer 360
+          </a>
+        ) : (
+          <button type="button" className="secondary" disabled title="Link the chat to a customer first">
+            Open Customer 360
+          </button>
+        )}
+      </div>
+      <p className="muted small chats-actions-note">Make ticket: every chat is already ticket {context.number}; this opens it.</p>
+      {panel === 'callback' && (
+        <CallbackForm ticketId={context.ticketId} name={context.visitor.name} onDone={() => { setPanel(null); onChanged(); }} />
+      )}
+      {panel === 'transfer' && <TransferForm chatId={chat.id} me={me} onDone={() => { setPanel(null); onChanged(); }} />}
+
       <h3>Open tickets ({context.openTickets.length})</h3>
       {context.openTickets.length === 0 ? (
         <p className="muted small">No other open tickets.</p>
@@ -731,36 +820,6 @@ function CustomerCard({
           ))}
         </ul>
       )}
-
-      <div className="chats-actions">
-        <a className="button secondary" href={`#/support/tickets/${context.ticketId}`} title="This chat is already a ticket: this opens it">
-          Make ticket
-        </a>
-        {canAct && (
-          <button type="button" className="secondary" onClick={() => setPanel(panel === 'callback' ? null : 'callback')}>
-            Call back
-          </button>
-        )}
-        {canAct && chat.state !== 'ended' && (mine || chat.state === 'waiting') && (
-          <button type="button" className="secondary" onClick={() => setPanel(panel === 'transfer' ? null : 'transfer')}>
-            Transfer chat
-          </button>
-        )}
-        {c ? (
-          <a className="button secondary" href={`#/customers/${c.accountId}`}>
-            Open Customer 360
-          </a>
-        ) : (
-          <button type="button" className="secondary" disabled title="Link the chat to a customer first">
-            Open Customer 360
-          </button>
-        )}
-      </div>
-      <p className="muted small">Make ticket: every chat is already ticket {context.number}; this opens it.</p>
-      {panel === 'callback' && (
-        <CallbackForm ticketId={context.ticketId} name={context.visitor.name} onDone={() => { setPanel(null); onChanged(); }} />
-      )}
-      {panel === 'transfer' && <TransferForm chatId={chat.id} me={me} onDone={() => { setPanel(null); onChanged(); }} />}
 
       {context.callbacks.length > 0 && (
         <>

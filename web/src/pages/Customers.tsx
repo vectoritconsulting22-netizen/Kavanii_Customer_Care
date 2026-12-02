@@ -3,6 +3,7 @@ import { api, canSeeCustomers, errorMessage, statusLabels, type BillingStatus, t
 import { StatusBadge } from './Billing';
 import { Customer360, useCustomerOptions } from './customers360';
 import type { CustomerPage, CustomerRow } from './customersApi';
+import { EmptyState, FilterChips, PageHeader, Pager, SearchBox, SkeletonRows, rowLink, useDebounced } from './coreUi';
 import './customers.css';
 
 /** "#/customers" is the list; "#/customers/<accountId>" (optionally "/<tab>") is the Customer 360. */
@@ -12,7 +13,7 @@ export function CustomersPage({ me, subPath }: { me: Me; subPath: string }) {
   if (!canSeeCustomers(me)) {
     return (
       <>
-        <h1>Customers</h1>
+        <PageHeader title="Customers" />
         <p className="notice">Your role doesn't include customer records.</p>
       </>
     );
@@ -34,6 +35,14 @@ function CustomerList({ me }: { me: Me }) {
   const [specialty, setSpecialty] = useState('');
   const [manager, setManager] = useState('');
   const [page, setPage] = useState(1);
+  const typed = useDebounced(search.trim(), 300);
+
+  // Search as you type: the box settles for a moment, then the list follows.
+  useEffect(() => {
+    if (typed === query) return;
+    setPage(1);
+    setQuery(typed);
+  }, [typed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,45 +75,44 @@ function CustomerList({ me }: { me: Me }) {
     };
   }
 
+  function clearFilters() {
+    setSearch('');
+    setQuery('');
+    setStatus('');
+    setSpecialty('');
+    setManager('');
+    setPage(1);
+  }
+
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const filtered = query || status || specialty || manager;
+  const mine = manager === 'me';
 
   return (
     <>
-      <h1>Customers</h1>
-      <p className="muted">
-        Every Kavanii practice, with its contacts, subscription, trial and support history in one place.
-      </p>
-      <section className="card" aria-labelledby="customers-heading" aria-busy={loading}>
-        <h2 id="customers-heading">Customers</h2>
-        <form className="toolbar filters" onSubmit={submitSearch} role="search">
-          <div className="field inline grow">
-            <label htmlFor="customer-search" className="visually-hidden">
-              Search by name, ORG number, contact email or phone
-            </label>
-            <input
-              id="customer-search"
-              type="search"
-              placeholder="Name, ORG number, email or phone"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <button type="submit" className="secondary">
-              Search
-            </button>
-          </div>
-          <div className="field inline">
-            <label htmlFor="customer-status">Status</label>
-            <select id="customer-status" value={status} onChange={(e) => filter(setStatus)(e.target.value)}>
-              <option value="">All</option>
-              {(Object.keys(statusLabels) as BillingStatus[]).map((s) => (
-                <option key={s} value={s}>
-                  {statusLabels[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field inline">
+      <PageHeader
+        title="Customers"
+        sub="Every Kavanii practice, with its contacts, subscription, trial and support history in one place."
+        actions={
+          <button type="button" className={mine ? 'secondary' : 'primary'} aria-pressed={mine} onClick={() => filter(setManager)(mine ? '' : 'me')}>
+            {mine ? 'Show everyone’s customers' : 'My customers'}
+          </button>
+        }
+      />
+      <section className="card core-table-card" aria-labelledby="customers-heading" aria-busy={loading}>
+        <h2 id="customers-heading" className="visually-hidden">
+          Customers
+        </h2>
+        <form className="core-toolbar" onSubmit={submitSearch} role="search">
+          <SearchBox
+            id="customer-search"
+            label="Search by name, ORG number, contact email or phone"
+            placeholder="Search name, ORG number, email or phone"
+            value={search}
+            onChange={setSearch}
+            busy={loading && !!data}
+          />
+          <div className="core-select">
             <label htmlFor="customer-specialty">Specialty</label>
             <select id="customer-specialty" value={specialty} onChange={(e) => filter(setSpecialty)(e.target.value)}>
               <option value="">All</option>
@@ -115,7 +123,7 @@ function CustomerList({ me }: { me: Me }) {
               ))}
             </select>
           </div>
-          <div className="field inline">
+          <div className="core-select">
             <label htmlFor="customer-manager">Account manager</label>
             <select id="customer-manager" value={manager} onChange={(e) => filter(setManager)(e.target.value)}>
               <option value="">Anyone</option>
@@ -130,6 +138,25 @@ function CustomerList({ me }: { me: Me }) {
                 ))}
             </select>
           </div>
+          <FilterChips
+            label="Status"
+            value={status}
+            onChange={filter(setStatus)}
+            options={[
+              { value: '', label: 'All', count: !status && data ? data.total : null },
+              ...(Object.keys(statusLabels) as BillingStatus[]).map((s) => ({
+                value: s,
+                label: statusLabels[s],
+                count: status === s && data ? data.total : null,
+              })),
+            ]}
+          />
+          {data && (
+            <p className="core-toolbar-end" role="status">
+              {data.total} {data.total === 1 ? 'customer' : 'customers'}
+              {filtered ? ' match' : ''}
+            </p>
+          )}
         </form>
 
         {error && (
@@ -137,47 +164,49 @@ function CustomerList({ me }: { me: Me }) {
             {error}
           </p>
         )}
-        {loading && !data && <p>Loading customers…</p>}
         {data && data.items.length === 0 && (
-          <p>{filtered ? 'No customers match.' : 'No customers yet. Practices appear after the Kavanii sync.'}</p>
+          <EmptyState icon="customers" title={filtered ? 'No customers match' : 'No customers yet'}>
+            {filtered ? (
+              <>
+                <p>Try a shorter search, or clear the filters to see everyone.</p>
+                <button type="button" className="secondary" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              </>
+            ) : (
+              <p>Practices appear here after the Kavanii sync. Billing can run it from Subscriptions &amp; billing.</p>
+            )}
+          </EmptyState>
         )}
-        {data && data.items.length > 0 && (
-          <>
-            <p className="muted small" role="status">
-              {data.total} {data.total === 1 ? 'customer' : 'customers'}.
-            </p>
-            <table className="responsive">
-              <thead>
-                <tr>
-                  <th scope="col">Org</th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Specialty</th>
-                  <th scope="col">Plan</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Account manager</th>
-                  <th scope="col">Open tickets</th>
-                </tr>
-              </thead>
+        {(!data || data.items.length > 0) && (
+          <table className="responsive core-table">
+            <thead>
+              <tr>
+                <th scope="col">Org</th>
+                <th scope="col">Name</th>
+                <th scope="col">Specialty</th>
+                <th scope="col">Plan</th>
+                <th scope="col">Status</th>
+                <th scope="col">Account manager</th>
+                <th scope="col" className="num">
+                  Open tickets
+                </th>
+              </tr>
+            </thead>
+            {!data ? (
+              <SkeletonRows columns={7} />
+            ) : (
               <tbody>
                 {data.items.map((c) => (
                   <CustomerRowView key={c.id} customer={c} />
                 ))}
               </tbody>
-            </table>
-          </>
+            )}
+          </table>
         )}
+        {!data && loading && <p className="visually-hidden" role="status">Loading customers…</p>}
         {data && pages > 1 && (
-          <div className="row pager">
-            <button type="button" className="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </button>
-            <span>
-              Page {page} of {pages}
-            </span>
-            <button type="button" className="secondary" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-              Next
-            </button>
-          </div>
+          <Pager page={page} pages={pages} total={data.total} noun="customers" onPage={setPage} disabled={loading} />
         )}
       </section>
     </>
@@ -186,7 +215,7 @@ function CustomerList({ me }: { me: Me }) {
 
 function CustomerRowView({ customer: c }: { customer: CustomerRow }) {
   return (
-    <tr>
+    <tr {...rowLink(`#/customers/${c.id}`)}>
       <td data-label="Org" className="customers-org">
         {c.orgNumberText}
       </td>
@@ -201,7 +230,7 @@ function CustomerRowView({ customer: c }: { customer: CustomerRow }) {
         <StatusBadge status={c.status} />
       </td>
       <td data-label="Account manager">{c.accountManagerName ?? <span className="muted">No one yet</span>}</td>
-      <td data-label="Open tickets">
+      <td data-label="Open tickets" className="num">
         {c.openTickets > 0 ? <span className="badge warn">{c.openTickets}</span> : <span className="muted">0</span>}
       </td>
     </tr>

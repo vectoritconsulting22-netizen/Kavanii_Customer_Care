@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react';
 import { api, errorMessage, formatDate, type AuditPage as Page } from '../api';
+import { EmptyState, FilterChips, PageHeader, Pager, SearchBox, SkeletonRows } from './coreUi';
+
+function resultTone(status: string): string {
+  const s = status.toLowerCase();
+  if (s === 'success' || s === 'ok' || s === 'succeeded') return 'ok';
+  if (s.includes('fail') || s.includes('denied') || s.includes('error') || s.includes('locked')) return 'bad';
+  if (s.includes('warn') || s.includes('pending')) return 'warn';
+  return 'neutral';
+}
 
 const pageSize = 50;
 
 export function AuditPage() {
   const [page, setPage] = useState(1);
   const [actorType, setActorType] = useState('');
+  const [reload, setReload] = useState(0);
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [find, setFind] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -23,42 +34,71 @@ export function AuditPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, actorType]);
+  }, [page, actorType, reload]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const needle = find.trim().toLowerCase();
+  const rows = (data?.items ?? []).filter(
+    (e) =>
+      !needle ||
+      [e.actorName, e.actorId, e.action, e.target, e.detail, e.status, e.ip]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(needle)),
+  );
 
   return (
     <>
-      <h1>Audit log</h1>
-      <p className="muted">
-        Every sign-in, MFA change, staff change and service call, newest first. Passwords, codes and secrets are never
-        recorded.
-      </p>
+      <PageHeader
+        title="Audit log"
+        sub="Every sign-in, MFA change, staff change and service call, newest first. Passwords, codes and secrets are never recorded."
+        actions={
+          <button
+            type="button"
+            className="primary"
+            disabled={loading}
+            onClick={() => {
+              setPage(1);
+              setReload((r) => r + 1);
+            }}
+          >
+            {loading && data ? 'Loading…' : 'Show the latest'}
+          </button>
+        }
+      />
 
-      <section className="card" aria-labelledby="audit-heading" aria-busy={loading}>
+      <section className="card core-table-card" aria-labelledby="audit-heading" aria-busy={loading}>
         <h2 id="audit-heading" className="visually-hidden">
           Audit events
         </h2>
-        <div className="toolbar">
-          <div className="field inline">
-            <label htmlFor="actor-filter">Show</label>
-            <select
-              id="actor-filter"
-              value={actorType}
-              onChange={(e) => {
-                setActorType(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">Everything</option>
-              <option value="staff">Staff actions</option>
-              <option value="service">Service API calls</option>
-              <option value="system">System actions</option>
-            </select>
-          </div>
+        <div className="core-toolbar">
+          <SearchBox
+            id="audit-find"
+            label="Find on this page by person, action, target or IP"
+            placeholder="Find on this page"
+            value={find}
+            onChange={setFind}
+          />
+          <FilterChips
+            label="Show"
+            value={actorType}
+            onChange={(v) => {
+              setActorType(v);
+              setPage(1);
+            }}
+            options={[
+              { value: '', label: 'Everything' },
+              { value: 'staff', label: 'Staff actions' },
+              { value: 'service', label: 'Service API calls' },
+              { value: 'system', label: 'System actions' },
+            ]}
+          />
           {data && (
-            <p className="muted" role="status">
-              {data.total === 0 ? 'No events.' : `${data.total} events · page ${data.page} of ${pages}`}
+            <p className="core-toolbar-end" role="status">
+              {data.total === 0
+                ? 'No events.'
+                : needle
+                  ? `${rows.length} of ${data.items.length} on this page`
+                  : `${data.total} events · page ${data.page} of ${pages}`}
             </p>
           )}
         </div>
@@ -68,10 +108,24 @@ export function AuditPage() {
             {error}
           </p>
         )}
-        {loading && !data && <p>Loading the audit log…</p>}
+        {loading && !data && (
+          <p className="visually-hidden" role="status">
+            Loading the audit log…
+          </p>
+        )}
 
-        {data && data.items.length > 0 && (
-          <table className="responsive">
+        {data && rows.length === 0 && (
+          <EmptyState icon="audit" title={needle ? 'Nothing on this page matches' : 'No events'}>
+            {needle ? (
+              <p>The search looks at the events on this page only. Try Older, or clear the search.</p>
+            ) : (
+              <p>Events appear here as staff sign in and make changes.</p>
+            )}
+          </EmptyState>
+        )}
+
+        {(!data || rows.length > 0) && (
+          <table className="responsive core-table">
             <thead>
               <tr>
                 <th scope="col">When</th>
@@ -81,17 +135,22 @@ export function AuditPage() {
                 <th scope="col">IP</th>
               </tr>
             </thead>
+            {!data ? (
+              <SkeletonRows columns={5} rows={8} />
+            ) : (
             <tbody>
-              {data.items.map((e) => (
+              {rows.map((e) => (
                 <tr key={e.id}>
-                  <td data-label="When">{formatDate(e.occurredUtc)}</td>
+                  <td data-label="When" className="audit-when">
+                    {formatDate(e.occurredUtc)}
+                  </td>
                   <td data-label="Who">
                     {e.actorName ?? e.actorId ?? 'Unknown'}
                     <br />
                     <span className="muted small">{e.actorType}</span>
                   </td>
                   <td data-label="What">
-                    <code>{e.action}</code>
+                    <code className="audit-action">{e.action}</code>
                     {e.target && <span className="break"> · {e.target}</span>}
                     {e.detail && (
                       <>
@@ -100,29 +159,20 @@ export function AuditPage() {
                       </>
                     )}
                   </td>
-                  <td data-label="Result">{e.status}</td>
-                  <td data-label="IP" className="break">
+                  <td data-label="Result">
+                    <span className={`badge ${resultTone(e.status)}`}>{e.status}</span>
+                  </td>
+                  <td data-label="IP" className="break audit-ip">
                     {e.ip ?? '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
+            )}
           </table>
         )}
 
-        <div className="row pager">
-          <button type="button" className="secondary" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>
-            Newer
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={page >= pages || loading}
-            onClick={() => setPage(page + 1)}
-          >
-            Older
-          </button>
-        </div>
+        <Pager page={page} pages={pages} onPage={setPage} disabled={loading} prevLabel="Newer" nextLabel="Older" />
       </section>
     </>
   );

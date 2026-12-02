@@ -36,7 +36,7 @@
   background: var(--surface-2, var(--surface));
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.75rem;
+  padding: 0.85rem 0.75rem 0.75rem;
   min-width: 0;
 }
 
@@ -208,4 +208,183 @@
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
+}
+
+/* ---------- Polish ---------- */
+
+.trials-toolbar {
+  margin: 0 0 0.25rem;
+}
+
+.trials-lane-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--heading);
+  padding: 0 0.15rem;
+}
+
+.trials-count {
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  min-width: 1.6rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.trials-none {
+  padding: 0.75rem 0.25rem;
+  margin: 0;
+}
+
+.trials-card {
+  gap: 0.2rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.trials-card:hover {
+  border-color: var(--accent-strong);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.trials-card-name {
+  color: var(--heading);
+}
+
+.trials-card .badge {
+  align-self: flex-start;
+}
+
+.trials-rep {
+  color: var(--muted);
+}
+
+.trials-day-track,
+.trials-meter {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 0.2rem 0 0.1rem;
+}
+
+.trials-day-track > span,
+.trials-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.trials-lane-at-risk .trials-day-track > span {
+  background: var(--bad-text);
+}
+
+.trials-lane-ending .trials-day-track > span {
+  background: var(--warn-text);
+}
+
+.trials-card.likely .trials-day-track {
+  background: color-mix(in srgb, var(--trials-peach-border) 35%, transparent);
+}
+
+.trials-detail {
+  border-top: 3px solid var(--accent-strong);
+}
+
+.trials-detail-head {
+  align-items: center;
+}
+
+.trials-detail-head h2.core-band-h {
+  font-size: 1.375rem;
+  line-height: 1.875rem;
+}
+
+.trials-detail .core-facts {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.trials-saved {
+  margin: 0.75rem 0 0;
+}
+
+.trials-score {
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  background: var(--surface-2);
+}
+
+.trials-score-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.trials-meter {
+  width: 120px;
+  height: 6px;
+  margin: 0;
+  background: var(--surface);
+}
+
+.trials-score.likely .trials-meter > span {
+  background: var(--trials-peach-text);
+}
+
+.trials-actions {
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-soft-border);
+}
+
+.trials-actions button[aria-expanded='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.trials-form {
+  background: var(--surface);
+}
+
+.trials-detail-grid h3 {
+  font-size: 1rem;
+  margin-top: 0.5rem;
+}
+
+.trials-history li {
+  padding: 0.55rem 0;
+}
+
+.trials-tasks li {
+  padding: 0.75rem 0;
+}
+
+.trials-tasks li a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.trials-tasks li a:hover {
+  text-decoration: underline;
+}
+
+.trials-lane > .trials-cards {
+  max-height: 34rem;
+  overflow-y: auto;
+  padding: 2px 4px 4px 2px;
+  margin: 0 -4px 0 -2px;
+  scrollbar-width: thin;
+}
+
+.trials-detail {
+  margin-top: 0;
 }
