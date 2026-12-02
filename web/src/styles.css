@@ -318,6 +318,12 @@ kbd {
   margin: 0;
 }
 
+/* An inline label keeps its words whole; the input takes the remaining space. */
+.field.inline > label {
+  flex: none;
+  white-space: nowrap;
+}
+
 .field.checkbox {
   flex-direction: row;
   align-items: center;

@@ -574,12 +574,14 @@
 .mkt-tabs {
   flex-wrap: nowrap;
   overflow-x: auto;
+  overflow-y: hidden; /* no stray vertical scrollbar */
   scrollbar-width: thin;
 }
 
 .mkt-tabs a {
   white-space: nowrap;
   font-size: 0.875rem;
+  margin-bottom: 0; /* the -1px overlap made the scrolling bar overflow vertically */
 }
 
 .mkt-settings {

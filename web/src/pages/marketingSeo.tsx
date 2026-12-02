@@ -155,18 +155,24 @@ function SitePicker({
   );
 }
 
-function NoSites({ manage }: { manage: boolean }) {
+/** <paramref name="onSites"/>: shown on the Sites page itself, under the form, so no "Go to Sites". */
+function NoSites({ manage, onSites = false }: { manage: boolean; onSites?: boolean }) {
   return (
     <EmptyState
       icon="globe"
       title="No sites registered yet"
       text={
-        manage
-          ? 'Only registered sites can be audited. Add your website under Sites to get started.'
-          : 'Only registered sites can be audited. Ask a Marketing lead to add your website under Sites.'
+        onSites
+          ? manage
+            ? 'Register your website above (its name and https address) to audit it and check its backlinks.'
+            : 'Ask a Marketing lead to register your website here.'
+          : manage
+            ? 'Only registered sites can be audited. Add your website under Sites to get started.'
+            : 'Only registered sites can be audited. Ask a Marketing lead to add your website under Sites.'
       }
       action={
-        manage && (
+        manage &&
+        !onSites && (
           <a className="button primary" href="#/marketing/seo/sites">
             Go to Sites
           </a>
@@ -1457,7 +1463,7 @@ function SitesPanel({ data, manage, onChanged }: PanelProps) {
         </form>
       )}
       {data.sites.length === 0 ? (
-        <NoSites manage={manage} />
+        <NoSites manage={manage} onSites />
       ) : (
         <div className="card">
           <table className="responsive">
