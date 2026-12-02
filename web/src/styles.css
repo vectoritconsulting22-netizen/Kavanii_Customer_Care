@@ -360,9 +360,13 @@ textarea {
   line-height: 1.5;
 }
 
+/* Checkboxes and radios keep their own size: never stretched to the field width like text inputs. */
 input[type='checkbox'],
 input[type='radio'] {
+  width: auto;
   min-height: 0;
+  padding: 0;
+  flex: none;
   accent-color: var(--accent);
 }
 
