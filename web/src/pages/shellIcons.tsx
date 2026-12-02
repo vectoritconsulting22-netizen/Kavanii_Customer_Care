@@ -37,7 +37,12 @@ export type IconName =
   | 'pencil'
   | 'trash'
   | 'reset'
-  | 'admin';
+  | 'admin'
+  | 'funnel'
+  | 'campaign'
+  | 'send'
+  | 'globe'
+  | 'chart';
 
 const paths: Record<IconName, ReactNode> = {
   people: (
@@ -152,6 +157,21 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M7 14l1.2 5h2.3L9.6 14.6M17.5 9.5a3.5 3.5 0 0 1 0 5" />
     </>
   ),
+  funnel: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
+  campaign: (
+    <>
+      <rect x="4" y="4.5" width="16" height="15" rx="2" />
+      <path d="M4 9h16M8.5 13h7M8.5 16h4" />
+    </>
+  ),
+  send: <path d="M20 4 3.5 10.5l6.5 2.5 2.5 6.5zM10 13l4-4" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M4 12h16M12 4c2.2 2.2 3.3 4.9 3.3 8s-1.1 5.8-3.3 8c-2.2-2.2-3.3-4.9-3.3-8S9.8 6.2 12 4z" />
+    </>
+  ),
+  chart: <path d="M4.5 19.5h15M7 16v-4M11 16V8M15 16v-6M19 16V5" />,
   staff: (
     <>
       <rect x="4" y="3.5" width="16" height="17" rx="2" />

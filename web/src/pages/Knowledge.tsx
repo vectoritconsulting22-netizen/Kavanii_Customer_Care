@@ -13,6 +13,7 @@ import {
   maxDraftTickets,
   minDraftTickets,
   resolvedTicketStatuses,
+  type AskKavaniiImportResult,
   type KbArticle,
   type KbArticleDetail,
   type KbArticleRequest,
@@ -83,6 +84,9 @@ function KnowledgeList({ me }: { me: Me }) {
   const [reviewDue, setReviewDue] = useState('');
   const [page, setPage] = useState(1);
   const [drafting, setDrafting] = useState(false);
+  const canImport = can(me, P.knowledgeOversight);
+  const [importing, setImporting] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,7 +110,7 @@ function KnowledgeList({ me }: { me: Me }) {
     return () => {
       cancelled = true;
     };
-  }, [page, status, query, kind, audience, module, owner, reviewDue]);
+  }, [page, status, query, kind, audience, module, owner, reviewDue, reload]);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -126,7 +130,14 @@ function KnowledgeList({ me }: { me: Me }) {
     return () => window.clearTimeout(timer);
   }, [search, query]);
 
-  const filtered = query !== '' || kind !== '' || status !== 'active' || audience !== '' || module !== '' || owner !== '' || reviewDue !== '';
+  const filtered =
+    query !== '' ||
+    kind !== '' ||
+    status !== 'active' ||
+    audience !== '' ||
+    module !== '' ||
+    owner !== '' ||
+    reviewDue !== '';
   function clearFilters() {
     setPage(1);
     setSearch('');
@@ -154,10 +165,22 @@ function KnowledgeList({ me }: { me: Me }) {
       <header className="dk-page-head">
         <div className="dk-page-title">
           <h1>Knowledge base</h1>
-          <p className="dk-purpose">Help articles, FAQs, known issues and release notes for the team, customers and the AI agent.</p>
+          <p className="dk-purpose">
+            Help articles, FAQs, known issues and release notes for the team, customers and the AI agent.
+          </p>
         </div>
         {canEdit && (
           <div className="dk-page-actions">
+            {canImport && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setImporting((v) => !v)}
+                aria-expanded={importing}
+              >
+                Import from Ask Kavanii
+              </button>
+            )}
             <button type="button" className="secondary" onClick={() => setDrafting((d) => !d)} aria-expanded={drafting}>
               AI draft from tickets
             </button>
@@ -187,6 +210,7 @@ function KnowledgeList({ me }: { me: Me }) {
         </button>
       </form>
 
+      {importing && <AskKavaniiImport onImported={() => setReload((r) => r + 1)} onClose={() => setImporting(false)} />}
       {drafting && <DraftFromTickets onCancel={() => setDrafting(false)} />}
 
       <section className="card" aria-labelledby="kb-articles-heading" aria-busy={loading}>
@@ -281,7 +305,9 @@ function KnowledgeList({ me }: { me: Me }) {
         {data && data.items.length === 0 && (
           <div className="dk-empty">
             <p className="dk-empty-title">No articles match</p>
-            <p className="muted small">{filtered ? 'Try other words, or clear the filters.' : 'Nothing written yet.'}</p>
+            <p className="muted small">
+              {filtered ? 'Try other words, or clear the filters.' : 'Nothing written yet.'}
+            </p>
             {filtered && (
               <button type="button" className="secondary" onClick={clearFilters}>
                 Clear filters
@@ -415,9 +441,9 @@ function DraftFromTickets({ onCancel }: { onCancel: () => void }) {
     <section className="card kb-peach" aria-labelledby="kb-draft-heading">
       <h2 id="kb-draft-heading">AI draft from resolved tickets</h2>
       <p className="small">
-        Choose {minDraftTickets} to {maxDraftTickets} solved or closed tickets about the same problem. The draft uses their
-        subjects, resolutions and our public replies, with names, email addresses and phone numbers removed. It stays a
-        draft until the owner approves it, and the AI support agent can't use it before then.
+        Choose {minDraftTickets} to {maxDraftTickets} solved or closed tickets about the same problem. The draft uses
+        their subjects, resolutions and our public replies, with names, email addresses and phone numbers removed. It
+        stays a draft until the owner approves it, and the AI support agent can't use it before then.
       </p>
       <form className="row" onSubmit={find}>
         <label htmlFor="kb-ticket-search" className="visually-hidden">
@@ -463,6 +489,156 @@ function DraftFromTickets({ onCancel }: { onCancel: () => void }) {
         </button>
         <button type="button" className="secondary" onClick={onCancel}>
           Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
+// ---------- Import from Ask Kavanii ----------
+
+/** The numbers an import did, or would, change, in words. */
+function importSummary(r: AskKavaniiImportResult): string[] {
+  const lines = [`${r.created} new`, `${r.updated} updated`, `${r.unchanged} already up to date`];
+  if (r.keptEdits > 0) lines.push(`${r.keptEdits} kept as your team edited them`);
+  if (r.archived > 0) lines.push(`${r.archived} archived because Ask Kavanii no longer has them`);
+  if (r.skippedArchived > 0) lines.push(`${r.skippedArchived} left archived`);
+  return lines;
+}
+
+function AskKavaniiImport({ onImported, onClose }: { onImported: () => void; onClose: () => void }) {
+  const [preview, setPreview] = useState<AskKavaniiImportResult | null>(null);
+  const [done, setDone] = useState<AskKavaniiImportResult | null>(null);
+  const [catalogue, setCatalogue] = useState<unknown | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [publish, setPublish] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    setDone(null);
+    knowledgeApi
+      .askKavaniiImport(publish, catalogue, true)
+      .then((r) => !cancelled && setPreview(r))
+      .catch((e) => !cancelled && setError(errorMessage(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogue, publish]);
+
+  async function chooseFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    try {
+      setCatalogue(JSON.parse(await file.text()));
+      setFileName(file.name);
+    } catch {
+      setError("That file isn't valid JSON. Choose Ask Kavanii's help-articles.json.");
+    }
+  }
+
+  function useBundled() {
+    setCatalogue(null);
+    setFileName(null);
+  }
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await knowledgeApi.askKavaniiImport(publish, catalogue, false);
+      setDone(r);
+      setPreview(null);
+      onImported();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const shown = done ?? preview;
+  const changes = shown ? shown.created + shown.updated + shown.archived : 0;
+
+  return (
+    <section className="card kb-peach" aria-labelledby="kb-import-heading">
+      <h2 id="kb-import-heading">Import from Ask Kavanii</h2>
+      <p className="small">
+        Ask Kavanii is the help panel inside Kavanii. Its guides are written from Kavanii's screens and checked before
+        each release. Importing adds one article per guide, a screen overview for each area, the popular tasks by role
+        and what Kavanii doesn't do. They're for customers, and the AI support agent can use them. Articles your team
+        has edited are never overwritten.
+      </p>
+      <p className="small">
+        <strong>Catalogue:</strong>{' '}
+        {fileName ? (
+          <>
+            {fileName}{' '}
+            <button type="button" className="link" onClick={useBundled}>
+              Use the one built in
+            </button>
+          </>
+        ) : (
+          'the copy built into this version of the Back Office'
+        )}
+        {shown?.catalogueVersion && (
+          <>
+            {' '}
+            · version {shown.catalogueVersion}
+            {shown.appVersion ? `, Kavanii ${shown.appVersion}` : ''}
+            {shown.reviewed ? `, checked ${shown.reviewed}` : ''}
+          </>
+        )}
+      </p>
+      <div className="field checkbox">
+        <input
+          id="kb-import-publish"
+          type="checkbox"
+          checked={publish}
+          onChange={(e) => setPublish(e.target.checked)}
+        />
+        <label htmlFor="kb-import-publish">Publish them straight away</label>
+      </div>
+      <div className="field">
+        <label htmlFor="kb-import-file">Use a newer help-articles.json (optional)</label>
+        <input
+          id="kb-import-file"
+          type="file"
+          accept=".json,application/json"
+          onChange={(e) => chooseFile(e.target.files?.[0])}
+        />
+      </div>
+      {!publish && (
+        <p className="muted small">They'll be drafts. Each one needs approving before readers or the AI see it.</p>
+      )}
+
+      {shown && (
+        <div role="status">
+          <p className="small">
+            <strong>{done ? 'Imported:' : `${shown.total} articles. This import would make:`}</strong>{' '}
+            {importSummary(shown).join(' · ')}.
+          </p>
+          {shown.keptEditTitles.length > 0 && (
+            <p className="muted small">Kept as edited: {shown.keptEditTitles.join('; ')}</p>
+          )}
+        </div>
+      )}
+      {!shown && !error && <p className="muted small">Checking what would change…</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="row">
+        {!done && (
+          <button type="button" className="primary" disabled={busy || !preview || changes === 0} onClick={run}>
+            {busy ? 'Importing…' : changes === 0 && preview ? 'Already up to date' : `Import ${changes} changes`}
+          </button>
+        )}
+        <button type="button" className="secondary" onClick={onClose}>
+          {done ? 'Close' : 'Cancel'}
         </button>
       </div>
     </section>
@@ -575,7 +751,9 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
             <span>Owner {a.ownerName ?? 'nobody'}</span>
             <span>
               Review due{' '}
-              <span className={isOverdue(a.reviewDueUtc) ? 'kb-overdue' : undefined}>{formatDay(a.reviewDueUtc, 'not set')}</span>
+              <span className={isOverdue(a.reviewDueUtc) ? 'kb-overdue' : undefined}>
+                {formatDay(a.reviewDueUtc, 'not set')}
+              </span>
             </span>
             <span>{a.aiUsable ? 'Used by the AI support agent' : 'Not used by the AI support agent'}</span>
           </p>
@@ -598,10 +776,8 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
 
       {showAiCard && (
         <aside className="kb-peach kb-ai-card" aria-label="AI draft">
-          <strong>
-            AI draft from {a.aiSourceTicketCount} resolved tickets
-          </strong>{' '}
-          — the owner approves it before it's published or used by the AI support agent.
+          <strong>AI draft from {a.aiSourceTicketCount} resolved tickets</strong> — the owner approves it before it's
+          published or used by the AI support agent.
         </aside>
       )}
 
@@ -659,7 +835,12 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
                 <h2 id="kb-actions-heading">Actions</h2>
                 <div className="kb-actions">
                   {a.status === 'draft' && a.publishedVersion !== a.currentVersion && (
-                    <button type="button" className="primary" disabled={busy} onClick={() => act(() => knowledgeApi.submit(id))}>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => act(() => knowledgeApi.submit(id))}
+                    >
                       Submit for review
                     </button>
                   )}
@@ -676,7 +857,12 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
                     </button>
                   )}
                   {!confirmArchive && (
-                    <button type="button" className="secondary danger" disabled={busy} onClick={() => setConfirmArchive(true)}>
+                    <button
+                      type="button"
+                      className="secondary danger"
+                      disabled={busy}
+                      onClick={() => setConfirmArchive(true)}
+                    >
                       Archive
                     </button>
                   )}
@@ -684,7 +870,12 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
                 {confirmArchive && (
                   <div className="dk-confirm kb-confirm" role="group" aria-label="Confirm archive">
                     <span>Archive this article? It stops showing in search and to the AI agent.</span>
-                    <button type="button" className="danger small-button" disabled={busy} onClick={() => act(() => knowledgeApi.archive(id))}>
+                    <button
+                      type="button"
+                      className="danger small-button"
+                      disabled={busy}
+                      onClick={() => act(() => knowledgeApi.archive(id))}
+                    >
                       Archive
                     </button>
                     <button type="button" className="secondary small-button" onClick={() => setConfirmArchive(false)}>
@@ -756,7 +947,8 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
                 <ul className="kb-versions">
                   {detail.approvals.map((x, i) => (
                     <li key={i}>
-                      <strong>{x.decision === 'approved' ? 'Approved' : 'Changes requested'}</strong> · version {x.version}
+                      <strong>{x.decision === 'approved' ? 'Approved' : 'Changes requested'}</strong> · version{' '}
+                      {x.version}
                       <div className="muted small">
                         {x.approvedBy}, {formatDate(x.utc)}
                       </div>
@@ -810,7 +1002,11 @@ function StatusStepper({
   const steps: { key: KbStatus; label: string; hint: string }[] = [
     { key: 'draft', label: 'Draft', hint: 'Being written' },
     { key: 'in-review', label: 'In review', hint: 'Waiting for the owner' },
-    { key: 'published', label: 'Published', hint: publishedVersion !== null ? `Version ${publishedVersion} is live` : 'Readers see it' },
+    {
+      key: 'published',
+      label: 'Published',
+      hint: publishedVersion !== null ? `Version ${publishedVersion} is live` : 'Readers see it',
+    },
   ];
   const at = status === 'archived' ? -1 : steps.findIndex((s) => s.key === status);
   return (
@@ -827,7 +1023,13 @@ function StatusStepper({
                 <span className="kb-step-label">
                   {s.label}
                   <span className="visually-hidden">
-                    {state === 'done' ? ' (done)' : state === 'current' ? ' (current)' : state === 'todo' ? ' (to do)' : ''}
+                    {state === 'done'
+                      ? ' (done)'
+                      : state === 'current'
+                        ? ' (current)'
+                        : state === 'todo'
+                          ? ' (to do)'
+                          : ''}
                   </span>
                 </span>
                 <span className="kb-step-hint">
@@ -838,7 +1040,9 @@ function StatusStepper({
           );
         })}
       </ol>
-      {status === 'archived' && <p className="kb-step-note small">Archived: hidden from search and from the AI agent.</p>}
+      {status === 'archived' && (
+        <p className="kb-step-note small">Archived: hidden from search and from the AI agent.</p>
+      )}
     </div>
   );
 }
@@ -927,7 +1131,13 @@ function ArticleForm({
     <form onSubmit={save} className="card kb-form" aria-label={detail ? 'Edit article' : 'New article'}>
       <div className="field">
         <label htmlFor="kb-title">Title</label>
-        <input id="kb-title" required maxLength={200} value={form.title} onChange={(e) => set('title', e.target.value)} />
+        <input
+          id="kb-title"
+          required
+          maxLength={200}
+          value={form.title}
+          onChange={(e) => set('title', e.target.value)}
+        />
       </div>
       <div className="kb-meta">
         <div className="field">
@@ -942,7 +1152,11 @@ function ArticleForm({
         </div>
         <div className="field">
           <label htmlFor="kb-f-audience">Audience</label>
-          <select id="kb-f-audience" value={form.audience} onChange={(e) => set('audience', e.target.value as KbAudience)}>
+          <select
+            id="kb-f-audience"
+            value={form.audience}
+            onChange={(e) => set('audience', e.target.value as KbAudience)}
+          >
             {Object.entries(kbAudienceLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -1033,10 +1247,20 @@ function ArticleForm({
 
       <div className="kb-editor">
         <div className="kb-editor-tabs" role="group" aria-label="Write or preview">
-          <button type="button" className={tab === 'write' ? 'primary' : 'secondary'} onClick={() => setTab('write')} aria-pressed={tab === 'write'}>
+          <button
+            type="button"
+            className={tab === 'write' ? 'primary' : 'secondary'}
+            onClick={() => setTab('write')}
+            aria-pressed={tab === 'write'}
+          >
             Write
           </button>
-          <button type="button" className={tab === 'preview' ? 'primary' : 'secondary'} onClick={() => setTab('preview')} aria-pressed={tab === 'preview'}>
+          <button
+            type="button"
+            className={tab === 'preview' ? 'primary' : 'secondary'}
+            onClick={() => setTab('preview')}
+            aria-pressed={tab === 'preview'}
+          >
             Preview
           </button>
           <span className="muted small">
@@ -1081,7 +1305,9 @@ function ArticleForm({
             value={form.changeNote ?? ''}
             onChange={(e) => set('changeNote', e.target.value || null)}
           />
-          <span className="muted small">Changing the title, summary or words makes a new version that needs approval.</span>
+          <span className="muted small">
+            Changing the title, summary or words makes a new version that needs approval.
+          </span>
         </div>
       )}
       {error && (

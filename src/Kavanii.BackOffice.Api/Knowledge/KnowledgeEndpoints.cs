@@ -123,6 +123,8 @@ public static partial class KnowledgeEndpoints
         act.MapPost("/{id:guid}/tickets", LinkTicket);
         act.MapDelete("/{id:guid}/tickets/{ticketId:guid}", UnlinkTicket);
         act.MapPost("/drafts/from-tickets", DraftFromTickets);
+
+        MapAskKavaniiImport(app);
     }
 
     // ---------- Roles ----------

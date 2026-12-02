@@ -30,6 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Ask Kavanii's help catalogue (copied from Kavanii.Services/Help in the Kavanii backend), imported into the knowledge base. -->
+    <EmbeddedResource Include="Knowledge\AskKavanii\help-articles.json" LogicalName="AskKavanii.help-articles.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The website chat widget, served at /widget. -->
     <Content Include="wwwroot-widget\**" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

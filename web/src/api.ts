@@ -37,6 +37,7 @@ export const P = {
   knowledgePublished: 'knowledge.published:view',
   knowledgeDrafts: 'knowledge.articles:view',
   knowledgeEdit: 'knowledge.articles:edit',
+  knowledgeOversight: 'knowledge.oversight:edit',
   marketingView: 'marketing.marketing:view',
   marketingEdit: 'marketing.marketing:edit',
   staffView: 'admin.staff:view',

@@ -11,32 +11,19 @@ import { ProspectsTab } from './marketingProspects';
 import { EngageTab } from './marketingEngage';
 import { ResultsTab } from './marketingResults';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
+import { defaultMarketingTab, marketingAreaOf } from './marketingAreas';
 import './marketing.css';
 
-const tabs = [
-  { id: 'research', label: 'Market research' },
-  { id: 'prospects', label: 'Prospects' },
-  { id: 'leads', label: 'Leads' },
-  { id: 'competitors', label: 'Competitors' },
-  { id: 'seo', label: 'SEO' },
-  { id: 'analytics', label: 'Analytics' },
-  { id: 'ads', label: 'Ads' },
-  { id: 'visibility', label: 'AI search visibility' },
-  { id: 'programs', label: 'Campaigns' },
-  { id: 'board', label: 'Content board' },
-  { id: 'media', label: 'Media library' },
-  { id: 'content', label: 'Content' },
-  { id: 'campaigns', label: 'Email sends' },
-  { id: 'engage', label: 'Engage' },
-  { id: 'results', label: 'Results' },
-] as const;
-type TabId = (typeof tabs)[number]['id'];
-
-/** Market research, leads, competitors, SEO, analytics, ads, AI visibility, campaigns (briefs and the studio), media, content and email sends. */
+/**
+ * One Marketing area (see marketingAreas): its heading, its own tabs and the tab's screen. Addresses are
+ * #/marketing/<tab>[/...]: leads, prospects, research, programs, board, content, media, engage, campaigns (email sends),
+ * seo, visibility, competitors, results, analytics and ads.
+ */
 export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
   const [section, id, ...more] = subPath.split('/');
   const extra = more[0];
-  const tab: TabId = tabs.some((t) => t.id === section) ? (section as TabId) : 'leads';
+  const area = marketingAreaOf(section);
+  const tab = area.tabs.some((t) => t.id === section) ? section : defaultMarketingTab;
   const [conn, setConn] = useState<Connections | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [daily, setDaily] = useState<string | null>(null);
@@ -65,11 +52,8 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
   return (
     <>
       <PageHeader
-        title="Marketing"
-        purpose={
-          'Find practices, work your leads, plan approved campaigns and make their content, run consent-checked email, ' +
-          'SMS and review requests, and see what each campaign brings in.'
-        }
+        title={area.label}
+        purpose={area.purpose}
         actions={
           manage && (
             <button type="button" className="secondary" onClick={runUpkeep} disabled={daily === 'Running…'}>
@@ -83,8 +67,8 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {daily}
         </p>
       )}
-      <nav aria-label="Marketing" className="tabs mkt-tabs">
-        {tabs.map((t) => (
+      <nav aria-label={area.label} className="tabs mkt-tabs">
+        {area.tabs.map((t) => (
           <a key={t.id} href={`#/marketing/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
             {t.label}
           </a>
@@ -103,7 +87,9 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'ads' && <AdsTab conn={conn} />}
           {tab === 'visibility' && <VisibilityTab conn={conn} manage={manage} />}
           {tab === 'content' && <ContentTab conn={conn} manage={manage} id={id} />}
-          {tab === 'programs' && <ProgramsTab me={me} conn={conn} manage={manage} rest={[id, ...more].filter(Boolean)} />}
+          {tab === 'programs' && (
+            <ProgramsTab me={me} conn={conn} manage={manage} rest={[id, ...more].filter(Boolean)} />
+          )}
           {tab === 'board' && <BoardTab manage={manage} rest={[id, ...more].filter(Boolean)} />}
           {tab === 'media' && <MediaTab manage={manage} />}
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}

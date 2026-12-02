@@ -168,6 +168,23 @@ export interface KbTicketChoice {
 /** Statuses that count as resolved for an AI draft (same list as the server). */
 export const resolvedTicketStatuses = ['solved', 'resolved', 'closed', 'customer-confirmation'];
 
+/** What an Ask Kavanii import did, or would do (dryRun). */
+export interface AskKavaniiImportResult {
+  catalogueVersion: string | null;
+  appVersion: string | null;
+  reviewed: string | null;
+  dryRun: boolean;
+  publish: boolean;
+  total: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  keptEdits: number;
+  skippedArchived: number;
+  archived: number;
+  keptEditTitles: string[];
+}
+
 export const maxBody = 50000;
 export const minDraftTickets = 2;
 export const maxDraftTickets = 20;
@@ -194,6 +211,12 @@ export const knowledgeApi = {
     api<KbArticleDetail>(`/api/knowledge/${id}/issue-state`, { method: 'POST', body: { state } }),
   unlinkTicket: (id: string, ticketId: string) =>
     api<KbArticleDetail>(`/api/knowledge/${id}/tickets/${ticketId}`, { method: 'DELETE' }),
+  askKavaniiPreview: () => api<AskKavaniiImportResult>('/api/knowledge/import/ask-kavanii'),
+  askKavaniiImport: (publish: boolean, catalogue: unknown | null, dryRun: boolean) =>
+    api<AskKavaniiImportResult>(`/api/knowledge/import/ask-kavanii${dryRun ? '?dryRun=true' : ''}`, {
+      method: 'POST',
+      body: { publish, catalogue },
+    }),
   draftFromTickets: (ticketIds: string[]) =>
     api<KbArticleDetail>('/api/knowledge/drafts/from-tickets', { method: 'POST', body: { ticketIds } }),
   searchTickets: (search: string) => {

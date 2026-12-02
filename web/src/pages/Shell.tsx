@@ -14,6 +14,7 @@ import { TechnicalPage } from './Technical';
 import { ContactCentrePage } from './ContactCentre';
 import { MarketingPage } from './Marketing';
 import { InsightsPage } from './Insights';
+import { marketingAreaHref, marketingAreaOf, marketingAreas, marketingTabLabel } from './marketingAreas';
 import { canEditKnowledge } from './knowledgeApi';
 import { Icon, type IconName } from './shellIcons';
 import { GlobalSearch } from './shellSearch';
@@ -79,7 +80,13 @@ export function menuFor(permissions: string[]): { group: string; items: { label:
   return groups
     .map((g) => ({
       group: g.label,
-      items: shown.filter((p) => p.group === g.id).map((p) => ({ label: p.label, icon: p.icon })),
+      items: shown
+        .filter((p) => p.group === g.id)
+        .flatMap((p) =>
+          p.id === 'marketing'
+            ? marketingAreas.map((a) => ({ label: a.label, icon: a.icon as IconName | undefined }))
+            : [{ label: p.label, icon: p.icon }],
+        ),
     }))
     .filter((g) => g.items.length > 0);
 }
@@ -256,7 +263,15 @@ export function Shell({
     canEditPricing(me) && isVisible('billing') ? { href: '#/billing/plans', label: 'Promotions' } : null,
   ].filter((x): x is { href: string; label: string } => x !== null);
 
-  const crumbs = route.subPath.split('/').filter(Boolean).map(crumbLabel);
+  // Marketing reads "Marketing area / tab / ...", so the breadcrumb starts at the area, not one long Marketing page.
+  const [firstSegment, ...otherSegments] = route.subPath.split('/').filter(Boolean);
+  const area = page === 'marketing' ? marketingAreaOf(firstSegment) : null;
+  const crumbRoot = area
+    ? { label: area.label, href: marketingAreaHref(area) }
+    : { label: current.label, href: `#/${page}` };
+  const crumbs = area
+    ? [marketingTabLabel(firstSegment) ?? area.tabs[0].label, ...otherSegments.map(crumbLabel)]
+    : route.subPath.split('/').filter(Boolean).map(crumbLabel);
   const firstName = me.name.trim().split(/\s+/)[0] || me.name;
   const wide = page === 'support' && route.subPath.startsWith('tickets/');
 
@@ -295,18 +310,29 @@ export function Shell({
                   <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
                 </button>
                 <ul id={listId} hidden={!open}>
-                  {items.map((p) => (
-                    <li key={p.id}>
-                      <a
-                        href={`#/${p.id}`}
-                        aria-current={p.id === page ? 'page' : undefined}
-                        title={collapsed && !isPhone ? p.label : undefined}
-                      >
-                        {p.icon && <Icon name={p.icon} />}
-                        <span className="nav-label">{p.label}</span>
-                      </a>
-                    </li>
-                  ))}
+                  {items.flatMap((p) =>
+                    (p.id === 'marketing'
+                      ? marketingAreas.map((a) => ({
+                          key: `marketing-${a.id}`,
+                          href: marketingAreaHref(a),
+                          label: a.label,
+                          icon: a.icon as IconName | undefined,
+                          active: area?.id === a.id,
+                        }))
+                      : [{ key: p.id, href: `#/${p.id}`, label: p.label, icon: p.icon, active: p.id === page }]
+                    ).map((item) => (
+                      <li key={item.key}>
+                        <a
+                          href={item.href}
+                          aria-current={item.active ? 'page' : undefined}
+                          title={collapsed && !isPhone ? item.label : undefined}
+                        >
+                          {item.icon && <Icon name={item.icon} />}
+                          <span className="nav-label">{item.label}</span>
+                        </a>
+                      </li>
+                    )),
+                  )}
                 </ul>
               </div>
             );
@@ -342,9 +368,9 @@ export function Shell({
             <ol>
               <li>
                 {crumbs.length ? (
-                  <a href={`#/${page}`}>{current.label}</a>
+                  <a href={crumbRoot.href}>{crumbRoot.label}</a>
                 ) : (
-                  <span aria-current="page">{current.label}</span>
+                  <span aria-current="page">{crumbRoot.label}</span>
                 )}
               </li>
               {crumbs.map((c, i) => (
