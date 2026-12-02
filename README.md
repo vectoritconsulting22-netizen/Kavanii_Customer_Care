@@ -489,15 +489,11 @@ Vercel runs the whole Back Office (API and screens) as one container from [Docke
    than on the container's disk, which doesn't last. Keep the certificate safe: without it those keys can't be read and
    everyone has to set up MFA again. Add the other settings (SMTP, Stripe, Twilio, `Marketing__PublicBaseUrl` and so on)
    the same way, using `__` for each `:`.
-4. **First Admin.** Run `create-staff` once from your machine against the production connection string:
-
-   ```bash
-   export ConnectionStrings__BackOffice="Host=...;SSL Mode=Require" Database__Provider=Postgres
-   export Session__SigningKey=... ServiceApi__SigningKey=...   # the same values as Vercel
-   export ASPNETCORE_ENVIRONMENT=Production DataProtection__Store=Database
-   export BACKOFFICE_NEW_PASSWORD='...'
-   dotnet run --project src/Kavanii.BackOffice.Api -- create-staff --email you@kavanii.com.au --name "Your Name" --role Admin
-   ```
+4. **First Admin.** Add `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` (at least 12 characters) and optionally
+   `Bootstrap__AdminName` to the Vercel variables and redeploy. While there are no staff at all, startup creates that
+   person as an Admin. The password is temporary: after MFA set-up they must choose a new one, and it stops working after
+   72 hours. Once they've signed in, delete the three variables. (`create-staff` from your machine also works if you
+   have the database's connection string.)
 
 What's different on Vercel:
 

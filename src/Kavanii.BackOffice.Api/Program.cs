@@ -138,6 +138,9 @@ if (isCli)
     return;
 }
 
+if (await FirstAdminBootstrap.RunAsync(app.Services, app.Configuration) is { } bootstrapped)
+    app.Logger.LogWarning("First Admin: {Result}", bootstrapped);
+
 app.UseForwardedHeaders();
 app.UseExceptionHandler(); // ProblemDetails, never a stack trace
 app.UseMiddleware<SecurityHeadersMiddleware>();
