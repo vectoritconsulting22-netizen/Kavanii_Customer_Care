@@ -475,7 +475,12 @@ public sealed class MarketingTests(BackOfficeFactory factory) : IClassFixture<Ba
         var token = factory.Services.GetRequiredService<UnsubscribeTokens>().Create("email", email);
 
         var anonymous = factory.Client(withHeader: false);
-        var r = await anonymous.GetAsync("/api/marketing/unsubscribe?t=" + Uri.EscapeDataString(token));
+        // Opening the link only shows the button (mail scanners open every link).
+        var page = await anonymous.GetAsync("/api/marketing/unsubscribe?t=" + Uri.EscapeDataString(token));
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Contains("<form method=\"post\"", await page.Content.ReadAsStringAsync());
+        Assert.False(await factory.WithDb(db => db.Set<MarketingSuppression>().AnyAsync(s => s.Kind == "email" && s.Value == email)));
+        var r = await anonymous.PostAsync("/m/unsubscribe", new FormUrlEncodedContent(new Dictionary<string, string> { ["t"] = token }));
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.Contains("unsubscribed", await r.Content.ReadAsStringAsync());
         Assert.True(await factory.WithDb(db => db.Set<MarketingSuppression>().AnyAsync(s => s.Kind == "email" && s.Value == email)));

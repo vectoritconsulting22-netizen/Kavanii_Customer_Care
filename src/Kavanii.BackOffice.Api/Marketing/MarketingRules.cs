@@ -174,6 +174,9 @@ public static partial class MarketingRules
     /// Rule-based score, 0 to 100: specialty fit (up to 25), size (up to 20), reviews and rating (up to 15), website
     /// (10), near existing customers (up to 10), engagement and consent (up to 20). Do-not-contact scores 0.
     /// </summary>
+    /// <summary>Points for a lead whose contact clicked a link in one of our marketing emails.</summary>
+    public const int EngagedPoints = 10;
+
     public static LeadScore Score(Lead lead, IReadOnlyList<(double Lat, double Lng)> customerLocations)
     {
         var reasons = new List<ScoreReason>();
@@ -215,6 +218,7 @@ public static partial class MarketingRules
             case LeadStatuses.Researching: reasons.Add(new ScoreReason("Being researched", 3)); break;
         }
         if (lead.EmailConsent || lead.CallConsent) reasons.Add(new ScoreReason("Agreed to hear from us", 5));
+        if (lead.EngagedUtc is not null) reasons.Add(new ScoreReason("Clicked a marketing email", EngagedPoints));
 
         return new LeadScore(Math.Clamp(reasons.Sum(r => r.Points), 0, 100), reasons);
     }

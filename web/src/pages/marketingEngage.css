@@ -1,0 +1,320 @@
+/* Marketing: Engage (audience, sequences, email, SMS, reviews) and Results. Uses the Kavanii tokens in styles.css. */
+
+.eng-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.eng-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 1rem;
+}
+
+.eng-subtabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.eng-subtabs a:hover {
+  background: var(--accent-soft);
+  color: var(--heading);
+}
+
+.eng-subtabs a[aria-current='page'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.eng-h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--heading);
+}
+
+.eng-h4 {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  color: var(--heading);
+}
+
+.eng-card h4,
+.eng-card h5 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: var(--heading);
+}
+
+.eng-card h5 {
+  font-size: 0.875rem;
+}
+
+.eng-card > p {
+  margin: 0 0 0.5rem;
+}
+
+.eng-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.eng-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.875rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.eng-stat strong {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.eng-stat span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.eng-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+}
+
+.eng-badges,
+.eng-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.eng-tag {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-soft-border);
+  color: var(--heading);
+  font-size: 0.75rem;
+}
+
+.eng-consent {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.eng-consent legend {
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+
+.eng-consent label,
+.eng-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.eng-consent input[type='checkbox'],
+.eng-consent input[type='radio'],
+.eng-confirm input {
+  margin-top: 0.2rem;
+}
+
+.eng-confirm {
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+}
+
+.eng-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.eng-list {
+  margin: 0;
+  padding-left: 1.125rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.eng-steps {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  counter-reset: step;
+}
+
+.eng-steps li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.eng-step-when {
+  font-weight: 600;
+  color: var(--heading);
+  font-size: 0.8125rem;
+}
+
+.eng-steps-edit {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.eng-steps-edit legend {
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+
+.eng-step-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.eng-step-row .field {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.eng-step-row .eng-days {
+  flex: 0 0 10rem;
+}
+
+.eng-sms {
+  margin: 0 0 0.75rem;
+}
+
+.eng-sms-bubble {
+  max-width: 22rem;
+  margin: 0 0 0.25rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.eng-rating {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.eng-rating p {
+  margin: 0;
+}
+
+.eng-rating-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.eng-stars {
+  color: var(--warn-text);
+  letter-spacing: 0.05em;
+  font-size: 1rem;
+}
+
+.eng-stars-off {
+  color: var(--border);
+}
+
+.eng-review p {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.eng-scroll {
+  overflow-x: auto;
+}
+
+.eng-results th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+
+.eng-results td {
+  font-variant-numeric: tabular-nums;
+}
+
+.eng-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.eng-link-row input {
+  width: 19rem;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .eng-steps li {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+
+  .eng-step-row .eng-days {
+    flex: 1 1 100%;
+  }
+}

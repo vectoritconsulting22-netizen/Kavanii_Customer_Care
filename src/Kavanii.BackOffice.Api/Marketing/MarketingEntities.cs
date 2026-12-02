@@ -147,6 +147,18 @@ public sealed class Lead
     public Guid? LinkedAccountId { get; set; }
 
     public DateTime? LastContactedUtc { get; set; }
+
+    /// <summary>The marketing campaign (brief) this lead came from, for results. Null = not attributed.</summary>
+    public Guid? CampaignId { get; set; }
+
+    /// <summary>When a marketing email was first clicked by this lead (raises the score).</summary>
+    public DateTime? EngagedUtc { get; set; }
+
+    /// <summary>A follow-up for the owner, for example after a first click.</summary>
+    public string? NextAction { get; set; }
+
+    public DateTime? NextActionUtc { get; set; }
+
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
 }
@@ -283,6 +295,10 @@ public sealed class ContentDraft
     public string? PublishedUrl { get; set; }
     public DateTime? PublishedUtc { get; set; }
     public bool AiDrafted { get; set; }
+
+    /// <summary>The marketing campaign (brief) this content belongs to, for results. Null = not attributed.</summary>
+    public Guid? CampaignId { get; set; }
+
     public int Version { get; set; } = 1;
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
@@ -307,7 +323,8 @@ public static class ContentTypes
     public const string Social = "social";
     public const string Email = "email";
     public const string AdCopy = "ad-copy";
-    public static readonly string[] All = [Blog, LandingPage, Social, Email, AdCopy];
+    public const string Sms = "sms";
+    public static readonly string[] All = [Blog, LandingPage, Social, Email, AdCopy, Sms];
 }
 
 public static class ContentStatuses
@@ -463,6 +480,8 @@ public sealed class LeadConfiguration : IEntityTypeConfiguration<Lead>
         e.Property(x => x.SmsConsentSource).HasMaxLength(200);
         e.Property(x => x.CallConsentSource).HasMaxLength(200);
         e.Property(x => x.Notes).HasMaxLength(4000);
+        e.Property(x => x.NextAction).HasMaxLength(300);
+        e.HasIndex(x => x.CampaignId);
         e.HasIndex(x => x.PlaceId);
         e.HasIndex(x => new { x.Status, x.Score });
         e.HasIndex(x => x.OwnerId);
@@ -548,6 +567,7 @@ public sealed class ContentDraftConfiguration : IEntityTypeConfiguration<Content
         e.Property(x => x.ApproverName).HasMaxLength(200);
         e.Property(x => x.PublishedUrl).HasMaxLength(500);
         e.HasIndex(x => new { x.Status, x.UpdatedUtc });
+        e.HasIndex(x => x.CampaignId);
     }
 }
 
