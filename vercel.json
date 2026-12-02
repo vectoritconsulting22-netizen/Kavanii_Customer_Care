@@ -1,12 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["syd1"],
-  "services": {
-    "backoffice": {
-      "root": "./",
-      "runtime": "container",
-      "entrypoint": "Dockerfile.vercel"
-    }
-  },
-  "rewrites": [{ "source": "/(.*)", "destination": { "service": "backoffice" } }]
+  "regions": ["syd1"]
 }
