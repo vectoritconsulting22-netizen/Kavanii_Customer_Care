@@ -474,11 +474,15 @@ Vercel runs the whole Back Office (API and screens) as one container from [Docke
    | Variable | Value |
    |---|---|
    | `PORT` | `8080` |
-   | `ConnectionStrings__BackOffice` | `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require` |
    | `Session__SigningKey` | a random 64-character hex string (`openssl rand -hex 32`) |
    | `ServiceApi__SigningKey` | another random 64-character hex string |
    | `DataProtection__CertificateBase64` | the base64 of a `.pfx` with a private key (recommended) |
    | `DataProtection__CertificatePassword` | the `.pfx` password |
+
+   The database needs no variable of its own: connect the Neon database to the project with the custom prefix
+   `BACKOFFICE`, and the API builds its connection from `BACKOFFICE_PGHOST_UNPOOLED`, `BACKOFFICE_PGDATABASE`,
+   `BACKOFFICE_PGUSER` and `BACKOFFICE_PGPASSWORD` (the image sets `Database__EnvPrefix=BACKOFFICE`). A
+   `ConnectionStrings__BackOffice` variable, if set, wins.
 
    The image already sets `ASPNETCORE_ENVIRONMENT=Production`, `Database__Provider=Postgres` and
    `DataProtection__Store=Database`, so the keys that protect MFA secrets live in the `DataProtectionKeys` table rather
