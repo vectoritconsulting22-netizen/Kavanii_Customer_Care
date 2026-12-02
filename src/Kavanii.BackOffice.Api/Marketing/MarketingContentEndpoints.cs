@@ -102,7 +102,7 @@ public static partial class MarketingEndpoints
         BackOfficeDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
         var type = Clean(request?.Type, 20);
-        if (type is null || !ContentTypes.All.Contains(type)) return Bad("Choose a type: blog, landing page, social, email or ad copy.");
+        if (type is null || !ContentTypes.All.Contains(type)) return Bad("Choose a type: blog, landing page, social, email, ad copy or SMS.");
         var title = Clean(request!.Title, 300);
         if (title is null) return Bad("Enter a title.");
         var now = Now(clock);
@@ -123,7 +123,7 @@ public static partial class MarketingEndpoints
         IAiClient ai, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
         var type = Clean(request?.Type, 20);
-        if (type is null || !ContentTypes.All.Contains(type)) return Bad("Choose a type: blog, landing page, social, email or ad copy.");
+        if (type is null || !ContentTypes.All.Contains(type)) return Bad("Choose a type: blog, landing page, social, email, ad copy or SMS.");
         var brief = Clean(request!.Brief, MaxText);
         if (brief is null) return Bad("Write a short brief for the draft.");
         if (!ai.IsConfigured) return AiUnavailable(AiResult.NotConnected);

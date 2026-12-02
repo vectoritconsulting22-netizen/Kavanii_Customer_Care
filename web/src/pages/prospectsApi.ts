@@ -149,7 +149,7 @@ export interface Attribution {
   utmTerm: string | null;
   utmContent: string | null;
   firstTouchUtc: string | null;
-  sourceCampaignId: string | null;
+  campaignId: string | null;
 }
 
 export interface LeadQualification {

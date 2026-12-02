@@ -16,7 +16,7 @@ public sealed record IntentCountsDto(int WebsiteForms, int DemoRequests, int Ema
 
 public sealed record AttributionDto(string? Channel, string? LandingPage, string? Referrer, string? UtmSource,
     string? UtmMedium, string? UtmCampaign, string? UtmTerm, string? UtmContent, DateTime? FirstTouchUtc,
-    Guid? SourceCampaignId);
+    Guid? CampaignId);
 
 public sealed record LeadEventDto(Guid Id, string Kind, string? Code, string? Detail, string? LandingPage,
     string? Referrer, string? UtmSource, string? UtmMedium, string? UtmCampaign, string? UtmTerm, string? UtmContent,
@@ -110,7 +110,7 @@ public static partial class MarketingEndpoints
             new IntentCountsDto(lead.IntentWebsiteForms, lead.IntentDemoRequests, lead.IntentEmailClicks, lead.IntentReplies, lead.LastIntentUtc),
             lead.CurrentSoftware,
             new AttributionDto(lead.Channel, lead.LandingPage, lead.Referrer, lead.UtmSource, lead.UtmMedium,
-                lead.UtmCampaign, lead.UtmTerm, lead.UtmContent, lead.FirstTouchUtc, lead.SourceCampaignId),
+                lead.UtmCampaign, lead.UtmTerm, lead.UtmContent, lead.FirstTouchUtc, lead.CampaignId),
             lead.OwnerId, lead.OwnerId is { } o ? names.GetValueOrDefault(o) : null, lead.NextAction, lead.NextActionDueUtc,
             events.Select(e => new LeadEventDto(e.Id, e.Kind, e.Code, e.Detail, e.LandingPage, e.Referrer, e.UtmSource,
                 e.UtmMedium, e.UtmCampaign, e.UtmTerm, e.UtmContent, e.CreatedBy, e.OccurredUtc)).ToList(),

@@ -297,7 +297,7 @@ public sealed class ProspectAndQualificationTests(BackOfficeFactory factory) : I
         Assert.Equal("created", pushed.GetProperty("result").GetString());
         var leadId = pushed.GetProperty("leadId").GetGuid();
         var lead = await Db(c.Factory, db => db.Set<Lead>().SingleAsync(l => l.Id == leadId));
-        Assert.Equal(campaignId, lead.SourceCampaignId);
+        Assert.Equal(campaignId, lead.CampaignId);
         Assert.Equal(AttributionChannels.Research, lead.Channel);
         Assert.Equal("pushed", pushed.GetProperty("prospect").GetProperty("status").GetString());
 

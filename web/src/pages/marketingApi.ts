@@ -421,7 +421,7 @@ export const visibilitySuggest = () => api<{ suggestions: string }>(`${base}/vis
 
 // ---------- Content ----------
 
-export const contentTypes = ['blog', 'landing-page', 'social', 'email', 'ad-copy'] as const;
+export const contentTypes = ['blog', 'landing-page', 'social', 'email', 'ad-copy', 'sms'] as const;
 export type ContentType = (typeof contentTypes)[number];
 export const contentTypeLabels: Record<ContentType, string> = {
   blog: 'Blog post',
@@ -429,6 +429,7 @@ export const contentTypeLabels: Record<ContentType, string> = {
   social: 'Social post',
   email: 'Email',
   'ad-copy': 'Ad copy',
+  sms: 'SMS',
 };
 
 export type ContentStatus = 'draft' | 'in-review' | 'approved' | 'published' | 'archived';

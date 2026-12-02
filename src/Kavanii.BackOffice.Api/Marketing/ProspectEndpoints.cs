@@ -384,7 +384,7 @@ public static partial class MarketingEndpoints
             Source = LeadSources.Places, PlaceId = p.PlaceId, PracticeName = p.Name, ContactEmail = p.Email,
             ContactPhone = p.Phone, PhoneDigits = PhoneNumbers.Normalise(p.Phone), Website = p.Website,
             Specialty = p.Specialty, Suburb = p.Suburb, State = p.State, Postcode = p.Postcode, Latitude = p.Latitude,
-            Longitude = p.Longitude, Rating = p.Rating, ReviewCount = p.ReviewCount, SourceCampaignId = p.CampaignId,
+            Longitude = p.Longitude, Rating = p.Rating, ReviewCount = p.ReviewCount, CampaignId = p.CampaignId,
             Channel = AttributionChannels.Research, FirstTouchUtc = now,
             OwnerId = user.IsInRole(nameof(StaffRole.Sales)) ? StaffId(user) : null, CreatedUtc = now, UpdatedUtc = now,
         };

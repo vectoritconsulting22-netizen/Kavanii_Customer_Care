@@ -132,6 +132,10 @@ public static partial class MarketingEndpoints
         MapSeoEndpoints(view, manage);
         MapProspectEndpoints(view, manage);
         MapQualificationEndpoints(view);
+        MapEngageEndpoints(view, manage);
+        MapReviewsEndpoints(view, manage);
+        MapResultsEndpoints(view, manage);
+        MapEngagePublicEndpoints(app);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>
@@ -344,7 +348,7 @@ public static partial class MarketingEndpoints
     // ---------- Leads ----------
 
     /// <summary>ICP fit plus intent (<see cref="LeadQualification"/>); moves the lead to MQL at the threshold.</summary>
-    private static Task RescoreAsync(BackOfficeDbContext db, Lead lead, CancellationToken ct) =>
+    internal static Task RescoreAsync(BackOfficeDbContext db, Lead lead, CancellationToken ct) =>
         LeadQualification.RescoreAsync(db, lead, LeadQualification.Threshold(db), lead.UpdatedUtc, ct);
 
     private static IReadOnlyList<ScoreReason> Reasons(Lead lead)
@@ -694,7 +698,7 @@ public static partial class MarketingEndpoints
         return Results.NoContent();
     }
 
-    private static async Task ApplySuppressionToLeadsAsync(BackOfficeDbContext db, string kind, string value, DateTime now,
+    internal static async Task ApplySuppressionToLeadsAsync(BackOfficeDbContext db, string kind, string value, DateTime now,
         CancellationToken ct)
     {
         if (kind == "email")
@@ -717,20 +721,11 @@ public static partial class MarketingEndpoints
         }
     }
 
-    private static async Task<IResult> Unsubscribe(string? t, UnsubscribeTokens tokens, BackOfficeDbContext db,
-        AuditLog audit, TimeProvider clock, CancellationToken ct)
-    {
-        if (tokens.Read(t) is not { } entry)
-            return Results.Content(Page("This unsubscribe link isn't valid. Reply to the message and ask us to stop, " +
-                                        "and we will."), "text/html", statusCode: StatusCodes.Status400BadRequest);
-        var now = Now(clock);
-        await SuppressAsync(db, entry.Kind, entry.Value, "unsubscribe-link", now, ct);
-        await ApplySuppressionToLeadsAsync(db, entry.Kind, entry.Value, now, ct);
-        await db.SaveChangesAsync(ct);
-        await audit.WriteAsync(AuditActorTypes.System, null, "unsubscribe link", MarketingAuditActions.Unsubscribe,
-            entry.Kind, AuditStatus.Success);
-        return Results.Content(Page("You're unsubscribed. Kavanii won't send you marketing messages any more."), "text/html");
-    }
+    /// <summary>
+    /// The first unsubscribe address. Opening it changes nothing (mail scanners open every link): it shows the page
+    /// with the Unsubscribe button, which posts to <see cref="EngagePaths.Unsubscribe"/>.
+    /// </summary>
+    private static IResult Unsubscribe(string? t, UnsubscribeTokens tokens) => UnsubscribePage(t, tokens);
 
     private static string Page(string message) =>
         "<!doctype html><html lang=\"en-AU\"><head><meta charset=\"utf-8\"><title>Kavanii</title>" +

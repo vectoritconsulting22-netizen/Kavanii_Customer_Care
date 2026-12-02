@@ -42,6 +42,9 @@ public static class MarketingSetup
         services.AddSingleton<IHostAddressResolver, DnsHostAddressResolver>();
         services.AddSingleton<IWebPageFetcher, SafeWebPageFetcher>();
         services.AddScoped<ContactFinder>();
+
+        // Engage and results: audience, sequences, sends, SMS, reviews, ad spend.
+        services.AddEngage();
         return services;
     }
 }

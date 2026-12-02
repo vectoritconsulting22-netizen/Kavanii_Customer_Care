@@ -46,8 +46,7 @@ public sealed partial class Lead
     public string? UtmContent { get; set; }
     public DateTime? FirstTouchUtc { get; set; }
 
-    /// <summary>The campaign whose prospect research produced this lead, if any.</summary>
-    public Guid? SourceCampaignId { get; set; }
+    // CampaignId (the campaign the lead came from) is declared in MarketingEntities.cs.
 }
 
 public static class LeadStages
@@ -281,7 +280,7 @@ public static class LeadQualification
         Fill("location", l => l.Latitude, (l, v) => { l.Latitude = v; l.Longitude = incoming.Longitude; });
         Fill("rating", l => l.Rating, (l, v) => l.Rating = v);
         Fill("reviews", l => l.ReviewCount, (l, v) => l.ReviewCount = v);
-        Fill("campaign", l => l.SourceCampaignId, (l, v) => l.SourceCampaignId = v);
+        Fill("campaign", l => l.CampaignId, (l, v) => l.CampaignId = v);
         if (!string.IsNullOrWhiteSpace(incoming.Notes) && existing.Notes?.Contains(incoming.Notes.Trim()) != true)
         {
             var joined = string.IsNullOrWhiteSpace(existing.Notes) ? incoming.Notes.Trim() : existing.Notes + "\n\n" + incoming.Notes.Trim();
