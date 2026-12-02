@@ -219,9 +219,10 @@ public static partial class MarketingEndpoints
             return null;
         }, ct);
 
-    private static Task<IResult> ApproveContent(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, AuditLog audit,
-        TimeProvider clock, CancellationToken ct) =>
-        ContentTransition(id, user, db, audit, clock, "approve", (d, now) =>
+    private static async Task<IResult> ApproveContent(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, AuditLog audit,
+        TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher, CancellationToken ct)
+    {
+        var approved = await ContentTransition(id, user, db, audit, clock, "approve", (d, now) =>
         {
             if (MarketingRules.CannotApprove(d, StaffId(user), IsPlatformOwner(user)) is { } reason) return reason;
             d.Status = ContentStatuses.Approved;
@@ -230,6 +231,51 @@ public static partial class MarketingEndpoints
             d.ApprovedUtc = now;
             return null;
         }, ct);
+        if (!website.AutoPublish || !website.Configured) return approved;
+
+        // Auto-publish (Website:AutoPublish): approved blog posts and landing pages go straight to the website.
+        var draft = await db.Set<ContentDraft>().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (draft is not { Status: ContentStatuses.Approved } || !WebsitePublishing.IsWebsiteContent(draft.Type)) return approved;
+        return await PublishToWebsiteAsync(draft, user, db, audit, clock, website, publisher, auto: true, ct);
+    }
+
+    /// <summary>Publishes an approved blog post or landing page to the website (GitHub) and records where it went.</summary>
+    private static async Task<IResult> PublishToWebsiteAsync(ContentDraft d, ClaimsPrincipal user, BackOfficeDbContext db,
+        AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher, bool auto, CancellationToken ct)
+    {
+        var now = Now(clock);
+        try
+        {
+            var result = await WebsitePublishing.PublishDraftAsync(publisher, website, d, now, ct);
+            d.Status = ContentStatuses.Published;
+            d.PublishedUrl = result.Url ?? result.ChangeUrl;
+            d.PublishedUtc = now;
+            d.UpdatedUtc = now;
+            await db.SaveChangesAsync(ct);
+            await audit.WriteStaffAsync(user, MarketingAuditActions.Content, $"content {d.Id}", AuditStatus.Success,
+                $"{(auto ? "auto-" : "")}published to website: {result.ChangeUrl}");
+            return Results.Ok(new
+            {
+                detail = await ContentDetailAsync(db, d, user, ct),
+                message = result.PullRequest
+                    ? $"Sent to the website as a pull request. It goes live when it's merged: {result.ChangeUrl}"
+                    : $"Published to the website{(result.Url is null ? "" : $" at {result.Url}")}. It's live after the site's next deploy.",
+            });
+        }
+        catch (WebsitePublishException ex)
+        {
+            await audit.WriteStaffAsync(user, MarketingAuditActions.Content, $"content {d.Id}", AuditStatus.Failure,
+                $"{(auto ? "auto-" : "")}publish to website failed: {ex.Message}");
+            if (auto)
+                return Results.Ok(new
+                {
+                    detail = await ContentDetailAsync(db, d, user, ct),
+                    message = "Approved, but publishing to the website failed: " + ex.Message,
+                });
+            return Results.Problem(title: "Publishing to the website failed: " + ex.Message,
+                statusCode: StatusCodes.Status502BadGateway, extensions: new Dictionary<string, object?> { ["code"] = "website_publish_failed" });
+        }
+    }
 
     private static Task<IResult> RejectContent(Guid id, RejectRequest? request, ClaimsPrincipal user,
         BackOfficeDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct) =>
@@ -243,18 +289,38 @@ public static partial class MarketingEndpoints
             return null;
         }, ct);
 
-    /// <summary>No CMS yet: Publish records where it went live and when.</summary>
-    private static Task<IResult> PublishContent(Guid id, PublishRequest? request, ClaimsPrincipal user,
-        BackOfficeDbContext db, AuditLog audit, TimeProvider clock, CancellationToken ct)
+    /// <summary>
+    /// Publish: with the website connected (Growth settings), blog posts and landing pages go to it through GitHub when no
+    /// address is given; otherwise it records where it went live and when.
+    /// </summary>
+    private static async Task<IResult> PublishContent(Guid id, PublishRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher,
+        CancellationToken ct)
     {
         var url = Clean(request?.Url, 500);
+        if (url is null && website.Configured)
+        {
+            var draft = await db.Set<ContentDraft>().FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (draft is null) return NotFound("draft");
+            if (WebsitePublishing.IsWebsiteContent(draft.Type))
+            {
+                if (draft.Status != ContentStatuses.Approved) return Problem(StatusCodes.Status409Conflict, "Only approved content can be published.");
+                return await PublishToWebsiteAsync(draft, user, db, audit, clock, website, publisher, auto: false, ct);
+            }
+        }
+        return await RecordPublished(id, url, user, db, audit, clock, ct);
+    }
+
+    private static Task<IResult> RecordPublished(Guid id, string? url, ClaimsPrincipal user, BackOfficeDbContext db,
+        AuditLog audit, TimeProvider clock, CancellationToken ct)
+    {
         if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")))
             return Task.FromResult(Bad("Enter the full web address it was published at (https://...)."));
         return ContentTransition(id, user, db, audit, clock, "publish", (d, now) =>
         {
             if (d.Status != ContentStatuses.Approved) return "Only approved content can be published.";
             if (url is null && d.Type is ContentTypes.Blog or ContentTypes.LandingPage)
-                return "Enter the address it was published at.";
+                return "Enter the address it was published at, or connect the website in Growth settings to publish it there.";
             d.Status = ContentStatuses.Published;
             d.PublishedUrl = url;
             d.PublishedUtc = now;

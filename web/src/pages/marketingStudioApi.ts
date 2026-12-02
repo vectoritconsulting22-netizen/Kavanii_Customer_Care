@@ -78,6 +78,47 @@ export interface Program {
   createdUtc: string;
   updatedUtc: string;
   itemCounts: Record<string, number>;
+  contentMode: ContentMode | null;
+  plan: string | null;
+  imagePrompt: string | null;
+  aiDrafted: boolean;
+}
+
+/** How a campaign's content is made. */
+export type ContentMode = 'ai-full' | 'ai-text' | 'manual';
+
+export const contentModes: { id: ContentMode; title: string; text: string }[] = [
+  {
+    id: 'ai-full',
+    title: 'Fully AI',
+    text: 'AI writes the copy for every channel and makes the graphic. You review and approve everything.',
+  },
+  {
+    id: 'ai-text',
+    title: 'Your graphics, AI copy',
+    text: 'You supply the graphic from the media library; AI writes the copy around it.',
+  },
+  {
+    id: 'manual',
+    title: 'Fully manual',
+    text: 'You write the copy and bring the graphic. No AI is used.',
+  },
+];
+
+export const contentModeLabels: Record<ContentMode, string> = {
+  'ai-full': 'Fully AI',
+  'ai-text': 'Your graphics, AI copy',
+  manual: 'Fully manual',
+};
+
+export interface ProgramAiDraftInput {
+  goal: string;
+  channels?: StudioChannel[];
+  budget?: number | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  landingUrl?: string | null;
+  contentMode?: ContentMode | null;
 }
 
 export interface ProgramInput {
@@ -93,6 +134,9 @@ export interface ProgramInput {
   landingUrl?: string | null;
   ownerId?: string | null;
   channels: StudioChannel[];
+  contentMode?: ContentMode | null;
+  plan?: string | null;
+  imagePrompt?: string | null;
 }
 
 export type ItemStatus = 'draft' | 'in-review' | 'approved' | 'rejected' | 'queued' | 'cancelled';
@@ -213,6 +257,12 @@ export interface StudioItemDetail {
     scheduledUtc: string | null;
     queuedUtc: string | null;
     queuedBy: string | null;
+    /** Blog posts and landing pages: where it went on the website, or why it didn't. */
+    publishedUrl: string | null;
+    publishedChangeUrl: string | null;
+    publishedUtc: string | null;
+    publishError: string | null;
+    publishesToWebsite: boolean;
     createdBy: string;
     updatedUtc: string;
   };
@@ -307,6 +357,9 @@ export const getPrograms = (status?: string) =>
 export const getProgram = (id: string) => api<ProgramDetail>(`${base}/programs/${id}`);
 export const createProgram = (input: ProgramInput) =>
   api<ProgramDetail>(`${base}/programs`, { method: 'POST', body: input });
+/** AI drafts the brief and plan from a goal; saved as a draft that still needs approval. */
+export const draftProgramWithAi = (input: ProgramAiDraftInput) =>
+  api<ProgramDetail>(`${base}/programs/ai-draft`, { method: 'POST', body: input });
 export const updateProgram = (id: string, input: ProgramInput) =>
   api<ProgramDetail>(`${base}/programs/${id}`, { method: 'PUT', body: input });
 export const programAction = (
@@ -356,6 +409,9 @@ export const scheduleStudioItem = (id: string, scheduledUtc: string | null) =>
   api<StudioItemDetail>(`${base}/studio/items/${id}/schedule`, { method: 'POST', body: { scheduledUtc } });
 export const queueStudioItem = (id: string) =>
   api<{ detail: StudioItemDetail; message: string }>(`${base}/studio/items/${id}/queue`, { method: 'POST' });
+/** Retries a queued blog post or landing page on the website (GitHub). */
+export const publishStudioItem = (id: string) =>
+  api<{ detail: StudioItemDetail; message: string }>(`${base}/studio/items/${id}/publish`, { method: 'POST' });
 export const checkDraft = (programId: string, item: ItemFields, imageId?: string | null) =>
   api<CheckResult>(`${base}/studio/check`, { method: 'POST', body: { programId, imageId, item } });
 

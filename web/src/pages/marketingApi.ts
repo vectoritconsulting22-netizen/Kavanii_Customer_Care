@@ -470,6 +470,13 @@ export interface ContentDetail {
   versions: { version: number; title: string; body: string; createdBy: string; createdUtc: string }[];
   canApprove: boolean;
   approveBlockedReason: string | null;
+  /** Set after publishing to the website (or an auto-publish on approval): what happened. */
+  message?: string | null;
+}
+
+/** Publishing to the website answers { detail, message }; everything else answers the detail itself. */
+function withMessage(r: ContentDetail | { detail: ContentDetail; message: string | null }): ContentDetail {
+  return 'detail' in r ? { ...r.detail, message: r.message } : r;
 }
 
 export interface ContentInput {
@@ -488,9 +495,55 @@ export const aiDraftContent = (input: { type: ContentType; brief: string; target
 export const updateContent = (id: string, input: ContentInput) =>
   api<ContentDetail>(`${base}/content/${id}`, { method: 'PUT', body: input });
 export const contentAction = (id: string, action: 'submit' | 'approve' | 'reject' | 'archive') =>
-  api<ContentDetail>(`${base}/content/${id}/${action}`, { method: 'POST', body: {} });
+  api<ContentDetail | { detail: ContentDetail; message: string | null }>(`${base}/content/${id}/${action}`, {
+    method: 'POST',
+    body: {},
+  }).then(withMessage);
+/** With no address and the website connected, blog posts and landing pages go to the website (GitHub). */
 export const publishContent = (id: string, url: string) =>
-  api<ContentDetail>(`${base}/content/${id}/publish`, { method: 'POST', body: { url } });
+  api<ContentDetail | { detail: ContentDetail; message: string | null }>(`${base}/content/${id}/publish`, {
+    method: 'POST',
+    body: { url: url.trim() || null },
+  }).then(withMessage);
+
+// ---------- Growth settings ----------
+
+export interface GrowthSettingField {
+  key: string;
+  label: string;
+  kind: 'text' | 'secret' | 'multiline-secret' | 'url' | 'email' | 'number' | 'bool' | 'select';
+  help: string | null;
+  placeholder: string | null;
+  options: string[] | null;
+  secret: boolean;
+  /** app: saved here (encrypted); server: from the server's configuration; none: not set. */
+  source: 'app' | 'server' | 'none';
+  /** The current value, for settings that aren't secret. */
+  value: string | null;
+}
+
+export interface GrowthSettingGroup {
+  id: string;
+  title: string;
+  purpose: string;
+  note: string | null;
+  testable: boolean;
+  connected: boolean;
+  status: string;
+  fields: GrowthSettingField[];
+}
+
+export interface GrowthSettings {
+  groups: GrowthSettingGroup[];
+  canEdit: boolean;
+}
+
+export const getGrowthSettings = () => api<GrowthSettings>(`${base}/settings`);
+/** A value replaces what's saved; '' removes the saved value; keys left out don't change. */
+export const saveGrowthSettings = (values: Record<string, string>) =>
+  api<GrowthSettings>(`${base}/settings`, { method: 'PUT', body: { values } });
+export const testGrowthSettings = (group: string) =>
+  api<{ ok: boolean; message: string }>(`${base}/settings/test/${group}`, { method: 'POST' });
 
 // ---------- Campaigns ----------
 

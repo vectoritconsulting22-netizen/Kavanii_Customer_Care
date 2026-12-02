@@ -62,4 +62,22 @@ public static class AiPurposes
 
     /// <summary>SEO agent: keyword ideas from the brand description (never search volumes).</summary>
     public const string SeoKeywords = "seo-keywords";
+
+    /// <summary>Growth: a whole campaign brief and plan drafted from a goal (saved as a draft that still needs approval).</summary>
+    public const string MarketingCampaign = "marketing-campaign";
+
+    /// <summary>Growth: campaign graphics (OpenAI images). Logged with the image tokens.</summary>
+    public const string MarketingImage = "marketing-image";
+
+    /// <summary>
+    /// The Growth (Marketing) features. They work only with Kavanii's own product and campaign facts - never customer or
+    /// lead records - so they are not customer-sensitive, and they go to <c>Ai:Growth:Provider</c> (OpenAI by default)
+    /// when that provider is set up. Lead scoring, lead handover and review replies hold people's details, so they are
+    /// not in this list and follow the normal routing.
+    /// </summary>
+    public static readonly HashSet<string> Growth = new(StringComparer.OrdinalIgnoreCase)
+    {
+        MarketingStudio, MarketingCampaign, MarketingImage, SeoRecommendations, SeoKeywords, "content-draft",
+        "competitor-brief", "visibility-suggestions",
+    };
 }

@@ -13,7 +13,11 @@ namespace Kavanii.BackOffice.Api.Marketing;
 
 public sealed record ProgramRequest(string? Name, string? Objective, string? Offer, string? Audience, decimal? Budget,
     DateOnly? StartDate, DateOnly? EndDate, string? TargetConversion, string? CallToAction, string? LandingUrl,
-    Guid? OwnerId, string[]? Channels);
+    Guid? OwnerId, string[]? Channels, string? ContentMode = null, string? Plan = null, string? ImagePrompt = null);
+
+/// <summary>"Create with AI": a goal in plain words, plus anything already decided. AI fills in the rest of the brief.</summary>
+public sealed record ProgramAiDraftRequest(string? Goal, string[]? Channels, decimal? Budget, DateOnly? StartDate,
+    DateOnly? EndDate, string? LandingUrl, string? ContentMode);
 
 public sealed record ReasonRequest(string? Reason);
 
@@ -41,7 +45,8 @@ public sealed record ProgramDto(Guid Id, string Name, string? Objective, string?
     Guid? OwnerId, string? OwnerName, IReadOnlyList<string> Channels, string Status, bool Paused, string? PausedReason,
     string DisplayStatus, Guid? ImageId, string? ImageUrl, string? SubmittedByName, DateTime? SubmittedUtc,
     string? ApprovedByName, DateTime? ApprovedUtc, string? RejectedReason, string Slug, string CreatedBy,
-    DateTime CreatedUtc, DateTime UpdatedUtc, IReadOnlyDictionary<string, int> ItemCounts);
+    DateTime CreatedUtc, DateTime UpdatedUtc, IReadOnlyDictionary<string, int> ItemCounts, string? ContentMode = null,
+    string? Plan = null, string? ImagePrompt = null, bool AiDrafted = false);
 
 public sealed record StudioItemSummaryDto(Guid Id, Guid ProgramId, string ProgramName, string Channel, string Mode,
     string CopySource, string ImageSource, string? Headline, string? Snippet, string Status, int Version, Guid? ImageId,
@@ -62,7 +67,8 @@ public static class StudioSetup
     public static IServiceCollection AddStudio(this IServiceCollection services)
     {
         services.AddScoped<ICampaignGate, ProgramCampaignGate>();
-        services.AddSingleton(sp => ImageGenerators.From(sp.GetRequiredService<IConfiguration>()));
+        services.AddTransient(sp => ImageGenerators.From(sp.GetRequiredService<IConfiguration>(),
+            sp.GetService<OpenAiProvider>(), sp.GetService<AiOptions>(), sp.GetService<AiUsageLog>()));
         return services;
     }
 }
@@ -88,6 +94,7 @@ public static partial class MarketingEndpoints
         view.MapGet("/programs", Programs);
         view.MapGet("/programs/{id:guid}", ProgramDetail);
         manage.MapPost("/programs", CreateProgram);
+        manage.MapPost("/programs/ai-draft", DraftProgramWithAi);
         manage.MapPut("/programs/{id:guid}", UpdateProgram);
         manage.MapPost("/programs/{id:guid}/submit", SubmitProgram);
         manage.MapPost("/programs/{id:guid}/approve", ApproveProgram);
@@ -112,6 +119,7 @@ public static partial class MarketingEndpoints
         manage.MapPost("/studio/items/{id:guid}/reject", RejectStudioItem);
         manage.MapPost("/studio/items/{id:guid}/schedule", ScheduleStudioItem);
         manage.MapPost("/studio/items/{id:guid}/queue", QueueStudioItem);
+        manage.MapPost("/studio/items/{id:guid}/publish", PublishStudioItemAgain);
         manage.MapPost("/studio/check", CheckStudioDraft);
 
         view.MapGet("/studio/settings", GetStudioSettings);
@@ -137,7 +145,8 @@ public static partial class MarketingEndpoints
             p.OwnerId is { } o ? names.GetValueOrDefault(o) : null, p.ChannelList(), p.Status, p.Paused, p.PausedReason,
             DisplayStatus(p), p.ImageId, p.ImageId is { } img ? MediaUrl(img) : null, p.SubmittedByName, p.SubmittedUtc,
             p.ApprovedByName, p.ApprovedUtc, p.RejectedReason, StudioRules.CampaignSlug(p), p.CreatedBy, p.CreatedUtc,
-            p.UpdatedUtc, counts.GetValueOrDefault(p.Id) ?? new Dictionary<string, int>())).ToList();
+            p.UpdatedUtc, counts.GetValueOrDefault(p.Id) ?? new Dictionary<string, int>(), p.ContentMode, p.Plan,
+            p.ImagePrompt, p.AiDrafted)).ToList();
     }
 
     internal static string? CannotApproveProgram(MarketingProgram p, Guid approverId, bool adminLike)
@@ -210,7 +219,12 @@ public static partial class MarketingEndpoints
         var audience = Field(r.Audience, 1000, "audience", ref err);
         var target = Field(r.TargetConversion, 500, "target conversion", ref err);
         var cta = Field(r.CallToAction, 200, "call to action", ref err);
+        var plan = Field(r.Plan, 8000, "plan", ref err);
+        var imagePrompt = Field(r.ImagePrompt, 1000, "graphic idea", ref err);
         if (err is not null) return err;
+        var mode = Clean(r.ContentMode, 20)?.ToLowerInvariant();
+        if (mode is not null && !ContentModes.All.Contains(mode))
+            return "Choose how the content is made: Fully AI, your graphics with AI copy, or fully manual.";
         p.Name = name;
         p.Objective = objective;
         p.Offer = offer;
@@ -223,6 +237,9 @@ public static partial class MarketingEndpoints
         p.LandingUrl = landing;
         p.OwnerId = r.OwnerId;
         p.Channels = string.Join(',', StudioChannels.All.Where(channels.Contains));
+        p.ContentMode = mode;
+        p.Plan = plan;
+        p.ImagePrompt = imagePrompt;
         return null;
     }
 
@@ -236,6 +253,101 @@ public static partial class MarketingEndpoints
         db.Set<MarketingProgram>().Add(p);
         await db.SaveChangesAsync(ct);
         await audit.WriteStaffAsync(user, StudioAuditActions.Program, $"campaign {p.Id}", AuditStatus.Success, "create");
+        return Results.Ok(await ProgramDetailAsync(db, p, user, ct));
+    }
+
+    private const string CampaignDraftSchema = """
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "objective", "offer", "audience", "targetConversion", "callToAction", "channels",
+                       "contentMode", "imagePrompt", "plan"],
+          "properties": {
+            "name": { "type": "string", "description": "Short campaign name, under 80 characters." },
+            "objective": { "type": "string", "description": "What the campaign should achieve, 1-3 sentences." },
+            "offer": { "type": "string", "description": "The Kavanii product, feature or offer promoted." },
+            "audience": { "type": "string", "description": "Which practices and roles (businesses only, no individuals)." },
+            "targetConversion": { "type": "string", "description": "The measurable action counted as success." },
+            "callToAction": { "type": "string", "description": "Short call to action, under 60 characters." },
+            "channels": { "type": "array", "items": { "type": "string",
+              "enum": ["linkedin", "facebook", "instagram", "email", "landing-page", "ads", "seo-article", "sms"] } },
+            "contentMode": { "type": "string", "enum": ["ai-full", "ai-text", "manual"] },
+            "imagePrompt": { "type": "string", "description": "What the campaign graphic should show. No words, logos, real people or patients." },
+            "plan": { "type": "string", "description": "The campaign plan in plain text: key messages, a week-by-week timeline, the idea for each channel and what to measure. Use short lines starting with '- ' under headings ending with ':'." }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// "Create with AI": AI (the Growth provider, OpenAI by default) drafts the whole brief and plan from a goal. It's saved
+    /// as a draft marked AI-drafted, so it still needs a person to review, submit and approve it before any content is made.
+    /// Only the goal and campaign facts are sent (redacted), never lead or customer records.
+    /// </summary>
+    private static async Task<IResult> DraftProgramWithAi(ProgramAiDraftRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, IAiClient ai, AuditLog audit, TimeProvider clock, CancellationToken ct)
+    {
+        var goal = Clean(request?.Goal, 2001);
+        if (goal is null || goal.Length < 10) return Bad("Describe the campaign goal in a sentence or two.");
+        if (goal.Length > 2000) return Bad("Keep the goal to 2000 characters.");
+        var mode = Clean(request!.ContentMode, 20)?.ToLowerInvariant();
+        if (mode is not null && !ContentModes.All.Contains(mode))
+            return Bad("Choose how the content is made: Fully AI, your graphics with AI copy, or fully manual.");
+        if (!ai.IsConfigured) return AiUnavailable(AiResult.NotConnected);
+
+        var asked = new StringBuilder($"Goal: {goal}\n");
+        if (request.Channels is { Length: > 0 } wanted) asked.Append($"Channels to use: {string.Join(", ", wanted)}\n");
+        if (request.Budget is { } budget) asked.Append($"Budget: AUD {budget:0.##}\n");
+        if (request.StartDate is { } start) asked.Append($"Starts: {start:yyyy-MM-dd}\n");
+        if (request.EndDate is { } end) asked.Append($"Ends: {end:yyyy-MM-dd}\n");
+        if (mode is not null) asked.Append($"Content mode: {mode}\n");
+        asked.Append($"Today: {Now(clock):yyyy-MM-dd}");
+
+        var system = StudioSystemPrompt +
+                     "Plan one marketing campaign from the goal you're given. Choose the channels that suit it (two to " +
+                     "four unless told). Content mode: ai-full when AI should write and design everything, ai-text when " +
+                     "the team should supply real screenshots or photos, manual for sensitive or regulated messages. " +
+                     "Answer with JSON matching the schema.";
+        var result = await ai.CompleteAsync(new AiRequest(AiPurposes.MarketingCampaign, system,
+            [new AiMessage("user", asked.ToString())], MaxTokens: 4000, JsonSchema: CampaignDraftSchema), ct);
+        if (!result.Ok) return AiUnavailable(result);
+
+        JsonElement root;
+        try
+        {
+            var text = result.Text;
+            var (from, to) = (text.IndexOf('{'), text.LastIndexOf('}'));
+            if (from < 0 || to <= from) throw new JsonException();
+            using var doc = JsonDocument.Parse(text[from..(to + 1)]);
+            root = doc.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return AiUnavailable(AiResult.Failed("The AI's campaign couldn't be read. Try again."));
+        }
+        string? Str(string name, int max) =>
+            root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && Clean(v.GetString(), max + 1) is { } c
+                ? Cut(c, max) : null;
+        var aiChannels = root.TryGetProperty("channels", out var ch) && ch.ValueKind == JsonValueKind.Array
+            ? ch.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.ToLowerInvariant())
+                .Where(StudioChannels.All.Contains).ToArray()
+            : [];
+        var channels = request.Channels is { Length: > 0 } given ? given : aiChannels.Length > 0 ? aiChannels : [StudioChannels.LinkedIn, StudioChannels.Email];
+        var aiMode = Str("contentMode", 20) is { } m && ContentModes.All.Contains(m) ? m : ContentModes.AiFull;
+
+        var brief = new ProgramRequest(Str("name", 200) ?? Cut(goal, 200), Str("objective", 2000) ?? goal,
+            Str("offer", 500), Str("audience", 1000), request.Budget, request.StartDate, request.EndDate,
+            Str("targetConversion", 500), Str("callToAction", 200), request.LandingUrl, StaffId(user), channels,
+            mode ?? aiMode, Str("plan", 8000), Str("imagePrompt", 1000));
+        var now = Now(clock);
+        var p = new MarketingProgram
+        {
+            CreatedById = StaffId(user), CreatedBy = StaffName(user), CreatedUtc = now, UpdatedUtc = now, AiDrafted = true,
+        };
+        if (await ApplyProgramAsync(db, p, brief, ct) is { } error) return Bad(error);
+        db.Set<MarketingProgram>().Add(p);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteStaffAsync(user, StudioAuditActions.Program, $"campaign {p.Id}", AuditStatus.Success,
+            $"create (AI draft, {result.Model ?? "ai"}, mode {p.ContentMode})");
         return Results.Ok(await ProgramDetailAsync(db, p, user, ct));
     }
 
@@ -526,9 +638,11 @@ public static partial class MarketingEndpoints
         if (!verdict.Allowed) return ProgramCampaignGate.Refusal(verdict);
         var p = await db.Set<MarketingProgram>().FirstAsync(x => x.Id == id, ct);
         if (request is null) return Bad("Choose how you want to make the content.");
-        var copySource = Clean(request.CopySource, 10) ?? CopySources.User;
+        // The campaign's content mode decides who writes and who designs; without one, the request chooses.
+        var (copySource, imageSource, modeProblem) = ContentModes.Resolve(p.ContentMode, Clean(request.CopySource, 10),
+            Clean(request.ImageSource, 10), request.ImageId is not null);
+        if (modeProblem is not null) return Bad(modeProblem);
         if (!CopySources.All.Contains(copySource)) return Bad("Choose who writes the copy: you or AI.");
-        var imageSource = Clean(request.ImageSource, 10) ?? ImageSources.Default;
         if (!ImageSources.All.Contains(imageSource)) return Bad("Choose where the graphic comes from.");
 
         var userItems = (request.Items ?? []).Where(i => i is not null).ToList();
@@ -567,7 +681,7 @@ public static partial class MarketingEndpoints
                 effectiveImageSource = ImageSourceFor(source) == ImageSources.Ai ? ImageSources.Ai : ImageSources.User;
                 break;
             case ImageSources.Ai:
-                prompt = Clean(request.ImagePrompt, 1000) ?? Clean($"{p.Name}. {p.Offer}. {p.Objective}", 1000);
+                prompt = Clean(request.ImagePrompt, 1000) ?? p.ImagePrompt ?? Clean($"{p.Name}. {p.Offer}. {p.Objective}", 1000);
                 if (!images.IsConfigured) return ImageGeneratorUnavailable(images);
                 break;
         }
@@ -595,7 +709,11 @@ public static partial class MarketingEndpoints
                     null, null, null, null, null, null, null, null, null, null);
         }
 
-        if (imageSource == ImageSources.Ai) imageId = (await StoreGeneratedAsync(db, images, prompt!, Clean(request.ImageAltText, MediaRules.MaxAltText), me, now, ct)).Id;
+        if (imageSource == ImageSources.Ai)
+        {
+            try { imageId = (await StoreGeneratedAsync(db, images, prompt!, Clean(request.ImageAltText, MediaRules.MaxAltText), me, now, ct)).Id; }
+            catch (ImageGenerationException ex) { return ImageGenerationFailed(ex); }
+        }
         else if (imageSource == ImageSources.Default) imageId = await DefaultImageIdAsync(db, me, now, ct);
 
         var created = new List<StudioItem>();
@@ -814,7 +932,8 @@ public static partial class MarketingEndpoints
                 ImageUrl = item.ImageId is { } img ? MediaUrl(img) : null, ImageAlt = image?.AltText, item.Status,
                 item.Version, item.SubmittedByName, item.SubmittedUtc, item.ApprovedByName, item.ApprovedUtc,
                 item.RejectedReason, item.ScheduledUtc, item.QueuedUtc, item.QueuedBy, item.CreatedBy, item.CreatedUtc,
-                item.UpdatedUtc,
+                item.UpdatedUtc, item.PublishedUrl, item.PublishedChangeUrl, item.PublishedUtc, item.PublishError,
+                PublishesToWebsite = WebsitePublishing.IsWebsiteChannel(item.Channel),
             },
             campaign = new
             {
@@ -1031,7 +1150,7 @@ public static partial class MarketingEndpoints
         }, ct);
 
     private static Task<IResult> ApproveStudioItem(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, AuditLog audit,
-        TimeProvider clock, CancellationToken ct) =>
+        TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher, CancellationToken ct) =>
         ItemTransition(id, user, db, audit, clock, "approve", async (item, p, now) =>
         {
             if (CannotApproveItem(item, StaffId(user), IsAdminLike(user)) is { } reason)
@@ -1046,6 +1165,29 @@ public static partial class MarketingEndpoints
                     statusCode: StatusCodes.Status409Conflict,
                     extensions: new Dictionary<string, object?> { ["code"] = "checks_failed", ["checks"] = checks });
             Approve(db, item, user, now);
+            // Auto-publish (Website:AutoPublish): approved blog posts and landing pages go to the website, now or at their
+            // scheduled time (the 15-minute loop). A failure is kept on the item; the approval still stands.
+            if (website.AutoPublish && website.Configured && WebsitePublishing.IsWebsiteChannel(item.Channel) &&
+                ProgramCampaignGate.Evaluate(p, item.Channel).Allowed)
+            {
+                item.Status = StudioItemStatuses.Queued;
+                item.QueuedUtc = now;
+                item.QueuedBy = WebsitePublishing.AutoPublisher;
+                if (item.ScheduledUtc is null || item.ScheduledUtc <= now)
+                {
+                    try
+                    {
+                        var result = await WebsitePublishing.PublishStudioItemAsync(db, publisher, website, item, p, now, ct);
+                        await audit.WriteStaffAsync(user, StudioAuditActions.Queue, $"content {item.Id}", AuditStatus.Success,
+                            $"auto-published to website: {result.ChangeUrl}");
+                    }
+                    catch (WebsitePublishException ex)
+                    {
+                        await audit.WriteStaffAsync(user, StudioAuditActions.Queue, $"content {item.Id}", AuditStatus.Failure,
+                            "auto-publish failed: " + ex.Message);
+                    }
+                }
+            }
             return null;
         }, ct);
 
@@ -1082,7 +1224,8 @@ public static partial class MarketingEndpoints
     /// sent anywhere. Approved content only, under an approved, un-paused campaign that includes the channel.
     /// </summary>
     private static async Task<IResult> QueueStudioItem(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
-        ICampaignGate gate, AuditLog audit, TimeProvider clock, CancellationToken ct)
+        ICampaignGate gate, AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher,
+        CancellationToken ct)
     {
         var (item, p, problem) = await EditableItemAsync(db, id, ct);
         if (problem is not null) return problem;
@@ -1107,6 +1250,36 @@ public static partial class MarketingEndpoints
         item.QueuedUtc = now;
         item.QueuedBy = StaffName(user);
         item.UpdatedUtc = now;
+
+        // Blog posts and landing pages really go to the website when it's connected (now, or at the scheduled time).
+        if (WebsitePublishing.IsWebsiteChannel(item.Channel) && website.Configured)
+        {
+            string message;
+            if (item.ScheduledUtc is { } at)
+                message = $"Queued. It goes to the website at {at:yyyy-MM-dd HH:mm} UTC.";
+            else
+            {
+                try
+                {
+                    var result = await WebsitePublishing.PublishStudioItemAsync(db, publisher, website, item, p, now, ct);
+                    message = result.PullRequest
+                        ? $"Sent to the website as a pull request. It goes live when it's merged: {result.ChangeUrl}"
+                        : $"Published to the website{(result.Url is null ? "" : $" at {result.Url}")}. It's live after the site's next deploy.";
+                }
+                catch (WebsitePublishException ex)
+                {
+                    message = "Queued, but publishing failed: " + ex.Message + " Fix it, then press Publish again.";
+                }
+            }
+            await db.SaveChangesAsync(ct);
+            await audit.WriteStaffAsync(user, StudioAuditActions.Queue, $"content {item.Id}",
+                item.PublishError is null ? AuditStatus.Success : AuditStatus.Failure,
+                item.PublishedChangeUrl is { } change ? $"published to website: {change}" : item.PublishError ?? "queued for website");
+            return Results.Ok(new { detail = await StudioItemDetailAsync(db, item, user, ct), message });
+        }
+        // Not connected: simulated as before, and marked so it isn't published by surprise once the site is connected.
+        if (WebsitePublishing.IsWebsiteChannel(item.Channel))
+            item.PublishError = "Not sent: the website wasn't connected when this was queued. Connect it in Growth settings, then press Publish again.";
         await db.SaveChangesAsync(ct);
         var detail = new StringBuilder("simulated outbound, nothing sent; ")
             .Append($"channel {item.Channel}; ")
@@ -1120,6 +1293,38 @@ public static partial class MarketingEndpoints
             detail = await StudioItemDetailAsync(db, item, user, ct),
             message = "Queued. This is a simulation: the outbound event was recorded in the audit log and nothing was posted or sent.",
         });
+    }
+
+    /// <summary>Retries a queued blog post or landing page that failed to publish (or re-sends one after a site change).</summary>
+    private static async Task<IResult> PublishStudioItemAgain(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
+        ICampaignGate gate, AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher,
+        CancellationToken ct)
+    {
+        var item = await db.Set<StudioItem>().FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (item is null) return NotFound("content");
+        if (item.Status != StudioItemStatuses.Queued || !WebsitePublishing.IsWebsiteChannel(item.Channel))
+            return Problem(StatusCodes.Status409Conflict, "Only queued blog posts and landing pages can be published to the website.");
+        if (!website.Configured)
+            return Problem(StatusCodes.Status503ServiceUnavailable, "The website isn't connected. Add " + string.Join(" and ", website.Missing()) + " in Growth settings.");
+        var verdict = await gate.CheckAsync(item.ProgramId, item.Channel, ct);
+        if (!verdict.Allowed) return ProgramCampaignGate.Refusal(verdict);
+        var p = await db.Set<MarketingProgram>().AsNoTracking().FirstAsync(x => x.Id == item.ProgramId, ct);
+        var now = Now(clock);
+        string message;
+        try
+        {
+            var result = await WebsitePublishing.PublishStudioItemAsync(db, publisher, website, item, p, now, ct);
+            message = result.PullRequest ? $"Pull request opened: {result.ChangeUrl}" : "Published to the website.";
+        }
+        catch (WebsitePublishException ex)
+        {
+            message = "Publishing failed: " + ex.Message;
+        }
+        item.UpdatedUtc = now;
+        await db.SaveChangesAsync(ct);
+        await audit.WriteStaffAsync(user, StudioAuditActions.Queue, $"content {item.Id}",
+            item.PublishError is null ? AuditStatus.Success : AuditStatus.Failure, "publish again: " + (item.PublishError ?? item.PublishedChangeUrl));
+        return Results.Ok(new { detail = await StudioItemDetailAsync(db, item, user, ct), message });
     }
 
     /// <summary>Runs the checks on unsaved content (the studio's live preview). Saves nothing.</summary>

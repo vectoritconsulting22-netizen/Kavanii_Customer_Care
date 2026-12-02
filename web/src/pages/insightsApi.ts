@@ -175,6 +175,10 @@ export interface AiStatus {
   features: AiFeatureStatus[];
   monthStartUtc: string;
   note: string;
+  /** The provider Growth (Marketing) features use right now; null = none. */
+  growthRoute?: string | null;
+  /** The provider Growth asks for (Ai:Growth:Provider, default openai). */
+  growthProvider?: string | null;
 }
 
 export interface AiUsageRow {

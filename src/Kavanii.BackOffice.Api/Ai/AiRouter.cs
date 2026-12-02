@@ -26,13 +26,20 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
     public bool IsConfigured => _providers.Any(p => p.IsConfigured);
 
     public bool IsAvailable(string purpose, bool customerSensitive) =>
-        options.FeatureOn(purpose) && Choose(customerSensitive) is not null;
+        options.FeatureOn(purpose) && Choose(customerSensitive, purpose) is not null;
 
-    /// <summary>The provider a request may use, or null (nothing may be sent).</summary>
-    public IAiProvider? Choose(bool customerSensitive)
+    /// <summary>
+    /// The provider a request may use, or null (nothing may be sent). A feature pinned to a provider (Growth features go
+    /// to OpenAI) uses it when it's set up; customer-sensitive requests ignore that and only ever go to Australia.
+    /// </summary>
+    public IAiProvider? Choose(bool customerSensitive, string? purpose = null)
     {
         if (customerSensitive)
             return _providers.FirstOrDefault(p => p.AustralianHosted && p.IsConfigured);
+
+        if (options.ProviderFor(purpose) is { } pinned &&
+            _providers.FirstOrDefault(p => p.Name == pinned && p.IsConfigured) is { } chosen)
+            return chosen;
 
         var preferred = options.DefaultProvider;
         if (preferred is not null)
@@ -127,7 +134,7 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
         AiResult? refusal = null;
         IAiProvider? provider = null;
         if (!options.FeatureOn(purpose)) refusal = AiResult.Failed(SwitchedOff);
-        else if ((provider = Choose(sensitive)) is null)
+        else if ((provider = Choose(sensitive, purpose)) is null)
             refusal = sensitive ? AiResult.NotConnectedInAustralia : AiResult.NotConnected;
         else if (await OverBudgetAsync(purpose, ct)) refusal = AiResult.Failed(OverBudget);
 

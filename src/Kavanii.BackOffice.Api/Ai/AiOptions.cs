@@ -8,6 +8,11 @@ namespace Kavanii.BackOffice.Api.Ai;
 /// <item><c>Ai:Anthropic:ApiKey</c> - the Claude API (first party, hosted outside Australia).</item>
 /// <item><c>Ai:Bedrock:Enabled</c>, <c>:Region</c> (default ap-southeast-2), <c>:ApiKey</c>, <c>:AwsProfile</c>,
 /// <c>:FallbackModel</c> - Claude in Amazon Bedrock, the approved Australian-hosted service.</item>
+/// <item><c>Ai:OpenAI:ApiKey</c>, <c>:Model</c> (default gpt-5), <c>:ImageModel</c> (default gpt-image-1),
+/// <c>:BaseUrl</c> (default https://api.openai.com/v1) - OpenAI, hosted outside Australia. Never takes customer-sensitive
+/// requests.</item>
+/// <item><c>Ai:Growth:Provider</c> - who powers the Growth (Marketing) features, default <c>openai</c>; falls back to the
+/// normal routing while that provider isn't set up. <c>Ai:Providers:&lt;purpose&gt;</c> pins any one feature.</item>
 /// <item><c>Ai:Features:&lt;purpose&gt;</c> - false switches one feature off (default on).</item>
 /// <item><c>Ai:MonthlyTokenBudget</c> - tokens (input + output) each feature may use per calendar month (Sydney);
 /// <c>Ai:MonthlyTokenBudgets:&lt;purpose&gt;</c> overrides it for one feature. 0 or unset = no limit.</item>
@@ -19,6 +24,10 @@ public sealed class AiOptions(IConfiguration configuration)
     public const string DefaultBedrockRegion = "ap-southeast-2";
     public const string Anthropic = "anthropic";
     public const string Bedrock = "bedrock";
+    public const string OpenAi = "openai";
+    public const string DefaultOpenAiModel = "gpt-5";
+    public const string DefaultOpenAiImageModel = "gpt-image-1";
+    public const string DefaultOpenAiBaseUrl = "https://api.openai.com/v1";
 
     /// <summary>AWS regions in Australia: Sydney and Melbourne.</summary>
     public static readonly string[] AustralianRegions = ["ap-southeast-2", "ap-southeast-4"];
@@ -42,6 +51,22 @@ public sealed class AiOptions(IConfiguration configuration)
     public bool BedrockEnabled => configuration.GetValue("Ai:Bedrock:Enabled", false) || BedrockApiKey is not null ||
                                   BedrockProfile is not null;
 
+    public string? OpenAiApiKey => Value("Ai:OpenAI:ApiKey");
+
+    public string OpenAiModel => Value("Ai:OpenAI:Model") ?? DefaultOpenAiModel;
+
+    public string OpenAiImageModel => Value("Ai:OpenAI:ImageModel") ?? DefaultOpenAiImageModel;
+
+    public string OpenAiBaseUrl => (Value("Ai:OpenAI:BaseUrl") ?? DefaultOpenAiBaseUrl).TrimEnd('/');
+
+    /// <summary>Who powers the Growth features: <c>Ai:Growth:Provider</c>, default OpenAI.</summary>
+    public string GrowthProvider => Value("Ai:Growth:Provider")?.ToLowerInvariant() ?? OpenAi;
+
+    /// <summary>The provider a feature asks for: <c>Ai:Providers:&lt;purpose&gt;</c>, else the Growth provider for Growth features.</summary>
+    public string? ProviderFor(string? purpose) =>
+        purpose is null ? null
+        : Value($"Ai:Providers:{purpose}")?.ToLowerInvariant() ?? (AiPurposes.Growth.Contains(purpose) ? GrowthProvider : null);
+
     public string? DefaultProvider => Value("Ai:DefaultProvider")?.ToLowerInvariant();
 
     public bool FeatureOn(string purpose) => configuration.GetValue($"Ai:Features:{purpose}", true);
@@ -64,7 +89,8 @@ public sealed class AiOptions(IConfiguration configuration)
         var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.InsightsAsk,
-            AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp,
+            AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp, AiPurposes.MarketingStudio, AiPurposes.MarketingCampaign,
+            AiPurposes.MarketingImage,
         };
         foreach (var child in configuration.GetSection("Ai:Features").GetChildren()) names.Add(child.Key);
         return names.ToDictionary(n => n, FeatureOn, StringComparer.OrdinalIgnoreCase);

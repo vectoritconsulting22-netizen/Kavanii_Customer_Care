@@ -7,8 +7,11 @@ import { MediaPicker } from './marketingMedia';
 import { EmptyState, ErrorText, Icon, Skeleton, useDebounced, useLoad } from './marketingShared';
 import {
   checkDraft,
+  contentModeLabels,
+  contentModes,
   createPackage,
   createProgram,
+  draftProgramWithAi,
   getDefaultImage,
   getProgram,
   getPrograms,
@@ -20,6 +23,7 @@ import {
   modeLabels,
   packageAction,
   programAction,
+  publishStudioItem,
   programStatusLabels,
   programTone,
   queueStudioItem,
@@ -43,6 +47,7 @@ import {
   type StudioCheck,
   type StudioItemDetail,
   type StudioItemSummary,
+  type ContentMode,
 } from './marketingStudioApi';
 import { LivePreview } from './marketingStudioPreview';
 import './studio.css';
@@ -130,7 +135,11 @@ function ProgramList({ manage }: { manage: boolean }) {
   const [status, setStatus] = useState('');
   const list = useLoad(() => getPrograms(status || undefined).then((r) => r.items), [status]);
   const [adding, setAdding] = useState(false);
+  const [aiDraft, setAiDraft] = useState(false);
   const [rules, setRules] = useState(false);
+  const opened = (d: ProgramDetail) => {
+    window.location.hash = `#/marketing/programs/${d.campaign.id}`;
+  };
 
   return (
     <section aria-labelledby="mkt-programs">
@@ -138,8 +147,8 @@ function ProgramList({ manage }: { manage: boolean }) {
         <div>
           <h2 id="mkt-programs">Campaigns</h2>
           <p>
-            Write a brief, get it approved, then make the content for each channel in the Campaign Studio. Nothing can
-            be made or queued until the campaign is approved, and pausing stops all new work.
+            Let AI create the campaign from a goal, or write the brief yourself. Either way it’s approved by a person
+            before any content is made, and pausing stops all new work.
           </p>
         </div>
         <div className="row">
@@ -147,21 +156,36 @@ function ProgramList({ manage }: { manage: boolean }) {
             Content rules
           </button>
           {manage && (
-            <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-              {adding ? 'Close' : 'New campaign'}
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={adding}
+              onClick={() => {
+                setAdding(!adding);
+                setAiDraft(false);
+              }}
+            >
+              {adding ? 'Close' : 'Write it yourself'}
+            </button>
+          )}
+          {manage && (
+            <button
+              type="button"
+              className="primary"
+              aria-expanded={aiDraft}
+              onClick={() => {
+                setAiDraft(!aiDraft);
+                setAdding(false);
+              }}
+            >
+              {aiDraft ? 'Close' : 'Create with AI'}
             </button>
           )}
         </div>
       </div>
       {rules && <GovernanceCard manage={manage} />}
-      {adding && (
-        <ProgramForm
-          onSaved={(d) => {
-            window.location.hash = `#/marketing/programs/${d.campaign.id}`;
-          }}
-          onCancel={() => setAdding(false)}
-        />
-      )}
+      {aiDraft && <AiCampaignForm onSaved={opened} onCancel={() => setAiDraft(false)} />}
+      {adding && <ProgramForm onSaved={opened} onCancel={() => setAdding(false)} />}
       <div className="gx-toolbar">
         <FilterChips
           label="Show campaigns"
@@ -191,8 +215,8 @@ function ProgramList({ manage }: { manage: boolean }) {
           }
           action={
             manage && !status ? (
-              <button type="button" className="primary" onClick={() => setAdding(true)}>
-                New campaign
+              <button type="button" className="primary" onClick={() => setAiDraft(true)}>
+                Create with AI
               </button>
             ) : undefined
           }
@@ -216,7 +240,9 @@ function ProgramList({ manage }: { manage: boolean }) {
                 <tr key={p.id}>
                   <td data-label="Campaign">
                     <a href={`#/marketing/programs/${p.id}`}>{p.name}</a>
+                    {p.aiDrafted && <span className="badge info st-ai-badge">AI-created</span>}
                     {p.objective && <div className="muted small">{p.objective.slice(0, 100)}</div>}
+                    {p.contentMode && <div className="muted small">{contentModeLabels[p.contentMode]}</div>}
                   </td>
                   <td data-label="Channels">
                     <ChannelTags channels={p.channels} />
@@ -260,7 +286,153 @@ function toInput(p?: Program): ProgramInput {
     landingUrl: p?.landingUrl ?? '',
     ownerId: p?.ownerId ?? null,
     channels: p?.channels ?? [],
+    contentMode: p?.contentMode ?? 'ai-full',
+    plan: p?.plan ?? '',
+    imagePrompt: p?.imagePrompt ?? '',
   };
+}
+
+/** The three ways content gets made, as radio cards. Shared by the brief and the AI form. */
+function ContentModePicker({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: ContentMode | null | undefined;
+  onChange: (m: ContentMode) => void;
+}) {
+  return (
+    <fieldset className="span2 st-mode-set">
+      <legend>How is the content made?</legend>
+      <div className="st-mode-grid">
+        {contentModes.map((m) => (
+          <label key={m.id} className={`st-mode ${value === m.id ? 'selected' : ''}`}>
+            <input type="radio" name={name} value={m.id} checked={value === m.id} onChange={() => onChange(m.id)} />
+            <span>
+              <strong>{m.title}</strong>
+              <span className="muted small">{m.text}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Create with AI": a goal in, a full draft brief and plan out (still needs approval). */
+function AiCampaignForm({ onSaved, onCancel }: { onSaved: (d: ProgramDetail) => void; onCancel: () => void }) {
+  const [goal, setGoal] = useState('');
+  const [mode, setMode] = useState<ContentMode>('ai-full');
+  const [channels, setChannels] = useState<StudioChannel[]>([]);
+  const [budget, setBudget] = useState<number | null>(null);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toggle = (c: StudioChannel) =>
+    setChannels(channels.includes(c) ? channels.filter((x) => x !== c) : [...channels, c]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      onSaved(
+        await draftProgramWithAi({
+          goal,
+          contentMode: mode,
+          channels: channels.length ? channels : undefined,
+          budget,
+          startDate: startDate || null,
+          endDate: endDate || null,
+        }),
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="card st-brief-form" onSubmit={submit} aria-busy={busy}>
+      <h3 className="st-card-title">Create a campaign with AI</h3>
+      <p className="muted small">
+        Say what you want to achieve. AI drafts the name, objective, audience, channels, call to action, a graphic idea
+        and a week-by-week plan. It’s saved as a draft for you to check, change and send for approval. Only what you
+        type here goes to the AI: no lead or customer details.
+      </p>
+      <div className="st-form-grid">
+        <div className="field span2">
+          <label htmlFor="ai-goal">Goal</label>
+          <textarea
+            id="ai-goal"
+            required
+            minLength={10}
+            maxLength={2000}
+            rows={3}
+            value={goal}
+            placeholder="For example: get 30 physio clinics in Queensland to book a demo of online bookings before March"
+            onChange={(e) => setGoal(e.target.value)}
+          />
+        </div>
+        <ContentModePicker name="ai-mode" value={mode} onChange={setMode} />
+        <fieldset className="span2 st-channel-set">
+          <legend>Channels (optional)</legend>
+          <div className="gx-pills">
+            {studioChannels.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className="gx-pill"
+                aria-pressed={channels.includes(c)}
+                onClick={() => toggle(c)}
+              >
+                {studioChannelLabels[c]}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">Leave them all off and AI chooses.</p>
+        </fieldset>
+        <div className="field">
+          <label htmlFor="ai-budget">Budget (AUD, optional)</label>
+          <input
+            id="ai-budget"
+            type="number"
+            min={0}
+            step={1}
+            inputMode="decimal"
+            value={budget ?? ''}
+            onChange={(e) => setBudget(e.target.value === '' ? null : Number(e.target.value))}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="ai-start">Start date (optional)</label>
+          <input id="ai-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="ai-end">End date (optional)</label>
+          <input
+            id="ai-end"
+            type="date"
+            min={startDate || undefined}
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
+        </div>
+      </div>
+      <ErrorText error={error} />
+      <div className="row">
+        <button type="submit" className="primary" disabled={busy || goal.trim().length < 10}>
+          {busy ? 'AI is planning the campaign…' : 'Create the campaign'}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
 }
 
 function ProgramForm({
@@ -293,6 +465,8 @@ function ProgramForm({
       startDate: form.startDate || null,
       endDate: form.endDate || null,
       landingUrl: form.landingUrl?.trim() || null,
+      plan: form.plan?.trim() || null,
+      imagePrompt: form.imagePrompt?.trim() || null,
     };
     try {
       onSaved(program ? await updateProgram(program.id, body) : await createProgram(body));
@@ -442,6 +616,31 @@ function ProgramForm({
           </div>
           <p className="muted small">Choose at least one before you submit it for approval.</p>
         </fieldset>
+        <ContentModePicker name="pf-mode" value={form.contentMode} onChange={(m) => set({ contentMode: m })} />
+        {form.contentMode === 'ai-full' && (
+          <div className="field span2">
+            <label htmlFor="pf-image-prompt">Graphic idea for AI (optional)</label>
+            <textarea
+              id="pf-image-prompt"
+              rows={2}
+              maxLength={1000}
+              value={form.imagePrompt ?? ''}
+              placeholder="What the AI graphic should show. No words, logos, real people or patients."
+              onChange={(e) => set({ imagePrompt: e.target.value })}
+            />
+          </div>
+        )}
+        <div className="field span2">
+          <label htmlFor="pf-plan">Plan (optional)</label>
+          <textarea
+            id="pf-plan"
+            rows={6}
+            maxLength={8000}
+            value={form.plan ?? ''}
+            placeholder="Key messages, timeline and the idea for each channel."
+            onChange={(e) => set({ plan: e.target.value })}
+          />
+        </div>
       </div>
       <ErrorText error={error} />
       <div className="row">
@@ -659,7 +858,20 @@ function ProgramView({ id, me, manage }: { id: string; me: Me; manage: boolean }
             <Fact label="Tracking name">
               <code>{p.slug}</code>
             </Fact>
+            <Fact label="Content">{p.contentMode ? contentModeLabels[p.contentMode] : 'Chosen each time'}</Fact>
+            {p.contentMode === 'ai-full' && <Fact label="Graphic idea">{p.imagePrompt}</Fact>}
           </dl>
+          {p.aiDrafted && (
+            <p className="notice small">
+              AI created this brief from a goal. Check it and change anything before you send it for approval.
+            </p>
+          )}
+          {p.plan && (
+            <details className="st-plan" open={p.status === 'draft'}>
+              <summary>Campaign plan</summary>
+              <div className="st-plan-text">{p.plan}</div>
+            </details>
+          )}
           <p className="muted small">
             Approval rule: someone other than the person who submitted it must approve it. Admins and Platform Owners
             can approve their own.
@@ -924,6 +1136,13 @@ const approaches: { id: Approach; title: string; text: string; copy: 'user' | 'a
   },
 ];
 
+/** The approach a campaign's content mode allows (all of them when the campaign leaves it open). */
+const approachesFor: Record<ContentMode, Approach[]> = {
+  'ai-full': ['all-ai'],
+  'ai-text': ['my-graphics'],
+  manual: ['all-mine'],
+};
+
 const steps = ['Campaign and channels', 'Approach', 'Content', 'Delivery'];
 
 function emptyFields(channel: StudioChannel): ItemFields {
@@ -956,7 +1175,10 @@ function StudioWizard({ programId, conn }: { programId: string; conn: Connection
   );
   const chosen = channels ?? available;
   const current = active && chosen.includes(active) ? active : chosen[0];
-  const a = approaches.find((x) => x.id === approach)!;
+  const allowed = p?.contentMode
+    ? approaches.filter((x) => approachesFor[p.contentMode!].includes(x.id))
+    : approaches;
+  const a = allowed.find((x) => x.id === approach) ?? allowed[0];
   const aiReady = settings.data?.aiConfigured ?? conn.ai.connected;
   const imageGen = settings.data?.imageGenerator;
   const currentFields = current ? (fields[current] ?? emptyFields(current)) : null;
@@ -1129,16 +1351,22 @@ function StudioWizard({ programId, conn }: { programId: string; conn: Connection
       {step === 1 && (
         <fieldset className="st-approaches">
           <legend className="visually-hidden">How do you want to make it?</legend>
-          {approaches.map((x) => {
+          {p.contentMode && (
+            <p className="notice small st-mode-note">
+              This campaign is set to <strong>{contentModeLabels[p.contentMode]}</strong>. To make its content another
+              way, change “How is the content made?” in the brief.
+            </p>
+          )}
+          {allowed.map((x) => {
             const needsAi = x.copy === 'ai' && !aiReady;
             const needsGen = x.image === 'ai' && !imageGen?.configured;
             return (
-              <label key={x.id} className={`st-approach${approach === x.id ? ' chosen' : ''}`}>
+              <label key={x.id} className={`st-approach${a.id === x.id ? ' chosen' : ''}`}>
                 <input
                   type="radio"
                   name="approach"
                   value={x.id}
-                  checked={approach === x.id}
+                  checked={a.id === x.id}
                   onChange={() => setApproach(x.id)}
                 />
                 <span className="st-approach-art" aria-hidden="true">
@@ -1188,12 +1416,15 @@ function StudioWizard({ programId, conn }: { programId: string; conn: Connection
                   )}
                   {imageGen?.sample && <p className="notice small">{imageGen.message}</p>}
                   <div className="field">
-                    <label htmlFor="st-prompt">Describe the graphic (optional: we’ll use the brief)</label>
+                    <label htmlFor="st-prompt">
+                      Describe the graphic (optional: we’ll use {p.imagePrompt ? 'the campaign’s graphic idea' : 'the brief'})
+                    </label>
                     <textarea
                       id="st-prompt"
                       rows={2}
                       maxLength={1000}
                       value={imagePrompt}
+                      placeholder={p.imagePrompt ?? undefined}
                       onChange={(e) => setImagePrompt(e.target.value)}
                     />
                   </div>
@@ -1678,7 +1909,13 @@ function StudioItemView({ id, manage }: { id: string; manage: boolean }) {
 
   async function queue() {
     const ok = await ask(
-      `Queue this ${studioChannelLabels[i.channel]} content?\n\nThis is a simulation: the outbound event (schedule, mode, graphic and tracked link) is recorded in the audit log. Nothing is posted or sent.`,
+      i.publishesToWebsite
+        ? `Queue this ${studioChannelLabels[i.channel]}?
+
+With the website connected in Growth settings it’s published there through GitHub${i.scheduledUtc ? ' at its scheduled time' : ' now'}. Otherwise it’s recorded as a simulation.`
+        : `Queue this ${studioChannelLabels[i.channel]} content?
+
+This is a simulation: the outbound event (schedule, mode, graphic and tracked link) is recorded in the audit log. Nothing is posted or sent.`,
       { confirmLabel: 'Queue it' },
     );
     if (!ok) return;
@@ -1689,6 +1926,20 @@ function StudioItemView({ id, manage }: { id: string; manage: boolean }) {
       setMessage(r.message);
     } catch (e) {
       setActionError(errorMessage(e));
+    }
+  }
+
+  async function publishAgain() {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const r = await publishStudioItem(id);
+      setData(r.detail);
+      setMessage(r.message);
+    } catch (e) {
+      setActionError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1916,12 +2167,43 @@ function StudioItemView({ id, manage }: { id: string; manage: boolean }) {
               {data.utm.content}
             </p>
             <p className="small">
-              {i.queuedUtc
+              {i.queuedUtc && i.publishesToWebsite
+                ? `Queued by ${i.queuedBy} on ${formatDate(i.queuedUtc)}.`
+                : i.queuedUtc
                 ? `Queued by ${i.queuedBy} on ${formatDate(i.queuedUtc)} (simulated: nothing was posted or sent).`
                 : i.scheduledUtc
                   ? `Scheduled for ${formatDate(i.scheduledUtc)}.`
                   : 'Not scheduled: it goes as soon as it’s queued.'}
             </p>
+            {i.publishedUtc && (
+              <p className="notice ok small">
+                On the website since {formatDate(i.publishedUtc)}
+                {i.publishedUrl && (
+                  <>
+                    :{' '}
+                    <a href={i.publishedUrl} target="_blank" rel="noreferrer noopener">
+                      {i.publishedUrl}
+                    </a>
+                  </>
+                )}
+                {i.publishedChangeUrl && i.publishedChangeUrl !== i.publishedUrl && (
+                  <>
+                    {' '}
+                    (
+                    <a href={i.publishedChangeUrl} target="_blank" rel="noreferrer noopener">
+                      change on GitHub
+                    </a>
+                    )
+                  </>
+                )}
+              </p>
+            )}
+            {i.publishError && <p className="notice warn small">{i.publishError}</p>}
+            {manage && i.status === 'queued' && i.publishesToWebsite && (i.publishError || i.publishedUtc) && (
+              <button type="button" className="secondary" disabled={busy} onClick={() => void publishAgain()}>
+                {i.publishedUtc ? 'Publish again (update the website)' : 'Publish again'}
+              </button>
+            )}
             {editable && (
               <div className="st-schedule">
                 <div className="field">

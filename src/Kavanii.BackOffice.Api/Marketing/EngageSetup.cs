@@ -123,7 +123,7 @@ public static class EngageSetup
 
     public static IServiceCollection AddEngage(this IServiceCollection services)
     {
-        services.AddSingleton(sp => EngageSettings.From(sp.GetRequiredService<IConfiguration>()));
+        services.AddTransient(sp => EngageSettings.From(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<EngageSender>();
         services.AddSingleton<ReviewsClient>();
 

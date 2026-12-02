@@ -12,6 +12,7 @@ import { EngageTab } from './marketingEngage';
 import { ResultsTab } from './marketingResults';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import { defaultMarketingTab, marketingAreaOf } from './marketingAreas';
+import { GrowthSettingsTab } from './marketingSettings';
 import './marketing.css';
 
 /**
@@ -55,7 +56,8 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
         title={area.label}
         purpose={area.purpose}
         actions={
-          manage && (
+          manage &&
+          area.id !== 'settings' && (
             <button type="button" className="secondary" onClick={runUpkeep} disabled={daily === 'Running…'}>
               Run daily upkeep now
             </button>
@@ -67,13 +69,15 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {daily}
         </p>
       )}
-      <nav aria-label={area.label} className="tabs mkt-tabs">
-        {area.tabs.map((t) => (
-          <a key={t.id} href={`#/marketing/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
-            {t.label}
-          </a>
-        ))}
-      </nav>
+      {area.tabs.length > 1 && (
+        <nav aria-label={area.label} className="tabs mkt-tabs">
+          {area.tabs.map((t) => (
+            <a key={t.id} href={`#/marketing/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
+              {t.label}
+            </a>
+          ))}
+        </nav>
+      )}
       <ErrorText error={error} />
       {!conn && !error && <Skeleton rows={4} variant="table" label="Loading marketing…" />}
       {conn && (
@@ -95,6 +99,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
           {tab === 'engage' && <EngageTab manage={manage} sub={id} id={extra} />}
           {tab === 'results' && <ResultsTab manage={manage} />}
+          {tab === 'settings' && <GrowthSettingsTab />}
         </>
       )}
     </>

@@ -1,3 +1,4 @@
+using Kavanii.BackOffice.Api.Ai;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -259,21 +260,79 @@ public static class ImageGenerators
 {
     public const string ProviderSetting = "Marketing:ImageGenerator:Provider";
 
-    public static IImageGenerator From(IConfiguration config) =>
-        (config[ProviderSetting] ?? "").Trim().ToLowerInvariant() switch
+    /// <summary>
+    /// "openai" (also the default when <c>Ai:OpenAI:ApiKey</c> is set and nothing is chosen), "sample", or nothing.
+    /// </summary>
+    public static IImageGenerator From(IConfiguration config, OpenAiProvider? openAi = null, AiOptions? options = null,
+        AiUsageLog? usage = null)
+    {
+        var chosen = (config[ProviderSetting] ?? "").Trim().ToLowerInvariant();
+        if (chosen == "" && openAi is { IsConfigured: true }) chosen = AiOptions.OpenAi;
+        return chosen switch
         {
             "sample" => new SampleImageGenerator(),
+            AiOptions.OpenAi when openAi is { IsConfigured: true } && options is not null =>
+                new OpenAiImageGenerator(openAi, options, usage),
+            AiOptions.OpenAi => new NotConfiguredImageGenerator(
+                "AI graphics use OpenAI, which isn't set up on this server. Add the Ai:OpenAI:ApiKey setting. You can still upload your own images.",
+                ["Ai:OpenAI:ApiKey"]),
             "" => new NotConfiguredImageGenerator(
-                $"AI graphics aren't set up on this server. Add the {ProviderSetting} setting. You can still upload your own images."),
+                $"AI graphics aren't set up on this server. Add the Ai:OpenAI:ApiKey setting (or {ProviderSetting}). You can still upload your own images."),
             var other => new NotConfiguredImageGenerator(
-                $"The image provider \"{other}\" in {ProviderSetting} isn't supported yet. Nothing was created."),
+                $"The image provider \"{other}\" in {ProviderSetting} isn't supported. Use openai. Nothing was created."),
         };
+    }
 }
 
-public sealed class NotConfiguredImageGenerator(string message) : IImageGenerator
+/// <summary>
+/// Campaign graphics from OpenAI's Images API. Only campaign facts go in the prompt (never people or patient details);
+/// the prompt is wrapped in Kavanii's style and safety rules. Honours <c>Ai:Features:marketing-image</c> and its token
+/// budget, and logs each call (tokens, never the prompt) under that feature.
+/// </summary>
+public sealed class OpenAiImageGenerator(OpenAiProvider openAi, AiOptions options, AiUsageLog? usage) : IImageGenerator
+{
+    public const string StylePrefix =
+        "A clean, modern marketing graphic for Kavanii, Australian practice-management software for allied health and " +
+        "medical clinics. Warm, professional, uncluttered, plenty of space for a headline to be overlaid later. " +
+        "Do not draw any words, letters, logos or brand marks. Do not show identifiable real people, patients, " +
+        "medical procedures, injuries or health records. Subject: ";
+
+    public bool IsConfigured => openAi.IsConfigured && options.FeatureOn(AiPurposes.MarketingImage);
+    public IReadOnlyList<string> MissingSettings => openAi.IsConfigured ? [] : ["Ai:OpenAI:ApiKey"];
+    public string Message => !openAi.IsConfigured
+        ? "AI graphics use OpenAI, which isn't set up on this server. Add the Ai:OpenAI:ApiKey setting."
+        : !options.FeatureOn(AiPurposes.MarketingImage)
+            ? "AI graphics are switched off on this server (Ai:Features:marketing-image)."
+            : $"AI graphics by OpenAI ({options.OpenAiImageModel}).";
+
+    public async Task<GeneratedImage> GenerateAsync(string prompt, CancellationToken ct)
+    {
+        if (!IsConfigured) throw new ImageGenerationException(Message);
+        var budget = options.MonthlyTokenBudget(AiPurposes.MarketingImage);
+        if (budget > 0 && usage is not null && await usage.UsedThisMonthAsync(AiPurposes.MarketingImage, ct) >= budget)
+            throw new ImageGenerationException(AiRouter.OverBudget);
+        var full = StylePrefix + AiRedactor.Redact(prompt);
+        try
+        {
+            var (data, model, input, output) = await openAi.GenerateImageAsync(full.Length <= 4000 ? full : full[..4000], ct);
+            if (usage is not null)
+                await usage.WriteAsync(AiPurposes.MarketingImage, AiOptions.OpenAi, model, input, output, true, null, null, ct);
+            return new GeneratedImage(data, IsSample: false, Provider: AiOptions.OpenAi);
+        }
+        catch (ImageGenerationException ex)
+        {
+            if (usage is not null)
+                await usage.WriteAsync(AiPurposes.MarketingImage, AiOptions.OpenAi, options.OpenAiImageModel, 0, 0, false,
+                    ex.Message, null, ct);
+            throw;
+        }
+    }
+}
+
+public sealed class NotConfiguredImageGenerator(string message, IReadOnlyList<string>? missing = null) : IImageGenerator
 {
     public bool IsConfigured => false;
-    public IReadOnlyList<string> MissingSettings { get; } = [ImageGenerators.ProviderSetting];
+    public IReadOnlyList<string> MissingSettings { get; } = missing ?? [ImageGenerators.ProviderSetting];
     public string Message => message;
 
     public Task<GeneratedImage> GenerateAsync(string prompt, CancellationToken ct) =>

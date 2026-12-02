@@ -45,6 +45,15 @@ export function AiSettingsView() {
         {status.note}
       </p>
 
+      {status.growthProvider && status.growthRoute !== status.growthProvider && (
+        <p className="notice warn">
+          <strong>Growth AI: </strong>
+          {status.growthProvider === 'openai' ? 'OpenAI' : status.growthProvider} isn't set up, so Growth{' '}
+          {status.growthRoute ? `uses ${providerLabel(status.growthRoute)} for now` : 'has no AI'}. Add{' '}
+          <code>Ai:OpenAI:ApiKey</code> to power campaigns, copy and graphics with OpenAI.
+        </p>
+      )}
+
       <div className="card insights-rows-card">
         <h3>Providers</h3>
         <ul className="insights-rows">
@@ -55,10 +64,11 @@ export function AiSettingsView() {
               </span>
               <div className="insights-row-main">
                 <p className="insights-row-title">
-                  {p.name === 'bedrock' ? 'Amazon Bedrock' : 'Claude API'} <code className="small">{p.model}</code>
+                  {providerLabel(p.name)} <code className="small">{p.model}</code>
                 </p>
                 <p className="muted small">
                   {p.location}
+                  {status.growthRoute === p.name && ' · powers Growth (campaigns, content and graphics)'}
                   {status.defaultRoute === p.name && ' · used for other features'}
                 </p>
               </div>
@@ -152,4 +162,8 @@ export function AiSettingsView() {
       )}
     </section>
   );
+}
+
+function providerLabel(name: string): string {
+  return name === 'bedrock' ? 'Amazon Bedrock' : name === 'openai' ? 'OpenAI' : 'Claude API';
 }

@@ -21,6 +21,7 @@ public static class EngageJobs
         var sp = scope.ServiceProvider;
         var result = await RunSequencesAsync(sp, ct);
         var reviews = await ReviewsJobs.RefreshIfDueAsync(sp, ct);
+        await WebsitePublishing.PublishDueAsync(sp, ct); // scheduled blog posts and landing pages
         return result with { ReviewsChecked = reviews };
     }
 

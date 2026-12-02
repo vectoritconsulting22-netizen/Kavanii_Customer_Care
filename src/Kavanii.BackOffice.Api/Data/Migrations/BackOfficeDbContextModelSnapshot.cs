@@ -2663,6 +2663,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AiDrafted")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("ApprovedById")
                         .HasColumnType("uuid");
 
@@ -2693,6 +2696,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("ContentMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2709,6 +2716,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ImagePrompt")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("LandingUrl")
                         .HasMaxLength(500)
@@ -2739,6 +2750,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<DateTime?>("PausedUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Plan")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
 
                     b.Property<string>("RejectedReason")
                         .HasMaxLength(1000)
@@ -3761,6 +3776,21 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid>("ProgramId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PublishError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PublishedChangeUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PublishedUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("PublishedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("QueuedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -4355,6 +4385,30 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Promotion", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Settings.StoredSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Protected")
+                        .IsRequired()
+                        .HasMaxLength(40000)
+                        .HasColumnType("character varying(40000)");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("StoredSetting", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Support.AssignmentDecision", b =>

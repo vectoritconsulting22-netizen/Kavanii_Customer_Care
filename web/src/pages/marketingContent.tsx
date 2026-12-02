@@ -307,6 +307,11 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
         {d.targetKeyword && ` · keyword “${d.targetKeyword}”`}
       </p>
       {data.approveBlockedReason && <p className="notice">{data.approveBlockedReason}</p>}
+      {data.message && (
+        <p className="notice" role="status">
+          {data.message}
+        </p>
+      )}
       <ErrorText error={actionError} />
       {d.status === 'published' && (
         <p className="notice ok">
@@ -334,9 +339,14 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
           <div className="field inline grow">
             <label htmlFor="pub-url">Published at</label>
             <input id="pub-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://kavanii.com.au/blog/..." />
+            {(d.type === 'blog' || d.type === 'landing-page') && (
+              <span className="muted small">
+                Leave it empty to publish it to the website through GitHub (set up in Growth settings).
+              </span>
+            )}
           </div>
           <button type="submit" className="primary" disabled={busy}>
-            Record as published
+            {url.trim() ? 'Record as published' : 'Publish'}
           </button>
         </form>
       )}

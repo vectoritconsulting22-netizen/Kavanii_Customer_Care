@@ -13,7 +13,7 @@ public sealed record AiFeatureStatusDto(string Purpose, bool On, bool CustomerSe
 /// <param name="SensitiveProvider">Where customer-sensitive requests go; null = nowhere (those features are off).</param>
 public sealed record AiStatusDto(bool Configured, string Model, string? DefaultProvider, string? SensitiveProvider,
     string? DefaultRoute, IReadOnlyList<AiProviderStatusDto> Providers, IReadOnlyList<AiFeatureStatusDto> Features,
-    DateTime MonthStartUtc, string Note);
+    DateTime MonthStartUtc, string Note, string? GrowthRoute = null, string? GrowthProvider = null);
 
 public sealed record AiUsageRowDto(string Purpose, string Provider, int Calls, int Failed, long InputTokens,
     long OutputTokens);
@@ -52,6 +52,7 @@ public static class AiEndpoints
             .ToList();
         var sensitive = router.Choose(customerSensitive: true);
         var normal = router.Choose(customerSensitive: false);
+        var growth = router.Choose(customerSensitive: false, AiPurposes.MarketingStudio);
         var note = sensitive is null
             ? "Customer-sensitive features (triage, chat, knowledge drafts, Insights) stay off until Amazon Bedrock in " +
               "Sydney is set up (Ai:Bedrock:*). They are never sent to a provider outside Australia."
@@ -60,7 +61,7 @@ public static class AiEndpoints
             normal?.Name,
             router.Providers.Select(p => new AiProviderStatusDto(p.Name, p.Location, p.AustralianHosted, p.IsConfigured,
                 p.Model)).ToList(),
-            features, from, note));
+            features, from, note, growth?.Name, options.GrowthProvider));
     }
 
     /// <summary>Token use by feature and provider for a month (<c>?month=2026-12</c>, Sydney months; default this month).</summary>

@@ -13,8 +13,8 @@ public static class MarketingSetup
 
     public static IServiceCollection AddMarketing(this IServiceCollection services, IConfiguration configuration)
     {
-        // Read when first used, so settings applied after registration (tests, secret stores) are seen.
-        services.AddSingleton(sp => MarketingSettings.From(sp.GetRequiredService<IConfiguration>()));
+        // Read on every use, so values saved in Growth settings (and test overrides) apply straight away.
+        services.AddTransient(sp => MarketingSettings.From(sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient(GoogleHttpClient, http => http.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<GoogleAuth>();
         services.AddSingleton<PlacesClient>();
@@ -22,6 +22,10 @@ public static class MarketingSetup
         services.AddSingleton<UnsubscribeTokens>();
         services.AddScoped<MarketingAudience>();
         services.AddStudio();
+        // Website publishing (GitHub). Settings are read on every use.
+        services.AddHttpClient(WebsitePublisher.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<WebsitePublisher>();
+        services.AddTransient(sp => WebsiteSettings.From(sp.GetRequiredService<IConfiguration>()));
 
         // SEO agent (advise-only). Tests swap ISeoHttp (a fake site) and ISeoHostResolver; Seo:SampleMode serves a
         // built-in demo site and never touches the network.
@@ -36,7 +40,7 @@ public static class MarketingSetup
         services.AddScoped<SeoAgent>();
 
         // Prospects and lead qualification (the campaign gate is registered by AddStudio).
-        services.AddSingleton(sp => LeadQualificationSettings.From(sp.GetRequiredService<IConfiguration>()));
+        services.AddTransient(sp => LeadQualificationSettings.From(sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient(WebHttpClient, http => http.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(SafeWebPageFetcher.CreateHandler);
         services.AddSingleton<IHostAddressResolver, DnsHostAddressResolver>();

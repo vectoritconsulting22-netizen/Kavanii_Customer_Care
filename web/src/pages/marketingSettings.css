@@ -1,0 +1,104 @@
+/* Growth settings (marketingSettings.tsx). Classes start with gs-. */
+
+.gs-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 1rem;
+}
+
+.gs-index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 36px;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.gs-index a:hover {
+  background: var(--accent-soft);
+}
+
+.gs-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.gs-dot.ok {
+  background: var(--ok-text, #15803d);
+}
+
+.gs-group {
+  scroll-margin-top: 5rem;
+}
+
+.gs-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.gs-group-head p {
+  margin: 0.125rem 0 0;
+}
+
+.gs-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.gs-fields .span2 {
+  grid-column: 1 / -1;
+}
+
+.gs-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gs-help {
+  display: block;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.gs-help code {
+  font-size: 0.75rem;
+}
+
+.gs-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+}
+
+.gs .link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .gs-group-head {
+    flex-direction: column;
+  }
+}

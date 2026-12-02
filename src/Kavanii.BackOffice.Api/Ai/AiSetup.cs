@@ -17,6 +17,11 @@ public static class AiSetup
             logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<ClaudeProvider>()));
         services.AddSingleton<IAiProvider>(sp => ClaudeProvider.ForBedrock(sp.GetRequiredService<AiOptions>(),
             logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<ClaudeProvider>()));
+        // OpenAI powers the Growth features (Ai:Growth:Provider); registered last so it's never the "no preference" pick
+        // ahead of an Australian-hosted provider. The concrete type is shared with the Growth image generator.
+        services.AddSingleton(sp => new OpenAiProvider(sp.GetRequiredService<AiOptions>(),
+            logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<OpenAiProvider>()));
+        services.AddSingleton<IAiProvider>(sp => sp.GetRequiredService<OpenAiProvider>());
         services.AddSingleton<AiRouter>();
         services.AddSingleton<IAiClient>(sp => sp.GetRequiredService<AiRouter>());
         services.AddSingleton<IAiToolClient>(sp => sp.GetRequiredService<AiRouter>());

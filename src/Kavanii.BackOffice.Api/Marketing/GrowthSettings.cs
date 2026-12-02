@@ -1,0 +1,360 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using Kavanii.BackOffice.Api.Ai;
+using Kavanii.BackOffice.Api.Audit;
+using Kavanii.BackOffice.Api.ContactCentre;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Security;
+using Kavanii.BackOffice.Api.Settings;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Kavanii.BackOffice.Api.Marketing;
+
+/// <summary>One setting on the Growth settings screen.</summary>
+/// <param name="Kind">text, secret, multiline-secret, url, email, number, bool or select.</param>
+public sealed record GrowthSettingField(string Key, string Label, string Kind, string? Help = null,
+    string? Placeholder = null, IReadOnlyList<string>? Options = null)
+{
+    public bool Secret => Kind is "secret" or "multiline-secret";
+}
+
+/// <summary>A group of settings for one service (OpenAI, Twilio, Google...).</summary>
+public sealed record GrowthSettingGroup(string Id, string Title, string Purpose, IReadOnlyList<GrowthSettingField> Fields,
+    bool Testable = false, string? Note = null);
+
+/// <summary>
+/// Everything Growth needs, in one place. Only these keys can be saved in the app; anything else stays in the server's
+/// configuration. Values saved here are encrypted (Data Protection) and override the server's environment.
+/// </summary>
+public static class GrowthSettingsCatalog
+{
+    public static readonly IReadOnlyList<GrowthSettingGroup> Groups =
+    [
+        new("openai", "OpenAI", "Writes campaigns, copy, SEO and blog drafts, and makes campaign graphics.",
+        [
+            new("Ai:OpenAI:ApiKey", "API key", "secret", "From platform.openai.com, API keys. Starts sk-.", "sk-..."),
+            new("Ai:OpenAI:Model", "Text model", "text", "Default gpt-5.", "gpt-5"),
+            new("Ai:OpenAI:ImageModel", "Image model", "text", "Default gpt-image-1.", "gpt-image-1"),
+            new("Ai:Growth:Provider", "Who powers Growth", "select", "OpenAI unless you choose otherwise.", null,
+                [AiOptions.OpenAi, AiOptions.Anthropic, AiOptions.Bedrock]),
+        ], Testable: true,
+        Note: "OpenAI is hosted outside Australia, so it only gets Growth work (Kavanii's own product and campaign facts). " +
+              "Customer-sensitive features never go to it."),
+
+        new("website", "Website and blog (GitHub)",
+            "Publishes approved blog posts and landing pages to the website's GitHub repository, which redeploys the site.",
+        [
+            new("Website:GitHub:Token", "GitHub token", "secret",
+                "A fine-grained personal access token for the website repository only, with Contents and Pull requests: read and write.",
+                "github_pat_..."),
+            new("Website:GitHub:Repository", "Repository", "text", "owner/name", "kavanii/website"),
+            new("Website:GitHub:Branch", "Branch", "text", "The branch the site deploys from. Default main.", "main"),
+            new("Website:GitHub:Mode", "How changes go in", "select",
+                "commit: straight to the branch (live on the next deploy). pull-request: someone merges it first.", null,
+                [WebsiteModes.Commit, WebsiteModes.PullRequest]),
+            new("Website:AutoPublish", "Publish automatically when approved", "bool",
+                "Approved blog posts and landing pages go to the website without anyone pressing Publish (scheduled ones at their time)."),
+            new("Website:SiteUrl", "Website address", "url", "For the live links, for example https://kavanii.com.au.", "https://kavanii.com.au"),
+            new("Website:BlogPath", "Blog folder", "text", "Where posts go in the repository. Default content/blog.", "content/blog"),
+            new("Website:BlogUrlPrefix", "Blog address prefix", "text", "Default /blog.", "/blog"),
+            new("Website:PagesPath", "Pages folder", "text", "Where landing pages go. Default content/pages.", "content/pages"),
+            new("Website:PagesUrlPrefix", "Pages address prefix", "text", "Default none (pages live at /<slug>).", ""),
+            new("Website:ImagesPath", "Images folder", "text", "Where graphics go. Default public/images/marketing.", "public/images/marketing"),
+            new("Website:ImagesUrl", "Images address", "text", "How the site serves that folder. Default /images/marketing.", "/images/marketing"),
+        ], Testable: true),
+
+        new("twilio", "Twilio (SMS and calls)", "Sends marketing SMS and review requests, and runs the contact centre phones.",
+        [
+            new("Twilio:AccountSid", "Account SID", "text", "Starts AC.", "AC..."),
+            new("Twilio:AuthToken", "Auth token", "secret", "Used to check Twilio's webhook signatures."),
+            new("Twilio:ApiKeySid", "API key SID", "text", "Starts SK.", "SK..."),
+            new("Twilio:ApiKeySecret", "API key secret", "secret"),
+            new("Twilio:TwimlAppSid", "TwiML App SID", "text", "Starts AP. For the browser softphones.", "AP..."),
+            new("Twilio:SupportNumber", "Support number", "text", "E.164, for example +61290000000.", "+61..."),
+            new("Twilio:SalesNumber", "Sales and marketing number", "text", "E.164. Falls back to the support number.", "+61..."),
+            new("Twilio:PublicBaseUrl", "Back Office public address", "url", "The https address Twilio calls back.", "https://..."),
+        ], Testable: true, Note: "These are shared with the contact centre."),
+
+        new("email", "Email (SMTP)", "Sends marketing email and support replies.",
+        [
+            new("Email:Smtp:Host", "SMTP server", "text", null, "smtp.example.com"),
+            new("Email:Smtp:Port", "Port", "number", "Default 587.", "587"),
+            new("Email:Smtp:Username", "Username", "text"),
+            new("Email:Smtp:Password", "Password", "secret"),
+            new("Email:From", "Support from address", "email", null, "support@kavanii.com.au"),
+            new("Marketing:FromAddress", "Marketing from address", "email", "Falls back to the support address.", "hello@kavanii.com.au"),
+        ], Note: "Turning real email on or off (adding or removing the SMTP server) takes effect after the next restart or deploy."),
+
+        new("google", "Google (Places, Search Console, Analytics)", "Market research, search performance and website analytics.",
+        [
+            new("Google:PlacesApiKey", "Places API key", "secret"),
+            new("Google:ServiceAccountJson", "Service account key (JSON)", "multiline-secret",
+                "The whole key file. Add the service account to Search Console and GA4."),
+            new("Google:OAuthClientId", "OAuth client ID", "text", "Instead of a service account."),
+            new("Google:OAuthClientSecret", "OAuth client secret", "secret"),
+            new("Google:OAuthRefreshToken", "OAuth refresh token", "secret"),
+            new("Google:SearchConsoleSite", "Search Console site", "text", "Default sc-domain:kavanii.com.au.", "sc-domain:kavanii.com.au"),
+            new("Google:Ga4PropertyId", "GA4 property ID", "text", "Numbers only.", "123456789"),
+            new("Google:Ga4TrialEvent", "GA4 trial sign-up event", "text", "Default trial_signup.", "trial_signup"),
+        ]),
+
+        new("google-ads", "Google Ads", "Ad spend and results (read only).",
+        [
+            new("GoogleAds:DeveloperToken", "Developer token", "secret"),
+            new("GoogleAds:CustomerId", "Customer ID", "text", null, "123-456-7890"),
+            new("GoogleAds:LoginCustomerId", "Manager (login) customer ID", "text", "Only when using a manager account."),
+            new("GoogleAds:ClientId", "OAuth client ID", "text", "Falls back to the Google OAuth client."),
+            new("GoogleAds:ClientSecret", "OAuth client secret", "secret"),
+            new("GoogleAds:RefreshToken", "Refresh token", "secret"),
+        ]),
+
+        new("identity", "Sender details and reviews", "Who marketing messages come from (Spam Act) and where review requests point.",
+        [
+            new("Marketing:SenderName", "Sender name", "text", null, "Kavanii Pty Ltd"),
+            new("Marketing:SenderContact", "Sender contact", "text", "Address, ABN, phone or email.", "ABN ..., hello@kavanii.com.au"),
+            new("Marketing:PostalAddress", "Postal address", "text", "Shown in marketing email footers."),
+            new("Marketing:PublicBaseUrl", "Back Office public address", "url", "For working unsubscribe links.", "https://..."),
+            new("Marketing:GooglePlaceId", "Google Place ID", "text", "For the review link."),
+            new("Marketing:ReviewLink", "Review link", "url", "Overrides the Google review link."),
+        ]),
+    ];
+
+    public static readonly IReadOnlyDictionary<string, GrowthSettingField> Fields =
+        Groups.SelectMany(g => g.Fields).ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
+}
+
+public sealed record GrowthSettingsSaveRequest(Dictionary<string, string?>? Values);
+
+public static partial class MarketingEndpoints
+{
+    private static void MapGrowthSettingsEndpoints(RouteGroupBuilder view)
+    {
+        view.MapGet("/settings", GrowthSettingsView);
+        var admin = view.MapGroup("/settings").AddEndpointFilter(RoleFilter(AdminRoles));
+        admin.MapPut("", SaveGrowthSettings);
+        admin.MapPost("/test/{group}", TestGrowthSettings);
+    }
+
+    /// <summary>Where a value comes from: saved in the app, the server's configuration, or nowhere.</summary>
+    private static string Source(string key, StoredSettingsStore store, IConfiguration config) =>
+        store.Keys.Contains(key, StringComparer.OrdinalIgnoreCase) ? "app"
+        : !string.IsNullOrWhiteSpace(config[key]) ? "server"
+        : "none";
+
+    private static (bool Connected, string Message) GroupStatus(string id, IServiceProvider sp)
+    {
+        var config = sp.GetRequiredService<IConfiguration>();
+        switch (id)
+        {
+            case "openai":
+                var options = sp.GetRequiredService<AiOptions>();
+                return options.OpenAiApiKey is null
+                    ? (false, "Not connected. Growth AI uses the other AI settings until an API key is added.")
+                    : (true, $"Connected. Text {options.OpenAiModel}, images {options.OpenAiImageModel}.");
+            case "website":
+                var w = WebsiteSettings.From(config);
+                return w.Configured
+                    ? (true, $"{w.Repository} ({w.Branch}), {(w.Mode == WebsiteModes.PullRequest ? "pull requests" : "direct commits")}, " +
+                             $"{(w.AutoPublish ? "publishes automatically" : "publish by hand")}.")
+                    : (false, "Not connected. Add " + string.Join(" and ", w.Missing()) + ".");
+            case "twilio":
+                var t = sp.GetRequiredService<IOptionsMonitor<TwilioOptions>>().CurrentValue;
+                var missing = t.Missing();
+                return missing.Count == 0 ? (true, "Connected.") : (false, "Not connected. Missing: " + string.Join(", ", missing) + ".");
+            case "email":
+                return string.IsNullOrWhiteSpace(config["Email:Smtp:Host"])
+                    ? (false, "No SMTP server: email is recorded, not sent.")
+                    : (true, $"SMTP server {config["Email:Smtp:Host"]}.");
+            case "google":
+                var m = MarketingSettings.From(config);
+                var parts = new[] { m.Places, m.SearchConsole, m.Analytics };
+                return parts.All(p => p.Connected)
+                    ? (true, "Places, Search Console and Analytics connected.")
+                    : (parts.Any(p => p.Connected), string.Join(" ", parts.Select(p => $"{p.Name}: {(p.Connected ? "connected" : "not connected")}.")));
+            case "google-ads":
+                var ads = MarketingSettings.From(config).Ads;
+                return (ads.Connected, ads.Message);
+            case "identity":
+                var sender = MarketingSettings.From(config).Sender;
+                return (sender.Connected, sender.Connected ? "Sender details set." : sender.Message);
+            default:
+                return (false, "");
+        }
+    }
+
+    private static IResult GrowthSettingsView(ClaimsPrincipal user, StoredSettingsStore store, IConfiguration config,
+        IServiceProvider sp)
+    {
+        var groups = GrowthSettingsCatalog.Groups.Select(g =>
+        {
+            var (connected, message) = GroupStatus(g.Id, sp);
+            return new
+            {
+                g.Id, g.Title, g.Purpose, g.Note, g.Testable, Connected = connected, Status = message,
+                Fields = g.Fields.Select(f =>
+                {
+                    var source = Source(f.Key, store, config);
+                    return new
+                    {
+                        f.Key, f.Label, f.Kind, f.Help, f.Placeholder, f.Options, f.Secret, Source = source,
+                        // Secrets never leave the server: only whether they're set.
+                        Value = f.Secret || source == "none" ? null : config[f.Key],
+                    };
+                }),
+            };
+        });
+        return Results.Ok(new { groups, canEdit = Perms.Can(user, AdminRoles) });
+    }
+
+    /// <summary>
+    /// Saves settings (Admins and Platform Owners). A value replaces what's saved in the app; an empty value removes it
+    /// (the server's own setting, if any, applies again); a key left out is unchanged. Only setting names are audited.
+    /// </summary>
+    private static async Task<IResult> SaveGrowthSettings(GrowthSettingsSaveRequest? request, ClaimsPrincipal user,
+        BackOfficeDbContext db, StoredSettingsStore store, IDataProtectionProvider protection, IServiceProvider sp,
+        AuditLog audit, TimeProvider clock, CancellationToken ct)
+    {
+        if (request?.Values is not { Count: > 0 } values) return Bad("There's nothing to save.");
+        var errors = new Dictionary<string, string[]>();
+        var clean = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (rawKey, raw) in values)
+        {
+            if (!GrowthSettingsCatalog.Fields.TryGetValue(rawKey, out var field))
+            {
+                errors[rawKey] = ["This setting can't be changed here."];
+                continue;
+            }
+            var value = raw?.Trim();
+            if (string.IsNullOrEmpty(value))
+            {
+                clean[field.Key] = null;
+                continue;
+            }
+            if (ValidateSetting(field, value) is { } problem) errors[field.Key] = [problem];
+            else clean[field.Key] = value;
+        }
+        if (errors.Count > 0) return Results.ValidationProblem(errors, title: "Some settings need fixing.");
+
+        var protector = protection.CreateProtector(StoredSettingsStore.ProtectorPurpose);
+        var now = Now(clock);
+        var me = StaffName(user);
+        var keys = clean.Keys.ToList();
+        var existing = await db.Set<StoredSetting>().Where(s => keys.Contains(s.Key)).ToDictionaryAsync(s => s.Key, StringComparer.OrdinalIgnoreCase, ct);
+        var saved = new List<string>();
+        var removed = new List<string>();
+        foreach (var (key, value) in clean)
+        {
+            existing.TryGetValue(key, out var row);
+            if (value is null)
+            {
+                if (row is null) continue;
+                db.Set<StoredSetting>().Remove(row);
+                removed.Add(key);
+                continue;
+            }
+            if (row is null) db.Set<StoredSetting>().Add(row = new StoredSetting { Key = key });
+            row.Protected = protector.Protect(value);
+            row.UpdatedBy = me;
+            row.UpdatedUtc = now;
+            saved.Add(key);
+        }
+        await db.SaveChangesAsync(ct);
+        await store.LoadAsync(sp, ct);
+        await audit.WriteStaffAsync(user, "marketing.settings", "growth settings", AuditStatus.Success,
+            $"saved [{string.Join(", ", saved)}] removed [{string.Join(", ", removed)}]");
+        return GrowthSettingsView(user, store, sp.GetRequiredService<IConfiguration>(), sp);
+    }
+
+    internal static string? ValidateSetting(GrowthSettingField field, string value)
+    {
+        if (value.Length > 20000) return "That's too long.";
+        if (field.Kind != "multiline-secret" && value.Contains('\n')) return "Use a single line.";
+        switch (field.Kind)
+        {
+            case "url":
+                return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http"
+                    ? null : "Enter a full web address starting with https://.";
+            case "email":
+                return System.Net.Mail.MailAddress.TryCreate(value, out _) ? null : "Enter an email address.";
+            case "number":
+                return int.TryParse(value, out var n) && n is > 0 and < 65536 ? null : "Enter a number.";
+            case "bool":
+                return value is "true" or "false" ? null : "Choose on or off.";
+            case "select":
+                return field.Options!.Contains(value) ? null : "Choose one of: " + string.Join(", ", field.Options!) + ".";
+        }
+        return field.Key switch
+        {
+            "Website:GitHub:Repository" when !System.Text.RegularExpressions.Regex.IsMatch(value, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") =>
+                "Enter the repository as owner/name.",
+            "Website:BlogPath" or "Website:PagesPath" or "Website:ImagesPath" when WebsiteSettings.Folder(value) is null =>
+                "Enter a folder in the repository, for example content/blog.",
+            "Google:ServiceAccountJson" when !IsJsonObject(value) => "Paste the whole key file (it's JSON).",
+            "Ai:OpenAI:ApiKey" when !value.StartsWith("sk-", StringComparison.Ordinal) => "OpenAI keys start with sk-.",
+            _ => null,
+        };
+    }
+
+    private static bool IsJsonObject(string value)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(value);
+            return doc.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    /// <summary>Tries the connection with the current settings and says what happened. Sends nothing to customers.</summary>
+    private static async Task<IResult> TestGrowthSettings(string group, IConfiguration config, OpenAiProvider openAi,
+        WebsitePublisher website, IOptionsMonitor<TwilioOptions> twilio, IHttpClientFactory httpFactory, ClaimsPrincipal user,
+        AuditLog audit, CancellationToken ct)
+    {
+        string message;
+        var ok = true;
+        switch (group)
+        {
+            case "openai":
+                (ok, message) = await openAi.TestAsync(ct);
+                break;
+            case "website":
+                try { message = await website.TestAsync(WebsiteSettings.From(config), ct); }
+                catch (WebsitePublishException ex) { (ok, message) = (false, ex.Message); }
+                break;
+            case "twilio":
+                (ok, message) = await TestTwilioAsync(twilio.CurrentValue, httpFactory, ct);
+                break;
+            default:
+                return NotFound("settings group");
+        }
+        await audit.WriteStaffAsync(user, "marketing.settings", $"test {group}", ok ? AuditStatus.Success : AuditStatus.Failure, null);
+        return Results.Ok(new { ok, message });
+    }
+
+    private static async Task<(bool, string)> TestTwilioAsync(TwilioOptions o, IHttpClientFactory httpFactory, CancellationToken ct)
+    {
+        if (o.AccountSid is null || o.ApiKeySid is null || o.ApiKeySecret is null)
+            return (false, "Add the Account SID, API key SID and API key secret first.");
+        using var http = httpFactory.CreateClient(MarketingSetup.GoogleHttpClient);
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"https://api.twilio.com/2010-04-01/Accounts/{Uri.EscapeDataString(o.AccountSid)}.json");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+            Convert.ToBase64String(Encoding.ASCII.GetBytes($"{o.ApiKeySid}:{o.ApiKeySecret}")));
+        try
+        {
+            using var response = await http.SendAsync(request, ct);
+            if (response.IsSuccessStatusCode) return (true, "Twilio accepted the account and API key.");
+            return (false, (int)response.StatusCode is 401 or 403
+                ? "Twilio refused the account SID or API key."
+                : $"Twilio answered {(int)response.StatusCode}.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return (false, "Couldn't reach Twilio.");
+        }
+    }
+}

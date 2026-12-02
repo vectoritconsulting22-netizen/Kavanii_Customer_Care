@@ -1,3 +1,4 @@
+using Kavanii.BackOffice.Api.Ai;
 using System.Security.Claims;
 using Kavanii.BackOffice.Api.Audit;
 using Kavanii.BackOffice.Api.Data;
@@ -278,10 +279,18 @@ public static partial class MarketingEndpoints
         var prompt = Clean(request?.Prompt, 1000);
         if (prompt is null) return Bad("Describe the graphic you want.");
         if (!generator.IsConfigured) return ImageGeneratorUnavailable(generator);
-        var (image, _) = await StoreGeneratedAsync(db, generator, prompt, Clean(request!.AltText, MediaRules.MaxAltText),
-            StaffName(user), Now(clock), ct);
+        Guid image;
+        try
+        {
+            (image, _) = await StoreGeneratedAsync(db, generator, prompt, Clean(request!.AltText, MediaRules.MaxAltText),
+                StaffName(user), Now(clock), ct);
+        }
+        catch (ImageGenerationException ex)
+        {
+            return ImageGenerationFailed(ex);
+        }
         await audit.WriteStaffAsync(user, StudioAuditActions.Media, $"image {image}", AuditStatus.Success,
-            generator is SampleImageGenerator ? "generate (sample mode)" : "generate (ai)");
+            generator is SampleImageGenerator ? "generate (sample mode)" : "generate (ai, openai)");
         return await MediaDetail(image, db, ct);
     }
 
@@ -291,6 +300,10 @@ public static partial class MarketingEndpoints
         {
             ["code"] = "image_generator_not_configured", ["missingSettings"] = generator.MissingSettings,
         });
+
+    internal static IResult ImageGenerationFailed(ImageGenerationException ex) => Results.Problem(
+        title: "The graphic couldn't be made: " + ex.Message, statusCode: StatusCodes.Status502BadGateway,
+        extensions: new Dictionary<string, object?> { ["code"] = "image_generation_failed" });
 
     /// <summary>Generates and stores an image (once per identical file). Returns its id and whether it's a sample.</summary>
     internal static async Task<(Guid Id, bool Sample)> StoreGeneratedAsync(BackOfficeDbContext db, IImageGenerator generator,

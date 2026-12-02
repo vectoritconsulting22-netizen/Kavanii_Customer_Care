@@ -420,6 +420,33 @@ on it. *Ask Kavanii Back Office* answers from fixed read-only lookups (never raw
 Insights also has customer health and retention risk, a revenue forecast with editable assumptions, and follow-up
 drafts that staff send themselves.
 
+**Growth AI (OpenAI).** The Growth features (campaign drafting, studio copy, SEO and content drafts, competitor and
+visibility notes, campaign graphics) use OpenAI when `Ai:OpenAI:ApiKey` is set (`Ai:OpenAI:Model`, default `gpt-5`;
+`Ai:OpenAI:ImageModel`, default `gpt-image-1`; `Ai:OpenAI:BaseUrl`). `Ai:Growth:Provider` changes who powers Growth and
+`Ai:Providers:<purpose>` pins any one feature. Until OpenAI is set up, Growth uses the normal routing. OpenAI never
+receives customer-sensitive requests, and lead scoring, lead handover and review replies (people's details) aren't
+Growth features. *Create with AI* drafts a whole campaign (brief, channels, graphic idea and plan) from a goal; it's saved
+as a draft that a person reviews, submits and approves. Each campaign's content mode decides how content is made:
+**Fully AI** (AI copy and graphic), **Your graphics, AI copy** (choose a media-library image), or **Fully manual** (no
+AI). On Vercel set `Ai__OpenAI__ApiKey`.
+
+**Growth settings** (*Growth → Growth settings*, `/api/marketing/settings`). Admins and Platform Owners enter OpenAI,
+website (GitHub), Twilio, SMTP, Google, Google Ads and sender details in the app instead of server variables. Values are
+encrypted with Data Protection (table `StoredSetting`), override the server's own settings, apply straight away (other
+servers pick them up within a minute, `Settings:RefreshSeconds`), and secrets are never sent back to the browser. Only
+the listed settings can be saved here; the audit log records which were changed, never the values. OpenAI, GitHub and
+Twilio have a *Test connection* button. Adding or removing the SMTP server takes effect after a restart. Keep
+`DataProtection:CertificateBase64` set in production so the saved secrets aren't readable from the database alone.
+
+**Website and blog publishing (GitHub).** With `Website:GitHub:Token` (a fine-grained token for the website repository:
+Contents and Pull requests read/write) and `Website:GitHub:Repository` (owner/name), approved blog posts and landing
+pages (Content tab) and approved SEO articles and landing pages (Campaign Studio, when queued or at their scheduled time)
+are written to the repository as Markdown with front matter (`content/blog`, `content/pages`, graphics in
+`public/images/marketing`; all configurable). `Website:GitHub:Mode` = `commit` (straight to the branch; the site's
+deploy picks it up) or `pull-request` (someone merges it). `Website:AutoPublish` = `true` publishes on approval without
+anyone pressing Publish. Failures are kept on the item with a *Publish again* button. The website must render Markdown
+files from those folders.
+
 **Nightly jobs** run at about 2 am Sydney time (marketing upkeep, customer health); `Jobs:Nightly` = `false` turns
 them off.
 

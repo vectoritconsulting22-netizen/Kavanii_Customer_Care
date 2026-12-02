@@ -50,6 +50,20 @@ public sealed class MarketingProgram
     /// <summary>The graphic shared by the campaign's content package.</summary>
     public Guid? ImageId { get; set; }
 
+    /// <summary>
+    /// How the campaign's content is made, one of <see cref="ContentModes"/>; null = chosen each time a package is made.
+    /// </summary>
+    public string? ContentMode { get; set; }
+
+    /// <summary>The campaign plan (key messages, timeline, ideas per channel). AI-drafted campaigns start with one.</summary>
+    public string? Plan { get; set; }
+
+    /// <summary>What the AI graphic should show (used for "Fully AI" packages).</summary>
+    public string? ImagePrompt { get; set; }
+
+    /// <summary>AI drafted the brief from a goal. It still has to be reviewed, submitted and approved like any other.</summary>
+    public bool AiDrafted { get; set; }
+
     public Guid? SubmittedById { get; set; }
     public string? SubmittedByName { get; set; }
     public DateTime? SubmittedUtc { get; set; }
@@ -119,6 +133,51 @@ public static class ImageSources
     public const string Default = "default";
     public const string None = "none";
     public static readonly string[] All = [User, Ai, Default, None];
+}
+
+/// <summary>How a campaign's content is made.</summary>
+public static class ContentModes
+{
+    /// <summary>AI writes the copy and makes the graphic.</summary>
+    public const string AiFull = "ai-full";
+
+    /// <summary>You supply the graphic (media library); AI writes the copy.</summary>
+    public const string AiText = "ai-text";
+
+    /// <summary>You write the copy and bring the graphic (or use the default one). No AI.</summary>
+    public const string Manual = "manual";
+
+    public static readonly string[] All = [AiFull, AiText, Manual];
+
+    public static string Label(string? mode) => mode switch
+    {
+        AiFull => "Fully AI (copy and graphics)",
+        AiText => "Your graphics, AI copy",
+        Manual => "Fully manual",
+        _ => "Choose each time",
+    };
+
+    /// <summary>The copy and image sources a mode gives, or why a requested pair doesn't fit the mode.</summary>
+    public static (string Copy, string Image, string? Problem) Resolve(string? mode, string? copy, string? image, bool hasImage)
+    {
+        switch (mode)
+        {
+            case AiFull:
+                if ((copy ?? CopySources.Ai) != CopySources.Ai || (image ?? ImageSources.Ai) != ImageSources.Ai)
+                    return ("", "", "This campaign is set to Fully AI: AI writes the copy and makes the graphic. Change the campaign's content mode to do it another way.");
+                return (CopySources.Ai, ImageSources.Ai, null);
+            case AiText:
+                if ((copy ?? CopySources.Ai) != CopySources.Ai || (image ?? ImageSources.User) != ImageSources.User)
+                    return ("", "", "This campaign is set to Your graphics, AI copy: choose a graphic from the media library and AI writes the copy.");
+                return (CopySources.Ai, ImageSources.User, null);
+            case Manual:
+                if ((copy ?? CopySources.User) != CopySources.User || image == ImageSources.Ai)
+                    return ("", "", "This campaign is set to Fully manual: you write the copy and bring the graphic. No AI is used.");
+                return (CopySources.User, image ?? (hasImage ? ImageSources.User : ImageSources.Default), null);
+            default:
+                return (copy ?? CopySources.User, image ?? ImageSources.Default, null);
+        }
+    }
 }
 
 public static class StudioModes
@@ -197,6 +256,17 @@ public sealed class StudioItem
     public DateTime? ScheduledUtc { get; set; }
     public DateTime? QueuedUtc { get; set; }
     public string? QueuedBy { get; set; }
+
+    /// <summary>Blog posts and landing pages: where it went live on the website (or its pull request), once published.</summary>
+    public string? PublishedUrl { get; set; }
+
+    /// <summary>The GitHub commit or pull request.</summary>
+    public string? PublishedChangeUrl { get; set; }
+
+    public DateTime? PublishedUtc { get; set; }
+
+    /// <summary>Why the last publish attempt failed (shown on the item; cleared when it works).</summary>
+    public string? PublishError { get; set; }
     public Guid CreatedById { get; set; }
     public string CreatedBy { get; set; } = "";
     public DateTime CreatedUtc { get; set; }
@@ -316,6 +386,9 @@ public sealed class MarketingProgramConfiguration : IEntityTypeConfiguration<Mar
         e.Property(x => x.TargetConversion).HasMaxLength(500);
         e.Property(x => x.CallToAction).HasMaxLength(200);
         e.Property(x => x.LandingUrl).HasMaxLength(500);
+        e.Property(x => x.ContentMode).HasMaxLength(20);
+        e.Property(x => x.Plan).HasMaxLength(8000);
+        e.Property(x => x.ImagePrompt).HasMaxLength(1000);
         e.Property(x => x.Channels).HasMaxLength(200).IsRequired();
         e.Property(x => x.Status).HasMaxLength(20).IsRequired();
         e.Property(x => x.PausedReason).HasMaxLength(500);
@@ -353,6 +426,9 @@ public sealed class StudioItemConfiguration : IEntityTypeConfiguration<StudioIte
         e.Property(x => x.ApprovedByName).HasMaxLength(200);
         e.Property(x => x.RejectedReason).HasMaxLength(1000);
         e.Property(x => x.QueuedBy).HasMaxLength(200);
+        e.Property(x => x.PublishedUrl).HasMaxLength(500);
+        e.Property(x => x.PublishedChangeUrl).HasMaxLength(500);
+        e.Property(x => x.PublishError).HasMaxLength(500);
         e.Property(x => x.CreatedBy).HasMaxLength(200).IsRequired();
         e.HasIndex(x => x.ProgramId);
         e.HasIndex(x => x.ImageId);

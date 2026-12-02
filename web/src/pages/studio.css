@@ -816,3 +816,88 @@
     align-items: stretch;
   }
 }
+
+/* Content mode: how a campaign's content is made (Fully AI, your graphics with AI copy, fully manual). */
+.st-mode-set {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.st-mode-set legend {
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.st-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 0.5rem;
+}
+
+.st-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.st-mode:hover {
+  border-color: var(--accent-soft-border);
+}
+
+.st-mode.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.st-mode input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.0625rem 0 0;
+}
+
+.st-mode > span {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.st-mode strong {
+  color: var(--heading);
+}
+
+.st-ai-badge {
+  margin-left: 0.375rem;
+  vertical-align: middle;
+}
+
+.st-mode-note {
+  grid-column: 1 / -1;
+  margin: 0 0 0.5rem;
+}
+
+.st-plan {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+.st-plan summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.st-plan-text {
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}

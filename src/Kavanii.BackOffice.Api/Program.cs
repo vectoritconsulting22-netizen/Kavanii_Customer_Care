@@ -90,6 +90,13 @@ builder.Services.AddScoped<SupportDesk>(sp =>
 builder.Services.AddScoped<SupportOutboxSender>();
 builder.Services.AddScoped<ZohoDeskImport>();
 builder.Services.AddSingleton<IKnowledgeDrafter, TemplateKnowledgeDrafter>();
+// Settings saved in the app (Growth settings, encrypted) go last, so they win over the environment. Loaded after the
+// database is ready (below) and refreshed when another server changes them.
+var storedSettings = new Kavanii.BackOffice.Api.Settings.StoredSettingsStore();
+((IConfigurationBuilder)builder.Configuration).Add(storedSettings);
+builder.Services.AddSingleton(storedSettings);
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<Kavanii.BackOffice.Api.Settings.StoredSettingsRefresher>();
 builder.Services.AddBackOfficeAi(builder.Configuration);
 builder.Services.AddContactCentre(builder.Configuration);
 builder.Services.AddMarketing(builder.Configuration);
@@ -130,6 +137,7 @@ ForwardedHeadersSetup.ParseProxies(app.Configuration[ConfigKeys.ForwardedKnownPr
 foreach (var warning in StartupWarnings.For(app.Configuration, app.Environment))
     app.Logger.LogWarning("Before go-live: {Warning}", warning);
 await DatabaseSetup.InitialiseAsync(app.Services);
+await storedSettings.LoadAsync(app.Services);
 
 if (isCli)
 {
