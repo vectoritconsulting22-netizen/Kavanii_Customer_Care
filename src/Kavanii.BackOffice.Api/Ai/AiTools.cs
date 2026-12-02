@@ -55,4 +55,5 @@ public static class AiPurposes
     public const string InsightsAsk = "insights-ask";
     public const string CustomerHealth = "customer-health";
     public const string SalesFollowUp = "sales-follow-up";
+    public const string MarketingStudio = "marketing-studio";
 }

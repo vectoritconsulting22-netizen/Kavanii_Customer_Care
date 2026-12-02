@@ -16,6 +16,7 @@ public static class MarketingSetup
         services.AddSingleton<GoogleReportsClient>();
         services.AddSingleton<UnsubscribeTokens>();
         services.AddScoped<MarketingAudience>();
+        services.AddStudio();
         return services;
     }
 }
