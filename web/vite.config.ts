@@ -17,8 +17,9 @@ export default defineConfig({
     },
   },
   build: {
-    // One deployable: the API serves the built app from its wwwroot folder.
-    outDir: '../src/Kavanii.BackOffice.Api/wwwroot',
+    // On Vercel (which sets VERCEL=1) the screens are served by Vercel from web/dist and /api is forwarded to the API
+    // (see vercel.json). Everywhere else there's one deployable: the API serves the built app from its wwwroot folder.
+    outDir: process.env.VERCEL ? 'dist' : '../src/Kavanii.BackOffice.Api/wwwroot',
     emptyOutDir: true,
     sourcemap: false,
   },
