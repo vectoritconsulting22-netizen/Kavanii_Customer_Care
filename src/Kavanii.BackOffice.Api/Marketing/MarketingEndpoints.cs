@@ -131,6 +131,7 @@ public static partial class MarketingEndpoints
 
         MapInsightEndpoints(view, manage);
         MapContentEndpoints(view, manage);
+        MapSeoEndpoints(view, manage);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>

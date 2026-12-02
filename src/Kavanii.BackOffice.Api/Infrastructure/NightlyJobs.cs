@@ -27,6 +27,7 @@ public sealed class NightlyJobsService(IServiceProvider services, IConfiguration
             if (lastRun is null || (lastRun < today && local.Hour >= 2))
             {
                 await RunAsync("marketing upkeep", ct => Marketing.MarketingJobs.RunDailyAsync(services, ct), stoppingToken);
+                await RunAsync("seo agent", ct => Marketing.SeoJobs.RunScheduledAsync(services, ct), stoppingToken);
                 await RunAsync("customer health", ct => Insights.InsightsJobs.RunNightlyAsync(services, ct), stoppingToken);
                 lastRun = today;
             }

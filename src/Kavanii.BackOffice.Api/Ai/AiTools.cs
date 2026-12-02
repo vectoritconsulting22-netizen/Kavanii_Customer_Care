@@ -55,4 +55,10 @@ public static class AiPurposes
     public const string InsightsAsk = "insights-ask";
     public const string CustomerHealth = "customer-health";
     public const string SalesFollowUp = "sales-follow-up";
+
+    /// <summary>SEO agent: replacement titles, meta descriptions and H1s for flagged pages (advise-only).</summary>
+    public const string SeoRecommendations = "seo-recommendations";
+
+    /// <summary>SEO agent: keyword ideas from the brand description (never search volumes).</summary>
+    public const string SeoKeywords = "seo-keywords";
 }
