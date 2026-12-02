@@ -4,6 +4,8 @@ import { connections, canManageMarketing, runDaily, type Connections } from './m
 import { CampaignsTab, ContentTab } from './marketingContent';
 import { AdsTab, AnalyticsTab, CompetitorsTab, SeoTab, VisibilityTab } from './marketingInsights';
 import { LeadsTab, ResearchTab } from './marketingLeads';
+import { MediaTab } from './marketingMedia';
+import { BoardTab, ProgramsTab } from './marketingStudio';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import './marketing.css';
 
@@ -15,14 +17,17 @@ const tabs = [
   { id: 'analytics', label: 'Analytics' },
   { id: 'ads', label: 'Ads' },
   { id: 'visibility', label: 'AI search visibility' },
+  { id: 'programs', label: 'Campaigns' },
+  { id: 'board', label: 'Content board' },
+  { id: 'media', label: 'Media library' },
   { id: 'content', label: 'Content' },
-  { id: 'campaigns', label: 'Campaigns' },
+  { id: 'campaigns', label: 'Email sends' },
 ] as const;
 type TabId = (typeof tabs)[number]['id'];
 
-/** Phase 4: market research, leads, competitors, SEO, analytics, ads, AI visibility, content and campaigns. */
+/** Market research, leads, competitors, SEO, analytics, ads, AI visibility, campaigns (briefs and the studio), media, content and email sends. */
 export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
-  const [section, id] = subPath.split('/');
+  const [section, id, ...more] = subPath.split('/');
   const tab: TabId = tabs.some((t) => t.id === section) ? (section as TabId) : 'leads';
   const [conn, setConn] = useState<Connections | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +58,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
     <>
       <PageHeader
         title="Marketing"
-        purpose="Find practices, work your leads, watch search and ads, and run consent-checked campaigns."
+        purpose="Find practices, work your leads, watch search and ads, plan approved campaigns and make their content."
         actions={
           manage && (
             <button type="button" className="secondary" onClick={runUpkeep} disabled={daily === 'Running…'}>
@@ -86,6 +91,9 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'ads' && <AdsTab conn={conn} />}
           {tab === 'visibility' && <VisibilityTab conn={conn} manage={manage} />}
           {tab === 'content' && <ContentTab conn={conn} manage={manage} id={id} />}
+          {tab === 'programs' && <ProgramsTab me={me} conn={conn} manage={manage} rest={[id, ...more].filter(Boolean)} />}
+          {tab === 'board' && <BoardTab manage={manage} rest={[id, ...more].filter(Boolean)} />}
+          {tab === 'media' && <MediaTab manage={manage} />}
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
         </>
       )}

@@ -406,12 +406,15 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
     <section aria-labelledby="mkt-campaigns">
       <div className="gx-section-head">
         <div>
-          <h2 id="mkt-campaigns">Campaigns</h2>
-          <p>Email and SMS go only to people who agreed; every send is checked against the Spam Act first.</p>
+          <h2 id="mkt-campaigns">Email sends</h2>
+          <p>
+            One email or SMS to a consent-checked audience. Only people who agreed get it, and every send is checked
+            against the Spam Act first. Plan whole campaigns in the Campaigns tab.
+          </p>
         </div>
         {manage && (
           <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {adding ? 'Close' : 'New campaign'}
+            {adding ? 'Close' : 'New email send'}
           </button>
         )}
       </div>
@@ -424,13 +427,13 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
         />
       )}
       <ErrorText error={list.error} />
-      {!list.data && !list.error && <Skeleton rows={3} variant="table" label="Loading campaigns…" />}
-      {list.data?.length === 0 && <EmptyState icon="send" title="No campaigns yet" text="Make one from approved content, then check who would get it." />}
+      {!list.data && !list.error && <Skeleton rows={3} variant="table" label="Loading email sends…" />}
+      {list.data?.length === 0 && <EmptyState icon="send" title="No email sends yet" text="Make one from approved content, then check who would get it." />}
       {list.data && list.data.length > 0 && (
         <table className="responsive card">
           <thead>
             <tr>
-              <th scope="col">Campaign</th>
+              <th scope="col">Email send</th>
               <th scope="col">Channel</th>
               <th scope="col">Audience</th>
               <th scope="col">Status</th>
@@ -440,7 +443,7 @@ export function CampaignsTab({ conn, manage, id }: { conn: Connections; manage: 
           <tbody>
             {list.data.map((c) => (
               <tr key={c.id}>
-                <td data-label="Campaign">
+                <td data-label="Email send">
                   <a href={`#/marketing/campaigns/${c.id}`}>{c.name}</a>
                   <div className="muted small">{c.contentTitle ? `Content: ${c.contentTitle}` : 'No content linked'}</div>
                 </td>
@@ -698,7 +701,7 @@ function CampaignView({ conn, manage, id }: { conn: Connections; manage: boolean
   return (
     <section aria-labelledby="mkt-campaign-title">
       <a className="gx-back" href="#/marketing/campaigns">
-        <Icon name="back" size={16} /> All campaigns
+        <Icon name="back" size={16} /> All email sends
       </a>
       <div className="gx-section-head">
         <h2 id="mkt-campaign-title">
