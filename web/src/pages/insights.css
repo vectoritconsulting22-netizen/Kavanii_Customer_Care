@@ -1,0 +1,237 @@
+/* Ask & insights. Uses the shared colour tokens from styles.css, so light and dark both work. */
+
+.insights-ask {
+  margin-bottom: 0.75rem;
+}
+
+.insights-ask label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.insights-ask-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.insights-ask-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.insights-suggestions,
+.insights-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.insights-suggestions button {
+  text-align: left;
+}
+
+.insights-answer {
+  margin-top: 1rem;
+}
+
+.insights-answer-text {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.insights-offline p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Customer health ---------- */
+
+.insights-health-list,
+.insights-drafts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.insights-health-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.insights-score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.insights-score-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.insights-meter {
+  height: 6px;
+  background: var(--surface-2);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.insights-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--ok-text);
+}
+
+.insights-meter-fill.warn {
+  background: var(--warn-text);
+}
+
+.insights-meter-fill.bad {
+  background: var(--bad-text);
+}
+
+.insights-subhead {
+  font-size: 0.9rem;
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+}
+
+.insights-reasons {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.insights-explain {
+  margin-top: 0.5rem;
+}
+
+/* ---------- Forecast ---------- */
+
+.insights-up {
+  color: var(--ok-text);
+}
+
+.insights-down {
+  color: var(--bad-text);
+}
+
+.insights-bars {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.insights-bars li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.insights-bar-track {
+  display: block;
+  height: 0.9rem;
+  background: var(--surface-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.insights-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+}
+
+.insights-bar.bad {
+  background: var(--bad-text);
+}
+
+.insights-bar-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.insights-budget {
+  margin-top: 0.3rem;
+  max-width: 10rem;
+  height: 0.45rem;
+}
+
+.insights-table-wrap {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.insights-forecast-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.insights-assumptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0 0 1rem;
+}
+
+.insights-assumptions dt {
+  font-weight: 600;
+}
+
+.insights-assumptions dd {
+  margin: 0.15rem 0 0;
+}
+
+.insights-warn {
+  border-left-color: var(--warn-text);
+}
+
+/* ---------- Follow-ups ---------- */
+
+.insights-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.insights-link:hover {
+  text-decoration: underline;
+}
+
+.insights-draft-edit {
+  margin-top: 0.75rem;
+}
+
+.insights-draft-edit textarea {
+  width: 100%;
+  font: inherit;
+}
+
+@media (max-width: 760px) {
+  .insights-ask-row {
+    flex-direction: column;
+  }
+
+  .insights-bars li {
+    grid-template-columns: 4.5rem minmax(0, 1fr) 6rem;
+  }
+
+  .insights-forecast-table td {
+    white-space: normal;
+  }
+}

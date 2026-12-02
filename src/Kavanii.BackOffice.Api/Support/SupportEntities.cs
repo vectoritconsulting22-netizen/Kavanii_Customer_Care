@@ -550,13 +550,16 @@ public static class TicketSources
     /// <summary>A chat started by a visitor on Kavanii's website (anonymous until staff link it to a customer).</summary>
     public const string WebChat = "web-chat";
 
-    public static readonly string[] All = [Kavanii, Chat, Email, ZohoImport, WebChat];
+    /// <summary>Made from a phone call in the contact centre (by staff, or by the AI phone agent).</summary>
+    public const string Phone = "phone";
+
+    public static readonly string[] All = [Kavanii, Chat, Email, ZohoImport, WebChat, Phone];
 
     /// <summary>
     /// The source as Kavanii knows it (contract 6.1: kavanii, chat, email, zoho-import). A website chat linked to a
-    /// practice shows there as a chat.
+    /// practice shows there as a chat; a phone ticket is a conversation with support, so it shows as a chat too.
     /// </summary>
-    public static string ForKavanii(string source) => source == WebChat ? Chat : source;
+    public static string ForKavanii(string source) => source is WebChat or Phone ? Chat : source;
 }
 
 public static class MessageVisibility

@@ -54,7 +54,8 @@ public sealed class StaffUser
 
 /// <summary>
 /// Stored as text. PlatformOwner can do everything an Admin can, plus prices, plans and promotions. Sales works customers
-/// and trials. Technical works the technical workspace (sanitised tickets only).
+/// and trials. Technical works the technical workspace (sanitised tickets only). Marketing works market research,
+/// leads, SEO and campaigns.
 /// </summary>
 public enum StaffRole
 {
@@ -64,4 +65,5 @@ public enum StaffRole
     PlatformOwner,
     Sales,
     Technical,
+    Marketing,
 }

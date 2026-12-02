@@ -72,8 +72,11 @@ public sealed partial class SupportHours
         return true;
     }
 
-    /// <summary>IANA name first; Windows without ICU (invariant globalisation) needs the Windows name.</summary>
-    private static TimeZoneInfo? FindZone(string id)
+    /// <summary>
+    /// IANA name first; Windows without ICU (invariant globalisation) needs the Windows name. Use this everywhere a
+    /// time zone is looked up by name.
+    /// </summary>
+    internal static TimeZoneInfo? FindZone(string id)
     {
         foreach (var candidate in new[] { id, WindowsName(id) })
         {

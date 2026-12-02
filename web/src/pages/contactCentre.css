@@ -1,0 +1,394 @@
+/* Contact centre: the softphone (blue) on the left, the caller's customer panel beside it, lists below. */
+
+.cc-grid,
+.cc-top,
+.cc-note,
+.cc-callbutton,
+.cc-missed-banner {
+  --cc-blue-bg: #e7f0fb;
+  --cc-blue-border: #8db6e6;
+  --cc-blue-text: #0b3d73;
+  --cc-yellow-bg: #fff6d6;
+  --cc-yellow-border: #e6c55a;
+  --cc-yellow-text: #5a4300;
+  --cc-hangup: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .cc-grid,
+  .cc-top,
+  .cc-note,
+  .cc-callbutton,
+  .cc-missed-banner {
+    --cc-blue-bg: #17283d;
+    --cc-blue-border: #36577f;
+    --cc-blue-text: #bcd8f7;
+    --cc-yellow-bg: #3a3214;
+    --cc-yellow-border: #7d6a25;
+    --cc-yellow-text: #f2dc91;
+    --cc-hangup: #e0675f;
+  }
+}
+
+.cc-note {
+  background: var(--cc-yellow-bg);
+  border: 1px solid var(--cc-yellow-border);
+  color: var(--cc-yellow-text);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  margin: 0 0 1rem;
+}
+
+.cc-missed-banner {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.8rem;
+  margin: 0 0 1rem;
+}
+
+.cc-missed-banner a {
+  color: inherit;
+}
+
+.cc-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.cc-top > p {
+  margin: 0;
+  flex: 1 1 18rem;
+}
+
+.cc-presence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.cc-inline-error {
+  color: var(--bad-text);
+  font-size: 0.875rem;
+}
+
+.cc-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.cc-grid > * {
+  min-width: 0;
+}
+
+.cc-grid > .cc-customer:only-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .cc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Softphone ---------- */
+
+.cc-phone {
+  background: var(--cc-blue-bg);
+  border: 1px solid var(--cc-blue-border);
+  color: var(--cc-blue-text);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-phone .muted {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.cc-incoming,
+.cc-active,
+.cc-held {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--cc-blue-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.cc-incoming-title {
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+}
+
+.cc-incoming p,
+.cc-active p,
+.cc-held p {
+  margin: 0 0 0.5rem;
+}
+
+.cc-incoming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cc-incoming-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.cc-incoming-list li:first-child {
+  border-top: 0;
+}
+
+.cc-incoming-list li.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.cc-caller {
+  font-size: 0.95rem;
+}
+
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.4rem;
+}
+
+.cc-actions input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.cc-queues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.badge.neutral {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+button.cc-hangup {
+  background: var(--cc-hangup);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.cc-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: auto;
+  color: var(--accent);
+  text-decoration: underline;
+  text-align: left;
+}
+
+.cc-dial label,
+.cc-transfer label {
+  display: block;
+  font-weight: 600;
+}
+
+.cc-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.cc-transfer select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* ---------- Customer panel ---------- */
+
+.cc-pop h2 {
+  margin: 0;
+}
+
+.cc-pop h3 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.4rem;
+}
+
+.cc-pop-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cc-unverified,
+.cc-verified {
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.cc-unverified {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.cc-verified {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.cc-match {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.cc-match p {
+  margin: 0 0 0.5rem;
+}
+
+.cc-pop a.button,
+.cc-callbutton a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.cc-verify,
+.cc-ticket,
+.cc-outcome {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cc-verify h3,
+.cc-ticket h3,
+.cc-outcome h3 {
+  margin: 0;
+}
+
+.cc-verify label,
+.cc-ticket label,
+.cc-outcome label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+.cc-verify label.cc-check,
+.cc-ticket label.cc-check,
+label.cc-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: normal;
+}
+
+.cc-verify p,
+.cc-ticket p {
+  margin: 0;
+}
+
+.cc-outcome button,
+.cc-ticket button {
+  align-self: flex-start;
+}
+
+.cc-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.cc-list li {
+  margin-bottom: 0.35rem;
+}
+
+.cc-ai ol {
+  padding-left: 1.1rem;
+}
+
+.cc-ai p {
+  margin: 0 0 0.25rem;
+}
+
+.cc-pre {
+  white-space: pre-wrap;
+}
+
+/* ---------- Lists ---------- */
+
+.cc-lists {
+  margin-top: 1.5rem;
+}
+
+.cc-lists .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.cc-lists .filters label:not(.cc-check) {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.cc-callbacks {
+  list-style: none;
+  padding: 0;
+}
+
+.cc-callbacks li {
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+
+.cc-callbacks p {
+  margin: 0 0 0.25rem;
+}
+
+/* ---------- CallButton on other screens ---------- */
+
+.cc-callbutton {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+}

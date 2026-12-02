@@ -1,0 +1,291 @@
+using System.Text;
+using System.Text.Json;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Knowledge;
+using Kavanii.BackOffice.Api.Support;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kavanii.BackOffice.Api.Ai;
+
+/// <summary>Shared bits for the Claude-backed support features.</summary>
+internal static class AiJson
+{
+    public static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The model's structured answer, or null when it isn't valid JSON of that shape.</summary>
+    public static T? Read<T>(AiResult result) where T : class
+    {
+        if (!result.Ok || string.IsNullOrWhiteSpace(result.Text)) return null;
+        try { return JsonSerializer.Deserialize<T>(result.Text, Web); }
+        catch (JsonException) { return null; }
+    }
+
+    public static string Cut(string? text, int max) =>
+        string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : text[..max];
+}
+
+/// <summary>
+/// Triage suggestions from Claude (<c>Ai:Features:triage</c>, effort low), with the keyword rules as the fallback when AI
+/// isn't available, errs or answers with something that isn't a real category. Ticket text is customer-sensitive, so it
+/// goes only to the Australian-hosted service, redacted. <see cref="ITicketTriage"/> is synchronous today, so
+/// <see cref="Suggest"/> waits at most <see cref="Timeout"/> for the model.
+/// </summary>
+public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogger<ClaudeTicketTriage>? logger = null)
+    : ITicketTriage
+{
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+    private readonly KeywordTicketTriage _rules = new();
+
+    public TriageSuggestion Suggest(string subject, string? text, string? kavaniiImpact,
+        IReadOnlyList<SupportCategory> categories)
+    {
+        var rule = _rules.Suggest(subject, text, kavaniiImpact, categories);
+        if (!features.IsAvailable(AiPurposes.Triage, customerSensitive: true)) return rule;
+        try
+        {
+            // No synchronisation context in ASP.NET Core, so this can't deadlock; it does hold a thread while waiting.
+            return Task.Run(() => SuggestAsync(subject, text, kavaniiImpact, categories, rule, CancellationToken.None))
+                .WaitAsync(Timeout).GetAwaiter().GetResult();
+        }
+        catch (TimeoutException)
+        {
+            logger?.LogInformation("AI triage took longer than {Seconds}s; using the keyword rules", Timeout.TotalSeconds);
+            return rule;
+        }
+    }
+
+    public async Task<TriageSuggestion> SuggestAsync(string subject, string? text, string? kavaniiImpact,
+        IReadOnlyList<SupportCategory> categories, TriageSuggestion? rule, CancellationToken ct)
+    {
+        rule ??= _rules.Suggest(subject, text, kavaniiImpact, categories);
+        var active = categories.Where(c => c.IsActive).OrderBy(c => c.Order).ThenBy(c => c.Name).ToList();
+        if (active.Count == 0) return rule;
+
+        var system =
+            "You triage support tickets for Kavanii, practice management software used by Australian allied health " +
+            "practices. Choose the one category that fits best and a severity:\n" +
+            "s1 = critical: many users or the whole practice can't work, data loss or a security problem.\n" +
+            "s2 = high: an important feature is failing for someone and there's no workaround.\n" +
+            "s3 = normal: a problem with a workaround, or affecting one person.\n" +
+            "s4 = low: a question, a how-to, feedback or a feature request.\n" +
+            "Give up to three short reasons in plain Australian English. Confidence is 0 to 1.\n\nCategories (key: name):\n" +
+            string.Join("\n", active.Select(c => $"{c.Key}: {c.Name}"));
+        var user = $"Subject: {subject}\n" + (kavaniiImpact is null ? "" : $"Impact chosen in Kavanii: {kavaniiImpact}\n") +
+                   $"Message:\n{AiJson.Cut(text, 6000)}";
+        var schema = JsonSerializer.Serialize(new
+        {
+            type = "object",
+            properties = new
+            {
+                category = new { type = "string", @enum = active.Select(c => c.Key).ToArray() },
+                severity = new { type = "string", @enum = TicketSeverities.All },
+                confidence = new { type = "number" },
+                reasons = new { type = "array", items = new { type = "string" } },
+            },
+            required = new[] { "category", "severity", "confidence", "reasons" },
+            additionalProperties = false,
+        });
+
+        var result = await ai.CompleteAsync(new AiRequest(AiPurposes.Triage, system, [new AiMessage("user", user)],
+            MaxTokens: 1500, CustomerSensitive: true, JsonSchema: schema), ct);
+        var answer = AiJson.Read<TriageAnswer>(result);
+        var category = active.FirstOrDefault(c => c.Key == answer?.Category);
+        if (answer is null || category is null || !TicketSeverities.IsValid(answer.Severity)) return rule;
+
+        var reasons = (answer.Reasons ?? []).Where(r => !string.IsNullOrWhiteSpace(r)).Take(3)
+            .Select(r => "AI: " + AiJson.Cut(r.Trim(), 200)).ToList();
+        if (reasons.Count == 0) reasons.Add("AI suggestion.");
+        return new TriageSuggestion(category.Key, category.Name, answer.Severity!, TicketSeverities.Priority(answer.Severity!),
+            Math.Round(Math.Clamp(answer.Confidence, 0, 0.95), 2), reasons);
+    }
+
+    private sealed record TriageAnswer(string? Category, string? Severity, double Confidence, List<string>? Reasons);
+}
+
+/// <summary>
+/// Knowledge base drafts from resolved tickets written by Claude (<c>Ai:Features:knowledge-draft</c>), from text that
+/// has already had names, emails, phone numbers and Medicare-like numbers removed. Falls back to the template drafter.
+/// A person still reviews and approves every draft.
+/// </summary>
+public sealed class ClaudeKnowledgeDrafter(IAiClient ai, IAiFeatures features) : IKnowledgeDrafter
+{
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private readonly TemplateKnowledgeDrafter _template = new();
+
+    public KnowledgeDraft Draft(IReadOnlyList<KnowledgeTicketSource> tickets)
+    {
+        var template = _template.Draft(tickets);
+        if (tickets.Count == 0 || !features.IsAvailable(AiPurposes.KnowledgeDraft, customerSensitive: true)) return template;
+        try
+        {
+            return Task.Run(() => DraftAsync(tickets, template, CancellationToken.None)).WaitAsync(Timeout)
+                .GetAwaiter().GetResult();
+        }
+        catch (TimeoutException)
+        {
+            return template;
+        }
+    }
+
+    public async Task<KnowledgeDraft> DraftAsync(IReadOnlyList<KnowledgeTicketSource> tickets, KnowledgeDraft template,
+        CancellationToken ct)
+    {
+        var names = tickets.SelectMany(t => t.NamesToRemove).ToList();
+        string Clean(string? s) => TemplateKnowledgeDrafter.Scrub(s ?? "", names);
+        var sources = new StringBuilder();
+        foreach (var t in tickets.Take(20))
+        {
+            sources.AppendLine($"Ticket {t.Number}: {Clean(t.Subject)}");
+            if (!string.IsNullOrWhiteSpace(t.Module)) sources.AppendLine($"Module: {t.Module}");
+            if (!string.IsNullOrWhiteSpace(t.Resolution)) sources.AppendLine($"Resolution: {AiJson.Cut(Clean(t.Resolution), 1500)}");
+            foreach (var reply in t.PublicReplies.Take(3)) sources.AppendLine($"Our reply: {AiJson.Cut(Clean(reply), 800)}");
+            sources.AppendLine();
+        }
+
+        var system =
+            "You write help articles for Kavanii's knowledge base from resolved support tickets. Write in plain " +
+            "Australian English for practice staff. Use only what the tickets say; never invent features, menus or " +
+            "steps. Never include names of people, practices, patients, email addresses or phone numbers. Body is " +
+            "Markdown with the sections ## Problem, ## Cause and ## Fix (numbered steps). If the cause isn't in the " +
+            "tickets, say so in that section. Title under 90 characters; summary one sentence; up to 3 lower-case tags.";
+        var schema = JsonSerializer.Serialize(new
+        {
+            type = "object",
+            properties = new
+            {
+                title = new { type = "string" },
+                summary = new { type = "string" },
+                body = new { type = "string" },
+                tags = new { type = "array", items = new { type = "string" } },
+            },
+            required = new[] { "title", "summary", "body", "tags" },
+            additionalProperties = false,
+        });
+        var result = await ai.CompleteAsync(new AiRequest(AiPurposes.KnowledgeDraft, system,
+            [new AiMessage("user", sources.ToString())], MaxTokens: 6000, CustomerSensitive: true, JsonSchema: schema), ct);
+        var answer = AiJson.Read<DraftAnswer>(result);
+        if (answer is null || string.IsNullOrWhiteSpace(answer.Title) || string.IsNullOrWhiteSpace(answer.Body))
+            return template;
+
+        // Scrub collapses whitespace, so scrub line by line to keep the Markdown's line breaks.
+        var body = string.Join("\n", answer.Body.Replace("\r", "").Split('\n').Select(l => Clean(l)));
+        body = $"> AI draft (Claude) from {tickets.Count} resolved tickets. Check every line before approving it.\n\n" + body +
+               $"\n\n## Source tickets\n\n{string.Join(", ", tickets.Select(t => t.Number))}";
+        var tags = (answer.Tags ?? []).Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Length > 0).Take(3).ToList();
+        return new KnowledgeDraft(AiJson.Cut(Clean(answer.Title), KbLimits.Title), AiJson.Cut(Clean(answer.Summary), KbLimits.Summary),
+            AiJson.Cut(body, KbLimits.Body), template.Module, tags.Count > 0 ? tags : template.Tags);
+    }
+
+    private sealed record DraftAnswer(string? Title, string? Summary, string? Body, List<string>? Tags);
+}
+
+/// <summary>
+/// The chat assistant with Claude behind it (<c>Ai:Features:chat-agent</c>). The existing safety rules come first and
+/// can't be overridden: a request for a person, anything about a patient, and billing or account changes go straight
+/// to a person (the keyword agent's own decisions). Otherwise Claude may answer only from the published, AI-usable
+/// articles given to it, always says it's automated, and hands over when it isn't sure. Any AI problem falls back to the
+/// keyword agent's decision.
+/// </summary>
+public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFeatures features, IConfiguration configuration)
+    : IChatAgent
+{
+    public const int MaxArticles = 5;
+    private const string NoMatch = "No confident match in the knowledge base.";
+    private static readonly string[] NeverKinds = [KbKinds.InternalProcedure, KbKinds.Sales];
+
+    private KnowledgeChatAgent Keywords => new(db, configuration[ChatAssistant.ArticleBaseUrlKey]);
+
+    public Task<ArticleMatch?> FindArticleAsync(string text, bool websiteVisitor, CancellationToken ct) =>
+        Keywords.FindArticleAsync(text, websiteVisitor, ct);
+
+    public async Task<ChatAgentDecision> RespondAsync(ChatAgentRequest request, CancellationToken ct)
+    {
+        var rules = await Keywords.RespondAsync(request, ct);
+        // The fixed rules decide: a person was asked for, patient details, billing, or the follow-up after an answer.
+        if (rules.HandOver && rules.Reason != NoMatch) return rules;
+        if (request.AnswersGiven > 0) return rules;
+        if (!features.IsAvailable(AiPurposes.ChatAgent, customerSensitive: true)) return rules;
+
+        var articles = await CandidatesAsync(request.Text, request.WebsiteVisitor, ct);
+        if (articles.Count == 0) return rules;
+
+        var system = new StringBuilder();
+        system.AppendLine(
+            "You are Kavanii's automated support assistant in a live chat. Kavanii is practice management software for " +
+            "Australian allied health practices. Rules you must follow:");
+        system.AppendLine("- Start your answer with: \"" + KnowledgeChatAgent.Intro + "\"");
+        system.AppendLine("- Answer only from the articles below. Never invent features, menus, prices or steps.");
+        system.AppendLine("- If the articles don't clearly answer the question, or you're unsure, set handOver to true.");
+        system.AppendLine("- Never discuss patients or ask for patient details; never deal with billing, plans, refunds or account changes: hand over.");
+        system.AppendLine("- Keep it short (under 120 words), plain Australian English, and name the article you used in articleId.");
+        system.AppendLine();
+        system.AppendLine("Articles:");
+        foreach (var a in articles)
+            system.AppendLine($"<article id=\"{a.Id}\" title=\"{a.Title}\">\n{a.Text}\n</article>");
+
+        var schema = JsonSerializer.Serialize(new
+        {
+            type = "object",
+            properties = new
+            {
+                handOver = new { type = "boolean" },
+                reason = new { type = new[] { "string", "null" } },
+                articleId = new { type = new[] { "string", "null" } },
+                answer = new { type = new[] { "string", "null" } },
+            },
+            required = new[] { "handOver", "reason", "articleId", "answer" },
+            additionalProperties = false,
+        });
+        var result = await ai.CompleteAsync(new AiRequest(AiPurposes.ChatAgent, system.ToString(),
+            [new AiMessage("user", AiJson.Cut(request.Text, 4000))], MaxTokens: 2000, CustomerSensitive: true,
+            JsonSchema: schema), ct);
+        var answer = AiJson.Read<ChatAnswer>(result);
+        if (answer is null) return rules;
+        if (answer.HandOver)
+            return new ChatAgentDecision(true, null, "AI: " + AiJson.Cut(answer.Reason ?? "Not sure of the answer.", 180),
+                null, null);
+
+        var article = articles.FirstOrDefault(a => a.Id.ToString() == answer.ArticleId?.Trim());
+        if (article is null || string.IsNullOrWhiteSpace(answer.Answer))
+            return new ChatAgentDecision(true, null, "AI answer didn't name a published article.", null, null);
+
+        var text = answer.Answer.Trim();
+        if (!text.StartsWith(KnowledgeChatAgent.Intro, StringComparison.Ordinal)) text = KnowledgeChatAgent.Intro + " " + text;
+        text = AiJson.Cut(text, 1200);
+        if (article.Url is { } url && !text.Contains(url, StringComparison.Ordinal)) text += $"\n\n\"{article.Title}\"\n{url}";
+        text += "\n\nDid that answer your question? If not, reply here or choose \"Talk to a person\".";
+        return new ChatAgentDecision(false, text, null, article.Id, article.Title);
+    }
+
+    private sealed record ChatAnswer(bool HandOver, string? Reason, string? ArticleId, string? Answer);
+
+    private sealed record Candidate(Guid Id, string Title, string Text, string? Url, int Score);
+
+    /// <summary>The best few published, AI-usable articles for the question (same audience rules as the keyword agent).</summary>
+    private async Task<List<Candidate>> CandidatesAsync(string text, bool websiteVisitor, CancellationToken ct)
+    {
+        var words = KnowledgeChatAgent.Words(text).ToHashSet();
+        if (words.Count == 0) return [];
+        string[] audiences = websiteVisitor ? [KbAudiences.Public] : [KbAudiences.Public, KbAudiences.Customers];
+        var rows = await (from a in db.Set<KbArticle>().AsNoTracking()
+                          where a.UsableByAi && a.PublishedVersion != null && a.Status != KbStatuses.Archived &&
+                                audiences.Contains(a.Audience) && !NeverKinds.Contains(a.Kind)
+                          from v in db.Set<KbArticleVersion>().AsNoTracking()
+                          where v.ArticleId == a.Id && v.Version == a.PublishedVersion
+                          select new { Article = a, v.Title, v.Summary, v.Body })
+            .Take(1000).ToListAsync(ct);
+        var baseUrl = configuration[ChatAssistant.ArticleBaseUrlKey];
+        return rows.Where(r => KnowledgeEndpoints.AiUsable(r.Article))
+            .Select(r =>
+            {
+                var title = r.Article.PublishedTitle ?? r.Title;
+                var hay = KnowledgeChatAgent.Words(title + " " + (r.Article.Tags ?? "").Replace(',', ' ') + " " + r.Summary +
+                                                   " " + AiJson.Cut(r.Body, 8000)).ToHashSet();
+                var url = !string.IsNullOrWhiteSpace(r.Article.ExternalHelpUrl) ? r.Article.ExternalHelpUrl
+                    : string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.TrimEnd('/') + "/" + r.Article.Slug;
+                return new Candidate(r.Article.Id, title, AiJson.Cut((r.Summary ?? "") + "\n" + r.Body, 3000), url,
+                    words.Count(hay.Contains));
+            })
+            .Where(c => c.Score > 0).OrderByDescending(c => c.Score).Take(MaxArticles).ToList();
+    }
+}

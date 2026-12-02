@@ -66,8 +66,9 @@ public sealed class PracticeAccessTests(PracticeAccessFixture fixture) : IClassF
         return new Seeded(account, userId, email);
     }
 
+    // The code follows "support person:"; the practice name, earlier in the email, can be six digits too.
     private string LastCode(string email) =>
-        Regex.Match(Factory.Emails.Sent.Last(e => e.To == email).Text, @"\b(\d{6})\b").Groups[1].Value;
+        Regex.Match(Factory.Emails.Sent.Last(e => e.To == email).Text, @"support person: (\d{6})\b").Groups[1].Value;
 
     private static async Task<Guid> Start(HttpClient staff, Seeded s, string? callerPhone = null, string? callRef = null)
     {

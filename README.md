@@ -224,6 +224,7 @@ pings Kavanii.
 | Support | Support desk and chats; customers; read-only billing |
 | Sales | Customers and trials; read-only billing |
 | Technical | Technical workspace only (sanitised tickets, no customer records) |
+| Marketing | Market research, leads, SEO, analytics, content and campaigns; read-only customers |
 
 ## Dashboard, Customers and Trials
 
@@ -379,6 +380,48 @@ Ref" field) links the ticket. Nobody is emailed or told in Kavanii about importe
   emailed to the owner), then Kavanii emails a one-time reset link. Support never sees or sets a password. Email changes
   and MFA resets need a second approver. Needs the Kavanii endpoints in
   [docs/contract-practice-access.md](docs/contract-practice-access.md) (scope `access.reset`).
+
+## Contact centre, marketing and AI (Phases 3 to 5)
+
+Each integration shows **Not connected** with the settings it needs until they're added; the rest of the app works
+without them.
+
+**Contact centre** (`/api/calls`, Twilio, page *Contact centre*). Inbound support calls are matched to a customer by
+the caller's number (shown as *not verified*: caller ID never proves identity), queued for agents' browser softphones
+(Twilio Voice JS SDK), sent to voicemail or a callback out of hours, and turned into tickets with the reference sent by
+SMS. Sales call customers, trials and leads from the Call buttons. Recording and transcription are off unless enabled.
+With `ContactCentre:AiFirst` and an AI provider, an AI phone agent answers first: it says it's an AI, answers only from
+published knowledge base articles, and hands over to a person when unsure. Outbound AI calling
+(`ContactCentre:AiOutboundEnabled`) is off and refuses without recorded consent, for Do Not Call numbers, and outside
+the permitted calling hours.
+In Twilio: point the TwiML App's voice URL at `https://<back office>/webhooks/twilio/client`, the support number's voice
+URL at `/webhooks/twilio/voice` and its status callback at `/webhooks/twilio/status`. Every webhook checks
+`X-Twilio-Signature`. Settings: `Twilio:AccountSid`, `AuthToken`, `ApiKeySid`, `ApiKeySecret`, `TwimlAppSid`,
+`SupportNumber`, `SalesNumber`, `PublicBaseUrl`, `RecordCalls`, `Transcribe`; `ContactCentre:Hours`,
+`QueueMaxWaitSeconds`, `AiMaxTurns`, `PublicHolidays`.
+
+**Marketing** (`/api/marketing`, page *Marketing*). Market research with Google Places (practices that are already
+customers are flagged), leads with scoring, a shortlist and consent records, competitors, Search Console and keyword
+positions, GA4, Google Ads (read only), AI search visibility checks, AI-drafted content with approval, and campaigns
+with an audience preview. Nothing is sent: campaigns check consent, Do Not Contact, sender identification and an
+unsubscribe link (Spam Act) and record what would go. Settings: `Google:PlacesApiKey`, `Google:ServiceAccountJson` (or
+`Google:OAuthClientId`/`OAuthClientSecret`/`OAuthRefreshToken`), `Google:SearchConsoleSite`, `Google:Ga4PropertyId`,
+`Google:Ga4TrialEvent`; `GoogleAds:DeveloperToken`, `CustomerId`, `LoginCustomerId`, `ClientId`, `ClientSecret`,
+`RefreshToken`; `Marketing:SenderName`, `SenderContact`, `PublicBaseUrl`.
+
+**AI** (`/api/ai`, `/api/insights`, page *Ask & insights*). Claude through the official Anthropic SDK, default model
+`claude-opus-5-5` (`Ai:Model`). Customer-sensitive features (ticket triage, the chat and phone assistants, knowledge
+drafts, insights explanations, call summaries) go **only** to Amazon Bedrock in Sydney (`Ai:Bedrock:Enabled`,
+`Ai:Bedrock:Region` = `ap-southeast-2`); without it they stay off, never falling back overseas. Other features use
+`Ai:DefaultProvider` (`Ai:Anthropic:ApiKey`). Personal details are removed before sending; usage is logged without the
+text, with monthly token budgets (`Ai:MonthlyTokenBudget`, per feature `Ai:MonthlyTokenBudgets:<purpose>`), and each
+feature can be switched off (`Ai:Features:<purpose>`). Check in AWS that the model is offered in Sydney before relying
+on it. *Ask Kavanii Back Office* answers from fixed read-only lookups (never raw queries) within the asker's role.
+Insights also has customer health and retention risk, a revenue forecast with editable assumptions, and follow-up
+drafts that staff send themselves.
+
+**Nightly jobs** run at about 2 am Sydney time (marketing upkeep, customer health); `Jobs:Nightly` = `false` turns
+them off.
 
 ## Switching to PostgreSQL
 

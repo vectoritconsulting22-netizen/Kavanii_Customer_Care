@@ -70,7 +70,7 @@ public static class AuthenticationSetup
                 StaffRole.Support, StaffRole.Sales))
             .AddPolicy(Policies.Pricing, p => StaffRoles(p, StaffRole.PlatformOwner))
             .AddPolicy(Policies.CustomersView, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Billing,
-                StaffRole.Support, StaffRole.Sales))
+                StaffRole.Support, StaffRole.Sales, StaffRole.Marketing))
             .AddPolicy(Policies.Trials, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Sales))
             .AddPolicy(Policies.SubscriptionsRead, p => p.RequireServiceScope("subscriptions.read"))
             .AddPolicy(Policies.SubscriptionsWrite, p => p.RequireServiceScope("subscriptions.write"))

@@ -11,6 +11,9 @@ import { CustomersPage } from './Customers';
 import { TrialsPage } from './Trials';
 import { KnowledgePage } from './Knowledge';
 import { TechnicalPage } from './Technical';
+import { ContactCentrePage } from './ContactCentre';
+import { MarketingPage } from './Marketing';
+import { InsightsPage } from './Insights';
 
 type PageId =
   | 'home'
@@ -21,6 +24,9 @@ type PageId =
   | 'chats'
   | 'knowledge'
   | 'technical'
+  | 'calls'
+  | 'marketing'
+  | 'insights'
   | 'staff'
   | 'audit'
   | 'password';
@@ -38,11 +44,18 @@ const pages: {
 }[] = [
   { id: 'home', label: 'Home' },
   { id: 'customers', label: 'Customers', needsCustomers: true },
-  { id: 'trials', label: 'Trials', needsCustomers: true },
-  { id: 'billing', label: 'Subscriptions & billing', needsCustomers: true },
+  { id: 'trials', label: 'Trials', roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'] },
+  {
+    id: 'billing',
+    label: 'Subscriptions & billing',
+    roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'],
+  },
   { id: 'support', label: 'Support desk', notTechnical: true },
   { id: 'chats', label: 'Chats', notTechnical: true },
+  { id: 'calls', label: 'Contact centre', roles: ['Support', 'Sales', 'Admin', 'PlatformOwner'] },
   { id: 'technical', label: 'Tech workspace', roles: ['Technical', 'Support', 'Admin', 'PlatformOwner'] },
+  { id: 'marketing', label: 'Marketing', roles: ['Marketing', 'Sales', 'Admin', 'PlatformOwner'] },
+  { id: 'insights', label: 'Ask & insights', roles: ['Admin', 'PlatformOwner', 'Billing', 'Sales', 'Support', 'Marketing'] },
   { id: 'knowledge', label: 'Knowledge base' },
   { id: 'staff', label: 'Staff', adminOnly: true },
   { id: 'audit', label: 'Audit log', adminOnly: true },
@@ -189,6 +202,9 @@ export function Shell({
         {page === 'chats' && <ChatsPage me={me} subPath={route.subPath} />}
         {page === 'knowledge' && <KnowledgePage me={me} subPath={route.subPath} />}
         {page === 'technical' && <TechnicalPage me={me} subPath={route.subPath} />}
+        {page === 'calls' && <ContactCentrePage me={me} subPath={route.subPath} />}
+        {page === 'marketing' && <MarketingPage me={me} subPath={route.subPath} />}
+        {page === 'insights' && <InsightsPage me={me} subPath={route.subPath} />}
         {page === 'staff' && (isAdmin ? <StaffPage me={me} /> : <AdminOnly title="Staff" />)}
         {page === 'audit' && (isAdmin ? <AuditPage /> : <AdminOnly title="Audit log" />)}
         {page === 'password' &&

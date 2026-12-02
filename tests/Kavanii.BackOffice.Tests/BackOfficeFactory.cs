@@ -85,6 +85,7 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
                 [$"ServiceApi:Clients:{SupportClientId}:SecretSha256"] = Sha256Hex(SupportClientSecret),
                 [$"ServiceApi:Clients:{SupportClientId}:Scopes"] = SupportClientScopes,
                 ["Support:BackgroundJobs"] = "false",
+                ["Jobs:Nightly"] = "false",
                 // Always open, so chat tests don't depend on the time of day (SupportHoursTests cover real hours).
                 ["Support:Hours"] = "Mon-Sun 00:00-24:00 UTC",
                 ["Email:InboundKey"] = EmailInboundKey,

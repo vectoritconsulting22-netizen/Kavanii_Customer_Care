@@ -59,7 +59,8 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
     public Task SendAsync(OutboundEmail email, CancellationToken ct)
     {
         Sent.Enqueue(email);
-        while (Sent.Count > 200) Sent.TryDequeue(out _);
+        // Kept for tests and local runs; large enough that parallel tests never push out an email still being read.
+        while (Sent.Count > 5000) Sent.TryDequeue(out _);
         logger.LogInformation("Email not sent (logging only) to {To} (cc {CcCount}): {Subject}", email.To,
             email.Cc?.Count ?? 0, email.Subject);
         return Task.CompletedTask;

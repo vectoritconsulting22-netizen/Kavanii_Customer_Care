@@ -1,0 +1,33 @@
+using Kavanii.BackOffice.Api.Knowledge;
+using Kavanii.BackOffice.Api.Support;
+
+namespace Kavanii.BackOffice.Api.Ai;
+
+/// <summary>
+/// Service registration for the AI platform. With no provider settings everything answers "not connected" and nothing
+/// leaves the server; the support features below then behave exactly as their rule-based versions.
+/// </summary>
+public static class AiSetup
+{
+    public static IServiceCollection AddBackOfficeAi(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<AiOptions>();
+        services.AddSingleton<AiUsageLog>();
+        services.AddSingleton<IAiProvider>(sp => ClaudeProvider.ForAnthropic(sp.GetRequiredService<AiOptions>(),
+            logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<ClaudeProvider>()));
+        services.AddSingleton<IAiProvider>(sp => ClaudeProvider.ForBedrock(sp.GetRequiredService<AiOptions>(),
+            logger: sp.GetRequiredService<ILoggerFactory>().CreateLogger<ClaudeProvider>()));
+        services.AddSingleton<AiRouter>();
+        services.AddSingleton<IAiClient>(sp => sp.GetRequiredService<AiRouter>());
+        services.AddSingleton<IAiToolClient>(sp => sp.GetRequiredService<AiRouter>());
+        services.AddSingleton<IAiFeatures>(sp => sp.GetRequiredService<AiRouter>());
+
+        // Claude-backed support features behind Ai:Features:triage / knowledge-draft / chat-agent. Each falls back to the
+        // rule-based version when AI isn't available or fails. Registered after Program.cs's TemplateKnowledgeDrafter,
+        // so these win when resolved.
+        services.AddSingleton<IKnowledgeDrafter, ClaudeKnowledgeDrafter>();
+        services.AddSingleton<ITicketTriage, ClaudeTicketTriage>();
+        services.AddScoped<IChatAgent, ClaudeChatAgent>();
+        return services;
+    }
+}

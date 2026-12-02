@@ -1,6 +1,6 @@
 // Small typed wrapper around fetch for the staff API. The session is an HttpOnly cookie, so nothing is stored here.
 
-export type Role = 'Admin' | 'PlatformOwner' | 'Billing' | 'Support' | 'Sales' | 'Technical';
+export type Role = 'Admin' | 'PlatformOwner' | 'Billing' | 'Support' | 'Sales' | 'Technical' | 'Marketing';
 
 export const roleLabels: Record<Role, string> = {
   Admin: 'Admin',
@@ -9,6 +9,7 @@ export const roleLabels: Record<Role, string> = {
   Support: 'Support',
   Sales: 'Sales',
   Technical: 'Technical',
+  Marketing: 'Marketing',
 };
 
 /** Admin and Platform Owner run staff, the audit log and settings. */
@@ -219,7 +220,7 @@ export interface KavaniiSyncResult {
 // ---------- Support desk ----------
 
 export type TicketStatus = 'open' | 'pending' | 'solved' | 'closed';
-export type TicketSource = 'kavanii' | 'chat' | 'email' | 'zoho-import';
+export type TicketSource = 'kavanii' | 'chat' | 'email' | 'zoho-import' | 'web-chat' | 'phone';
 export type ChatState = 'waiting' | 'active' | 'ended';
 
 export interface TicketRow {
@@ -326,6 +327,8 @@ export const ticketChannelLabels: Record<TicketSource, string> = {
   chat: 'Chat',
   email: 'Email',
   'zoho-import': 'Zoho Desk import',
+  'web-chat': 'Website chat',
+  phone: 'Phone',
 };
 
 export interface TimeEntry {
@@ -470,6 +473,8 @@ export const ticketSourceLabels: Record<TicketSource, string> = {
   chat: 'Chat',
   email: 'Email',
   'zoho-import': 'From Zoho Desk',
+  'web-chat': 'Website chat',
+  phone: 'Phone',
 };
 
 export function canActOnSupport(me: Me): boolean {

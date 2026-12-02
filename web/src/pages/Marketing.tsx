@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { errorMessage, type Me } from '../api';
+import { connections, canManageMarketing, runDaily, type Connections } from './marketingApi';
+import { CampaignsTab, ContentTab } from './marketingContent';
+import { AdsTab, AnalyticsTab, CompetitorsTab, SeoTab, VisibilityTab } from './marketingInsights';
+import { LeadsTab, ResearchTab } from './marketingLeads';
+import { ErrorText } from './marketingShared';
+import './marketing.css';
+
+const tabs = [
+  { id: 'research', label: 'Market research' },
+  { id: 'leads', label: 'Leads' },
+  { id: 'competitors', label: 'Competitors' },
+  { id: 'seo', label: 'SEO' },
+  { id: 'analytics', label: 'Analytics' },
+  { id: 'ads', label: 'Ads' },
+  { id: 'visibility', label: 'AI search visibility' },
+  { id: 'content', label: 'Content' },
+  { id: 'campaigns', label: 'Campaigns' },
+] as const;
+type TabId = (typeof tabs)[number]['id'];
+
+/** Phase 4: market research, leads, competitors, SEO, analytics, ads, AI visibility, content and campaigns. */
+export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
+  const [section, id] = subPath.split('/');
+  const tab: TabId = tabs.some((t) => t.id === section) ? (section as TabId) : 'leads';
+  const [conn, setConn] = useState<Connections | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [daily, setDaily] = useState<string | null>(null);
+  const manage = canManageMarketing(me);
+
+  useEffect(() => {
+    connections()
+      .then(setConn)
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+
+  async function runUpkeep() {
+    setDaily('Running…');
+    try {
+      const r = await runDaily();
+      setDaily(
+        `Done: ${r.placesRefreshed} places refreshed, ${r.placesCleared} expired places cleared, ` +
+          `${r.keywordsSnapshotted} keyword snapshots, ${r.leadsLinked} won leads linked to customers, ` +
+          `${r.leadsRescored} leads re-scored.${r.searchConsoleError ? ` Search Console: ${r.searchConsoleError}` : ''}`,
+      );
+    } catch (e) {
+      setDaily(errorMessage(e));
+    }
+  }
+
+  return (
+    <>
+      <div className="toolbar">
+        <h1>Marketing</h1>
+        {manage && (
+          <button type="button" className="secondary" onClick={runUpkeep}>
+            Run daily upkeep now
+          </button>
+        )}
+      </div>
+      {daily && <p className="notice">{daily}</p>}
+      <nav aria-label="Marketing" className="tabs mkt-tabs">
+        {tabs.map((t) => (
+          <a key={t.id} href={`#/marketing/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}>
+            {t.label}
+          </a>
+        ))}
+      </nav>
+      <ErrorText error={error} />
+      {!conn && !error && <p>Loading…</p>}
+      {conn && (
+        <>
+          {tab === 'research' && <ResearchTab conn={conn} />}
+          {tab === 'leads' && <LeadsTab me={me} conn={conn} id={id} />}
+          {tab === 'competitors' && <CompetitorsTab conn={conn} manage={manage} />}
+          {tab === 'seo' && <SeoTab conn={conn} manage={manage} />}
+          {tab === 'analytics' && <AnalyticsTab conn={conn} />}
+          {tab === 'ads' && <AdsTab conn={conn} />}
+          {tab === 'visibility' && <VisibilityTab conn={conn} manage={manage} />}
+          {tab === 'content' && <ContentTab conn={conn} manage={manage} id={id} />}
+          {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
+        </>
+      )}
+    </>
+  );
+}

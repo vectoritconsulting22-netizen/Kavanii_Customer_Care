@@ -261,6 +261,14 @@ public static class CustomerEndpoints
             "practice-access.link.sent" => "Password reset link sent by Kavanii",
             "practice-access.resend" => "Password reset link sent again",
             "practice-access.revoke" => "Password reset link revoked",
+            "call.answered" => "Call answered",
+            "call.missed" => "Missed call",
+            "call.ticket" => "Ticket made from a call",
+            "call.verified" => "Caller verified",
+            "call.outbound" => "Outbound call",
+            "call.outcome" => "Call outcome recorded",
+            "call.transfer" => "Call transferred",
+            "call.ai-outbound" => "Outbound AI call",
             _ => e.Action,
         };
         return e.Status == AuditStatus.Success ? title : $"{title} ({e.Status})";

@@ -1,3 +1,7 @@
+using Kavanii.BackOffice.Api.Ai;
+using Kavanii.BackOffice.Api.ContactCentre;
+using Kavanii.BackOffice.Api.Marketing;
+using Kavanii.BackOffice.Api.Insights;
 using Kavanii.BackOffice.Api.Technical;
 using Kavanii.BackOffice.Api.Knowledge;
 using Kavanii.BackOffice.Api.PracticeAccess;
@@ -73,11 +77,22 @@ builder.Services.AddSignalR();
 builder.Services.AddSupportEmail(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<SupportLive>();
 builder.Services.AddSingleton<SupportOutboxSignal>();
-builder.Services.AddScoped<SupportDesk>();
+// The AI triage (when the AI module registers one) replaces the keyword triage.
+builder.Services.AddScoped<SupportDesk>(sp =>
+{
+    var desk = ActivatorUtilities.CreateInstance<SupportDesk>(sp);
+    if (sp.GetService<ITicketTriage>() is { } triage) desk.Triage = triage;
+    return desk;
+});
 builder.Services.AddScoped<SupportOutboxSender>();
 builder.Services.AddScoped<ZohoDeskImport>();
 builder.Services.AddSingleton<IKnowledgeDrafter, TemplateKnowledgeDrafter>();
+builder.Services.AddBackOfficeAi(builder.Configuration);
+builder.Services.AddContactCentre(builder.Configuration);
+builder.Services.AddMarketing(builder.Configuration);
+builder.Services.AddInsights(builder.Configuration);
 if (!isCli) builder.Services.AddHostedService<SupportBackgroundService>();
+if (!isCli) builder.Services.AddHostedService<NightlyJobsService>();
 
 // Only proxies in ForwardedHeaders:KnownNetworks / KnownProxies (plus loopback) may set the caller's IP.
 builder.Services.AddOptions<ForwardedHeadersOptions>()
@@ -168,6 +183,10 @@ app.MapPricingEndpoints();
 app.MapKnowledgeEndpoints();
 app.MapPracticeAccessEndpoints();
 app.MapTechnicalEndpoints();
+app.MapAiEndpoints();
+app.MapContactCentreEndpoints();
+app.MapMarketingEndpoints();
+app.MapInsightsEndpoints();
 app.MapEmailInbound();
 app.MapHub<SupportHub>(SupportHub.Path).RequireAuthorization(Policies.SupportView);
 

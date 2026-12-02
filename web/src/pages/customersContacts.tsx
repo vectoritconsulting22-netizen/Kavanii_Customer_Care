@@ -1,4 +1,5 @@
 // Customer 360, Contacts tab: business contacts at the practice. Archived, never deleted.
+import { CallButton } from './contactCentreCall';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, formatDate } from '../api';
 import type { Contact, ContactInput, ContactRole } from './customersApi';
@@ -124,7 +125,13 @@ export function ContactsTab({ customerId, onChanged }: { customerId: string; onC
                   <dt>Email</dt>
                   <dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : <span className="muted">None</span>}</dd>
                   <dt>Phone</dt>
-                  <dd>{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}>{c.phone}</a> : <span className="muted">None</span>}</dd>
+                  <dd>
+                    {c.phone ? (
+                      <CallButton phone={c.phone} relatedType="customer" relatedId={customerId} />
+                    ) : (
+                      <span className="muted">None</span>
+                    )}
+                  </dd>
                   {c.notes && (
                     <>
                       <dt>Notes</dt>

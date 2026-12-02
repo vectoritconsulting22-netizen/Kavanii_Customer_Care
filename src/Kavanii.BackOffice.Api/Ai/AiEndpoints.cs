@@ -1,0 +1,89 @@
+using System.Globalization;
+using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kavanii.BackOffice.Api.Ai;
+
+public sealed record AiProviderStatusDto(string Name, string Location, bool AustralianHosted, bool Configured, string Model);
+
+public sealed record AiFeatureStatusDto(string Purpose, bool On, bool CustomerSensitive, long MonthlyTokenBudget,
+    long UsedThisMonth);
+
+/// <param name="SensitiveProvider">Where customer-sensitive requests go; null = nowhere (those features are off).</param>
+public sealed record AiStatusDto(bool Configured, string Model, string? DefaultProvider, string? SensitiveProvider,
+    string? DefaultRoute, IReadOnlyList<AiProviderStatusDto> Providers, IReadOnlyList<AiFeatureStatusDto> Features,
+    DateTime MonthStartUtc, string Note);
+
+public sealed record AiUsageRowDto(string Purpose, string Provider, int Calls, int Failed, long InputTokens,
+    long OutputTokens);
+
+public sealed record AiUsageDto(string Month, DateTime FromUtc, DateTime ToUtc, long TotalTokens,
+    IReadOnlyList<AiUsageRowDto> Rows);
+
+/// <summary>AI settings and usage for Admins and Platform Owners. Settings are read-only here (they live in configuration).</summary>
+public static class AiEndpoints
+{
+    /// <summary>Features this server treats as customer-sensitive (Australian-hosted only).</summary>
+    public static readonly HashSet<string> SensitivePurposes =
+    [
+        AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.InsightsAsk,
+        AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp,
+    ];
+
+    public static void MapAiEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/ai").WithTags("AI").RequireAuthorization(Policies.Admin);
+        group.MapGet("/status", Status);
+        group.MapGet("/usage", Usage);
+    }
+
+    private static async Task<IResult> Status(AiRouter router, AiOptions options, AiUsageLog usage,
+        BackOfficeDbContext db, CancellationToken ct)
+    {
+        var from = AiUsageLog.MonthStartUtc(usage.Now);
+        var used = await db.Set<AiUsage>().AsNoTracking().Where(u => u.Utc >= from)
+            .GroupBy(u => u.Purpose)
+            .Select(g => new { g.Key, Tokens = g.Sum(u => (long)u.InputTokens + u.OutputTokens) })
+            .ToDictionaryAsync(x => x.Key, x => x.Tokens, ct);
+        var features = options.Features()
+            .Select(f => new AiFeatureStatusDto(f.Key, f.Value, SensitivePurposes.Contains(f.Key),
+                options.MonthlyTokenBudget(f.Key), used.GetValueOrDefault(f.Key)))
+            .ToList();
+        var sensitive = router.Choose(customerSensitive: true);
+        var normal = router.Choose(customerSensitive: false);
+        var note = sensitive is null
+            ? "Customer-sensitive features (triage, chat, knowledge drafts, Insights) stay off until Amazon Bedrock in " +
+              "Sydney is set up (Ai:Bedrock:*). They are never sent to a provider outside Australia."
+            : $"Customer-sensitive features use {sensitive.Location}. Everything sent is redacted first.";
+        return Results.Ok(new AiStatusDto(router.IsConfigured, options.Model, options.DefaultProvider, sensitive?.Name,
+            normal?.Name,
+            router.Providers.Select(p => new AiProviderStatusDto(p.Name, p.Location, p.AustralianHosted, p.IsConfigured,
+                p.Model)).ToList(),
+            features, from, note));
+    }
+
+    /// <summary>Token use by feature and provider for a month (<c>?month=2026-12</c>, Sydney months; default this month).</summary>
+    private static async Task<IResult> Usage(string? month, AiUsageLog usage, BackOfficeDbContext db,
+        CancellationToken ct)
+    {
+        var from = AiUsageLog.MonthStartUtc(usage.Now);
+        if (!string.IsNullOrWhiteSpace(month))
+        {
+            if (!DateTime.TryParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var m))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = ["Use the form 2026-12."] });
+            from = AiUsageLog.MonthStartUtc(new DateTime(m.Year, m.Month, 15, 0, 0, 0, DateTimeKind.Utc));
+        }
+        var to = AiUsageLog.MonthStartUtc(from.AddDays(40));
+        var rows = await db.Set<AiUsage>().AsNoTracking().Where(u => u.Utc >= from && u.Utc < to)
+            .GroupBy(u => new { u.Purpose, u.Provider })
+            .Select(g => new AiUsageRowDto(g.Key.Purpose, g.Key.Provider, g.Count(), g.Count(u => !u.Ok),
+                g.Sum(u => (long)u.InputTokens), g.Sum(u => (long)u.OutputTokens)))
+            .ToListAsync(ct);
+        rows = rows.OrderBy(r => r.Purpose).ThenBy(r => r.Provider).ToList();
+        var label = Support.SupportHours.FindZone("Australia/Sydney") is { } tz
+            ? TimeZoneInfo.ConvertTimeFromUtc(from.AddHours(12), tz).ToString("yyyy-MM", CultureInfo.InvariantCulture)
+            : from.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        return Results.Ok(new AiUsageDto(label, from, to, rows.Sum(r => r.InputTokens + r.OutputTokens), rows));
+    }
+}

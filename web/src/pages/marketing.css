@@ -1,0 +1,242 @@
+/* Marketing (Phase 4). Charts are plain HTML bars. */
+
+.mkt-tabs {
+  overflow-x: auto;
+}
+
+.mkt-not-connected {
+  border-left: 4px solid var(--warn-text);
+}
+
+.mkt-not-connected h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.mkt-settings {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.mkt-settings code {
+  overflow-wrap: anywhere;
+}
+
+.mkt-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 0 1rem;
+}
+
+.mkt-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.mkt-pipeline button {
+  min-height: 36px;
+  padding: 0.3rem 0.7rem;
+}
+
+.mkt-count {
+  display: inline-block;
+  min-width: 1.5rem;
+  margin-left: 0.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.mkt-filters {
+  margin-bottom: 1rem;
+}
+
+.mkt-filters input[type='number'] {
+  width: 5rem;
+}
+
+.mkt-radius {
+  grid-column: 1 / -1;
+  margin-bottom: 1rem;
+}
+
+.mkt-radius summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+
+.mkt-reasons {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.mkt-reasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mkt-points {
+  font-weight: 700;
+  color: var(--ok-text);
+}
+
+.mkt-up {
+  color: var(--ok-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mkt-down {
+  color: var(--bad-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mkt-ai {
+  margin: 0.75rem 0;
+}
+
+.mkt-pre {
+  white-space: pre-wrap;
+}
+
+.mkt-call {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mkt-consent-form {
+  margin-top: 0.75rem;
+  align-items: flex-end;
+}
+
+/* ---------- Bars ---------- */
+
+.mkt-bars {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.mkt-bars li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 35%) 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.2rem 0;
+}
+
+.mkt-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.mkt-bar-track {
+  height: 0.85rem;
+  background: var(--surface-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.mkt-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+}
+
+.mkt-bar-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.mkt-trend {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 1.5rem;
+  width: 6rem;
+}
+
+.mkt-trend span {
+  flex: 1;
+  background: var(--accent);
+  border-radius: 1px 1px 0 0;
+}
+
+/* ---------- Campaigns ---------- */
+
+.mkt-checks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mkt-checks li {
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  margin-bottom: 0.35rem;
+}
+
+.mkt-checks li.ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.mkt-checks li.bad {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+
+.mkt-list {
+  padding-left: 1.1rem;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.mkt-list li {
+  margin-bottom: 0.35rem;
+}
+
+.mkt-check {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+
+.mkt-check summary {
+  cursor: pointer;
+}
+
+.mkt-paused {
+  opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+  .mkt-bars li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .mkt-bar-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}

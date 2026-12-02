@@ -8,6 +8,7 @@ const roles: { value: Role; help: string }[] = [
   { value: 'Support', help: 'Support desk and chats; read-only billing' },
   { value: 'Sales', help: 'Customers and trials; read-only billing' },
   { value: 'Technical', help: 'Technical workspace only (sanitised tickets, no customer records)' },
+  { value: 'Marketing', help: 'Market research, leads, SEO, analytics and campaigns; read-only customers' },
 ];
 
 export function StaffPage({ me }: { me: Me }) {
