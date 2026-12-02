@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
@@ -297,6 +298,44 @@ public sealed class StartupConfigTests
         {
             try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
+    }
+
+    [Fact]
+    public async Task With_the_database_store_keys_live_in_the_database_encrypted_by_a_base64_certificate()
+    {
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=Kavanii Back Office test keys", rsa, HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        var password = "test-only-" + Guid.NewGuid().ToString("N");
+
+        using var factory = new BackOfficeFactory();
+        factory.HostSettings["DataProtection:Store"] = "Database";
+        factory.HostSettings["DataProtection:CertificateBase64"] =
+            Convert.ToBase64String(certificate.Export(X509ContentType.Pkcs12, password));
+        factory.HostSettings["DataProtection:CertificatePassword"] = password;
+
+        // Signing in makes an MFA token, which makes the first key; reading it back proves decryption works too.
+        var client = await factory.SignedInClient(StaffRole.Support);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BackOfficeDbContext>();
+        var keys = await db.DataProtectionKeys.AsNoTracking().ToListAsync();
+        Assert.NotEmpty(keys);
+        Assert.All(keys, k => Assert.Contains("encryptedSecret", k.Xml));
+    }
+
+    [Fact]
+    public void The_key_store_setting_must_be_folder_or_database()
+    {
+        Assert.False(DataProtectionStore.UsesDatabase(Config(new())));
+        Assert.False(DataProtectionStore.UsesDatabase(Config(new() { [ConfigKeys.DataProtectionStore] = "folder" })));
+        Assert.True(DataProtectionStore.UsesDatabase(Config(new() { [ConfigKeys.DataProtectionStore] = "Database" })));
+        Assert.Throws<InvalidOperationException>(() =>
+            DataProtectionStore.UsesDatabase(Config(new() { [ConfigKeys.DataProtectionStore] = "Redis" })));
+        Assert.Throws<InvalidOperationException>(() => DataProtectionCertificate.Load(
+            Config(new() { [ConfigKeys.DataProtectionCertificateBase64] = "not base64!" }), new Env("Production")));
     }
 }
 

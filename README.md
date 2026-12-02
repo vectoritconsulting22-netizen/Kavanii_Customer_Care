@@ -459,3 +459,50 @@ Before go-live:
 **Upgrading a database.** PostgreSQL gets the new staff columns (`MustChangePassword`, `TemporaryPasswordExpiresUtc`,
 `LastTotpStep`) and `SupportMessage.FromEmail` through the `SecurityHardening` migration. A local SQLite
 `backoffice.dev.db` made before them won't pick them up (SQLite uses `EnsureCreated`): delete it and run again.
+
+## Deploy on Vercel (Container runtime, Sydney)
+
+Vercel runs the whole Back Office (API and screens) as one container from [Dockerfile.vercel](Dockerfile.vercel).
+[vercel.json](vercel.json) pins it to `syd1`. Vercel's Container runtime is in beta.
+
+1. **Postgres in Sydney.** Add a Postgres database from the Vercel Marketplace (for example Neon or Supabase) in the
+   Sydney region (`ap-southeast-2`), or bring your own. The API applies migrations itself when it starts.
+2. **Import the repo** in Vercel with the Root Directory set to the repo root. `Dockerfile.vercel` selects the Container
+   preset.
+3. **Environment variables** (Production):
+
+   | Variable | Value |
+   |---|---|
+   | `PORT` | `8080` |
+   | `ConnectionStrings__BackOffice` | `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require` |
+   | `Session__SigningKey` | a random 64-character hex string (`openssl rand -hex 32`) |
+   | `ServiceApi__SigningKey` | another random 64-character hex string |
+   | `DataProtection__CertificateBase64` | the base64 of a `.pfx` with a private key (recommended) |
+   | `DataProtection__CertificatePassword` | the `.pfx` password |
+
+   The image already sets `ASPNETCORE_ENVIRONMENT=Production`, `Database__Provider=Postgres` and
+   `DataProtection__Store=Database`, so the keys that protect MFA secrets live in the `DataProtectionKeys` table rather
+   than on the container's disk, which doesn't last. Keep the certificate safe: without it those keys can't be read and
+   everyone has to set up MFA again. Add the other settings (SMTP, Stripe, Twilio, `Marketing__PublicBaseUrl` and so on)
+   the same way, using `__` for each `:`.
+4. **First Admin.** Run `create-staff` once from your machine against the production connection string:
+
+   ```bash
+   export ConnectionStrings__BackOffice="Host=...;SSL Mode=Require" Database__Provider=Postgres
+   export Session__SigningKey=... ServiceApi__SigningKey=...   # the same values as Vercel
+   export ASPNETCORE_ENVIRONMENT=Production DataProtection__Store=Database
+   export BACKOFFICE_NEW_PASSWORD='...'
+   dotnet run --project src/Kavanii.BackOffice.Api -- create-staff --email you@kavanii.com.au --name "Your Name" --role Admin
+   ```
+
+What's different on Vercel:
+
+- **Instances stop when idle** (after about 5 minutes with no traffic), and more than one can run at once. The
+  background jobs (billing sync, support SLAs, nightly jobs, email sequences) only run while an instance is up.
+- **Requests are limited** to 4.5 MB bodies and 300 seconds (800 on Pro). Large media uploads won't fit.
+- **Live updates** fall back to polling if Vercel doesn't hold the SignalR connection open.
+- **Caller IPs:** Vercel's proxy addresses aren't fixed, so `ForwardedHeaders` can't list them. Rate limits and the audit
+  log see the proxy's address.
+
+Test the image locally with `docker build -f Dockerfile.vercel -t kavanii-backoffice .` and run it with `PORT=8080` and
+the variables above.

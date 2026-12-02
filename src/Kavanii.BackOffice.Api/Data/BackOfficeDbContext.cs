@@ -1,13 +1,17 @@
 using Kavanii.BackOffice.Api.Billing;
 using Kavanii.BackOffice.Api.Security;
 using Kavanii.BackOffice.Api.Support;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Kavanii.BackOffice.Api.Data;
 
-public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> options) : DbContext(options)
+public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
+    /// <summary>Data Protection keys, used when DataProtection:Store is "Database" (hosts with no lasting disk, such as Vercel).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
 
     public DbSet<StaffRoleDefinition> StaffRoles => Set<StaffRoleDefinition>();

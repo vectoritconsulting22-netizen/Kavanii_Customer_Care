@@ -38,12 +38,15 @@ builder.Services.AddBackOfficeDatabase();
 builder.Services.AddBackOfficeAuth();
 builder.Services.AddBackOfficeRateLimits();
 
-// Data Protection keys (MFA tokens and stored MFA secrets) live in a folder from config, encrypted at rest with a
-// certificate when DataProtection:CertificatePath is set.
+// Data Protection keys (MFA tokens and stored MFA secrets) live in a folder from config, or in the database when
+// DataProtection:Store is "Database" (hosts whose disk doesn't last, such as Vercel). They're encrypted at rest with a
+// certificate when DataProtection:CertificatePath or DataProtection:CertificateBase64 is set.
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Kavanii.BackOffice");
 if (DataProtectionCertificate.Load(builder.Configuration, builder.Environment) is { } keyCertificate)
     dataProtection.ProtectKeysWithCertificate(keyCertificate);
-builder.Services.AddOptions<KeyManagementOptions>()
+if (DataProtectionStore.UsesDatabase(builder.Configuration))
+    dataProtection.PersistKeysToDbContext<BackOfficeDbContext>();
+else builder.Services.AddOptions<KeyManagementOptions>()
     .Configure<IConfiguration, IWebHostEnvironment, ILoggerFactory>((o, cfg, env, logs) =>
     {
         var path = cfg[ConfigKeys.DataProtectionKeysPath];

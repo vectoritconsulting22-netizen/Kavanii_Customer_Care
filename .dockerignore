@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/App_Data/
+**/appsettings.*.local.json
+**/appsettings.Production.json
+**/.env*
+src/Kavanii.BackOffice.Api/wwwroot/
+web/dist/
+tests/
+docs/
+.git/
+.vs/
+.vscode/

@@ -61,6 +61,8 @@ public static class ConfigKeys
     public const string AuthPermitsPerMinute = "RateLimiting:AuthPermitsPerMinute";
     public const string ServicePermitsPerMinute = "RateLimiting:ServicePermitsPerMinute";
     public const string DataProtectionCertificatePath = "DataProtection:CertificatePath";
+    public const string DataProtectionCertificateBase64 = "DataProtection:CertificateBase64";
+    public const string DataProtectionStore = "DataProtection:Store";
     public const string DataProtectionCertificatePassword = "DataProtection:CertificatePassword";
     public const string ForwardedKnownNetworks = "ForwardedHeaders:KnownNetworks";
     public const string ForwardedKnownProxies = "ForwardedHeaders:KnownProxies";

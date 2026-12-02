@@ -1,0 +1,32 @@
+# The whole Back Office in one image for Vercel's Container runtime: the .NET API serves the built screens from wwwroot.
+# Vercel sends traffic to $PORT; set PORT=8080 in the Vercel project's environment variables.
+
+# 1. Build the screens (Vite writes them into the API's wwwroot folder).
+FROM node:22-alpine AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+# 2. Build and publish the API, with the screens inside.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
+WORKDIR /src
+COPY src/Kavanii.BackOffice.Api/Kavanii.BackOffice.Api.csproj src/Kavanii.BackOffice.Api/
+RUN dotnet restore src/Kavanii.BackOffice.Api/Kavanii.BackOffice.Api.csproj
+COPY src/Kavanii.BackOffice.Api/ src/Kavanii.BackOffice.Api/
+COPY --from=web /src/src/Kavanii.BackOffice.Api/wwwroot/ src/Kavanii.BackOffice.Api/wwwroot/
+RUN dotnet publish src/Kavanii.BackOffice.Api/Kavanii.BackOffice.Api.csproj -c Release -o /app --no-restore
+
+# 3. Run it as the image's non-root user.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# Npgsql looks for the Kerberos library when it connects; without it every start logs an error.
+RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=api /app ./
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    DOTNET_RUNNING_IN_CONTAINER=true \
+    Database__Provider=Postgres \
+    DataProtection__Store=Database
+USER $APP_UID
+CMD ["sh", "-c", "ASPNETCORE_HTTP_PORTS=${PORT:-8080} exec dotnet Kavanii.BackOffice.Api.dll"]

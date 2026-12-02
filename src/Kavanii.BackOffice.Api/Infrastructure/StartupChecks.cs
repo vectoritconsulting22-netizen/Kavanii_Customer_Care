@@ -39,12 +39,31 @@ public static class ForwardedHeadersSetup
         (value ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
-/// <summary>Data Protection keys encrypted at rest with a certificate (<c>DataProtection:CertificatePath</c>).</summary>
+/// <summary>
+/// Data Protection keys encrypted at rest with a certificate: a .pfx file (<c>DataProtection:CertificatePath</c>) or, on
+/// hosts with no files of their own such as Vercel, the .pfx as base64 (<c>DataProtection:CertificateBase64</c>).
+/// </summary>
 public static class DataProtectionCertificate
 {
-    /// <summary>The certificate (with its private key), or null when no path is set.</summary>
+    /// <summary>The certificate (with its private key), or null when neither setting is given.</summary>
     public static X509Certificate2? Load(IConfiguration configuration, IHostEnvironment env)
     {
+        var base64 = configuration[ConfigKeys.DataProtectionCertificateBase64];
+        if (!string.IsNullOrWhiteSpace(base64))
+        {
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(base64.Trim()); }
+            catch (FormatException)
+            {
+                throw new InvalidOperationException($"{ConfigKeys.DataProtectionCertificateBase64} isn't valid base64.");
+            }
+            var fromSetting = X509CertificateLoader.LoadPkcs12(bytes,
+                configuration[ConfigKeys.DataProtectionCertificatePassword], X509KeyStorageFlags.EphemeralKeySet);
+            if (!fromSetting.HasPrivateKey)
+                throw new InvalidOperationException($"The {ConfigKeys.DataProtectionCertificateBase64} certificate has no private key.");
+            return fromSetting;
+        }
+
         var path = configuration[ConfigKeys.DataProtectionCertificatePath];
         if (string.IsNullOrWhiteSpace(path)) return null;
         if (!Path.IsPathRooted(path)) path = Path.Combine(env.ContentRootPath, path);
@@ -73,13 +92,27 @@ public static class StartupWarnings
                          "Behind a load balancer, forwarded headers are ignored, so rate limits and the audit log see the " +
                          "proxy's IP for every caller.");
 
-        if (string.IsNullOrWhiteSpace(configuration[ConfigKeys.DataProtectionCertificatePath]))
-            warnings.Add($"{ConfigKeys.DataProtectionCertificatePath} is not set, so Data Protection keys (MFA tokens and " +
-                         "stored MFA secrets) are kept unencrypted on disk.");
+        if (string.IsNullOrWhiteSpace(configuration[ConfigKeys.DataProtectionCertificatePath]) &&
+            string.IsNullOrWhiteSpace(configuration[ConfigKeys.DataProtectionCertificateBase64]))
+            warnings.Add($"Neither {ConfigKeys.DataProtectionCertificatePath} nor {ConfigKeys.DataProtectionCertificateBase64} " +
+                         "is set, so Data Protection keys (MFA tokens and stored MFA secrets) are kept unencrypted " +
+                         (DataProtectionStore.UsesDatabase(configuration) ? "in the database." : "on disk."));
 
         if (!env.IsEnvironment("Testing") && string.IsNullOrWhiteSpace(configuration[ConfigKeys.SmtpHost]))
             warnings.Add($"{ConfigKeys.SmtpHost} is not set, so support replies are only logged and never emailed.");
 
         return warnings;
+    }
+}
+
+/// <summary>Where Data Protection keys live: a folder (the default) or, with DataProtection:Store = "Database", the database.</summary>
+public static class DataProtectionStore
+{
+    public static bool UsesDatabase(IConfiguration configuration)
+    {
+        var store = configuration[ConfigKeys.DataProtectionStore];
+        if (string.IsNullOrWhiteSpace(store) || store.Equals("Folder", StringComparison.OrdinalIgnoreCase)) return false;
+        if (store.Equals("Database", StringComparison.OrdinalIgnoreCase)) return true;
+        throw new InvalidOperationException($"{ConfigKeys.DataProtectionStore} must be Folder or Database.");
     }
 }
