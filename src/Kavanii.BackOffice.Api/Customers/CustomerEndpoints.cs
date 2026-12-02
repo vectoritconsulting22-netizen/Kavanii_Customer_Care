@@ -39,19 +39,19 @@ public static class CustomerEndpoints
 
     public static void MapCustomerEndpoints(this IEndpointRouteBuilder app)
     {
-        // Reads and CRM updates use the same policy: every role but Technical may update the CRM.
         var g = app.MapGroup("/api/customers").WithTags("Customers").RequireAuthorization(Policies.CustomersView);
+        var edit = app.MapGroup("/api/customers").WithTags("Customers").RequireAuthorization(Perms.Policy(Perms.CustomersEdit));
         g.MapGet("", List);
         g.MapGet("/options", Options);
         g.MapGet("/lookup", Lookup);
         g.MapGet("/{id:guid}", Detail);
-        g.MapPost("/{id:guid}/profile", Profile);
+        edit.MapPost("/{id:guid}/profile", Profile);
         g.MapGet("/{id:guid}/contacts", Contacts);
-        g.MapPost("/{id:guid}/contacts", AddContact);
-        g.MapPut("/{id:guid}/contacts/{contactId:guid}", UpdateContact);
-        g.MapPost("/{id:guid}/contacts/{contactId:guid}/archive", ArchiveContact);
+        edit.MapPost("/{id:guid}/contacts", AddContact);
+        edit.MapPut("/{id:guid}/contacts/{contactId:guid}", UpdateContact);
+        edit.MapPost("/{id:guid}/contacts/{contactId:guid}/archive", ArchiveContact);
         g.MapGet("/{id:guid}/notes", Notes);
-        g.MapPost("/{id:guid}/notes", AddNote);
+        edit.MapPost("/{id:guid}/notes", AddNote);
     }
 
     private static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);
@@ -158,7 +158,7 @@ public static class CustomerEndpoints
     private static async Task<IResult> Options(BackOfficeDbContext db, CancellationToken ct)
     {
         var managers = await db.StaffUsers.AsNoTracking()
-            .Where(s => s.IsActive && s.Role != StaffRole.Technical)
+            .Where(s => s.IsActive).Where(Perms.Any(Perms.CustomersView))
             .OrderBy(s => s.Name).Select(s => new StaffRefDto(s.Id, s.Name)).ToListAsync(ct);
         var used = await db.BillingAccounts.AsNoTracking().Where(a => a.Specialty != null)
             .Select(a => a.Specialty!).Distinct().ToListAsync(ct);
@@ -287,7 +287,7 @@ public static class CustomerEndpoints
         if (specialty.Length > 100) return Bad("The specialty can be up to 100 characters.");
         if (request.Locations is < 0 or > 1000) return Bad("Locations must be a number from 0 to 1,000.");
         if (request.AccountManagerId is { } managerId &&
-            !await db.StaffUsers.AnyAsync(s => s.Id == managerId && s.IsActive && s.Role != StaffRole.Technical, ct))
+            !await db.StaffUsers.Where(Perms.Any(Perms.CustomersView)).AnyAsync(s => s.Id == managerId && s.IsActive, ct))
             return Bad("Choose an active staff member as account manager.");
 
         var changed = new List<string>();

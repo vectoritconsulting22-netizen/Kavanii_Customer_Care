@@ -73,16 +73,14 @@ public static class PracticeAccessEndpoints
     /// <summary>Support staff (by email) who may approve as team leads, besides Admins and Platform Owners.</summary>
     public const string TeamLeadsKey = "PracticeAccess:TeamLeadEmails";
 
-    private static readonly StaffRole[] Allowed = [StaffRole.Support, StaffRole.Admin, StaffRole.PlatformOwner];
-
     public static void MapPracticeAccessEndpoints(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/practice-access").WithTags("Practice access")
-            .RequireAuthorization(Policies.Support)
+            .RequireAuthorization(Perms.Policy(Perms.AccessResetsEdit))
             .AddEndpointFilter(async (context, next) =>
                 IsAllowed(context.HttpContext.User)
                     ? await next(context)
-                    : Problem(StatusCodes.Status403Forbidden, "Only Support, Admins and Platform Owners can reset practice access."));
+                    : Problem(StatusCodes.Status403Forbidden, "Your role doesn't include practice access resets."));
         g.MapGet("/accounts/{accountId:guid}", Overview);
         g.MapPost("/requests", Start);
         g.MapGet("/requests/{id:guid}", Get);
@@ -98,7 +96,7 @@ public static class PracticeAccessEndpoints
 
     // ---------- Helpers ----------
 
-    private static bool IsAllowed(ClaimsPrincipal user) => Allowed.Any(r => user.IsInRole(r.ToString()));
+    private static bool IsAllowed(ClaimsPrincipal user) => Perms.Can(user, Perms.AccessResetsEdit);
 
     private static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);
 
@@ -116,11 +114,11 @@ public static class PracticeAccessEndpoints
 
     private static string StaffName(ClaimsPrincipal user) => user.FindFirst(StaffClaims.Name)?.Value ?? "Staff";
 
-    /// <summary>Admins and Platform Owners, or Support staff named as team leads in configuration.</summary>
+    /// <summary>Staff allowed to approve resets, or people who do resets and are named as team leads in configuration.</summary>
     internal static bool IsApprover(ClaimsPrincipal user, IConfiguration config)
     {
-        if (user.IsInRole(nameof(StaffRole.Admin)) || user.IsInRole(nameof(StaffRole.PlatformOwner))) return true;
-        if (!user.IsInRole(nameof(StaffRole.Support))) return false;
+        if (Perms.Can(user, Perms.AccessResetsApprove)) return true;
+        if (!Perms.Can(user, Perms.AccessResetsEdit)) return false;
         var email = StaffUser.NormaliseEmail(user.FindFirst(StaffClaims.Email)?.Value);
         if (email.Length == 0) return false;
         var leads = (config[TeamLeadsKey] ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)

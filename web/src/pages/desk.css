@@ -26,7 +26,7 @@
 .dk-purpose {
   margin: 0.2rem 0 0;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .dk-page-actions {
@@ -48,7 +48,7 @@ a.dk-button {
   border: 1px solid var(--accent-strong);
   background: var(--surface);
   color: var(--accent-strong);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25rem;
   text-decoration: none;
@@ -213,7 +213,7 @@ button.dk-pill.alarm:not(.on) .dk-pill-count {
 
 .dk-filter label {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -222,7 +222,7 @@ button.dk-pill.alarm:not(.on) .dk-pill-count {
   width: auto;
   min-height: 40px;
   padding: 0.4rem 2rem 0.4rem 0.6rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   background-color: var(--surface);
 }
 
@@ -304,7 +304,7 @@ tr.dk-row:hover a.dk-subject {
 
 .dk-requester {
   display: block;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--text);
   overflow-wrap: anywhere;
 }
@@ -312,7 +312,7 @@ tr.dk-row:hover a.dk-subject {
 .dk-when {
   white-space: nowrap;
   color: var(--muted);
-  font-size: 0.875rem !important;
+  font-size: 0.8125rem !important;
 }
 
 .dk-person {
@@ -344,7 +344,7 @@ table.responsive td.dk-clamp {
 }
 
 .dk-empty-title {
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--heading);
   margin: 0 0 0.25rem;
@@ -373,7 +373,7 @@ table.responsive td.dk-clamp {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   background: var(--neutral-bg);
@@ -418,7 +418,7 @@ table.responsive td.dk-clamp {
   background: var(--bad-bg);
   color: var(--bad-text);
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   white-space: normal;
 }
 
@@ -467,7 +467,7 @@ table.responsive td.dk-clamp {
   gap: 0.3rem;
   padding: 0.1rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.125rem;
   font-weight: 600;
   white-space: nowrap;
@@ -502,11 +502,11 @@ table.responsive td.dk-clamp {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
 }
 
 .badge.priority {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .priority-dot {
@@ -579,7 +579,7 @@ table.responsive td.dk-clamp {
 .desk-list-head input {
   width: 100%;
   min-height: 38px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   padding-top: 0.35rem;
   padding-bottom: 0.35rem;
 }
@@ -592,7 +592,7 @@ table.responsive td.dk-clamp {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
   padding: 0.15rem 0;
@@ -659,7 +659,7 @@ table.responsive td.dk-clamp {
 .desk-card-subject {
   font-weight: 600;
   color: var(--heading);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   line-height: 1.3rem;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -669,7 +669,7 @@ table.responsive td.dk-clamp {
 }
 
 .desk-card-who {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -724,7 +724,7 @@ table.responsive td.dk-clamp {
   cursor: pointer;
   padding: 0.6rem 0.85rem;
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: var(--heading);
   border-radius: var(--radius);
 }
@@ -781,14 +781,14 @@ table.responsive td.dk-clamp {
 }
 
 .prop-label {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.1rem;
   color: var(--muted);
 }
 
 .prop-value {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -797,7 +797,7 @@ table.responsive td.dk-clamp {
 .desk-props .prop select,
 .desk-props .prop input {
   min-height: 32px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   padding: 0.2rem 0.45rem;
   border-color: transparent;
   background-color: transparent;
@@ -856,7 +856,7 @@ table.responsive td.dk-clamp {
 }
 
 .desk-props .card h3 {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   margin-top: 0;
 }
 
@@ -903,7 +903,7 @@ table.responsive td.dk-clamp {
   color: var(--heading);
   border-radius: 999px;
   padding: 0.05rem 0.25rem 0.05rem 0.6rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -936,14 +936,14 @@ button.chip-remove:hover:not(:disabled) {
   flex: 1;
   min-width: 0;
   min-height: 34px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   padding: 0.25rem 0.5rem;
 }
 
 button.small-button {
   min-height: 34px;
   padding: 0.3rem 0.7rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 /* Right: header, tabs, conversation, docked composer */
@@ -992,7 +992,7 @@ button.small-button {
 
 .ticket-number {
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -1029,7 +1029,7 @@ button.small-button {
 }
 
 .timer button.timer-log {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .timer button:hover:not(:disabled) {
@@ -1038,7 +1038,7 @@ button.small-button {
 
 .timer-clock {
   font-variant-numeric: tabular-nums;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--heading);
   padding: 0 0.2rem;
@@ -1124,7 +1124,7 @@ button.small-button {
   border-radius: 0;
   margin-bottom: -1px;
   padding: 0.6rem 0.75rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
   cursor: pointer;
@@ -1206,7 +1206,7 @@ button.small-button {
 .dk-msg.system .dk-msg-card {
   background: var(--surface-2);
   box-shadow: none;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .dk-msg-head {
@@ -1269,7 +1269,7 @@ button.small-button {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .dk-attachments a::before {
@@ -1299,7 +1299,7 @@ button.small-button {
 }
 
 .desk-foot-row .field.inline label {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1307,11 +1307,11 @@ button.small-button {
 .desk-foot-row select {
   min-height: 36px;
   padding: 0.3rem 2rem 0.3rem 0.6rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .desk-foot-row a {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .desk-reply-bar {
@@ -1327,7 +1327,7 @@ button.desk-reply-prompt {
   gap: 0.6rem;
   text-align: left;
   font-weight: 400;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: var(--muted);
   background: var(--surface);
   border: 1px solid var(--kv-border-strong);
@@ -1359,7 +1359,7 @@ button.desk-reply-prompt:hover:not(:disabled) {
 
 .composer textarea {
   max-height: 40vh;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .composer-head {
@@ -1388,11 +1388,11 @@ button.desk-reply-prompt:hover:not(:disabled) {
 .composer-foot select {
   min-height: 36px;
   padding: 0.3rem 2rem 0.3rem 0.6rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .composer-foot .field.inline label {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1410,7 +1410,7 @@ button.desk-reply-prompt:hover:not(:disabled) {
   font-weight: 500;
   padding: 0.35rem 0.8rem;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -1557,7 +1557,7 @@ button.desk-reply-prompt:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .link-list li {

@@ -30,7 +30,7 @@
   padding: 0.5rem 0.85rem;
   min-height: 44px;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
   cursor: pointer;
@@ -234,7 +234,7 @@
 }
 
 .customers-card-link {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -260,7 +260,7 @@
 
 .customers-privacy {
   margin: 0 0 1rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .customers-contacts {

@@ -5,6 +5,7 @@ using Kavanii.BackOffice.Api.Infrastructure;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Kavanii.BackOffice.Api.Security;
 
 namespace Kavanii.BackOffice.Api.ContactCentre;
 
@@ -231,9 +232,6 @@ public static class ContactCentreWebhooks
 
     // ---------- The browser softphone (TwiML App) ----------
 
-    private static readonly StaffRole[] CallRoles =
-        [StaffRole.Support, StaffRole.Sales, StaffRole.Admin, StaffRole.PlatformOwner];
-
     /// <summary>
     /// A call from a staff member's browser. "queue:support", "queue:sales" or "queue:hold_..." takes the next caller from
     /// that queue; a phone number (with CallRecordId from POST /api/calls/dial) dials out from the sales number.
@@ -243,7 +241,7 @@ public static class ContactCentreWebhooks
         var form = await request.ReadFormAsync(ct);
         var staffId = TwilioAccessToken.StaffOf(F(form, "From"));
         var staff = staffId is { } sid
-            ? await cc.Db.StaffUsers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid && s.IsActive && CallRoles.Contains(s.Role), ct)
+            ? await cc.Db.StaffUsers.AsNoTracking().Where(Perms.Any(Perms.CallsUse)).FirstOrDefaultAsync(s => s.Id == sid && s.IsActive, ct)
             : null;
         if (staff is null) return Xml(new Twiml().Say("This account can't make calls.").Hangup());
 

@@ -19,19 +19,21 @@ public static class Policies
     public const string Support = "Support";
     public const string Service = "Service";
 
-    /// <summary>Billing screens, read-only: Admin, Billing and Support.</summary>
+    // The staff policies below are permission checks (see Perms); the comments say which permission.
+
+    /// <summary>billing.accounts:view.</summary>
     public const string BillingView = "BillingView";
 
-    /// <summary>Support desk screens, read-only: Admin, Support and Billing. Acting on tickets is <see cref="Support"/>.</summary>
+    /// <summary>support.tickets:view. Acting on tickets is <see cref="Support"/> (support.tickets:edit).</summary>
     public const string SupportView = "SupportView";
 
-    /// <summary>Prices, plan versions, add-ons, promotions and policies: Platform Owner only.</summary>
+    /// <summary>billing.prices:edit.</summary>
     public const string Pricing = "Pricing";
 
-    /// <summary>Customer records (Customer 360) and the dashboard: every role but Technical.</summary>
+    /// <summary>customers.records:view.</summary>
     public const string CustomersView = "CustomersView";
 
-    /// <summary>Trials: extend, assign, convert. Sales, Admin and Platform Owner.</summary>
+    /// <summary>trials.trials:edit.</summary>
     public const string Trials = "Trials";
 
     /// <summary>Service API scopes for contract 5.2.</summary>

@@ -21,7 +21,7 @@ public sealed class TokenFactory(IConfiguration configuration, TimeProvider cloc
             [StaffClaims.Subject] = user.Id.ToString(),
             [StaffClaims.Email] = user.Email,
             [StaffClaims.Name] = user.Name,
-            [StaffClaims.Role] = user.Role.ToString(),
+            // Roles and permissions aren't carried in the token: they're read live on every request (AuthenticationSetup).
             [StaffClaims.Stamp] = user.SecurityStamp,
             ["jti"] = Guid.NewGuid().ToString("N"),
         });

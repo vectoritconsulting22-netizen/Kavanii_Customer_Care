@@ -1,15 +1,6 @@
 // Customer 360: one customer organisation with its contacts, subscription, trial, tickets, timeline and notes.
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import {
-  api,
-  canActOnSupport,
-  errorMessage,
-  formatDate,
-  formatDay,
-  formatMoney,
-  intervalLabel,
-  type Me,
-} from '../api';
+import { api, P, can, errorMessage, formatDate, formatDay, formatMoney, intervalLabel, type Me } from '../api';
 import { StatusBadge } from './Billing';
 import {
   timelineKindLabels,
@@ -134,7 +125,7 @@ export function Customer360({ me, id, initialTab }: { me: Me; id: string; initia
               </div>
             )}
             {tab === 'contacts' && <ContactsTab customerId={customer.id} onChanged={refresh} />}
-            {tab === 'contacts' && canActOnSupport(me) && (
+            {tab === 'contacts' && can(me, P.customersEdit) && (
               <details className="card customers-reset">
                 <summary>Reset practice master password</summary>
                 <PracticePasswordReset accountId={customer.id} me={me} />

@@ -280,7 +280,7 @@ public static partial class SupportTicketToolsEndpoints
         var entry = await db.SupportTimeEntries.FirstOrDefaultAsync(e => e.Id == entryId && e.TicketId == id, ct);
         if (entry is null) return Problem(StatusCodes.Status404NotFound, "That time entry wasn't found.");
         var me = Me(user);
-        var isAdmin = user.FindFirst(StaffClaims.Role)?.Value is nameof(StaffRole.Admin) or nameof(StaffRole.PlatformOwner);
+        var isAdmin = Perms.Can(user, Perms.DeskSupervise);
         if (entry.StaffId != me.Id && !isAdmin)
             return Problem(StatusCodes.Status403Forbidden, "You can only remove your own time entries.");
         db.SupportTimeEntries.Remove(entry);

@@ -42,6 +42,6 @@ public static class AuditEndpoints
                 return Results.Ok(new AuditPage(current, size, total, items));
             })
             .WithTags("Audit log")
-            .RequireAuthorization(Policies.Admin);
+            .RequireAuthorization(Perms.Policy(Perms.AuditView));
     }
 }

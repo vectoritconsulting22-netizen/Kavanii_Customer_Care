@@ -69,7 +69,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0 0.6rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -217,7 +217,7 @@
 }
 
 .trials-lane-title {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--heading);
   padding: 0 0.15rem;

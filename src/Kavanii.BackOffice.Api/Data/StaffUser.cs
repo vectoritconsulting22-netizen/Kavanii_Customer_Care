@@ -12,7 +12,20 @@ public sealed class StaffUser
 
     public string PasswordHash { get; set; } = "";
 
+    /// <summary>
+    /// The person's main responsibility: the highest one in <see cref="Access"/> (see <see cref="StaffAccess.Precedence"/>).
+    /// Kept in step with <see cref="Access"/> when saved; older code that sets only this still works.
+    /// </summary>
     public StaffRole Role { get; set; }
+
+    /// <summary>The role they were given (built-in or one an Admin defined).</summary>
+    public Guid? RoleDefinitionId { get; set; }
+
+    /// <summary>Every responsibility they hold, copied from their role, for example ",Support,Technical,".</summary>
+    public string Access { get; set; } = "";
+
+    /// <summary>Every permission they hold, copied from their role (see <see cref="Security.Perms"/>).</summary>
+    public string Permissions { get; set; } = "";
 
     /// <summary>Base32 TOTP secret, encrypted with ASP.NET Core Data Protection. Null until enrolment starts.</summary>
     public string? MfaSecret { get; set; }

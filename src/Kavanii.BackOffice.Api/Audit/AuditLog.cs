@@ -17,6 +17,9 @@ public static class AuditActions
     public const string PasswordReset = "password.reset";
     public const string StaffCreate = "staff.create";
     public const string StaffUpdate = "staff.update";
+    public const string RoleCreate = "role.create";
+    public const string RoleUpdate = "role.update";
+    public const string RoleDelete = "role.delete";
     public const string ServiceToken = "service.token";
     public const string ServiceCall = "service.call";
 }

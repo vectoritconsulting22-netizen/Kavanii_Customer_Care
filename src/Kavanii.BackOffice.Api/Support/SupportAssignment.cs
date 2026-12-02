@@ -28,7 +28,7 @@ public sealed class AssignmentEngine(BackOfficeDbContext db, DateTime now)
     public async Task<List<AgentLoad>> AgentsAsync(CancellationToken ct)
     {
         var staff = await db.StaffUsers.AsNoTracking()
-            .Where(s => s.IsActive && TicketOwners.Roles.Contains(s.Role))
+            .Where(s => s.IsActive).Where(TicketOwners.Filter)
             .Select(s => new { s.Id, s.Name }).ToListAsync(ct);
         var ids = staff.Select(s => s.Id).ToList();
         var availability = await db.Set<StaffAvailability>().AsNoTracking().Where(a => ids.Contains(a.StaffId))

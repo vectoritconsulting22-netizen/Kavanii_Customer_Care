@@ -76,7 +76,7 @@ public static partial class SupportServiceDeskEndpoints
         act.MapPost("/tickets/{id:guid}/triage", Triage);
         act.MapPost("/tickets/{id:guid}/csat", Csat);
 
-        var admin = app.MapGroup("/api/support").WithTags("Support desk").RequireAuthorization(Policies.Admin);
+        var admin = app.MapGroup("/api/support").WithTags("Support desk").RequireAuthorization(Perms.Policy(Perms.DeskSettingsEdit));
         admin.MapPost("/assignment-rules", CreateRule);
         admin.MapPut("/assignment-rules/{id:guid}", UpdateRule);
         admin.MapPost("/assignment-rules/order", OrderRules);
@@ -361,7 +361,7 @@ public static partial class SupportServiceDeskEndpoints
         {
             staffId = r?.StaffId;
             var staff = staffId is null ? null : await db.StaffUsers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == staffId, ct);
-            if (staff is null || !staff.IsActive || !TicketOwners.CanOwn(staff.Role))
+            if (staff is null || !staff.IsActive || !TicketOwners.CanOwn(staff))
                 return Bad(TicketOwners.Rule);
         }
         (rule.Name, rule.Severity, rule.Category, rule.Module, rule.PlanCode, rule.Source) = (name, severity, category, module, plan, source);
@@ -442,7 +442,7 @@ public static partial class SupportServiceDeskEndpoints
     {
         var db = desk.Db;
         var staff = await db.StaffUsers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == staffId, ct);
-        if (staff is null || !TicketOwners.CanOwn(staff.Role))
+        if (staff is null || !TicketOwners.CanOwn(staff))
             return Problem(StatusCodes.Status404NotFound, "That team member wasn't found.");
         if (request is null) return Bad("Send the details to save.");
         var skills = (request.Skills ?? []).Select(s => (s ?? "").Trim().ToLowerInvariant()).Where(s => s.Length > 0).Distinct().ToList();

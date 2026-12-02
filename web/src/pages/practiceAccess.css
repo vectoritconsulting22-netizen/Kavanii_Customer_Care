@@ -23,7 +23,7 @@
   border-radius: var(--radius);
   padding: 0.6rem 0.85rem;
   margin: 0 0 0.75rem;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .pa-risk {
@@ -84,7 +84,7 @@
 
 .pa-step-title {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -110,7 +110,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border: 2px solid var(--border);
   background: var(--surface);
@@ -321,12 +321,12 @@
 
 .pa-facts dt {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .pa-facts dd {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
@@ -346,7 +346,7 @@
   background: var(--neutral-bg);
   color: var(--neutral-text);
   border: 1px solid var(--border);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -376,6 +376,6 @@
 }
 
 .pa-small {
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   margin: 0;
 }

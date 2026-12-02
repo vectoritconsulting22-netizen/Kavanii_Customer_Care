@@ -89,7 +89,7 @@ public static class TechnicalEndpoints
         var g = app.MapGroup("/api/technical").WithTags("Technical workspace").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(async (context, next) => CanUse(context.HttpContext.User)
                 ? await next(context)
-                : Problem(StatusCodes.Status403Forbidden, "The technical workspace is for Technical, Support and Admin staff."));
+                : Problem(StatusCodes.Status403Forbidden, "Your role doesn't include the technical workspace."));
         g.MapGet("/views", ViewCounts);
         g.MapGet("/tickets", Tickets);
         g.MapGet("/tickets/{id:guid}", Ticket);
@@ -102,8 +102,7 @@ public static class TechnicalEndpoints
     }
 
     /// <summary>A small inline rule rather than another policy: Technical, Support, Admin and Platform Owner.</summary>
-    public static bool CanUse(ClaimsPrincipal user) => user.FindFirst(StaffClaims.Role)?.Value is
-        nameof(StaffRole.Technical) or nameof(StaffRole.Support) or nameof(StaffRole.Admin) or nameof(StaffRole.PlatformOwner);
+    public static bool CanUse(ClaimsPrincipal user) => Perms.Can(user, Perms.TechnicalUse);
 
     private static IResult Bad(string message) => Problem(StatusCodes.Status400BadRequest, message);
 
@@ -333,8 +332,8 @@ public static class TechnicalEndpoints
             return Problem(StatusCodes.Status409Conflict, "This ticket is finished. Support can reopen it.");
 
         var ownerIsSupport = t.AssigneeId is { } ownerId &&
-                             await db.StaffUsers.AsNoTracking().AnyAsync(s => s.Id == ownerId && s.IsActive &&
-                                                                              s.Role == StaffRole.Support, ct);
+                             await db.StaffUsers.AsNoTracking().Where(StaffAccess.Any(StaffRole.Support))
+                                 .AnyAsync(s => s.Id == ownerId && s.IsActive, ct);
         var newStatus = ownerIsSupport && t.Status != TicketStatuses.PendingCustomer ? TicketStatuses.PendingCustomer : null;
         var text = "Technical team needs more information from the customer. Support, please ask:\n\n" + question;
         await desk.AddAgentMessageAsync(t, Me(user), text, isInternal: true, newStatus, ct);

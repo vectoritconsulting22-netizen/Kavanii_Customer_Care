@@ -18,7 +18,7 @@
 }
 
 .core-head h1 {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   line-height: 2.25rem;
   color: var(--heading);
   margin: 0;
@@ -46,7 +46,7 @@ a.core-button {
   min-height: var(--control-height);
   padding: 0.6rem 1rem;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
   border: 1px solid var(--accent-strong);
@@ -74,7 +74,7 @@ a.core-button.primary:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
   margin: 0 0 0.75rem;
@@ -128,7 +128,7 @@ a.core-button.primary:hover {
 .core-toolbar-end {
   margin-left: auto;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .core-search {
@@ -307,7 +307,7 @@ table.responsive.core-table tr.core-row-link:hover td:first-child {
 table.responsive.core-table td .core-sub {
   display: block;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   margin-top: 0.1rem;
 }
 
@@ -472,7 +472,7 @@ button.core-sort:hover {
 
 .core-band h1,
 .core-band h2.core-band-h {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   line-height: 2.25rem;
   margin: 0;
   color: var(--heading);
@@ -484,7 +484,7 @@ button.core-sort:hover {
 
 .core-band-meta {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   margin: 0.15rem 0 0;
 }
 
@@ -506,7 +506,7 @@ button.core-sort:hover {
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-2);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   min-width: 0;
 }
 
@@ -583,7 +583,7 @@ button.core-sort:hover {
 .core-confirm-body {
   margin: 0 0 0.75rem;
   white-space: pre-line;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .core-confirm-title:last-of-type {
@@ -625,29 +625,32 @@ button.core-sort:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
+  gap: 0.5rem;
   margin: 0 0 1.5rem;
-  padding: 1rem;
-  border-radius: var(--radius);
-  background: var(--kv-indigo);
+  padding: 0.5rem 0 1.25rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.core-signin-brand .wordmark {
-  font-size: 1.75rem;
-  line-height: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-}
-
-.core-signin-brand .wordmark-ii {
-  color: var(--kv-orange);
+.core-signin-logo {
+  display: block;
+  width: 200px;
+  max-width: 70%;
+  height: auto;
 }
 
 .core-signin-brand .core-signin-sub {
-  color: #d4cfd6;
-  font-size: 0.875rem;
-  font-weight: 600;
+  color: var(--muted);
+  font-family: var(--font-head);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (prefers-color-scheme: dark) {
+  .core-signin-logo {
+    content: url('../assets/kavanii-logo-white.png');
+  }
 }
 
 .core-signin-card h1 {
@@ -672,7 +675,7 @@ button.core-sort:hover {
 .core-signin-foot {
   text-align: center;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   margin: 1rem 0 0;
 }
 
@@ -728,7 +731,7 @@ button.core-sort:hover {
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -800,7 +803,7 @@ table.responsive.core-table td.num {
   background: var(--accent-soft);
   color: var(--accent-strong);
   border: 1px solid var(--accent-soft-border);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -836,7 +839,7 @@ tr.staff-confirm-row .core-confirm {
 /* ---------- Audit ---------- */
 
 .audit-action {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -854,7 +857,7 @@ td.audit-ip {
 
 .audit-ip {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -886,6 +889,6 @@ td.audit-ip {
 
 .core-pw-show {
   margin: -0.25rem 0 0.75rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   min-height: 36px;
 }

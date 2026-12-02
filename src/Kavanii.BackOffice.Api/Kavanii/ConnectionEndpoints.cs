@@ -35,6 +35,6 @@ public static class ConnectionEndpoints
                 }
             })
             .WithTags("Connections")
-            .RequireAuthorization(Policies.Admin);
+            .RequireAuthorization(Perms.Policy(Perms.ConnectionsView));
     }
 }

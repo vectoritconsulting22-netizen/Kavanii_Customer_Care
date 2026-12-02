@@ -49,21 +49,19 @@ public static class InsightsEndpoints
 
     public static void MapInsightsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/insights").WithTags("Insights").RequireAuthorization(Policies.CustomersView);
+        var group = app.MapGroup("/api/insights").WithTags("Insights").RequireAuthorization(Perms.Policy(Perms.InsightsView));
         group.MapGet("/overview", Overview);
         group.MapPost("/ask", Ask);
         group.MapGet("/health", Health);
         group.MapPost("/health/{accountId:guid}/explain", Explain);
         group.MapGet("/forecast", Forecast);
-        group.MapPut("/forecast/assumptions", SaveAssumptions).RequireAuthorization(Policies.Billing);
+        group.MapPut("/forecast/assumptions", SaveAssumptions).RequireAuthorization(Perms.Policy(Perms.ForecastEdit));
         group.MapGet("/follow-ups", FollowUps).RequireAuthorization(Policies.Trials);
         group.MapPost("/follow-ups/drafts", CreateDraft).RequireAuthorization(Policies.Trials);
         group.MapPut("/follow-ups/drafts/{id:guid}", UpdateDraft).RequireAuthorization(Policies.Trials);
     }
 
-    private static string Role(ClaimsPrincipal user) => user.FindFirst(StaffClaims.Role)?.Value ?? "";
-
-    private static bool Is(ClaimsPrincipal user, params StaffRole[] roles) => roles.Any(r => Role(user) == r.ToString());
+    private static string Role(ClaimsPrincipal user) => StaffAccess.PrimaryOf(user)?.ToString() ?? "";
 
     private static (Guid Id, string Name) Me(ClaimsPrincipal user) =>
         (Guid.TryParse(user.FindFirst(StaffClaims.Subject)?.Value, out var id) ? id : Guid.Empty,
@@ -76,9 +74,9 @@ public static class InsightsEndpoints
         var money = DashboardEndpoints.SeesMoney(user);
         return Results.Ok(new InsightsOverviewDto(ai.IsConfigured,
             features.IsAvailable(AiPurposes.InsightsAsk, customerSensitive: true), money,
-            Is(user, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Sales),
-            Is(user, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Billing),
-            Is(user, StaffRole.Admin, StaffRole.PlatformOwner),
+            Perms.Can(user, Perms.TrialsEdit),
+            Perms.Can(user, Perms.ForecastEdit),
+            Perms.Can(user, Perms.AiAdminView),
             money ? [.. MoneyQuestions, .. GeneralQuestions] : GeneralQuestions));
     }
 

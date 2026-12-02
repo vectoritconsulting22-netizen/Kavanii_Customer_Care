@@ -155,16 +155,12 @@ public static class ContactCentreEndpoints
         return Results.Ok(new { status });
     }
 
-    private static readonly StaffRole[] CallRoles =
-        [StaffRole.Support, StaffRole.Sales, StaffRole.Admin, StaffRole.PlatformOwner];
-
     private static async Task<List<Guid>> AvailableAsync(BackOfficeDbContext db, DateTime now, CancellationToken ct)
     {
         var since = now - SupportDesk.OnlineWindow;
         return await (from p in db.SupportAgentPresence.AsNoTracking()
-                      join s in db.StaffUsers.AsNoTracking() on p.StaffUserId equals s.Id
-                      where p.Status == AgentStatuses.Available && p.LastSeenUtc >= since && s.IsActive &&
-                            CallRoles.Contains(s.Role)
+                      join s in db.StaffUsers.AsNoTracking().Where(Perms.Any(Perms.CallsUse)) on p.StaffUserId equals s.Id
+                      where p.Status == AgentStatuses.Available && p.LastSeenUtc >= since && s.IsActive
                       select s.Id).ToListAsync(ct);
     }
 
@@ -172,7 +168,7 @@ public static class ContactCentreEndpoints
     private static async Task<IResult> Agents(BackOfficeDbContext db, ContactCentreService cc, CancellationToken ct)
     {
         var available = (await AvailableAsync(db, cc.Now, ct)).ToHashSet();
-        var staff = await db.StaffUsers.AsNoTracking().Where(s => s.IsActive && CallRoles.Contains(s.Role))
+        var staff = await db.StaffUsers.AsNoTracking().Where(s => s.IsActive).Where(Perms.Any(Perms.CallsUse))
             .OrderBy(s => s.Name).ToListAsync(ct);
         return Results.Ok(new
         {
@@ -481,8 +477,8 @@ public static class ContactCentreEndpoints
         string detail;
         if (request?.StaffId is { } staffId)
         {
-            var target = await db.StaffUsers.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == staffId && s.IsActive && CallRoles.Contains(s.Role), ct);
+            var target = await db.StaffUsers.AsNoTracking().Where(Perms.Any(Perms.CallsUse))
+                .FirstOrDefaultAsync(s => s.Id == staffId && s.IsActive, ct);
             if (target is null) return Bad("Choose an active Support, Sales, Admin or Platform Owner staff member.");
             twiml = new Twiml().Say("Transferring you now.").Add(new System.Xml.Linq.XElement("Dial",
                 new System.Xml.Linq.XAttribute("timeout", 20),

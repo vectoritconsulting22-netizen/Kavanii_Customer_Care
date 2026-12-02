@@ -49,21 +49,30 @@
   color: var(--nav-text);
 }
 
-.wordmark {
-  font-size: 1.5rem;
-  line-height: 1.75rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
+.sidebar-logo {
+  display: block;
+  width: 124px;
+  height: auto;
 }
 
-.wordmark-ii {
-  color: var(--kv-orange);
+.sidebar-mark {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--kv-lavender);
+  color: var(--kv-navy);
+  font: 700 1.125rem/32px var(--font-head);
+  text-align: center;
 }
 
 .sidebar-sub {
-  font-size: 0.875rem;
-  font-weight: 600;
+  margin-top: 0.4rem;
+  font-family: var(--font-head);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--nav-heading);
 }
 
@@ -117,7 +126,7 @@
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm);
   color: var(--nav-text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.25rem;
   text-decoration: none;
@@ -136,13 +145,14 @@
 
 .sidebar li a:hover {
   background: var(--nav-hover);
-  color: var(--nav-text);
+  color: var(--nav-text-strong, #ffffff);
 }
 
 .sidebar li a[aria-current='page'] {
   background: var(--nav-active);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--kv-lavender);
 }
 
 .sidebar li a[aria-current='page'] .icon {
@@ -160,17 +170,13 @@
   padding: 0.35rem 0 1rem;
 }
 
-.shell.collapsed .wordmark {
-  font-size: 0;
-}
-
-.shell.collapsed .wordmark::before {
-  content: 'K';
-  font-size: 1.5rem;
-}
-
-.shell.collapsed .wordmark-ii {
+.shell.collapsed .sidebar-logo,
+.shell.collapsed .sidebar-sub {
   display: none;
+}
+
+.shell.collapsed .sidebar-mark {
+  display: block;
 }
 
 .shell.collapsed .sidebar-sub,
@@ -239,7 +245,7 @@
   align-items: center;
   margin: 0;
   padding: 0;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -289,7 +295,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25rem;
   text-decoration: none;
@@ -336,7 +342,7 @@
   padding: 0.35rem 2rem 0.35rem 2.1rem;
   border-color: var(--border);
   border-radius: 999px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   background: var(--surface);
 }
 
@@ -404,7 +410,7 @@
 }
 
 .shell-search-title {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text);
   overflow: hidden;
@@ -413,7 +419,7 @@
 }
 
 .shell-search-detail {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -430,7 +436,7 @@
 .shell-search-status {
   margin: 0;
   padding: 0 0.6rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -482,7 +488,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-align: left;
   text-decoration: none;
@@ -526,7 +532,7 @@
   border-radius: 999px;
   background: none;
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 

@@ -43,12 +43,29 @@ public static class AuthenticationSetup
                     var db = ctx.HttpContext.RequestServices.GetRequiredService<BackOfficeDbContext>();
                     var user = await db.StaffUsers.AsNoTracking()
                         .Where(u => u.Id == id)
-                        .Select(u => new { u.IsActive, u.SecurityStamp, u.MustChangePassword })
+                        .Select(u => new { u.IsActive, u.SecurityStamp, u.MustChangePassword, u.Role, u.Access, u.Permissions })
                         .SingleOrDefaultAsync(ctx.HttpContext.RequestAborted);
                     if (user is null || !user.IsActive || user.SecurityStamp != stamp)
+                    {
                         ctx.Fail("Session has ended.");
-                    else if (user.MustChangePassword)
+                        return;
+                    }
+
+                    if (user.MustChangePassword)
                         ctx.HttpContext.Items[PasswordChangeGate.ItemKey] = true; // see PasswordChangeAuthorizationResultHandler
+
+                    // Permissions and responsibilities come from the database on every request, so a role change
+                    // applies straight away. Anything carried in the token is replaced.
+                    if (ctx.Principal?.Identity is System.Security.Claims.ClaimsIdentity identity)
+                    {
+                        foreach (var c in identity.FindAll(x => x.Type is StaffClaims.Role or Perms.ClaimType).ToList())
+                            identity.RemoveClaim(c);
+                        var roles = StaffAccess.Decode(user.Access);
+                        foreach (var r in roles.Length > 0 ? roles : [user.Role])
+                            identity.AddClaim(new System.Security.Claims.Claim(StaffClaims.Role, r.ToString()));
+                        foreach (var p in Perms.Decode(user.Permissions))
+                            identity.AddClaim(new System.Security.Claims.Claim(Perms.ClaimType, p));
+                    }
                 },
             };
         });
@@ -63,22 +80,20 @@ public static class AuthenticationSetup
 
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.Staff, p => p.AddAuthenticationSchemes(AuthSchemes.Staff).RequireAuthenticatedUser())
-            .AddPolicy(Policies.Admin, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner))
-            .AddPolicy(Policies.Billing, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Billing))
-            .AddPolicy(Policies.Support, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Support))
-            .AddPolicy(Policies.BillingView, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Billing,
-                StaffRole.Support, StaffRole.Sales))
-            .AddPolicy(Policies.Pricing, p => StaffRoles(p, StaffRole.PlatformOwner))
-            .AddPolicy(Policies.CustomersView, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Billing,
-                StaffRole.Support, StaffRole.Sales, StaffRole.Marketing))
-            .AddPolicy(Policies.Trials, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Sales))
+            .AddPolicy(Policies.Admin, p => Permission(p, Perms.StaffEdit))
+            .AddPolicy(Policies.Billing, p => Permission(p, Perms.BillingEdit))
+            .AddPolicy(Policies.Support, p => Permission(p, Perms.TicketsEdit))
+            .AddPolicy(Policies.BillingView, p => Permission(p, Perms.BillingView))
+            .AddPolicy(Policies.Pricing, p => Permission(p, Perms.PricesEdit))
+            .AddPolicy(Policies.CustomersView, p => Permission(p, Perms.CustomersView))
+            .AddPolicy(Policies.Trials, p => Permission(p, Perms.TrialsEdit))
             .AddPolicy(Policies.SubscriptionsRead, p => p.RequireServiceScope("subscriptions.read"))
             .AddPolicy(Policies.SubscriptionsWrite, p => p.RequireServiceScope("subscriptions.write"))
-            .AddPolicy(Policies.SupportView, p => StaffRoles(p, StaffRole.Admin, StaffRole.PlatformOwner, StaffRole.Support,
-                StaffRole.Billing))
+            .AddPolicy(Policies.SupportView, p => Permission(p, Perms.TicketsView))
             .AddPolicy(Policies.TicketsWrite, p => p.RequireServiceScope(Policies.TicketsWrite))
             .AddPolicy(Policies.ChatWrite, p => p.RequireServiceScope(Policies.ChatWrite))
-            .AddPolicy(Policies.Service, p => p.AddAuthenticationSchemes(AuthSchemes.Service).RequireAuthenticatedUser());
+            .AddPolicy(Policies.Service, p => p.AddAuthenticationSchemes(AuthSchemes.Service).RequireAuthenticatedUser())
+            .AddPermissionPolicies();
 
         // A temporary password must be changed before any other staff call works.
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, PasswordChangeAuthorizationResultHandler>();
@@ -92,10 +107,10 @@ public static class AuthenticationSetup
             .RequireAuthenticatedUser()
             .RequireAssertion(ctx => ServiceScopes.Of(ctx.User).Contains(scope));
 
-    private static void StaffRoles(AuthorizationPolicyBuilder p, params StaffRole[] roles) =>
+    private static void Permission(AuthorizationPolicyBuilder p, string permission) =>
         p.AddAuthenticationSchemes(AuthSchemes.Staff)
             .RequireAuthenticatedUser()
-            .RequireRole(roles.Select(r => r.ToString()));
+            .RequireClaim(Perms.ClaimType, permission);
 
     private static TokenValidationParameters Parameters(SecurityKey key, string issuer) => new()
     {

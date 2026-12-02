@@ -62,11 +62,9 @@ public static class TrialEndpoints
     public const int MaxReason = 500;
     public const int AuditReasonLength = 200;
 
-    private static readonly StaffRole[] RepRoles = [StaffRole.Sales, StaffRole.Admin, StaffRole.PlatformOwner];
-
     public static void MapTrialEndpoints(this IEndpointRouteBuilder app)
     {
-        var view = app.MapGroup("/api/trials").WithTags("Trials").RequireAuthorization(Policies.CustomersView);
+        var view = app.MapGroup("/api/trials").WithTags("Trials").RequireAuthorization(Perms.Policy(Perms.TrialsView));
         view.MapGet("", Board);
         view.MapGet("/tasks", Tasks);
         view.MapGet("/reps", Reps);
@@ -246,7 +244,7 @@ public static class TrialEndpoints
     private static async Task<IResult> Reps(BackOfficeDbContext db, CancellationToken ct)
     {
         var staff = await db.StaffUsers.AsNoTracking()
-            .Where(s => s.IsActive && RepRoles.Contains(s.Role))
+            .Where(s => s.IsActive).Where(Perms.Any(Perms.TrialsEdit))
             .OrderBy(s => s.Name).ToListAsync(ct);
         return Results.Ok(new { items = staff.Select(s => new TrialRepDto(s.Id, s.Name, s.Role.ToString())).ToList() });
     }
@@ -313,7 +311,7 @@ public static class TrialEndpoints
         if (request?.StaffId is { } staffId)
         {
             rep = await db.StaffUsers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == staffId, ct);
-            if (rep is null || !rep.IsActive || !RepRoles.Contains(rep.Role))
+            if (rep is null || !rep.IsActive || !Perms.Can(rep, Perms.TrialsEdit))
                 return Bad("Choose an active Sales, Admin or Platform Owner staff member.");
         }
         if (a.SalesRepId == rep?.Id) return Results.Ok(await DetailFor(a, db, stripe, clock, ct));

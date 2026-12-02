@@ -26,9 +26,67 @@ export type IconName =
   | 'close'
   | 'key'
   | 'sign-out'
-  | 'ticket';
+  | 'ticket'
+  | 'people'
+  | 'shield'
+  | 'history'
+  | 'eye'
+  | 'compare'
+  | 'check'
+  | 'lock'
+  | 'pencil'
+  | 'trash'
+  | 'reset'
+  | 'admin';
 
 const paths: Record<IconName, ReactNode> = {
+  people: (
+    <>
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3.5 19c0-3.2 2.5-5.2 5.5-5.2s5.5 2 5.5 5.2" />
+      <path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.2c1.9.6 3 2.3 3 4.8" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z" />
+      <path d="M9 12l2.2 2.2L15.2 10" />
+    </>
+  ),
+  history: (
+    <>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" />
+      <path d="M4.5 4.5V9H9M12 8v4.3l2.8 1.7" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </>
+  ),
+  compare: <path d="M7 4.5L3.5 8 7 11.5M3.5 8h13M17 12.5l3.5 3.5-3.5 3.5M20.5 16h-13" />,
+  check: <path d="M5 12.5l4.3 4.3L19 7.2" />,
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>
+  ),
+  pencil: <path d="M14.8 5.2l4 4L9 19H5v-4zM12.8 7.2l4 4" />,
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
+  reset: (
+    <>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9" />
+      <path d="M19.5 4.5V9H15" />
+    </>
+  ),
+  admin: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
+    </>
+  ),
   home: (
     <>
       <path d="M3.5 10.5 12 4l8.5 6.5" />

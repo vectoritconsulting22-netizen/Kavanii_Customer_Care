@@ -33,7 +33,7 @@
   border-radius: var(--radius);
   padding: 0.6rem 0.85rem;
   margin: 0 0 1rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .cc-note .gx-icon {
@@ -86,7 +86,7 @@
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--text);
 }
@@ -138,7 +138,7 @@
 
 .cc-inline-error {
   color: var(--bad-text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .cc-grid {
@@ -211,7 +211,7 @@
   gap: 0.4rem;
   padding: 0.15rem 0.65rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--neutral-bg);
@@ -318,7 +318,7 @@
   align-items: center;
   gap: 0.35rem;
   font-weight: 700;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--heading);
@@ -367,7 +367,7 @@
 }
 
 .cc-caller {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .cc-big-actions {
@@ -448,7 +448,7 @@ button.cc-hangup:hover:not(:disabled) {
   margin: 0 0 0.85rem;
   padding: 0.75rem;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   border: 1px dashed var(--border);
   border-radius: var(--radius);
@@ -539,7 +539,7 @@ button.cc-link:hover {
 }
 
 .cc-pop h3 {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -556,7 +556,7 @@ button.cc-link:hover {
 
 .cc-eyebrow {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -607,11 +607,11 @@ button.cc-link:hover {
 
 .cc-match .facts {
   margin-bottom: 0.5rem;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .cc-match-name strong {
-  font-size: 1.0625rem;
+  font-size: 1rem;
   color: var(--heading);
 }
 
@@ -625,7 +625,7 @@ button.cc-link:hover {
   border: 1px solid var(--accent-strong);
   background: var(--surface);
   color: var(--accent-strong);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -701,7 +701,7 @@ label.cc-check {
 .cc-list {
   margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .cc-list li {

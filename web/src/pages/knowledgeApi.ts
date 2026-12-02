@@ -1,5 +1,5 @@
 // Types and calls for the Knowledge base (/api/knowledge).
-import { api, type Me } from '../api';
+import { api, P, can, type Me } from '../api';
 
 export type KbKind =
   | 'guide'
@@ -174,7 +174,7 @@ export const maxDraftTickets = 20;
 
 /** Support, Admin and Platform Owner write articles. */
 export function canEditKnowledge(me: Me): boolean {
-  return me.role === 'Support' || me.role === 'Admin' || me.role === 'PlatformOwner';
+  return can(me, P.knowledgeEdit);
 }
 
 export const knowledgeApi = {

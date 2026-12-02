@@ -33,7 +33,7 @@ public static class AiEndpoints
 
     public static void MapAiEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/ai").WithTags("AI").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup("/api/ai").WithTags("AI").RequireAuthorization(Perms.Policy(Perms.AiAdminView));
         group.MapGet("/status", Status);
         group.MapGet("/usage", Usage);
     }

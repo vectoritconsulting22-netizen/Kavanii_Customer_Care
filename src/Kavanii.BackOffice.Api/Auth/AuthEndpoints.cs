@@ -21,10 +21,18 @@ public sealed record EnrolStartResponse(string Secret, string OtpauthUri);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
-/// <summary><paramref name="MustChangePassword"/>: the person signed in with a temporary password and must choose their own.</summary>
-public sealed record MeResponse(Guid Id, string Email, string Name, string Role, bool MustChangePassword)
+/// <summary>
+/// <paramref name="Permissions"/>: everything they can do (see Perms). <paramref name="Role"/>: their main responsibility. <paramref name="Access"/>: every responsibility they hold, highest
+/// first. <paramref name="RoleName"/>: the role they were given, such as "Support team".
+/// <paramref name="MustChangePassword"/>: the person signed in with a temporary password and must choose their own.
+/// </summary>
+public sealed record MeResponse(Guid Id, string Email, string Name, string Role, bool MustChangePassword,
+    string[] Access, string RoleName, string[] Permissions)
 {
-    public static MeResponse From(StaffUser u) => new(u.Id, u.Email, u.Name, u.Role.ToString(), u.MustChangePassword);
+    public static MeResponse From(StaffUser u, string? roleName = null) => new(u.Id, u.Email, u.Name, u.Role.ToString(),
+        u.MustChangePassword, StaffAccess.Of(u).Select(r => r.ToString()).ToArray(),
+        roleName ?? StaffRoleDefinition.Seed.FirstOrDefault(d => d.Id == u.RoleDefinitionId)?.Name ?? u.Role.ToString(),
+        Perms.Decode(u.Permissions));
 }
 
 public static class AuthEndpoints
@@ -194,7 +202,10 @@ public static class AuthEndpoints
     {
         var id = Guid.Parse(principal.FindFirst(StaffClaims.Subject)!.Value);
         var user = await db.StaffUsers.AsNoTracking().SingleAsync(u => u.Id == id);
-        return Results.Ok(MeResponse.From(user));
+        var roleName = user.RoleDefinitionId is { } roleId
+            ? await db.StaffRoles.AsNoTracking().Where(r => r.Id == roleId).Select(r => r.Name).FirstOrDefaultAsync()
+            : null;
+        return Results.Ok(MeResponse.From(user, roleName));
     }
 
     /// <summary>

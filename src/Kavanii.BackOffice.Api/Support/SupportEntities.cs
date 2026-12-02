@@ -529,15 +529,17 @@ public static class TicketEnvironments
 /// <summary>Who may own (be assigned) a ticket: the support desk and the technical team.</summary>
 public static class TicketOwners
 {
-    public static readonly global::Kavanii.BackOffice.Api.Data.StaffRole[] Roles =
-    [
-        global::Kavanii.BackOffice.Api.Data.StaffRole.Support, global::Kavanii.BackOffice.Api.Data.StaffRole.Admin,
-        global::Kavanii.BackOffice.Api.Data.StaffRole.PlatformOwner, global::Kavanii.BackOffice.Api.Data.StaffRole.Technical,
-    ];
+    /// <summary>Who can own a ticket: staff who work the desk or the technical workspace.</summary>
+    public static readonly string[] Permissions =
+        [global::Kavanii.BackOffice.Api.Security.Perms.TicketsEdit, global::Kavanii.BackOffice.Api.Security.Perms.TechnicalUse];
 
-    public static bool CanOwn(global::Kavanii.BackOffice.Api.Data.StaffRole role) => Roles.Contains(role);
+    public static System.Linq.Expressions.Expression<Func<global::Kavanii.BackOffice.Api.Data.StaffUser, bool>> Filter =>
+        global::Kavanii.BackOffice.Api.Security.Perms.Any(Permissions);
 
-    public const string Rule = "Choose an active Support, Technical, Admin or Platform Owner staff member.";
+    public static bool CanOwn(global::Kavanii.BackOffice.Api.Data.StaffUser staff) =>
+        global::Kavanii.BackOffice.Api.Security.Perms.Can(staff, Permissions);
+
+    public const string Rule = "Choose an active staff member who works the support desk or the technical workspace.";
 }
 
 public static class TicketSources

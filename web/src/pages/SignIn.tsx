@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { api, errorMessage, type EnrolStart, type Me, type SignInStep } from '../api';
+import logo from '../assets/kavanii-logo.png';
 import { Skeleton } from './coreUi';
 
-/** The Kavanii wordmark, as in the sidebar: "Kavan" in white and "ii" in orange, with "Back Office" under it. */
+/** The Kavanii logo with "Back Office" under it. */
 export function SignInBrand() {
   return (
     <div className="core-signin-brand">
-      <span className="wordmark" aria-hidden="true">
-        Kavan<span className="wordmark-ii">ii</span>
-      </span>
+      <img className="core-signin-logo" src={logo} alt="" />
       <span className="core-signin-sub" aria-hidden="true">
         Back Office
       </span>

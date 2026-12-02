@@ -1,7 +1,7 @@
 // Knowledge base and help centre: search, the articles table, and an article page with a Markdown editor, version
 // history and approvals. Routes: #/knowledge, #/knowledge/new and #/knowledge/<id>.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { errorMessage, formatDate, formatDay, type Me } from '../api';
+import { P, can, errorMessage, formatDate, formatDay, type Me } from '../api';
 import {
   canEditKnowledge,
   kbAudienceLabels,
@@ -67,7 +67,7 @@ function useOwners(enabled: boolean): KbOwner[] {
 
 function KnowledgeList({ me }: { me: Me }) {
   const canEdit = canEditKnowledge(me);
-  const technical = me.role === 'Technical';
+  const technical = !can(me, P.knowledgeDrafts);
   const owners = useOwners(!technical);
   const [data, setData] = useState<KbPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -767,7 +767,7 @@ function ArticleView({ id, me }: { id: string; me: Me }) {
               </section>
             )}
 
-            {(detail.tickets.length > 0 || editor) && me.role !== 'Technical' && (
+            {(detail.tickets.length > 0 || editor) && can(me, P.knowledgeDrafts) && (
               <section className="card" aria-labelledby="kb-tickets-heading">
                 <h2 id="kb-tickets-heading">Tickets it answered</h2>
                 {detail.tickets.length === 0 && <p className="muted small">None linked yet.</p>}

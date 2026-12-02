@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  api,
-  canSeeCustomers,
-  errorMessage,
-  formatDate,
-  formatMoney,
-  isAdminLike,
-  type KavaniiConnection,
-  type Me,
-} from '../api';
+import { api, P, can, canSeeCustomers, errorMessage, formatDate, formatMoney, type KavaniiConnection, type Me } from '../api';
 import type { AttentionItem, Dashboard, DashboardMoney, PlanRevenue } from './dashboardApi';
 import { PageHeader, Skeleton } from './coreUi';
 import { Icon, type IconName } from './shellIcons';
@@ -38,7 +29,7 @@ export function Home({ me }: { me: Me }) {
       ) : (
         <p className="muted">The dashboard isn't part of your role. Use the menu to get to your work.</p>
       )}
-      {isAdminLike(me) && <KavaniiStatus />}
+      {can(me, P.connectionsView) && <KavaniiStatus />}
     </>
   );
 }

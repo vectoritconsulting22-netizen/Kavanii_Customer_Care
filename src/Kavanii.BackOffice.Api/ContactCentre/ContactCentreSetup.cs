@@ -12,9 +12,7 @@ public static class ContactCentrePolicies
     /// <summary>Outbound AI calls and call consent: Sales, Admin and Platform Owner.</summary>
     public const string OutboundAi = "ContactCentreOutboundAi";
 
-    public static readonly StaffRole[] OutboundAiRoles = [StaffRole.Sales, StaffRole.Admin, StaffRole.PlatformOwner];
-
-    public static bool CanUseOutboundAi(ClaimsPrincipal user) => OutboundAiRoles.Any(r => user.IsInRole(r.ToString()));
+    public static bool CanUseOutboundAi(ClaimsPrincipal user) => Perms.Can(user, Perms.OutboundAiUse);
 }
 
 /// <summary>Service registration for the contact centre (Twilio, the AI phone agent, outbound AI gate).</summary>
@@ -32,11 +30,10 @@ public static class ContactCentreSetup
         services.AddAuthorizationBuilder()
             .AddPolicy(ContactCentrePolicies.Calls, p => p.AddAuthenticationSchemes(AuthSchemes.Staff)
                 .RequireAuthenticatedUser()
-                .RequireRole(nameof(StaffRole.Support), nameof(StaffRole.Sales), nameof(StaffRole.Admin),
-                    nameof(StaffRole.PlatformOwner)))
+                .RequireClaim(Perms.ClaimType, Perms.CallsUse))
             .AddPolicy(ContactCentrePolicies.OutboundAi, p => p.AddAuthenticationSchemes(AuthSchemes.Staff)
                 .RequireAuthenticatedUser()
-                .RequireRole(ContactCentrePolicies.OutboundAiRoles.Select(r => r.ToString())));
+                .RequireClaim(Perms.ClaimType, Perms.OutboundAiUse));
         return services;
     }
 }

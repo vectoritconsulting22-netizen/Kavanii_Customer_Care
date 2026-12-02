@@ -12,31 +12,82 @@ export const roleLabels: Record<Role, string> = {
   Marketing: 'Marketing',
 };
 
-/** Admin and Platform Owner run staff, the audit log and settings. */
+/** Permission keys the screens check. Same keys as the API's catalogue (Security/Permissions.cs). */
+export const P = {
+  customersView: 'customers.records:view',
+  customersEdit: 'customers.records:edit',
+  dashboardView: 'customers.dashboard:view',
+  revenueView: 'customers.revenue:view',
+  insightsView: 'customers.insights:view',
+  trialsView: 'trials.trials:view',
+  trialsEdit: 'trials.trials:edit',
+  billingView: 'billing.accounts:view',
+  billingEdit: 'billing.accounts:edit',
+  pricesEdit: 'billing.prices:edit',
+  forecastEdit: 'billing.forecast:edit',
+  ticketsView: 'support.tickets:view',
+  ticketsEdit: 'support.tickets:edit',
+  deskSettings: 'support.settings:edit',
+  deskSupervise: 'support.supervise:edit',
+  accessResets: 'support.access:edit',
+  accessApprove: 'support.access-approve:edit',
+  calls: 'calls.calls:edit',
+  outboundAi: 'calls.outbound-ai:edit',
+  technical: 'technical.workspace:edit',
+  knowledgePublished: 'knowledge.published:view',
+  knowledgeDrafts: 'knowledge.articles:view',
+  knowledgeEdit: 'knowledge.articles:edit',
+  marketingView: 'marketing.marketing:view',
+  marketingEdit: 'marketing.marketing:edit',
+  staffView: 'admin.staff:view',
+  staffCreate: 'admin.staff:create',
+  staffEdit: 'admin.staff:edit',
+  rolesView: 'admin.roles:view',
+  rolesCreate: 'admin.roles:create',
+  rolesEdit: 'admin.roles:edit',
+  rolesDelete: 'admin.roles:delete',
+  auditView: 'admin.audit:view',
+  connectionsView: 'admin.integrations:view',
+  aiAdminView: 'admin.ai:view',
+} as const;
+
+/** True when the signed-in person has any of these permissions. */
+export function can(me: Me, ...permissions: string[]): boolean {
+  return permissions.some((p) => me.permissions?.includes(p));
+}
+
+/** The staff list or roles: the Staff & roles page. */
 export function isAdminLike(me: Me): boolean {
-  return me.role === 'Admin' || me.role === 'PlatformOwner';
+  return can(me, P.staffView, P.rolesView);
 }
 
 /** Prices, plan versions, add-ons, promotions and policies. */
 export function canEditPricing(me: Me): boolean {
-  return me.role === 'PlatformOwner';
+  return can(me, P.pricesEdit);
 }
 
-/** Customer 360 and the dashboard: everyone but Technical. */
+/** Customer 360. */
 export function canSeeCustomers(me: Me): boolean {
-  return me.role !== 'Technical';
+  return can(me, P.customersView);
 }
 
 /** Extend, assign and convert trials. */
 export function canWorkTrials(me: Me): boolean {
-  return me.role === 'Admin' || me.role === 'PlatformOwner' || me.role === 'Sales';
+  return can(me, P.trialsEdit);
 }
 
 export interface Me {
   id: string;
   email: string;
   name: string;
+  /** Their main responsibility (the highest one they hold). */
   role: Role;
+  /** Every responsibility they hold, highest first. */
+  access: Role[];
+  /** The role they were given, such as "Support team". */
+  roleName: string;
+  /** Everything they can do (permission keys, see P). */
+  permissions: string[];
   /** Signed in with a temporary password: they must choose their own before anything else works. */
   mustChangePassword: boolean;
 }
@@ -69,6 +120,71 @@ export interface StaffMember {
   lastSignInUtc: string | null;
   mustChangePassword: boolean;
   temporaryPasswordExpiresUtc: string | null;
+  roleId: string | null;
+  roleName: string;
+  access: Role[];
+  permissionCount: number;
+}
+
+export interface PermissionFeature {
+  key: string;
+  name: string;
+  description: string;
+  actions: ('view' | 'create' | 'edit' | 'delete')[];
+}
+
+export interface PermissionArea {
+  key: string;
+  name: string;
+  description: string;
+  icon: string;
+  features: PermissionFeature[];
+}
+
+export interface PermissionCatalogue {
+  areas: PermissionArea[];
+  /** What each permission needs; turning it on turns these on too. */
+  needs: Record<string, string[]>;
+  /** Kept by the standard Admin and Platform owner roles. */
+  locked: string[];
+  total: number;
+}
+
+export interface StaffRoleDef {
+  id: string;
+  name: string;
+  description: string;
+  isBuiltIn: boolean;
+  permissions: string[];
+  members: number;
+  activeMembers: number;
+  areasUsed: number;
+  areasTotal: number;
+  accessLevel: string;
+  updatedUtc: string;
+  /** A standard role whose permissions differ from standard. */
+  modified: boolean;
+  locked: string[];
+}
+
+export interface StaffRolesResponse {
+  catalogue: PermissionCatalogue;
+  roles: StaffRoleDef[];
+}
+
+export interface RoleMember {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  lastSignInUtc: string | null;
+}
+
+export interface RoleHistoryItem {
+  occurredUtc: string;
+  actorName: string | null;
+  action: string;
+  detail: string | null;
 }
 
 export interface CreatedStaff {
@@ -478,7 +594,7 @@ export const ticketSourceLabels: Record<TicketSource, string> = {
 };
 
 export function canActOnSupport(me: Me): boolean {
-  return me.role === 'Admin' || me.role === 'PlatformOwner' || me.role === 'Support';
+  return can(me, P.ticketsEdit);
 }
 
 export class ApiError extends Error {

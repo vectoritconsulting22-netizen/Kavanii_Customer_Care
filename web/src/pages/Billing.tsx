@@ -1,20 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import {
-  api,
-  errorMessage,
-  formatDate,
-  formatDay,
-  formatMoney,
-  intervalLabel,
-  statusLabels,
-  statusTone,
-  type AccountPage,
-  type AccountRow,
-  type BillingStatus,
-  type BillingSummary,
-  type KavaniiSyncResult,
-  type Me,
-} from '../api';
+import { api, P, can, errorMessage, formatDate, formatDay, formatMoney, intervalLabel, statusLabels, statusTone, type AccountPage, type AccountRow, type BillingStatus, type BillingSummary, type KavaniiSyncResult, type Me } from '../api';
 import { AccountView } from './BillingAccount';
 import { PlansView } from './BillingPlans';
 import { EmptyState, FilterChips, PageHeader, Pager, SearchBox, SkeletonRows, rowLink, useDebounced } from './coreUi';
@@ -22,7 +7,7 @@ import './pricing.css';
 
 /** Billing and Admin can act; Support can look. The server enforces the same rule. */
 export function canActOnBilling(me: Me): boolean {
-  return me.role === 'Admin' || me.role === 'PlatformOwner' || me.role === 'Billing';
+  return can(me, P.billingEdit);
 }
 
 export function BillingPage({ me, subPath }: { me: Me; subPath: string }) {

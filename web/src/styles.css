@@ -1,6 +1,5 @@
-/* Kavanii Back Office: global styles in Kavanii's design language (the practice management app's tokens, from
-   dev-prestage-frontend-repo/src/theme/_kavanii-tokens.scss). Module CSS files use the short variables below
-   (--bg, --surface, --accent, --ok-*, ...); new work can also use the Kavanii-named ones (--kv-*). */
+/* Kavanii design system (the "Kavanii - design system prototype"): navy sidebar, violet actions, lavender
+   highlights, and Inter at standard SaaS sizes (14px body). Module CSS uses the short variables below. */
 
 :root {
   color-scheme: light dark;
@@ -8,116 +7,122 @@
   /* Kavanii brand */
   --kv-navy: #191e57;
   --kv-indigo: #394085;
+  --kv-violet: #5b47b8;
+  --kv-violet-hover: #4a38a0;
   --kv-lavender: #a18bd6;
-  --kv-primary-light: #f3f3fe;
-  --kv-snow: #d4cfd6;
+  --kv-lav: #efeafa;
+  --kv-primary-light: #efeafa;
+  --kv-snow: #d9cff3;
   --kv-marble: #f3f2f4;
-  --kv-platinum: #fafafa;
+  --kv-platinum: #f7f6f8;
   --kv-licorice: #1c1b1b;
-  --kv-hazel: #575757;
+  --kv-hazel: #5c5b63;
   --kv-sapphire: #0077b6;
-  --kv-orange: #ff6400; /* logo only */
+  --kv-orange: #fd5c01; /* logo only */
+  --kv-red: #cc3423; /* logo only */
   --kv-border-strong: #8a8990;
 
   /* Surfaces and text */
   --bg: var(--kv-platinum);
   --surface: #ffffff;
-  --surface-2: var(--kv-marble);
+  --surface-2: var(--kv-platinum);
   --surface-raised: #ffffff;
   --text: var(--kv-licorice);
-  --heading: var(--kv-navy);
+  --heading: var(--kv-licorice);
   --muted: var(--kv-hazel);
-  --border: #e4e2e7;
+  --border: #e4e2e8;
   --border-strong: var(--kv-border-strong);
 
-  /* Actions: fills (--accent with --accent-text on top), indigo text and icons (--accent-strong) */
-  --accent: var(--kv-indigo);
+  /* Actions: violet fills with white text, violet text and icons, lavender soft fills */
+  --accent: var(--kv-violet);
   --accent-text: #ffffff;
-  --accent-hover: var(--kv-navy);
-  --accent-strong: var(--kv-indigo);
-  --accent-soft: var(--kv-primary-light);
+  --accent-hover: var(--kv-violet-hover);
+  --accent-strong: var(--kv-violet);
+  --accent-soft: var(--kv-lav);
   --accent-soft-border: var(--kv-snow);
-  --link: var(--kv-indigo);
-  --focus: var(--kv-indigo);
+  --link: var(--kv-violet);
+  --focus: var(--kv-violet);
   --scrim: rgba(25, 30, 87, 0.4);
 
   /* Status (always with a word or an icon, never colour alone) */
-  --ok-bg: #e9f5ef;
-  --ok-text: #1f7350;
-  --ok-border: #c4e3d3;
-  --warn-bg: #fbf4e3;
-  --warn-text: #7d5a0e;
-  --warn-border: #eeddb3;
-  --info-bg: #e9f3f8;
-  --info-text: #1f6688;
-  --info-border: #c6deea;
-  --bad-bg: #fbecea;
-  --bad-text: #c83427;
-  --bad-border: #e8b4ae;
+  --ok-bg: #e4f4ea;
+  --ok-text: #1e7b4b;
+  --ok-border: #bfe3cd;
+  --warn-bg: #fff1d6;
+  --warn-text: #8a5a00;
+  --warn-border: #f0d9a6;
+  --info-bg: #e3f1fa;
+  --info-text: var(--kv-sapphire);
+  --info-border: #bcdcef;
+  --bad-bg: #fce6e4;
+  --bad-text: #b3261e;
+  --bad-border: #f0b8b2;
   --neutral-bg: var(--kv-marble);
   --neutral-text: var(--kv-hazel);
 
-  /* Navigation (indigo in light, deep navy in dark) */
-  --nav-bg: var(--kv-indigo);
-  --nav-text: #ffffff;
-  --nav-heading: #d4cfd6;
-  --nav-hover: rgba(255, 255, 255, 0.12);
-  --nav-active: rgba(255, 255, 255, 0.2);
-  --nav-line: rgba(255, 255, 255, 0.2);
+  /* Navigation: deep navy with lavender highlights */
+  --nav-bg: var(--kv-navy);
+  --nav-text: #c9cbea;
+  --nav-text-strong: #ffffff;
+  --nav-heading: #9ea1cf;
+  --nav-hover: rgba(255, 255, 255, 0.07);
+  --nav-active: rgba(161, 139, 214, 0.22);
+  --nav-line: rgba(255, 255, 255, 0.14);
 
   /* Shape, depth, type, layout */
   --radius-sm: 4px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --shadow-sm: 0 1px 2px rgba(25, 30, 87, 0.04), 0 2px 8px rgba(25, 30, 87, 0.04);
-  --shadow: 0 8px 28px rgba(25, 30, 87, 0.1);
-  --font: 'Inter Variable', 'Inter', 'Segoe UI', Roboto, Arial, sans-serif;
-  --sidebar-width: 225px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-sm: 0 1px 2px rgba(25, 30, 87, 0.06), 0 4px 14px rgba(25, 30, 87, 0.05);
+  --shadow: 0 8px 30px rgba(25, 30, 87, 0.14);
+  --font: 'Inter Variable', 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-head: var(--font);
+  --sidebar-width: 232px;
   --sidebar-rail: 64px;
   --topbar-height: 56px;
-  --control-height: 44px;
+  --control-height: 36px;
 }
 
-/* Kavanii's dark theme tokens. */
+/* Kavanii's dark theme. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --kv-primary-light: #2a2d52;
+    --kv-primary-light: #2b2a5c;
+    --kv-lav: #2b2a5c;
     --kv-border-strong: #7a7d9c;
-    --bg: #161829;
-    --surface: #1e2138;
-    --surface-2: #262944;
-    --surface-raised: #262944;
-    --text: #e6e5ee;
-    --heading: #ecebf3;
-    --muted: #abaabc;
-    --border: #2f3250;
-    /* Fills: a light lavender with dark text, so text set in --accent stays readable too (7:1 on the surface). */
-    --accent: #c5c9f0;
-    --accent-text: #161829;
-    --accent-hover: #dfe1f7;
-    --accent-strong: #c5c9f0;
-    --accent-soft: #2a2d52;
-    --accent-soft-border: #434780;
-    --link: #c5c9f0;
-    --focus: #c5c9f0;
+    --bg: #12132a;
+    --surface: #1b1d3b;
+    --surface-2: #22244a;
+    --surface-raised: #22244a;
+    --text: #f1f0f5;
+    --heading: #f1f0f5;
+    --muted: #b4b2c2;
+    --border: #33365c;
+    --accent: #b7a5f0;
+    --accent-text: #12132a;
+    --accent-hover: #cbbdf6;
+    --accent-strong: #b7a5f0;
+    --accent-soft: #2b2a5c;
+    --accent-soft-border: #4a4590;
+    --link: #b7a5f0;
+    --focus: #b7a5f0;
     --scrim: rgba(0, 0, 0, 0.55);
-    --ok-bg: #1b3329;
-    --ok-text: #86cfa6;
-    --ok-border: #2d5543;
-    --warn-bg: #3a3019;
-    --warn-text: #e5c27a;
-    --warn-border: #5f4f26;
-    --info-bg: #17303f;
-    --info-text: #7fbfdf;
-    --info-border: #2a4f66;
-    --bad-bg: #3d2424;
-    --bad-text: #f0a49d;
-    --bad-border: #633a37;
-    --neutral-bg: #262944;
-    --neutral-text: #abaabc;
-    --nav-bg: #1f2350;
-    --nav-text: #e6e7f5;
-    --nav-heading: #b3b5d9;
+    --ok-bg: #16382a;
+    --ok-text: #7fd6a4;
+    --ok-border: #2a5a43;
+    --warn-bg: #3f3213;
+    --warn-text: #f2c56b;
+    --warn-border: #64512a;
+    --info-bg: #14344a;
+    --info-text: #6cc8f2;
+    --info-border: #285572;
+    --bad-bg: #432020;
+    --bad-text: #ff9a92;
+    --bad-border: #6a3532;
+    --neutral-bg: #22244a;
+    --neutral-text: #b4b2c2;
+    --nav-bg: #0e0f24;
+    --nav-text: #c9cbea;
+    --nav-heading: #8e91c4;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.25);
     --shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
   }
@@ -137,6 +142,12 @@ body {
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.5;
+}
+
+/* Standard SaaS text size: 14px body (rem stays 16px so spacing doesn't shrink). */
+body {
+  font-size: 0.875rem;
+  line-height: 1.43;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -146,38 +157,39 @@ body {
   overflow-x: hidden;
 }
 
-/* ---------- Typography (Kavanii scale: page 28/36, section 22/30, card 18/26, body 16/24) ---------- */
+/* ---------- Typography (standard SaaS scale, Inter: page 24, section 18, card 16, body 14, small 12-13) ---------- */
 
 h1,
 h2,
 h3,
 h4 {
   color: var(--heading);
+  font-family: var(--font-head);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.011em;
 }
 
 h1 {
-  font-size: 1.75rem;
-  line-height: 2.25rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
   margin: 0 0 1rem;
 }
 
 h2 {
-  font-size: 1.375rem;
-  line-height: 1.875rem;
-  margin: 0 0 0.75rem;
-}
-
-h3 {
   font-size: 1.125rem;
   line-height: 1.625rem;
   margin: 0 0 0.75rem;
 }
 
-h4 {
+h3 {
   font-size: 1rem;
   line-height: 1.5rem;
+  margin: 0 0 0.5rem;
+}
+
+h4 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   margin: 0 0 0.4rem;
 }
 
@@ -232,7 +244,7 @@ kbd {
 }
 
 .small {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .break {
@@ -319,7 +331,7 @@ kbd {
 
 label {
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   line-height: 1.25rem;
   color: var(--text);
 }
@@ -329,7 +341,7 @@ input,
 select,
 textarea {
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.875rem;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -544,7 +556,7 @@ button.secondary.danger:where(:hover:not(:disabled)) {
   gap: 0.25rem;
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.125rem;
   font-weight: 600;
   white-space: nowrap;
@@ -593,7 +605,7 @@ button.secondary.danger:where(:hover:not(:disabled)) {
   border: 1px dashed var(--border-strong);
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm);
-  font-size: 1.05rem;
+  font-size: 1rem;
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -709,11 +721,11 @@ table.responsive td {
 }
 
 table.responsive td {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 table.responsive th {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.125rem;
   font-weight: 600;
   color: var(--muted);
@@ -797,7 +809,7 @@ td.actions button {
   table.responsive td::before {
     content: attr(data-label);
     display: block;
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--muted);
   }
@@ -823,7 +835,7 @@ td.actions button {
   min-height: 44px;
   padding: 0.5rem 0.75rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
   border-bottom: 2px solid transparent;
@@ -874,12 +886,12 @@ td.actions button {
 
 .stat-label {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
 .stat-value {
-  font-size: 1.625rem;
+  font-size: 1.375rem;
   line-height: 2rem;
   font-weight: 600;
   color: var(--heading);
@@ -924,7 +936,7 @@ fieldset {
 
 legend {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   padding: 0;
   margin-bottom: 0.3rem;
 }
@@ -934,7 +946,7 @@ legend {
   align-items: center;
   gap: 0.5rem;
   font-weight: 400;
-  font-size: 1rem;
+  font-size: 0.875rem;
   min-height: 44px;
   margin-right: 1rem;
 }
@@ -1017,7 +1029,7 @@ legend {
 
 .message.system {
   border-left-color: var(--border-strong);
-  font-size: 0.925rem;
+  font-size: 0.875rem;
 }
 
 .message.internal {
@@ -1098,5 +1110,23 @@ legend {
   *::before,
   *::after {
     transition: none !important;
+  }
+}
+
+/* Display numbers use the heading face, as in the Kavanii design system. */
+.stat-value,
+.insights-score-value,
+.mkt-audience-stat strong {
+  font-family: var(--font-head);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Phones: 16px fields so iOS doesn't zoom in on focus. */
+@media (max-width: 760px) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }

@@ -57,11 +57,10 @@ public static class DashboardEndpoints
 
     public static void MapDashboardEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/dashboard", Get).WithTags("Dashboard").RequireAuthorization(Policies.CustomersView);
+        app.MapGet("/api/dashboard", Get).WithTags("Dashboard").RequireAuthorization(Perms.Policy(Perms.DashboardView));
     }
 
-    public static bool SeesMoney(ClaimsPrincipal user) => user.FindFirst(StaffClaims.Role)?.Value is
-        nameof(StaffRole.Admin) or nameof(StaffRole.PlatformOwner) or nameof(StaffRole.Billing) or nameof(StaffRole.Sales);
+    public static bool SeesMoney(ClaimsPrincipal user) => Perms.Can(user, Perms.RevenueView);
 
     private static async Task<IResult> Get(ClaimsPrincipal user, BackOfficeDbContext db, TimeProvider clock,
         CancellationToken ct)

@@ -1,21 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
-import {
-  api,
-  canActOnSupport,
-  isAdminLike,
-  errorMessage,
-  formatDate,
-  ticketSourceLabels,
-  ticketPriorityLabels,
-  type Agent,
-  type ImportResult,
-  type Macro,
-  type Me,
-  type PracticeOption,
-  type PracticeSummary,
-  type TicketMessage,
-  type TicketPriority,
-} from '../api';
+import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketSourceLabels, ticketPriorityLabels, type Agent, type ImportResult, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority } from '../api';
 import { useSupportLive } from '../live';
 import { TicketWorkspace } from './TicketWorkspace';
 import { CategoriesView, RulesView, SlaView, TeamView } from './supportAdmin';
@@ -48,7 +32,7 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
           : section === 'tickets' && id
             ? 'ticket'
             : 'queue';
-  const isAdmin = isAdminLike(me);
+  const isAdmin = can(me, P.deskSettings);
 
   // The ticket screen is the full-width three-pane desk.
   if (view === 'ticket') return <TicketWorkspace me={me} id={id} />;

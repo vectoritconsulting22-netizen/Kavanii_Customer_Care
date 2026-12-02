@@ -104,7 +104,7 @@ public static partial class KnowledgeEndpoints
 
     public static void MapKnowledgeEndpoints(this IEndpointRouteBuilder app)
     {
-        var view = app.MapGroup("/api/knowledge").WithTags("Knowledge base").RequireAuthorization(Policies.Staff);
+        var view = app.MapGroup("/api/knowledge").WithTags("Knowledge base").RequireAuthorization(Perms.Policy(Perms.KnowledgePublishedView));
         view.MapGet("/", List);
         view.MapGet("/known-issues", KnownIssues);
         view.MapGet("/review-due", ReviewDue);
@@ -112,7 +112,7 @@ public static partial class KnowledgeEndpoints
         view.MapGet("/{id:guid}", Get);
         view.MapGet("/{id:guid}/versions/{version:int}", GetVersion);
 
-        var act = app.MapGroup("/api/knowledge").WithTags("Knowledge base").RequireAuthorization(Policies.Support);
+        var act = app.MapGroup("/api/knowledge").WithTags("Knowledge base").RequireAuthorization(Perms.Policy(Perms.KnowledgeEdit));
         act.MapPost("/", Create);
         act.MapPut("/{id:guid}", Edit);
         act.MapPost("/{id:guid}/submit", Submit);
@@ -127,18 +127,17 @@ public static partial class KnowledgeEndpoints
 
     // ---------- Roles ----------
 
-    private static string? RoleOf(ClaimsPrincipal user) => user.FindFirst(StaffClaims.Role)?.Value;
+    /// <summary>
+    /// Staff whose main role is Technical read published articles only (a small inline rule rather than another
+    /// policy). Someone who also holds Support, Admin or Platform Owner isn't limited.
+    /// </summary>
+    private static bool IsTechnical(ClaimsPrincipal user) => !Perms.Can(user, Perms.KnowledgeDraftsView);
 
-    /// <summary>Technical staff read published articles only (a small inline rule rather than another policy).</summary>
-    private static bool IsTechnical(ClaimsPrincipal user) => RoleOf(user) == nameof(StaffRole.Technical);
+    private static bool IsPlatformOwner(ClaimsPrincipal user) => Perms.Can(user, Perms.SelfApprove);
 
-    private static bool IsPlatformOwner(ClaimsPrincipal user) => RoleOf(user) == nameof(StaffRole.PlatformOwner);
+    private static bool IsAdminLike(ClaimsPrincipal user) => Perms.Can(user, Perms.KnowledgeOversight);
 
-    private static bool IsAdminLike(ClaimsPrincipal user) =>
-        RoleOf(user) is nameof(StaffRole.Admin) or nameof(StaffRole.PlatformOwner);
-
-    private static bool CanEdit(ClaimsPrincipal user) =>
-        RoleOf(user) is nameof(StaffRole.Admin) or nameof(StaffRole.PlatformOwner) or nameof(StaffRole.Support);
+    private static bool CanEdit(ClaimsPrincipal user) => Perms.Can(user, Perms.KnowledgeEdit);
 
     private static (Guid Id, string Name) Me(ClaimsPrincipal user) =>
         (Guid.TryParse(user.FindFirst(StaffClaims.Subject)?.Value, out var id) ? id : Guid.Empty,
@@ -375,7 +374,7 @@ public static partial class KnowledgeEndpoints
     {
         if (IsTechnical(user)) return TechnicalCant();
         var items = await db.StaffUsers.AsNoTracking()
-            .Where(s => s.IsActive && (s.Role == StaffRole.Support || s.Role == StaffRole.Admin || s.Role == StaffRole.PlatformOwner))
+            .Where(s => s.IsActive).Where(Perms.Any(Perms.KnowledgeEdit))
             .OrderBy(s => s.Name).Select(s => new KbOwnerDto(s.Id, s.Name)).ToListAsync(ct);
         return Results.Ok(new { items });
     }
@@ -408,8 +407,8 @@ public static partial class KnowledgeEndpoints
         var module = Blank(r.Module);
         if (module is { Length: > KbLimits.Module }) return (null, Bad($"The module can be up to {KbLimits.Module} characters."));
 
-        if (r.OwnerId is { } ownerId && !await db.StaffUsers.AnyAsync(s => s.Id == ownerId && s.IsActive &&
-                (s.Role == StaffRole.Support || s.Role == StaffRole.Admin || s.Role == StaffRole.PlatformOwner), ct))
+        if (r.OwnerId is { } ownerId && !await db.StaffUsers.Where(Perms.Any(Perms.KnowledgeEdit))
+                .AnyAsync(s => s.Id == ownerId && s.IsActive, ct))
             return (null, Bad("The owner must be an active Support, Admin or Platform Owner staff member."));
 
         var url = Blank(r.ExternalHelpUrl);

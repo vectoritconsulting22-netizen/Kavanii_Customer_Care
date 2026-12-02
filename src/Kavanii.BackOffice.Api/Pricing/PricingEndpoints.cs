@@ -92,8 +92,7 @@ public static partial class PricingEndpoints
 
     internal static IResult NotConnected() => Problem(StatusCodes.Status503ServiceUnavailable, BillingMessages.NotConnected);
 
-    internal static bool IsOwner(ClaimsPrincipal user) =>
-        user.FindFirst(StaffClaims.Role)?.Value == nameof(StaffRole.PlatformOwner);
+    internal static bool IsOwner(ClaimsPrincipal user) => Perms.Can(user, Perms.PricesEdit);
 
     internal static string StaffName(ClaimsPrincipal user) =>
         Cut(user.FindFirst(StaffClaims.Name)?.Value ?? user.FindFirst(StaffClaims.Email)?.Value ?? "Staff", 200);

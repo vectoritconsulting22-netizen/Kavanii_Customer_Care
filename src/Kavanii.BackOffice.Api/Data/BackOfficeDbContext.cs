@@ -1,4 +1,5 @@
 using Kavanii.BackOffice.Api.Billing;
+using Kavanii.BackOffice.Api.Security;
 using Kavanii.BackOffice.Api.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -8,6 +9,8 @@ namespace Kavanii.BackOffice.Api.Data;
 public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> options) : DbContext(options)
 {
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
+
+    public DbSet<StaffRoleDefinition> StaffRoles => Set<StaffRoleDefinition>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
@@ -56,6 +59,21 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(x => x.MfaSecret).HasMaxLength(1024);
             e.Property(x => x.SecurityStamp).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Access).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Permissions).HasMaxLength(4000).IsRequired();
+            e.HasOne<StaffRoleDefinition>().WithMany().HasForeignKey(x => x.RoleDefinitionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StaffRoleDefinition>(e =>
+        {
+            e.ToTable("StaffRoleDefinition");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(StaffRoleDefinition.NameMax).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Description).HasMaxLength(StaffRoleDefinition.DescriptionMax).IsRequired();
+            e.Property(x => x.Access).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Permissions).HasMaxLength(4000).IsRequired();
+            e.HasData(StaffRoleDefinition.Seed);
         });
 
         modelBuilder.Entity<AuditEvent>(e =>
@@ -150,6 +168,51 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
                 if (property.ClrType == typeof(DateTime)) property.SetValueConverter(utc);
                 else if (property.ClrType == typeof(DateTime?)) property.SetValueConverter(utcNullable);
             }
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        SyncStaffAccess();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        SyncStaffAccess();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Keeps a staff member's role link, permissions, responsibilities and main role in step. Giving someone a role
+    /// (<see cref="StaffUser.RoleDefinitionId"/>) copies its permissions; setting only <see cref="StaffUser.Role"/> (older
+    /// paths, the command line and tests) gives them that built-in role.
+    /// </summary>
+    private void SyncStaffAccess()
+    {
+        foreach (var entry in ChangeTracker.Entries<StaffUser>().ToList())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
+            var user = entry.Entity;
+            var added = entry.State == EntityState.Added;
+            var roleLinkChanged = added || entry.Property(x => x.RoleDefinitionId).IsModified;
+            var legacyRoleChange = !added && entry.Property(x => x.Role).IsModified && !entry.Property(x => x.RoleDefinitionId).IsModified;
+
+            if ((added && user.RoleDefinitionId is null) || legacyRoleChange)
+            {
+                user.RoleDefinitionId = StaffRoleDefinition.BuiltInId(user.Role);
+                roleLinkChanged = true;
+            }
+
+            if (roleLinkChanged || user.Permissions.Length == 0)
+            {
+                var role = user.RoleDefinitionId is { } id ? Set<StaffRoleDefinition>().Find(id) : null;
+                user.Permissions = role?.Permissions ?? Perms.Encode(Perms.Defaults(user.Role));
+                user.Access = role?.Access ?? StaffAccess.Encode([user.Role]);
+            }
+
+            var held = StaffAccess.Decode(user.Access);
+            if (held.Length > 0) user.Role = StaffAccess.Primary(held);
         }
     }
 }

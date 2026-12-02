@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, canEditPricing, canActOnSupport, canSeeCustomers, errorMessage, isAdminLike, roleLabels, type Me } from '../api';
+import { api, can, canEditPricing, canActOnSupport, errorMessage, P, roleLabels, type Me } from '../api';
 import { Home } from './Home';
 import { BillingPage } from './Billing';
 import { StaffPage } from './Staff';
@@ -18,6 +18,7 @@ import { canEditKnowledge } from './knowledgeApi';
 import { Icon, type IconName } from './shellIcons';
 import { GlobalSearch } from './shellSearch';
 import { TopMenu } from './shellMenu';
+import logoWhite from '../assets/kavanii-logo-white.png';
 import './shell.css';
 
 type PageId =
@@ -51,66 +52,44 @@ const pages: {
   label: string;
   icon?: IconName;
   group?: GroupId;
-  adminOnly?: boolean;
-  needsCustomers?: boolean;
-  /** Hidden from Technical staff, who only use the technical workspace and the knowledge base. */
-  notTechnical?: boolean;
-  /** Shown only to these roles. */
-  roles?: Me['role'][];
+  /** Shown only to people with any of these permissions. */
+  perm?: string[];
   inMenu?: false;
 }[] = [
   { id: 'home', label: 'Home', icon: 'home', group: 'overview' },
-  {
-    id: 'insights',
-    label: 'Ask & insights',
-    icon: 'insights',
-    group: 'overview',
-    roles: ['Admin', 'PlatformOwner', 'Billing', 'Sales', 'Support', 'Marketing'],
-  },
-  { id: 'customers', label: 'Customers', icon: 'customers', group: 'customers', needsCustomers: true },
-  {
-    id: 'trials',
-    label: 'Trials',
-    icon: 'trials',
-    group: 'customers',
-    roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'],
-  },
-  {
-    id: 'billing',
-    label: 'Subscriptions & billing',
-    icon: 'billing',
-    group: 'customers',
-    roles: ['Admin', 'PlatformOwner', 'Billing', 'Support', 'Sales'],
-  },
-  { id: 'support', label: 'Support desk', icon: 'support', group: 'support', notTechnical: true },
-  { id: 'chats', label: 'Chats', icon: 'chats', group: 'support', notTechnical: true },
-  {
-    id: 'calls',
-    label: 'Contact centre',
-    icon: 'calls',
-    group: 'support',
-    roles: ['Support', 'Sales', 'Admin', 'PlatformOwner'],
-  },
-  {
-    id: 'technical',
-    label: 'Tech workspace',
-    icon: 'technical',
-    group: 'support',
-    roles: ['Technical', 'Support', 'Admin', 'PlatformOwner'],
-  },
-  { id: 'knowledge', label: 'Knowledge base', icon: 'knowledge', group: 'support' },
-  {
-    id: 'marketing',
-    label: 'Marketing',
-    icon: 'marketing',
-    group: 'growth',
-    roles: ['Marketing', 'Sales', 'Admin', 'PlatformOwner'],
-  },
-  { id: 'staff', label: 'Staff', icon: 'staff', group: 'admin', adminOnly: true },
-  { id: 'audit', label: 'Audit log', icon: 'audit', group: 'admin', adminOnly: true },
+  { id: 'insights', label: 'Ask & insights', icon: 'insights', group: 'overview', perm: [P.insightsView] },
+  { id: 'customers', label: 'Customers', icon: 'customers', group: 'customers', perm: [P.customersView] },
+  { id: 'trials', label: 'Trials', icon: 'trials', group: 'customers', perm: [P.trialsView] },
+  { id: 'billing', label: 'Subscriptions & billing', icon: 'billing', group: 'customers', perm: [P.billingView] },
+  { id: 'support', label: 'Support desk', icon: 'support', group: 'support', perm: [P.ticketsView] },
+  { id: 'chats', label: 'Chats', icon: 'chats', group: 'support', perm: [P.ticketsView] },
+  { id: 'calls', label: 'Contact centre', icon: 'calls', group: 'support', perm: [P.calls] },
+  { id: 'technical', label: 'Tech workspace', icon: 'technical', group: 'support', perm: [P.technical] },
+  { id: 'knowledge', label: 'Knowledge base', icon: 'knowledge', group: 'support', perm: [P.knowledgePublished] },
+  { id: 'marketing', label: 'Marketing', icon: 'marketing', group: 'growth', perm: [P.marketingView] },
+  { id: 'staff', label: 'Staff', icon: 'staff', group: 'admin', perm: [P.staffView, P.rolesView] },
+  { id: 'audit', label: 'Audit log', icon: 'audit', group: 'admin', perm: [P.auditView] },
   // Reached from the person's own menu under their name, not the main list.
   { id: 'password', label: 'Change password', inMenu: false },
 ];
+
+/** The menu someone with these permissions sees, grouped: used by the role preview on the Staff page. */
+export function menuFor(permissions: string[]): { group: string; items: { label: string; icon?: IconName }[] }[] {
+  const shown = pages.filter((p) => p.inMenu !== false && (!p.perm || p.perm.some((k) => permissions.includes(k))));
+  return groups
+    .map((g) => ({
+      group: g.label,
+      items: shown.filter((p) => p.group === g.id).map((p) => ({ label: p.label, icon: p.icon })),
+    }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** Pages hidden from someone with these permissions. */
+export function hiddenFor(permissions: string[]): string[] {
+  return pages
+    .filter((p) => p.inMenu !== false && p.perm && !p.perm.some((k) => permissions.includes(k)))
+    .map((p) => p.label);
+}
 
 /** "#/billing/accounts/abc" is page "billing" with sub-path "accounts/abc". */
 function routeFromHash(): { page: PageId; subPath: string } {
@@ -131,6 +110,7 @@ function crumbLabel(segment: string): string {
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) || (s.length >= 20 && /\d/.test(s) && !/\s/.test(s))) {
     return `${s.slice(0, 8)}…`;
   }
+  if (s === 'roles') return 'Roles and Permissions';
   const words = s.replace(/[-_]+/g, ' ').trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -182,8 +162,6 @@ export function Shell({
   const mainHeading = useRef<HTMLParagraphElement>(null);
   const nav = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const isAdmin = isAdminLike(me);
-  const seesCustomers = canSeeCustomers(me);
 
   useEffect(() => {
     const onHash = () => {
@@ -222,7 +200,7 @@ export function Shell({
 
   // Support and Admin staff check in every minute while the Back Office is open, so "available for chat" means someone
   // is really here. Away staff check in too; only Available ones count.
-  const takesChats = me.role === 'Admin' || me.role === 'PlatformOwner' || me.role === 'Support';
+  const takesChats = can(me, P.ticketsEdit);
   useEffect(() => {
     if (!takesChats) return;
     // Also from a background tab: an agent with the desk open in another tab is still here.
@@ -268,14 +246,7 @@ export function Shell({
     });
   }
 
-  const visible = pages.filter(
-    (p) =>
-      p.inMenu !== false &&
-      (!p.adminOnly || isAdmin) &&
-      (!p.needsCustomers || seesCustomers) &&
-      (!p.notTechnical || me.role !== 'Technical') &&
-      (!p.roles || p.roles.includes(me.role)),
-  );
+  const visible = pages.filter((p) => p.inMenu !== false && (!p.perm || can(me, ...p.perm)));
   const isVisible = (id: PageId) => visible.some((p) => p.id === id);
 
   const newItems: { href: string; label: string }[] = [
@@ -297,8 +268,9 @@ export function Shell({
 
       <nav id="main-nav" ref={nav} className="sidebar" aria-label="Main">
         <a className="sidebar-brand" href="#/home" aria-label="Kavanii Back Office, Home">
-          <span className="wordmark" aria-hidden="true">
-            Kavan<span className="wordmark-ii">ii</span>
+          <img className="sidebar-logo" src={logoWhite} alt="" />
+          <span className="sidebar-mark" aria-hidden="true">
+            K
           </span>
           <span className="sidebar-sub" aria-hidden="true">
             Back Office
@@ -351,7 +323,15 @@ export function Shell({
             className="top-icon-button menu-button"
             aria-controls="main-nav"
             aria-expanded={isPhone ? drawerOpen : !collapsed}
-            aria-label={isPhone ? (drawerOpen ? 'Close the menu' : 'Open the menu') : collapsed ? 'Expand the menu' : 'Collapse the menu to icons'}
+            aria-label={
+              isPhone
+                ? drawerOpen
+                  ? 'Close the menu'
+                  : 'Open the menu'
+                : collapsed
+                  ? 'Expand the menu'
+                  : 'Collapse the menu to icons'
+            }
             title={isPhone ? 'Menu' : collapsed ? 'Expand the menu' : 'Collapse the menu'}
             onClick={toggleMenu}
           >
@@ -405,7 +385,7 @@ export function Shell({
               <span className="top-button-text">Help</span>
             </a>
             <TopMenu
-              label={`Your account: ${me.name}, ${roleLabels[me.role]}`}
+              label={`Your account: ${me.name}, ${me.roleName || roleLabels[me.role]}`}
               buttonClass="top-user"
               buttonContent={
                 <>
@@ -422,7 +402,7 @@ export function Shell({
                   <div className="top-menu-head">
                     <strong>{me.name}</strong>
                     <span className="muted small">{me.email}</span>
-                    <span className="badge neutral">{roleLabels[me.role]}</span>
+                    <span className="badge neutral">{me.roleName || roleLabels[me.role]}</span>
                   </div>
                   <ul className="top-menu-list">
                     <li>
@@ -463,8 +443,13 @@ export function Shell({
           {page === 'calls' && <ContactCentrePage me={me} subPath={route.subPath} />}
           {page === 'marketing' && <MarketingPage me={me} subPath={route.subPath} />}
           {page === 'insights' && <InsightsPage me={me} subPath={route.subPath} />}
-          {page === 'staff' && (isAdmin ? <StaffPage me={me} /> : <AdminOnly title="Staff" />)}
-          {page === 'audit' && (isAdmin ? <AuditPage /> : <AdminOnly title="Audit log" />)}
+          {page === 'staff' &&
+            (can(me, P.staffView, P.rolesView) ? (
+              <StaffPage me={me} subPath={route.subPath} />
+            ) : (
+              <AdminOnly title="Staff" />
+            ))}
+          {page === 'audit' && (can(me, P.auditView) ? <AuditPage /> : <AdminOnly title="Audit log" />)}
           {page === 'password' &&
             (passwordChanged ? (
               <>

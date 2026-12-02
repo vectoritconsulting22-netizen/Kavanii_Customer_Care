@@ -1,11 +1,11 @@
 // Types and calls for Marketing (Phase 4 market intelligence and digital marketing, /api/marketing).
-import { api, ApiError, type Me } from '../api';
+import { api, P, can, ApiError, type Me } from '../api';
 
 const base = '/api/marketing';
 
 /** Marketing, Admin and Platform Owner change competitors, content, campaigns, keywords and AI visibility. */
 export function canManageMarketing(me: Me): boolean {
-  return me.role === 'Marketing' || me.role === 'Admin' || me.role === 'PlatformOwner';
+  return can(me, P.marketingEdit);
 }
 
 export interface ConnectionStatus {
@@ -141,7 +141,11 @@ export interface LeadSummary {
   doNotCall: boolean;
   linkedAccountId: string | null;
   updatedUtc: string;
+  stage: LeadStage;
 }
+
+/** new, then mql (marketing-qualified, at the score threshold), then sql once handed to Sales. */
+export type LeadStage = 'new' | 'mql' | 'sql';
 
 export interface ScoreReason {
   label: string;
@@ -194,6 +198,10 @@ export interface LeadDetail {
   callCheck: CallCheck;
   createdUtc: string;
   updatedUtc: string;
+  stage: LeadStage;
+  currentSoftware: string | null;
+  /** On create: "created", or "merged" when it matched an existing lead's email or phone. */
+  result?: 'created' | 'merged' | null;
 }
 
 export interface LeadInput {
@@ -209,6 +217,7 @@ export interface LeadInput {
   postcode?: string;
   sizeEstimate?: string;
   notes?: string;
+  currentSoftware?: string;
 }
 
 export interface Owner {

@@ -1,6 +1,6 @@
 // The top bar's search: customers and support tickets in one list. Press "/" anywhere (outside a field) to jump here.
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { api, canSeeCustomers, type Me, type TicketRow } from '../api';
+import { api, P, can, canSeeCustomers, type Me, type TicketRow } from '../api';
 import type { CustomerPage } from './customersApi';
 import { Icon } from './shellIcons';
 
@@ -14,7 +14,7 @@ interface Result {
 
 /** Roles the API lets read the support desk (the SupportView policy). */
 export function canSearchTickets(me: Me): boolean {
-  return ['Admin', 'PlatformOwner', 'Support', 'Billing'].includes(me.role);
+  return can(me, P.ticketsView);
 }
 
 export function GlobalSearch({ me }: { me: Me }) {

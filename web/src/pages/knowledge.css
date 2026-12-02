@@ -10,7 +10,7 @@
 .kb-search input {
   flex: 1;
   min-width: 0;
-  font-size: 1.0625rem;
+  font-size: 0.875rem;
   min-height: 48px;
   padding: 0.65rem 0.85rem 0.65rem 2.4rem;
   border-radius: var(--radius);
@@ -140,7 +140,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border: 2px solid var(--border);
   background: var(--surface);
@@ -168,7 +168,7 @@
 
 .kb-step-label {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -325,7 +325,7 @@
 }
 
 .kb-article .kb-markdown {
-  font-size: 1.0625rem;
+  font-size: 0.875rem;
   line-height: 1.75;
 }
 
@@ -417,7 +417,7 @@
 .kb-editor-panes textarea {
   width: 100%;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   min-height: 24rem;
 }
 

@@ -5,7 +5,7 @@
 }
 
 .dash-stats.large .stat-value {
-  font-size: 1.9rem;
+  font-size: 1.5rem;
   line-height: 2.25rem;
 }
 
@@ -76,7 +76,7 @@ a.dash-tile:focus-visible .dash-tile-go {
 
 .stat-sub {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .dash-hint {
@@ -139,7 +139,7 @@ a.dash-tile:focus-visible .dash-tile-go {
 }
 
 .dash-more {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -166,7 +166,7 @@ a.dash-tile:focus-visible .dash-tile-go {
 
 .bar-name {
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
@@ -196,7 +196,7 @@ a.dash-tile:focus-visible .dash-tile-go {
 .bar-share {
   color: var(--muted);
   font-weight: 500;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   display: inline-block;
   min-width: 2.75rem;
   text-align: right;
@@ -209,7 +209,7 @@ a.dash-tile:focus-visible .dash-tile-go {
   padding-top: 0.75rem;
   font-weight: 600;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .bar-total .bar-value {
@@ -263,7 +263,7 @@ a.dash-tile:focus-visible .dash-tile-go {
   color: var(--warn-text);
   border: 1px solid var(--warn-border);
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

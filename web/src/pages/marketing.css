@@ -34,7 +34,7 @@
 .gx-purpose {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .gx-head-actions {
@@ -87,7 +87,7 @@
 }
 
 .gx-setup-label {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--heading);
   margin: 0 0 0.4rem;
@@ -111,7 +111,7 @@
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .gx-checklist code {
@@ -150,7 +150,7 @@
   color: var(--ok-text);
   border: 1px solid var(--ok-border);
   border-radius: var(--radius);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .gx-still .gx-icon {
@@ -167,7 +167,7 @@
 
 .gx-setup details {
   margin: 0 0 0.75rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .gx-setup summary {
@@ -291,7 +291,7 @@
   color: var(--muted);
   margin: 0 auto;
   max-width: 48ch;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .gx-empty-action {
@@ -320,7 +320,7 @@
 }
 
 .gx-confirm-q {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   min-width: 0;
   flex: 1 1 14rem;
@@ -424,11 +424,11 @@
   min-height: 38px;
   padding-top: 0.35rem;
   padding-bottom: 0.35rem;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .gx-toolbar label {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -468,7 +468,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
-  font-size: 0.875rem !important;
+  font-size: 0.8125rem !important;
   color: var(--text) !important;
   font-weight: 500;
 }
@@ -550,14 +550,14 @@
 .gx-section-head p {
   margin: 0.15rem 0 0;
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .gx-back {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
   margin-bottom: 0.75rem;
@@ -579,7 +579,7 @@
 
 .mkt-tabs a {
   white-space: nowrap;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .mkt-settings {
@@ -616,7 +616,7 @@
 .mkt-radius summary {
   cursor: pointer;
   color: var(--link);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
@@ -767,7 +767,7 @@
   align-items: center;
   gap: 0.4rem 0.75rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .mkt-band-score {
@@ -833,7 +833,7 @@
   align-items: center;
   gap: 0.35rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   margin: 0;
   min-width: 0;
 }
@@ -876,7 +876,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   font-weight: 500;
 }
@@ -929,7 +929,7 @@
 
 .mkt-meta {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   margin: 0 0 1rem;
 }
 
@@ -953,7 +953,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .mkt-bar-track {
@@ -972,7 +972,7 @@
 
 .mkt-bar-value {
   font-variant-numeric: tabular-nums;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   white-space: nowrap;
   font-weight: 600;
 }
@@ -1056,14 +1056,14 @@
 
 .mkt-audience-stat strong {
   display: block;
-  font-size: 1.625rem;
+  font-size: 1.375rem;
   line-height: 2rem;
   color: var(--heading);
   font-variant-numeric: tabular-nums;
 }
 
 .mkt-audience-stat span {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -1072,7 +1072,7 @@
   background: var(--surface-2);
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   margin: 0 0 1rem;
 }
 

@@ -3,6 +3,7 @@ import { CallButton } from './contactCentreCall';
 import { useState, type FormEvent } from 'react';
 import { errorMessage, formatDate, formatDay, type Me } from '../api';
 import { Markdown } from './knowledgeMarkdown';
+import { LeadQualificationPanel, StageBadge } from './marketingQualification';
 import {
   australianStates,
   convertLead,
@@ -334,6 +335,12 @@ function LeadsList() {
       {adding && (
         <LeadForm
           onSaved={(lead) => {
+            if (lead.result === 'merged') {
+              setAdding(false);
+              setMessage(`That practice was already a lead (same email or phone), so the new details were merged into "${lead.practiceName}". Open it from the list to check.`);
+              leads.reload();
+              return;
+            }
             window.location.hash = `#/marketing/leads/${lead.id}`;
           }}
         />
@@ -428,7 +435,8 @@ function LeadsList() {
                 </td>
                 <td data-label="Area">{blank([l.suburb, l.state].filter(Boolean).join(' '))}</td>
                 <td data-label="Status">
-                  <span className={`badge ${leadTone(l.status)}`}>{leadStatusLabels[l.status]}</span>
+                  <span className={`badge ${leadTone(l.status)}`}>{leadStatusLabels[l.status]}</span>{' '}
+                  <StageBadge stage={l.stage} />
                   {l.linkedAccountId && <div className="muted small">Now a customer</div>}
                 </td>
                 <td data-label="Owner">{l.ownerName ?? <span className="muted">Unassigned</span>}</td>
@@ -462,6 +470,7 @@ function toInput(l: LeadDetail): LeadInput {
     postcode: l.postcode ?? '',
     sizeEstimate: l.sizeEstimate ?? '',
     notes: l.notes ?? '',
+    currentSoftware: l.currentSoftware ?? '',
   };
 }
 
@@ -477,6 +486,7 @@ function LeadForm({ lead, onSaved }: { lead?: LeadDetail; onSaved: (l: LeadDetai
     setError(null);
     try {
       onSaved(lead ? await updateLead(lead.id, form) : await createLead(form));
+      // A new lead with the same email or phone as an existing one is merged into it (and opened).
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -519,6 +529,7 @@ function LeadForm({ lead, onSaved }: { lead?: LeadDetail; onSaved: (l: LeadDetai
         </select>
       </div>
       {text('postcode', 'Postcode')}
+      {text('currentSoftware', 'Software they use now')}
       <div className="field">
         <label htmlFor="lead-size">Size</label>
         <select id="lead-size" value={form.sizeEstimate ?? ''} onChange={set('sizeEstimate')}>
@@ -586,6 +597,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
           <h2 id="mkt-lead-title">{lead.practiceName}</h2>
           <div className="mkt-band-meta">
             <span className={`badge ${leadTone(lead.status)}`}>{leadStatusLabels[lead.status]}</span>
+            <StageBadge stage={lead.stage} />
             <span className="mkt-band-score">
               <ScoreBar value={lead.score} /> <span>score</span>
             </span>
@@ -662,6 +674,8 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
             <dd>{blank(area)}</dd>
             <dt>Size</dt>
             <dd>{lead.sizeEstimate ? sizeLabels[lead.sizeEstimate] : '—'}</dd>
+            <dt>Software</dt>
+            <dd>{blank(lead.currentSoftware)}</dd>
             <dt>Google</dt>
             <dd>{lead.rating != null ? `${lead.rating.toFixed(1)} from ${lead.reviewCount ?? 0} reviews` : '—'}</dd>
             <dt>Source</dt>
@@ -781,6 +795,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
         </div>
         <ConsentCard lead={lead} busy={busy} act={act} />
       </div>
+      <LeadQualificationPanel lead={lead} onLeadChanged={reload} />
       <p className="muted small">
         Added {formatDate(lead.createdUtc)} · updated {formatDate(lead.updatedUtc)}{' '}
         <button type="button" className="link" onClick={reload}>

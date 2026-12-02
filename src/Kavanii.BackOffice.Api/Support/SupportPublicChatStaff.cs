@@ -208,13 +208,13 @@ public static class SupportChatDeskEndpoints
         if (chat.State == ChatStates.Ended) return Problem(StatusCodes.Status409Conflict, "This chat has already ended.");
         if (request?.StaffId is not { } targetId) return Problem(StatusCodes.Status400BadRequest, "Choose who to transfer the chat to.");
         var me = SupportStaffEndpoints.Me(user);
-        var adminLike = user.FindFirst(StaffClaims.Role)?.Value is nameof(StaffRole.Admin) or nameof(StaffRole.PlatformOwner);
+        var adminLike = Perms.Can(user, Perms.DeskSupervise);
         if (chat.State == ChatStates.Active && chat.AgentId != me.Id && !adminLike)
             return Problem(StatusCodes.Status409Conflict, $"{chat.AgentName ?? "Someone else"} has this chat. Only they can transfer it.");
         if (targetId == chat.AgentId) return Problem(StatusCodes.Status409Conflict, "They already have this chat.");
 
-        var target = await db.StaffUsers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == targetId && s.IsActive &&
-            (s.Role == StaffRole.Support || s.Role == StaffRole.Admin), ct);
+        var target = await db.StaffUsers.AsNoTracking().Where(Perms.Any(Perms.TicketsEdit))
+            .FirstOrDefaultAsync(s => s.Id == targetId && s.IsActive, ct);
         if (target is null) return Problem(StatusCodes.Status400BadRequest, "Choose an active Support or Admin staff member.");
         if (!(await desk.OnlineAgentIdsAsync(desk.Now, ct)).Contains(target.Id))
             return Problem(StatusCodes.Status409Conflict, $"{target.Name} isn't available for chats right now.");

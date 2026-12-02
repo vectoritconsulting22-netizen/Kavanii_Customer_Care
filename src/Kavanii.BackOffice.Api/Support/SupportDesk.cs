@@ -3,6 +3,7 @@ using Kavanii.BackOffice.Api.Audit;
 using Kavanii.BackOffice.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Kavanii.BackOffice.Api.Security;
 
 namespace Kavanii.BackOffice.Api.Support;
 
@@ -589,9 +590,9 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
     {
         var since = now - OnlineWindow;
         return await (from p in db.SupportAgentPresence.AsNoTracking()
-                      join s in db.StaffUsers.AsNoTracking() on p.StaffUserId equals s.Id
-                      where p.Status == AgentStatuses.Available && p.LastSeenUtc >= since && s.IsActive &&
-                            (s.Role == StaffRole.Admin || s.Role == StaffRole.PlatformOwner || s.Role == StaffRole.Support)
+                      join s in db.StaffUsers.AsNoTracking().Where(Perms.Any(Perms.TicketsEdit))
+                          on p.StaffUserId equals s.Id
+                      where p.Status == AgentStatuses.Available && p.LastSeenUtc >= since && s.IsActive
                       select p.StaffUserId).ToListAsync(ct);
     }
 

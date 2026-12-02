@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { errorMessage, isAdminLike, type Me } from '../api';
+import { P, can, errorMessage, type Me } from '../api';
 import { getOverview, type InsightsOverview } from './insightsApi';
 import { AskView } from './insightsAsk';
 import { HealthView } from './insightsHealth';
@@ -27,7 +27,7 @@ export function InsightsPage({ me, subPath }: { me: Me; subPath: string }) {
     { id: 'health', label: 'Customer health', show: true },
     { id: 'forecast', label: 'Forecast', show: overview?.seesMoney ?? false },
     { id: 'follow-ups', label: 'Follow-ups', show: overview?.canFollowUp ?? false },
-    { id: 'ai', label: 'AI settings & usage', show: isAdminLike(me) },
+    { id: 'ai', label: 'AI settings & usage', show: can(me, P.aiAdminView) },
   ];
   const visible = tabs.filter((t) => t.show);
   const requested = (subPath.split('/')[0] || 'ask') as Tab;

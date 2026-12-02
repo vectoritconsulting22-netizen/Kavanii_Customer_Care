@@ -168,6 +168,7 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();
 app.MapStaffEndpoints();
+app.MapStaffRoleEndpoints();
 app.MapAuditEndpoints();
 app.MapConnectionEndpoints();
 app.MapServiceApiEndpoints();

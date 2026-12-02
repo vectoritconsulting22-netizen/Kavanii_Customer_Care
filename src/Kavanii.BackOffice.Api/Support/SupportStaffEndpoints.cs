@@ -41,7 +41,7 @@ public static class SupportStaffEndpoints
         app.MapSupportChatDeskEndpoints();
 
         app.MapPost("/api/support/import/zoho", Import).WithTags("Support desk")
-            .RequireAuthorization(Policies.Admin)
+            .RequireAuthorization(Perms.Policy(Perms.DeskSettingsEdit))
             .WithMetadata(new Billing.RequestSizeLimitMetadata(ImportBodyLimit));
     }
 
@@ -332,7 +332,7 @@ public static class SupportStaffEndpoints
         if (request?.StaffId is { } staffId)
         {
             var staff = await db.StaffUsers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == staffId, ct);
-            if (staff is null || !staff.IsActive || !TicketOwners.CanOwn(staff.Role))
+            if (staff is null || !staff.IsActive || !TicketOwners.CanOwn(staff))
                 return Problem(StatusCodes.Status400BadRequest, TicketOwners.Rule);
             who = staff.Name;
         }
@@ -492,7 +492,7 @@ public static class SupportStaffEndpoints
         var db = desk.Db;
         var since = desk.Now - SupportDesk.OnlineWindow;
         var staff = await db.StaffUsers.AsNoTracking()
-            .Where(s => s.IsActive && TicketOwners.Roles.Contains(s.Role))
+            .Where(s => s.IsActive).Where(TicketOwners.Filter)
             .OrderBy(s => s.Name).ToListAsync(ct);
         var presence = await db.SupportAgentPresence.AsNoTracking().ToDictionaryAsync(p => p.StaffUserId, ct);
         var items = staff.Select(s =>

@@ -1,7 +1,7 @@
 // Practice master password reset, run by support (Phase 2, screen 10).
 // Support never sees, sets or reads a password: Kavanii emails a one-time reset link to the registered address.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { api, errorMessage, formatDate, type Me } from '../api';
+import { api, P, can, errorMessage, formatDate, type Me } from '../api';
 import {
   activeRequest,
   riskLabels,
@@ -75,7 +75,7 @@ export function PracticePasswordReset({
   const [confirmResend, setConfirmResend] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
 
-  const allowed = me.role === 'Support' || me.role === 'Admin' || me.role === 'PlatformOwner';
+  const allowed = can(me, P.accessResets);
 
   const load = useCallback(() => {
     setError(null);
