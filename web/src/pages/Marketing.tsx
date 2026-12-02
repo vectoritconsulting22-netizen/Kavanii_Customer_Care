@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { errorMessage, type Me } from '../api';
 import { connections, canManageMarketing, runDaily, type Connections } from './marketingApi';
 import { CampaignsTab, ContentTab } from './marketingContent';
-import { AdsTab, AnalyticsTab, CompetitorsTab, SeoTab, VisibilityTab } from './marketingInsights';
+import { AdsTab, AnalyticsTab, CompetitorsTab, VisibilityTab } from './marketingInsights';
+import { SeoAgentTab } from './marketingSeo';
 import { LeadsTab, ResearchTab } from './marketingLeads';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import './marketing.css';
@@ -81,7 +82,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'research' && <ResearchTab conn={conn} />}
           {tab === 'leads' && <LeadsTab me={me} conn={conn} id={id} />}
           {tab === 'competitors' && <CompetitorsTab conn={conn} manage={manage} />}
-          {tab === 'seo' && <SeoTab conn={conn} manage={manage} />}
+          {tab === 'seo' && <SeoAgentTab conn={conn} manage={manage} sub={id} />}
           {tab === 'analytics' && <AnalyticsTab conn={conn} />}
           {tab === 'ads' && <AdsTab conn={conn} />}
           {tab === 'visibility' && <VisibilityTab conn={conn} manage={manage} />}
