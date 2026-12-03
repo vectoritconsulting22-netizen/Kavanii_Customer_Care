@@ -307,6 +307,19 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
         {d.targetKeyword && ` · keyword “${d.targetKeyword}”`}
       </p>
       {data.approveBlockedReason && <p className="notice">{data.approveBlockedReason}</p>}
+      {data.checks.length > 0 && d.status !== 'published' && d.status !== 'archived' && (
+        <div className="notice warn" role="status">
+          <strong>Fix before it can be approved:</strong>
+          <ul className="mkt-checks">
+            {data.checks.map((c, i) => (
+              <li key={i}>{c.message}</li>
+            ))}
+          </ul>
+          <span className="small">
+            Checked against the brand profile in <a href="#/settings/brand">Admin → Settings → Brand &amp; product</a>.
+          </span>
+        </div>
+      )}
       {data.message && (
         <p className="notice" role="status">
           {data.message}

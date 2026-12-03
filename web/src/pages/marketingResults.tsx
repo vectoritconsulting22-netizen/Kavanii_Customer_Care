@@ -16,6 +16,7 @@ import {
   type AdImportResult,
 } from './marketingEngageApi';
 import { Bars, ConfirmButton, EmptyState, ErrorText, Skeleton, useLoad } from './marketingShared';
+import { RevenueSection } from './marketingRevenue';
 import './marketingEngage.css';
 
 const periods = [
@@ -91,6 +92,7 @@ export function ResultsTab({ manage }: { manage: boolean }) {
           <p className="muted small">
             {r.qualifiedMeans} {r.opensNote}
           </p>
+          <RevenueSection from={from} to={to} />
           <h3 className="eng-h3">By campaign</h3>
           {r.campaigns.length === 0 ? (
             <EmptyState

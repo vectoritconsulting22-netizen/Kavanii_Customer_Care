@@ -366,6 +366,9 @@ public sealed class StudioSettings
     public string? UpdatedBy { get; set; }
     public DateTime? UpdatedUtc { get; set; }
 
+    /// <summary>The brand profile the checks also apply (loaded with the settings; not stored here).</summary>
+    public BrandProfile? Brand { get; set; }
+
     public IReadOnlyList<string> ForbiddenList() =>
         (ForbiddenTerms ?? "").Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
@@ -477,5 +480,6 @@ public sealed class StudioSettingsConfiguration : IEntityTypeConfiguration<Studi
         e.Property(x => x.Disclaimer).HasMaxLength(500);
         e.Property(x => x.ForbiddenTerms).HasMaxLength(4000);
         e.Property(x => x.UpdatedBy).HasMaxLength(200);
+        e.Ignore(x => x.Brand);
     }
 }

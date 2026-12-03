@@ -47,7 +47,13 @@ public static partial class MarketingEndpoints
     {
         var q = track ? db.Set<StudioSettings>() : db.Set<StudioSettings>().AsNoTracking();
         var s = await q.FirstOrDefaultAsync(x => x.Id == 1, ct);
-        if (s is not null || !track) return s ?? new StudioSettings();
+        if (!track)
+        {
+            s ??= new StudioSettings();
+            s.Brand = await BrandRules.LoadAsync(db, ct);
+            return s;
+        }
+        if (s is not null) return s;
         s = new StudioSettings();
         db.Set<StudioSettings>().Add(s);
         return s;

@@ -480,7 +480,7 @@ export function Shell({
             ) : (
               <AdminOnly title="Staff" />
             ))}
-          {page === 'settings' && <SettingsPage />}
+          {page === 'settings' && <SettingsPage me={me} subPath={route.subPath} />}
           {page === 'audit' && (can(me, P.auditView) ? <AuditPage /> : <AdminOnly title="Audit log" />)}
           {page === 'password' &&
             (passwordChanged ? (

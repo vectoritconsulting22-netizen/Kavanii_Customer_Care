@@ -119,7 +119,12 @@ public sealed class BillingAccount
 
     public bool CancelAtPeriodEnd { get; set; }
 
-    /// <summary>When the account last became cancelled (for "cancelled this month").</summary>
+    /// <summary>
+    /// When the account first went from a trial to paying (for "new customers this month"). Null for accounts that were
+    /// already paying when they arrived (imports) or before this was recorded. Set by the database context.
+    /// </summary>
+    public DateTime? FirstPaidUtc { get; set; }
+        /// <summary>When the account last became cancelled (for "cancelled this month").</summary>
     public DateTime? CancelledUtc { get; set; }
 
     public string? StripeCustomerId { get; set; }

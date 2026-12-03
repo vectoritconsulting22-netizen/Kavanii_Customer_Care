@@ -1132,3 +1132,9 @@
     margin-left: 0;
   }
 }
+
+/* Content tab: claim and brand-profile checks on a draft. */
+.mkt-checks {
+  margin: 0.375rem 0;
+  padding-left: 1.25rem;
+}

@@ -72,8 +72,11 @@ public static partial class MarketingEndpoints
         var versions = await db.Set<ContentVersion>().AsNoTracking().Where(v => v.DraftId == d.Id)
             .OrderByDescending(v => v.Version).Take(20).ToListAsync(ct);
         var me = StaffId(user);
+        var checks = ContentChecks(d, await BrandRules.LoadAsync(db, ct));
+        var checkError = checks.FirstOrDefault(c => c.Level == StudioCheck.Error);
         return new
         {
+            checks,
             draft = new
             {
                 d.Id, d.Type, d.Title, d.Brief, d.Body, d.TargetKeyword, d.Status, d.OwnerId, d.OwnerName, d.ApproverId,
@@ -81,9 +84,17 @@ public static partial class MarketingEndpoints
                 d.UpdatedUtc,
             },
             versions = versions.Select(v => new { v.Version, v.Title, v.Body, v.CreatedBy, v.CreatedUtc }),
-            canApprove = CanManage(user) && MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) is null,
-            approveBlockedReason = d.Status == ContentStatuses.InReview ? MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) : null,
+            canApprove = CanManage(user) && MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) is null && checkError is null,
+            approveBlockedReason = d.Status != ContentStatuses.InReview ? null
+                : MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) ?? (checkError is null ? null : "Fix the checks first: " + checkError.Message),
         };
+    }
+
+    /// <summary>The same claim and brand-profile checks the Campaign Studio runs. Errors block approval.</summary>
+    internal static IReadOnlyList<StudioCheck> ContentChecks(ContentDraft d, BrandProfile brand)
+    {
+        var text = d.Title + "\n" + d.Body;
+        return [.. StudioRules.ClaimChecks(text), .. BrandRules.Check(brand, text)];
     }
 
     private static async Task<IResult> ContentDetail(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, CancellationToken ct)
@@ -128,11 +139,10 @@ public static partial class MarketingEndpoints
         if (brief is null) return Bad("Write a short brief for the draft.");
         if (!ai.IsConfigured) return AiUnavailable(AiResult.NotConnected);
         var keyword = Clean(request.TargetKeyword, 200);
+        var brand = await BrandRules.LoadAsync(db, ct);
         var result = await ai.CompleteAsync(new AiRequest("content-draft",
-            "You write marketing content for Kavanii, Australian practice management software for allied health and " +
-            "medical practices (physio, chiro, podiatry, psychology, dental, OT and more). Plain Australian English, " +
-            "warm and practical, no hype, no made-up statistics, testimonials or customer names, and nothing about " +
-            "patients' health information. Answer in Markdown. Start with a single '# ' heading as the title.",
+            "You write marketing content for Kavanii. " + CopyRules + "Answer in Markdown. Start with a single '# ' " +
+            "heading as the title.\n\n" + BrandRules.PromptFacts(brand),
             [new AiMessage("user", $"Type: {type}\nTarget keyword: {keyword ?? "none"}\nBrief:\n{brief}")],
             MaxTokens: 3000), ct);
         if (!result.Ok) return AiUnavailable(result);
@@ -222,9 +232,13 @@ public static partial class MarketingEndpoints
     private static async Task<IResult> ApproveContent(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, AuditLog audit,
         TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher, CancellationToken ct)
     {
+        var brand = await BrandRules.LoadAsync(db, ct);
         var approved = await ContentTransition(id, user, db, audit, clock, "approve", (d, now) =>
         {
             if (MarketingRules.CannotApprove(d, StaffId(user), IsPlatformOwner(user)) is { } reason) return reason;
+            var errors = ContentChecks(d, brand).Where(c => c.Level == StudioCheck.Error).ToList();
+            if (errors.Count > 0)
+                return "Fix the checks before approving: " + errors[0].Message;
             d.Status = ContentStatuses.Approved;
             d.ApproverId = StaffId(user);
             d.ApproverName = StaffName(user);

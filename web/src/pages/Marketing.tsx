@@ -10,6 +10,7 @@ import { BoardTab, ProgramsTab } from './marketingStudio';
 import { ProspectsTab } from './marketingProspects';
 import { EngageTab } from './marketingEngage';
 import { ResultsTab } from './marketingResults';
+import { TargetTab } from './marketingTarget';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import { defaultMarketingTab, marketingAreaOf } from './marketingAreas';
 import './marketing.css';
@@ -97,6 +98,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
           {tab === 'engage' && <EngageTab manage={manage} sub={id} id={extra} />}
           {tab === 'results' && <ResultsTab manage={manage} />}
+          {tab === 'target' && <TargetTab manage={manage} />}
         </>
       )}
     </>

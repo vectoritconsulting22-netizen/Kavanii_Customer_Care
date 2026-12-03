@@ -112,6 +112,9 @@ public static class LeadEventKinds
     public const string Merge = "merge";
     public const string Stage = "stage";
     public const string Handover = "handover";
+
+    /// <summary>A status change (Code = the new <see cref="LeadStatuses"/> value).</summary>
+    public const string Status = "status";
 }
 
 /// <summary>The briefing written when an MQL is handed to Sales: who they are, why they qualified, what they've engaged with, next step.</summary>

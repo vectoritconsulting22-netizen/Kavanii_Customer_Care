@@ -188,19 +188,21 @@ public static partial class MarketingEndpoints
 
     /// <summary>An AI draft reply to one review, for a person to check, edit and post on Google themselves.</summary>
     private static async Task<IResult> ReviewReplyDraft(ReviewReplyRequest? request, ClaimsPrincipal user, IAiClient ai,
-        AuditLog audit, CancellationToken ct)
+        BackOfficeDbContext db, AuditLog audit, CancellationToken ct)
     {
         var text = Clean(request?.Text, 4000);
         var rating = request?.Rating;
         if (text is null && rating is null) return Bad("Paste the review (and its star rating) to draft a reply.");
         if (rating is < 1 or > 5) return Bad("The rating is 1 to 5 stars.");
         if (!ai.IsConfigured) return AiUnavailable(AiResult.NotConnected);
+        var brand = await BrandRules.LoadAsync(db, ct);
         var result = await ai.CompleteAsync(new AiRequest("review-reply",
             "You draft a short public reply from the Kavanii team to a Google review of Kavanii, Australian practice " +
             "management software. Plain, warm Australian English, 2 to 4 sentences, no hype. Thank them by first name " +
             "if given. For criticism: acknowledge it, don't argue, and invite them to contact support@kavanii.com.au. " +
             "Never mention or guess at anyone's health, patients or account details, never offer anything in return, " +
-            "and don't invent facts or promises. Answer with the reply text only.",
+            "and don't invent facts or promises: if you mention a feature, it must be in the approved facts below as " +
+            "available today. Answer with the reply text only.\n\n" + BrandRules.PromptFacts(brand),
             [new AiMessage("user", $"Reviewer: {Clean(request!.Author, 100) ?? "unknown"}\nStars: {rating?.ToString() ?? "unknown"}\nReview:\n{text ?? "(no text)"}")],
             MaxTokens: 400), ct);
         if (!result.Ok) return AiUnavailable(result);

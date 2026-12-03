@@ -318,3 +318,76 @@
     flex: 1 1 100%;
   }
 }
+
+/* ---------- Results → Revenue and return (marketingRevenue.tsx) ---------- */
+
+.rev {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rev-head p {
+  margin: 0.25rem 0 0;
+}
+
+.rev-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rev-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.rev-seg button {
+  min-height: 32px;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.rev-seg button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.rev .eng-stats {
+  margin: 0;
+}
+
+.rev-table {
+  width: 100%;
+}
+
+.rev-table td,
+.rev-table th[scope='row'] {
+  font-variant-numeric: tabular-nums;
+}
+
+.eng-stat.rev-unattributed,
+.rev-table tr.rev-unattributed {
+  background: var(--warn-bg);
+}
+
+.rev-notes {
+  margin: 0;
+  padding-left: 1.25rem;
+}

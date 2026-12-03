@@ -1,0 +1,443 @@
+/* Admin → Settings → Brand & product (marketingBrand.tsx). Uses the tokens from styles.css. */
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 5rem;
+}
+
+.brand > p {
+  margin: 0;
+}
+
+.brand .card {
+  margin: 0;
+}
+
+.brand-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-summary li {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.brand-summary strong {
+  color: var(--heading);
+  font-size: 0.9375rem;
+}
+
+.brand-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.brand-card h3 {
+  margin: 0;
+}
+
+.brand-card > p {
+  margin: 0;
+}
+
+.brand-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.brand-card-head p {
+  margin: 0.25rem 0 0;
+}
+
+.brand-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.brand-grid .field,
+.brand-feature-edit .field {
+  margin: 0;
+}
+
+.brand-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+  .brand-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.brand-help {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* ---------- Features ---------- */
+
+.brand-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.brand-filter button {
+  min-height: 32px;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.brand-filter button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.brand-count {
+  opacity: 0.75;
+}
+
+.brand-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 200px;
+  max-width: 340px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.brand-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.brand-search input {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.brand-empty {
+  margin: 0;
+  padding: 1rem 0;
+}
+
+.brand-features {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.brand-feature {
+  border-left: 3px solid var(--ok-text);
+}
+
+.brand-feature + .brand-feature {
+  border-top: 1px solid var(--border);
+}
+
+.brand-feature.coming-soon {
+  border-left-color: var(--warn-text);
+}
+
+.brand-feature.not-available {
+  border-left-color: var(--border-strong);
+}
+
+.brand-feature.open {
+  background: var(--accent-soft);
+}
+
+.brand-feature-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.brand-feature-name {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 220px;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.brand-feature-name > .gx-icon {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--muted);
+}
+
+.brand-feature-name > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-feature-name:hover strong {
+  color: var(--accent-strong);
+}
+
+.brand-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.brand-feature.open .brand-note {
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.brand-status {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.brand-status button {
+  min-height: 30px;
+  padding: 0.125rem 0.625rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.brand-status button + button {
+  border-left: 1px solid var(--border);
+}
+
+.brand-status button:disabled {
+  cursor: default;
+}
+
+.brand-status button[aria-checked='true'].available {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.brand-status button[aria-checked='true'].coming-soon {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.brand-status button[aria-checked='true'].not-available {
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+}
+
+.brand-feature-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 0.75rem 1rem;
+  padding: 0.25rem 0.75rem 0.875rem 2.25rem;
+}
+
+.brand-feature-edit p {
+  margin: 0;
+}
+
+.brand-feature-edit input {
+  background: var(--surface);
+}
+
+.brand-remove {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.brand-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-add input {
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+
+/* ---------- Try a draft ---------- */
+
+.brand-try-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.brand-result,
+.brand-results li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.brand-result.ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.brand-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-results li.error {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+
+.brand-results li.warning {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.brand-results .gx-icon {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.brand .link-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- What the AI is told ---------- */
+
+.brand-prompt summary {
+  font-weight: 600;
+  color: var(--heading);
+  cursor: pointer;
+}
+
+.brand-prompt pre {
+  max-height: 420px;
+  margin: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--neutral-bg);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+
+/* ---------- Save bar ---------- */
+
+.brand-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 -4px 14px rgba(25, 30, 87, 0.06);
+}
+
+.brand-savebar.dirty {
+  border-color: var(--accent);
+}
+
+.brand-savebar .error,
+.brand-savebar p {
+  margin: 0;
+}
+
+.brand-savebar-actions {
+  display: flex;
+  gap: 0.5rem;
+}

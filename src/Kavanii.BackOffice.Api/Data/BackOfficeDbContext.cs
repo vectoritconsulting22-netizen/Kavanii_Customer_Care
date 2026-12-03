@@ -178,13 +178,28 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SyncStaffAccess();
+        StampFirstPaid();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SyncStaffAccess();
+        StampFirstPaid();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>Records when a trial first becomes a paying customer (the growth target counts new customers by month).</summary>
+    private void StampFirstPaid()
+    {
+        foreach (var entry in ChangeTracker.Entries<BillingAccount>())
+        {
+            if (entry.State != EntityState.Modified || entry.Entity.FirstPaidUtc is not null) continue;
+            var status = entry.Property(x => x.Status);
+            if (status.IsModified && status.OriginalValue == BillingStatuses.Trial &&
+                entry.Entity.Status is BillingStatuses.Active or BillingStatuses.PastDue)
+                entry.Entity.FirstPaidUtc = DateTime.UtcNow;
+        }
     }
 
     /// <summary>

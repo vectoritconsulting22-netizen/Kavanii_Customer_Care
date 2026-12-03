@@ -114,11 +114,13 @@ public static partial class MarketingEndpoints
         var text = Clean(request?.Text, MaxPaste);
         if (text is null) return Bad("Paste the text to summarise (for example their pricing page or your notes).");
         if (!ai.IsConfigured) return AiUnavailable(AiResult.NotConnected);
+        var brand = await BrandRules.LoadAsync(db, ct);
         var result = await ai.CompleteAsync(new AiRequest("competitor-brief",
             "You are a market analyst for Kavanii, Australian practice management software for allied health and " +
             "medical practices. Using ONLY the pasted text, write a short research brief in Markdown with headings: " +
             "Summary, Segments, Pricing, Strengths, Weaknesses, How Kavanii compares, Open questions. Use plain " +
-            "Australian English. If the text doesn't say something, write \"Not stated\" rather than guessing.",
+            "Australian English. If the text doesn't say something, write \"Not stated\" rather than guessing. For " +
+            "\"How Kavanii compares\", use only the approved facts below.\n\n" + BrandRules.PromptFacts(brand),
             [new AiMessage("user", $"Competitor: {c.Name}\nWebsite: {c.Website ?? "not given"}\n\nPasted text:\n{text}")],
             MaxTokens: 1500, CustomerSensitive: false), ct);
         if (!result.Ok) return AiUnavailable(result);
@@ -369,11 +371,13 @@ public static partial class MarketingEndpoints
             $"Question: {prompts.GetValueOrDefault(c.PromptId)}\nAssistant: {c.Engine}\nKavanii mentioned: " +
             $"{(c.KavaniiMentioned ? "yes" : "no")}\nCompetitors mentioned: {c.CompetitorsMentioned ?? "none"}\n" +
             $"Answer (start): {(c.ResultText.Length > 800 ? c.ResultText[..800] + "..." : c.ResultText)}"));
+        var brand = await BrandRules.LoadAsync(db, ct);
         var result = await ai.CompleteAsync(new AiRequest("visibility-suggestions",
             "You advise Kavanii (Australian practice management software for allied health and medical practices) on " +
             "being recommended by AI assistants. From these recorded answers, give 5 to 8 specific, practical steps in " +
             "Markdown (content to publish, comparison pages, reviews and listings to pursue, facts to make clear on " +
-            "kavanii.com.au). Plain Australian English. No made-up statistics.",
+            "kavanii.com.au). Plain Australian English. No made-up statistics. Only suggest promoting features the " +
+            "approved facts below list as available today.\n\n" + BrandRules.PromptFacts(brand),
             [new AiMessage("user", summary)], MaxTokens: 1500), ct);
         if (!result.Ok) return AiUnavailable(result);
         await audit.WriteStaffAsync(user, MarketingAuditActions.Visibility, null, AuditStatus.Success, "suggestions");

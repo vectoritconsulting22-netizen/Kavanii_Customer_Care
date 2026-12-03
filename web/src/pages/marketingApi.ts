@@ -470,6 +470,8 @@ export interface ContentDetail {
   versions: { version: number; title: string; body: string; createdBy: string; createdUtc: string }[];
   canApprove: boolean;
   approveBlockedReason: string | null;
+  /** Claim and brand-profile checks (Admin → Settings → Brand & product). Errors block approval. */
+  checks: BrandCheck[];
   /** Set after publishing to the website (or an auto-publish on approval): what happened. */
   message?: string | null;
 }
@@ -637,3 +639,111 @@ export const formatNumber = (n: number) => numberFormat.format(Math.round(n));
 export const formatPercent = (n: number) => `${(n * 100).toFixed(1)}%`;
 const audFormat = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 export const formatAud = (n: number) => audFormat.format(n);
+
+// ---------- Brand & product profile (Admin → Settings → Brand & product) ----------
+
+export type BrandFeatureStatus = 'available' | 'coming-soon' | 'not-available';
+
+export interface BrandFeature {
+  name: string;
+  status: BrandFeatureStatus;
+  note: string | null;
+  keywords: string | null;
+}
+
+export interface BrandProfileFields {
+  productName: string;
+  summary: string | null;
+  websiteUrl: string | null;
+  idealCustomers: string | null;
+  specialties: string | null;
+  regions: string | null;
+  voice: string | null;
+  approvedClaims: string | null;
+  restrictedTerms: string | null;
+  pricingNote: string | null;
+  features: BrandFeature[];
+}
+
+export interface BrandProfile extends BrandProfileFields {
+  updatedBy: string | null;
+  updatedUtc: string | null;
+  /** False until someone saves it: the values are suggestions from the help catalogue. */
+  saved: boolean;
+  /** The approved facts every marketing AI prompt is given. */
+  prompt: string;
+}
+
+export interface BrandCheck {
+  id: string;
+  level: 'error' | 'warning';
+  message: string;
+}
+
+export const getBrand = () => api<BrandProfile>(`${base}/brand`);
+export const saveBrand = (profile: BrandProfileFields) => api<BrandProfile>(`${base}/brand`, { method: 'PUT', body: profile });
+export const checkBrandText = (text: string) =>
+  api<{ checks: BrandCheck[] }>(`${base}/brand/check`, { method: 'POST', body: { text } });
+export const getCatalogueFeatures = () => api<{ features: BrandFeature[] }>(`${base}/brand/catalogue-features`);
+
+// ---------- Growth target (Results & analytics → Growth target) ----------
+
+export interface GrowthRate {
+  key: 'leadToMqlPercent' | 'mqlToDemoPercent' | 'demoToTrialPercent' | 'trialToPaidPercent' | 'monthlyChurnPercent';
+  label: string;
+  percent: number;
+  observed: number | null;
+  sample: number | null;
+  source: 'edited' | 'observed' | 'estimate';
+  note: string;
+}
+
+export interface GrowthNeed {
+  leads: number;
+  mqls: number;
+  demos: number;
+  trials: number;
+  customers: number;
+}
+
+export interface GrowthMonth {
+  month: string;
+  label: string;
+  partial: boolean;
+  leads: number;
+  mqls: number;
+  demos: number;
+  trials: number;
+  newCustomers: number;
+  cancelled: number;
+  activeAtEnd: number;
+}
+
+export interface GrowthTarget {
+  targetCustomers: number;
+  targetDate: string;
+  activeCustomers: number;
+  monthsLeft: number;
+  saved: boolean;
+  updatedBy: string | null;
+  updatedUtc: string | null;
+  rates: GrowthRate[];
+  perMonth: GrowthNeed;
+  newCustomersPerMonthAtPace: number;
+  newTrialsPerMonthAtPace: number;
+  projectedAtTargetDate: number;
+  forecastMonth: string | null;
+  status: 'on-track' | 'behind' | 'reached' | 'passed';
+  alerts: { level: 'error' | 'warning'; stage: string; message: string }[];
+  months: GrowthMonth[];
+  projection: { month: string; label: string; required: number; atPace: number }[];
+  notes: string[];
+}
+
+export type GrowthTargetRequest = {
+  targetCustomers: number;
+  targetDate: string;
+} & Partial<Record<GrowthRate['key'], number | null>>;
+
+export const getGrowthTarget = () => api<GrowthTarget>(`${base}/target`);
+export const saveGrowthTarget = (r: GrowthTargetRequest) => api<GrowthTarget>(`${base}/target`, { method: 'PUT', body: r });

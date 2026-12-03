@@ -129,6 +129,8 @@ public static partial class MarketingEndpoints
         MapContentEndpoints(view, manage);
         MapStudioEndpoints(view, manage);
         MapGrowthSettingsEndpoints(view);
+        MapBrandEndpoints(view, manage);
+        MapTargetEndpoints(view, manage);
         MapMediaEndpoints(view, manage);
         MapSeoEndpoints(view, manage);
         MapProspectEndpoints(view, manage);
@@ -137,6 +139,7 @@ public static partial class MarketingEndpoints
         MapReviewsEndpoints(view, manage);
         MapResultsEndpoints(view, manage);
         MapEngagePublicEndpoints(app);
+        MapAttributionEndpoints(app, view);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>
@@ -520,6 +523,13 @@ public static partial class MarketingEndpoints
             await SuppressAsync(db, "phone", lead.PhoneDigits, "staff", now, ct);
         }
         lead.UpdatedUtc = now;
+        // Kept for the growth target: demos booked and trials started by month.
+        if (old != status)
+            db.Set<LeadEvent>().Add(new LeadEvent
+            {
+                LeadId = lead.Id, Kind = LeadEventKinds.Status, Code = status, Detail = $"{old} -> {status}",
+                CreatedBy = StaffName(user), OccurredUtc = now,
+            });
         await RescoreAsync(db, lead, ct);
         await db.SaveChangesAsync(ct);
         await audit.WriteStaffAsync(user, MarketingAuditActions.LeadStatus, $"lead {lead.Id}", AuditStatus.Success,

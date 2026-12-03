@@ -302,7 +302,7 @@ public static partial class MarketingEndpoints
         if (mode is not null) asked.Append($"Content mode: {mode}\n");
         asked.Append($"Today: {Now(clock):yyyy-MM-dd}");
 
-        var system = StudioSystemPrompt +
+        var system = StudioSystem(await BrandRules.LoadAsync(db, ct)) +
                      "Plan one marketing campaign from the goal you're given. Choose the channels that suit it (two to " +
                      "four unless told). Content mode: ai-full when AI should write and design everything, ai-text when " +
                      "the team should supply real screenshots or photos, manual for sensitive or regulated messages. " +
@@ -488,13 +488,16 @@ public static partial class MarketingEndpoints
     private sealed record AiCopy(string? Headline, string? Body, string? ShortBody, string? Hashtags, string? Cta,
         string? TargetKeyword, string? PageTitle, string? MetaDescription, string? Headings, string? InternalLinks);
 
-    private const string StudioSystemPrompt =
-        "You are an AI assistant writing marketing copy for Kavanii, Australian practice-management software for allied " +
-        "health and medical practices (physio, chiro, podiatry, psychology, dental, OT and more). A Kavanii staff member " +
-        "reviews everything before it's used. Rules: plain Australian English, warm and practical. Never make " +
+    /// <summary>The rules every piece of marketing copy follows. The product facts come from the brand profile.</summary>
+    internal const string CopyRules =
+        "A Kavanii staff member reviews everything before it's used. Rules: write in the voice below. Never make " +
         "unverifiable claims or use superlatives such as best, leading, number one, #1, guaranteed, cheapest, " +
         "world-class, unbeatable or 100%. No made-up statistics, prices, testimonials, customer or practitioner names. " +
         "Never include patient information or anyone's health details. ";
+
+    private static string StudioSystem(BrandProfile? brand) =>
+        "You are an AI assistant writing marketing copy for Kavanii. " + CopyRules + "\n\n" +
+        BrandRules.PromptFacts(brand ?? BrandRules.Default()) + "\n";
 
     private static string BriefFacts(MarketingProgram p) =>
         $"Campaign: {p.Name}\nObjective: {p.Objective ?? "not given"}\nProduct or offer: {p.Offer ?? "Kavanii"}\n" +
@@ -504,7 +507,7 @@ public static partial class MarketingEndpoints
     private static async Task<(AiCopy? Copy, AiResult? Failure)> WriteCopyAsync(IAiClient ai, MarketingProgram p,
         string channel, StudioSettings settings, CancellationToken ct)
     {
-        var system = StudioSystemPrompt + "Channel: " + StudioRules.ChannelGuidance(channel) +
+        var system = StudioSystem(settings.Brand) + "Channel: " + StudioRules.ChannelGuidance(channel) +
                      " Answer with one JSON object only, with these keys: headline, body, shortBody, hashtags (array of " +
                      "strings), cta, targetKeyword, pageTitle, metaDescription, headings (array of strings), " +
                      "internalLinks (array of strings). Use null for keys that don't apply to this channel.";
@@ -562,9 +565,10 @@ public static partial class MarketingEndpoints
         item.InternalLinks = c.InternalLinks;
     }
 
-    private static async Task<string?> SuggestAsync(IAiClient ai, MarketingProgram p, StudioItem item, CancellationToken ct)
+    private static async Task<string?> SuggestAsync(IAiClient ai, MarketingProgram p, StudioItem item, BrandProfile? brand,
+        CancellationToken ct)
     {
-        var system = StudioSystemPrompt + "Channel: " + StudioRules.ChannelGuidance(item.Channel) +
+        var system = StudioSystem(brand) + "Channel: " + StudioRules.ChannelGuidance(item.Channel) +
                      " The staff member wrote the copy below themselves. Don't rewrite it. Give up to five short, " +
                      "specific suggestions as a plain bulleted list (starting each with '- ').";
         var result = await ai.CompleteAsync(new AiRequest(AiPurposes.MarketingStudio, system,
@@ -737,7 +741,7 @@ public static partial class MarketingEndpoints
             if (!ai.IsConfigured) note = "AI isn't set up on this server, so there are no suggestions. Your copy is saved as you wrote it.";
             else
                 foreach (var item in created.Where(i => i.Body is not null || i.ShortBody is not null))
-                    item.AiSuggestion = await SuggestAsync(ai, p, item, ct);
+                    item.AiSuggestion = await SuggestAsync(ai, p, item, settings.Brand, ct);
         }
 
         p.ImageId = imageId;
@@ -1112,7 +1116,7 @@ public static partial class MarketingEndpoints
         var verdict = await gate.CheckAsync(p!.Id, item!.Channel, ct);
         if (!verdict.Allowed) return ProgramCampaignGate.Refusal(verdict);
         if (!ai.IsConfigured) return AiUnavailable(AiResult.Failed("AI isn't set up on this server, so there are no suggestions."));
-        var suggestion = await SuggestAsync(ai, p, item, ct);
+        var suggestion = await SuggestAsync(ai, p, item, await BrandRules.LoadAsync(db, ct), ct);
         if (suggestion is null) return AiUnavailable(AiResult.Failed("The AI service didn't answer. Try again later."));
         item.AiSuggest = true;
         item.AiSuggestion = suggestion;

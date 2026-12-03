@@ -453,3 +453,40 @@ export const formatDollars = (n: number | null | undefined, empty = '—') => (n
 /** A GUID typed or pasted by staff (campaign ids, until campaigns have their own picker). */
 export const isGuid = (text: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text.trim());
+
+// ---------- Revenue attribution (Results → Revenue and return) ----------
+
+export interface AttributionRow {
+  key: string;
+  label: string;
+  campaignId: string | null;
+  leads: number;
+  trials: number;
+  customers: number;
+  mrrCents: number;
+  adSpend: number;
+  cacDollars: number | null;
+  roiPercent: number | null;
+}
+
+export interface RevenueView {
+  from: string;
+  to: string;
+  model: 'first' | 'last';
+  totals: {
+    customers: number;
+    mrrCents: number;
+    adSpend: number;
+    cacDollars: number | null;
+    roiPercent: number | null;
+    unattributedCustomers: number;
+    unattributedMrrCents: number;
+    unspentAdSpend: number;
+  };
+  channels: AttributionRow[];
+  campaigns: AttributionRow[];
+  notes: string[];
+}
+
+export const getRevenue = (from: string, to: string, model: 'first' | 'last') =>
+  api<RevenueView>(`${base}/results/revenue?${query({ from, to, model })}`);

@@ -96,6 +96,18 @@ public static partial class StudioRules
     public static int WordCount(string? s) =>
         string.IsNullOrWhiteSpace(s) ? 0 : s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
+    /// <summary>Superlatives and other claims nobody can back up (best, #1, guaranteed, 100% ...).</summary>
+    public static IReadOnlyList<StudioCheck> ClaimChecks(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var claims = Claims().Matches(text).Select(m => m.Value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return claims.Count == 0 ? [] :
+        [
+            new StudioCheck("claims", StudioCheck.Error,
+                $"Unverifiable claim: \"{string.Join("\", \"", claims)}\". Remove it or replace it with something you can back up."),
+        ];
+    }
+
     /// <summary>Runs every check for one item. <paramref name="siblings"/> are the campaign's other items.</summary>
     public static IReadOnlyList<StudioCheck> Check(StudioItem item, MarketingProgram program, StudioSettings settings,
         StudioImageFacts? image, IEnumerable<StudioItem> siblings)
@@ -118,10 +130,9 @@ public static partial class StudioRules
             && string.IsNullOrWhiteSpace(item.Headline))
             Err("headline-missing", channel == StudioChannels.Email ? "Add a subject line (the headline)." : "Add a headline.");
 
-        // Unverifiable claims.
-        var claims = Claims().Matches(allText).Select(m => m.Value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (claims.Count > 0)
-            Err("claims", $"Unverifiable claim: \"{string.Join("\", \"", claims)}\". Remove it or replace it with something you can back up.");
+        // Unverifiable claims, and the brand profile (restricted terms, features that aren't available yet).
+        list.AddRange(ClaimChecks(allText));
+        if (settings.Brand is { } brand) list.AddRange(BrandRules.Check(brand, allText));
 
         // Governance: forbidden terms and the disclaimer.
         var forbidden = settings.ForbiddenList().Where(t => allText.Contains(t, StringComparison.OrdinalIgnoreCase)).ToList();

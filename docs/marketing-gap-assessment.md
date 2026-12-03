@@ -1,0 +1,163 @@
+# Marketing and sales platform: gap assessment and backlog
+
+Reviewed 4 December 2026. This compares the Back Office as it stands with the *Kavanii AI-powered digital marketing and
+sales automation* brief, and sets out what to build, in what order. Keep it up to date as items ship.
+
+Status key: **Done** (real logic, end to end), **Partial** (some of it, or manual where the brief wants automation),
+**Missing**, **Simulated** (the screen works but nothing leaves the Back Office).
+
+## 1. Summary
+
+The Back Office already covers much of the brief's foundations. It is a single-business application for Kavanii (there
+is no multi-tenancy to remove). It has editable roles, mandatory MFA, encrypted settings, an audit log, AI token budgets
+and Australian-hosted AI for customer data. It also has a strong consent layer: consent records, suppression, signed
+unsubscribe, SMS STOP and a gated, consent-checked outbound call path.
+
+It already has these working pieces:
+- Google Places prospect research with website contact finding.
+- Lead scoring and MQL handover.
+- Nurture sequences.
+- An SEO crawler with drafted page fixes.
+- Search Console keyword snapshots.
+- AI content with claim checks.
+- Website publishing through GitHub.
+- A trial pipeline.
+- Stripe billing with MRR, ARR and churn.
+
+The biggest gaps are the ones that tie marketing to the 100-customer goal:
+- **No closed loop.** Leads link to the billing account they became, but no report joins that to revenue. So there is
+  no revenue, CAC or ROI by channel or campaign.
+- **No growth target.** The forecast projects MRR, not customers, and has no lead → demo → trial → paid funnel or pace
+  alerts.
+- **No central brand and product profile.** Each AI feature uses its own scraps (SEO brand text, Studio forbidden terms,
+  campaign briefs), and the marketing AI isn't grounded in Kavanii's real feature list.
+- **No command centre.** Recommendations live in separate screens with no shared priority, approval or outcome
+  tracking.
+- **No paid data or publishing providers.** There's no keyword volume, rank or backlink data provider. Social, Mailchimp
+  and ads changes aren't connected. Social posting is simulated.
+
+## 2. Status by section of the brief
+
+| § | Area | Status | What exists | Main gap |
+|---|---|---|---|---|
+| 3 | Single-business architecture | Done | No tenant code. One encrypted settings store. Editable roles. | The brief's suggested roles aren't defined. Marketing is one coarse permission. |
+| 4 | Brand and business configuration | Missing | Fragments: `SeoSettings.BrandInfo`, `StudioSettings.ForbiddenTerms`/`Disclaimer`, the sender identity in Settings, and the support knowledge catalogue (which has a "not available" list). | One profile for products, features (available or coming soon), ICPs, specialties, regions, approved claims, restricted terms, voice, logos and targets. Marketing AI grounded in it. |
+| 5 | Strategy, channel mix, budget | Missing | Campaign briefs (`MarketingProgram`) with objective, audience, budget and an AI plan. | Annual, quarterly and monthly strategy, channel mix, budget allocation and a marketing calendar. |
+| 6 | Keyword research | Partial | Ideas from real Search Console queries (positions 4–30) and from the brand text. Approve to track. Never invents volumes. | Volume, CPC, difficulty, intent, clusters and competitor keywords. Needs a data provider. |
+| 7 | Competitor intelligence | Partial (manual) | Competitor records. AI brief from pasted text. Mentions found in recorded AI answers. | Automatic discovery and monitoring of keywords, ranks, backlinks and ads. Needs a provider. |
+| 8 | Keyword-to-page mapping | Partial | `KeywordTrack.TargetPage` (free text). Duplicate title and meta checks. | Ranking URL per query, page ownership, cannibalisation, and a "does a page already exist" check before drafting. |
+| 9 | Technical SEO | Partial (real) | Crawler with about 25 checks (robots, sitemap, titles, meta, H1, canonical, noindex, alt, thin content, broken links, redirects). Scheduled, with alerts. | Core Web Vitals and speed, orphans, crawl depth, redirect loops, self-canonical, SSL, structured-data validation. Impact and resolution fields. Applying fixes (today it's a CSV export). |
+| 10 | Existing page optimisation | Partial (real) | AI drafts title, meta and H1 for flagged pages, shown before and after, with an approval workflow. Search Console movers. | Low-CTR, positions 4–20 and declining-page views. H2/H3, CTA and internal links. Publishing approved changes. Measuring the effect afterwards. |
+| 11 | Internal linking | Missing | Broken internal links. A free-text links field on articles. | Link graph, orphan pages, anchor suggestions, pillar and cluster pages. |
+| 12 | AI content and publishing | Done (website), Simulated (social, email and ads in Studio) | Studio: 8 channels, claim and length checks, two-person approval, scheduling, version history. Blog and landing pages publish to GitHub. | Content calendar and strategy, FAQ and comparison types, references and structured data. The Content tab skips the Studio checks. |
+| 13 | Content refresh and decay | Missing | Search Console movers only. | Decay detection, refresh queue, before/after measurement. |
+| 14 | Backlinks and outreach | Partial | Manual or imported backlink list. Live, lost and rel checks with re-checking and alerts. Generic idea types. Outreach draft (never sent). | Discovery, competitor gap, quality scoring. Sending outreach with follow-ups and response tracking. |
+| 15 | Rank tracking | Partial | Daily snapshots of Search Console average position, clicks and impressions for tracked keywords, with 90-day history. | True rank by device and location, ranking URL, competitors, SERP features. Needs a SERP provider. |
+| 16 | Local SEO and Google Business Profile | Missing | Place ID used to read reviews only. | GBP management (if Kavanii is eligible), local ranks, citations. |
+| 17 | Reviews and reputation | Partial | Google reviews through Places (rating, count, 5 most recent). AI reply drafts. Compliant review-request campaigns. | History and trends, other platforms, sentiment, new-review alerts, response tracking. |
+| 18 | AI search visibility | Partial (manual) | Questions to track. One-click "ask in ChatGPT, Perplexity, Copilot, Google". Pasted answers with mentions detected. AI suggestions. | Cited sources, trends, AI referral traffic from GA4, AI-crawler and robots checks, optional llms.txt. |
+| 19 | Paid advertising | Partial (read-only) | Google Ads campaign metrics (read-only). CSV or manual spend for Google, Meta and LinkedIn. Cost per lead and per MQL. AI ad copy. | Waste detection, negatives, budget recommendations, approved changes with budget caps. Microsoft, Meta and LinkedIn APIs. |
+| 20 | Social media | Simulated | AI posts and images for LinkedIn, Facebook and Instagram, with approval and scheduling. Posting is only recorded. | Real publishing (platform app reviews needed), inbox, listening. |
+| 21 | Lead generation | Done | Google Places search by specialty and area. Website contact finder. Source and date kept. Review before a lead is created. Duplicates and existing customers excluded. Public details aren't treated as consent. | Services, locations and "recommended approach" as fields. Other data sources. |
+| 22 | CRM and pipeline | Partial | Lead statuses, scoring and MQL handover, owner and next action, event history, won-lead to account linking. | The brief's stages (interested, demo completed, trial active/expired, proposal). Opportunity value, close date, lost reason, demo scheduling, a daily task list, pipeline forecast. |
+| 23 | AI sales calling | Partial (support only) | AI phone agent for support. Scripted outbound call with AI disclosure and opt-out. Strong gate: off by default, consent, calling hours, Do Not Call. | Conversational sales agent, campaigns, retries, outcome summaries. The gate should also read the lead's own consent and do-not-call flags. Do Not Call Register check. |
+| 24 | Email marketing | Partial | SMTP sends and nurture sequences, consent, one-click unsubscribe, suppression, open and click tracking. Simulated without SMTP. | Mailchimp (if chosen), bounce handling, A/B tests, triggers from trial events. |
+| 25 | SMS | Done (Twilio), Simulated without it | Sender prefix, STOP handling, AU-mobile only, segment counts. | Delivery callbacks, reply tracking, cost in dollars. |
+| 26 | Landing pages and A/B testing | Missing | Landing pages publish to the website. GA4 sessions and key events. | Variants, traffic split, significance, funnel and form-abandonment tracking. |
+| 27 | Trials and conversion | Partial | Billing sync from Kavanii (business data only). Trial lanes and likelihood. Sales tasks. Conversion, churn, MRR and ARR. | Onboarding % and last-active are typed in by staff, not synced. No automatic welcome, expiry or conversion messages. |
+| 28 | Revenue attribution | Partial | First-touch UTMs on leads, channel derived. Leads, MQLs and cost per lead by source and campaign. | A public UTM and form capture endpoint for the website, revenue, CAC, ROI and LTV by channel and campaign, first-, last- and multi-touch. |
+| 29 | Growth target and forecast | Missing | MRR forecast from churn, conversion and new trials. | 100 customers by 31 Dec 2027: required leads, demos and trials per month, actuals against target, forecast date, pace alerts. |
+| 30 | AI command centre | Missing | "Ask" over revenue, trials, health and support. Separate recommendation lists. | One prioritised action list with reason, evidence, impact, cost, approval, status and outcome. Marketing tools for Ask. |
+| 31 | Automation and autopilot | Partial | Nightly jobs, 15-minute nurture, SEO manual/auto with a pause switch, per-campaign pause, two-person campaign approval. | Advisory, approval and autopilot modes per activity. A global emergency stop. Job list with run history and failure alerts. Weekly and monthly reviews. |
+| 32–33 | Integrations and costs | Partial | Settings for OpenAI, GitHub, Twilio, SMTP, Microsoft 365, Google and Google Ads, encrypted and Admin-only. Tests for some. AI token budgets per feature. | Tests for Google and Ads. Dollar costs. SMS, email and image usage. Monthly caps and alerts. |
+| 34 | Dashboards | Partial | Home: MRR, ARR, paying accounts, churn, trial conversion, needs attention. | Marketing KPIs, funnel, CAC and ROI, progress to 100 customers. Charts with date ranges (no chart library yet). |
+| 35 | Navigation | Partial | Growth group with 5 areas. Admin → Settings. | Strategy, Automation, Command centre and Growth target homes. Kept within the existing groups where possible. |
+| 36 | Security and compliance | Done (core) | RBAC, MFA, encrypted secrets, HSTS, consent and suppression, AI data residency. | Retention rules, data export and deletion, compliance sign-off before outbound automation. |
+| 37 | Errors and audit | Partial | Audit log (secrets never stored). Friendly API errors. | Notification centre (cause, fix, retry, acknowledge). Job failures shown in the app. Audit search and export. |
+| 39 | Excluded (tenancy, agency, e-commerce) | Not present | — | Nothing to remove. |
+
+### Defects and inconsistencies found
+
+1. **Content checks:** drafts made on the Content tab skip the Studio claim and length checks. Route them through
+   `StudioRules`. *Fixed with item 1: Content drafts now run the claim and brand-profile checks, and errors block approval.*
+2. **Outbound AI calls:** the gate reads the `CallConsent` table but not the lead's own consent and do-not-call flags.
+   Check both.
+3. **Trial engagement:** onboarding % and last-active are entered by hand. They should come from the Kavanii service API.
+4. **Website leads:** lead capture needs a staff login, so website forms can't record UTMs. Add a public, rate-limited,
+   spam-protected capture endpoint. *Fixed with item 3: `POST /api/public/leads`.*
+5. **Rank wording:** Search Console's average position is labelled like a rank. Label it "average position (Search
+   Console)" until true rank tracking exists.
+6. **Connection tests:** Google and Google Ads have no connection test in Settings.
+7. **Job failures:** failed nightly jobs only go to the server log. Nobody sees them in the app.
+
+## 3. Prioritised backlog
+
+Sizes: S (days), M (1–2 weeks), L (2–4 weeks). "Provider" marks items that need a paid service or a platform approval
+before they can be built for real.
+
+### Phase 1: measure the goal and act on it (no new paid providers)
+
+| # | Item | Size | Why first | Acceptance |
+|---|---|---|---|---|
+| 1 | **Kavanii brand and product profile** (Settings): products and features marked available or coming soon, ICPs, specialties, regions, approved claims, restricted terms, voice, logos, targets. Seeded from the knowledge catalogue. Every marketing AI prompt is grounded in it. | M | Every generated word depends on it. Stops unbuilt features being promoted. | One profile; Studio, SEO, content, visibility and email drafts use it; a draft that names a "coming soon" feature as available is flagged. |
+| 2 | **Growth target and funnel forecast**: target 100 active customers by 31 Dec 2027; editable conversion rates and churn; required leads, MQLs, demos and trials per month; actuals from leads and billing; forecast date; pace alerts. Extends the MRR forecast. | M | The single number the brief is built around. | Target page shows actual vs required by month; an alert raises when below pace; estimates are labelled as estimates. |
+| 3 | **Closed-loop attribution**: public lead capture for website forms (UTMs, dedupe); join won leads to billing MRR; revenue, new customers, CAC and ROI by channel and campaign; first- and last-touch; an "unattributed" bucket shown plainly. | L | Without it, budget decisions are based on traffic, not customers. | A trial from a tagged link shows its revenue under that campaign; unattributed revenue is visible. |
+| 4 | **Pipeline stages and opportunities**: add interested, demo booked/completed, trial active/expired, proposal, not interested, follow-up; opportunity value, expected close, lost reason; demo scheduling; a daily follow-up list. | M–L | The funnel in item 2 needs these stages to count. | Each stage counts in the forecast; the daily list shows due follow-ups per owner. |
+| 5 | **Executive marketing dashboard**: progress to 100, funnel, leads by source, cost per lead, CAC, marketing-sourced MRR, with date ranges. Adds a small chart library. | M | Makes items 2–4 visible. | Home or Results shows the funnel and progress with drill-down to records. |
+| 6 | **Command centre v1**: one Recommendation record (action, reason, evidence, area, impact, cost, priority, automation eligibility, approval, status, outcome) fed by SEO findings and drafts, due follow-ups, at-risk trials, pace alerts and failed jobs. Approve, reject, schedule or do it from one list. Marketing tools added to Ask. | L | Turns the separate screens into one daily plan. | Today's list is ordered by priority; each item links to evidence; outcomes are recorded. |
+| 7 | **Automation controls**: advisory, approval and autopilot mode per activity; a global emergency stop for publishing, outbound messages and ads; a job list with run history, retries and failure alerts. | M | Needed before anything runs on autopilot. | One switch stops all outbound and publishing within a minute; failed runs show in the app. |
+| 8 | **Search Console opportunities and keyword-to-page register**: query and page data; high-impression/low-CTR pages; positions 4–20; declining pages; ranking URL per keyword; cannibalisation (two pages for one query); "update the existing page" suggestion before new drafts. | M | Biggest free SEO win; Search Console is already connected. | Each view lists pages with numbers and a suggested action; drafting a topic that has a page suggests updating it. |
+| 9 | **Technical SEO additions**: PageSpeed Insights and Core Web Vitals (free API), orphan pages, crawl depth, redirect loops, self-canonical, sitemap validation, SSL expiry; impact and fix fields on findings. | M | Cheap, measurable. | New checks appear with impact and fix text; PageSpeed scores stored per page over time. |
+| 10 | **Content refresh and internal links**: decay detection from Search Console page trends; refresh queue; before/after measurement; internal link suggestions from the crawl graph and keyword register. | M | Existing pages are the fastest ranking gains. | A declining page enters the queue with the evidence; link suggestions name source, target and anchor. |
+| 11 | **Trial lifecycle**: sync onboarding progress and last-active from Kavanii; welcome, education, expiry and conversion sequences enrolled by trial state. | M | Trial-to-paid is the last step to a customer. | A new trial gets the welcome sequence; an expiring trial gets the reminder; activity comes from Kavanii. |
+| 12 | **Usage and cost**: estimated dollars for AI tokens, images, SMS and email; monthly caps and alerts; tests for Google and Ads connections. | S–M | Keeps running costs predictable. | Settings shows month-to-date spend per service; a cap stops further use with a clear message. |
+| 13 | **Roles**: add Marketing manager, SEO specialist, Content manager, Sales manager, Sales rep and Read-only as built-in roles; split marketing permissions (SEO, content, campaigns, sales). | M | Safe delegation as the team grows. | Each role sees only its areas; tests cover the matrix. |
+| 14 | **Fix the defects** in section 2. | S | — | Each has a test. |
+
+### Phase 2: execution channels (mostly needs a provider or approval)
+
+| # | Item | Provider / approval | Notes |
+|---|---|---|---|
+| 15 | Keyword volume, CPC, difficulty; true rank tracking (device and location, SERP features, competitor ranks); competitor keywords; backlink gap | DataForSEO (pay as you go) and/or Google Ads Keyword Planner | One provider covers keywords, SERP and backlinks; avoids paying for Semrush or Ahrefs as well. |
+| 16 | Mailchimp for bulk email (audience sync, campaigns, unsubscribe and bounce webhooks) | Mailchimp plan | Or keep SMTP and add bounce handling. Decide before building. |
+| 17 | Social publishing (LinkedIn page, Facebook page, Instagram) and inbox | LinkedIn and Meta developer app review | Replaces today's simulated posting. |
+| 18 | Paid ads: waste detection, negatives, budget suggestions; approved changes within budget caps; Microsoft, Meta and LinkedIn spend by API | Google Ads API standard access; platform apps | Read-only recommendations first, then approved changes. |
+| 19 | Backlink outreach: send from Microsoft 365 with approval, follow-ups, reply tracking | Microsoft Graph Mail.Send (already used for support) | Individual emails only, never bulk. |
+| 20 | Conversational AI sales calls: campaigns, qualification, demo booking, summaries, retries | Twilio; **compliance sign-off** (Spam Act, Do Not Call Register Act and telemarketing standard, state call-recording rules); Do Not Call Register washing | Stays off until signed off. The existing gate is the base. |
+| 21 | Landing page A/B tests: variants, traffic split, significance, winner deployment | Depends on the website stack (GitHub-published site) | Needs a split mechanism at the site or edge. |
+| 22 | Google Business Profile and local rankings | GBP eligibility (Kavanii must qualify) | Otherwise focus on geographic pages and directories. |
+| 23 | Reviews beyond Google, sentiment and trends | Platform access (Capterra, G2 and others have limited APIs) | Keep a snapshot history of Google reviews first (no provider needed). |
+| 24 | AI visibility automation, cited sources | Only through an approved provider; otherwise stays manual | The brief forbids presenting AI API answers as public search results. |
+| 25 | Strategy and channel-mix planner with budget reallocation | Uses items 3 and 5 data | Recommendations based on customers and revenue, not traffic. |
+
+### Not to build
+
+Multi-tenancy, agency, white-label and e-commerce features (brief §39). None exist today.
+
+## 4. Decisions
+
+Decided 4 December 2026:
+- Build Phase 1 items 1–3 first (brand and product profile, growth target, closed-loop attribution).
+- Phase 2 plans for **DataForSEO** as the keyword, rank and backlink data provider.
+
+Built (Phase 1 items 1–3):
+- **Brand and product profile:** Admin → Settings → Brand & product. Seeded from the Ask Kavanii catalogue. Studio,
+  Content, competitor briefs, AI visibility suggestions, review replies and SEO text are written from it. Drafts that
+  present a coming-soon or unoffered feature as available, or use a restricted word, can't be approved. Logos and brand
+  colours aren't in the profile yet; the Studio's default image still covers the logo.
+- **Growth target:** Results & analytics → Growth target. 100 customers by 31 Dec 2027 by default; rates are observed,
+  set by hand or labelled as estimates; required leads, MQLs, demos, trials and customers a month; actuals by month;
+  the date the target is reached at today's pace; pace alerts on the page. New customers are counted from when a trial
+  first becomes paying (`FirstPaidUtc`, recorded from this release); demos from lead status changes.
+- **Closed-loop attribution:** the public website form endpoint (rate limited, honeypot and fill-time checks, dedupe,
+  campaign matched from the Studio `utm_campaign`), and Results → Revenue and return: new customers, MRR won, ad spend,
+  CAC and first-year ROI by channel and campaign, first- or last-touch, with unattributed customers shown. The website
+  must send `X-Requested-With: backoffice`, and its origin must be in `Web:ChatOrigins` for browser calls.
+
+Still open:
+
+1. **Bulk email:** Mailchimp, or keep SMTP and add bounce handling.
+2. **Social publishing:** apply for LinkedIn and Meta app access now (the reviews take weeks), or keep posting by hand.
+3. **AI sales calling:** who signs off Australian telemarketing compliance, and whether to subscribe to Do Not Call
+   Register washing.
+4. **Google Business Profile:** whether Kavanii qualifies (it needs a real address or service area).
