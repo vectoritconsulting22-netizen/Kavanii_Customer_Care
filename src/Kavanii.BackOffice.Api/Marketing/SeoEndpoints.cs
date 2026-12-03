@@ -284,12 +284,15 @@ public static partial class MarketingEndpoints
         return Results.Ok(await SeoJobs.RunCycleAsync(services, ct));
     }
 
-    private static async Task<IResult> SeoRuns(Guid? siteId, BackOfficeDbContext db, CancellationToken ct) =>
-        Results.Ok(new
+    private static async Task<IResult> SeoRuns(Guid? siteId, BackOfficeDbContext db, SeoAgent agent, CancellationToken ct)
+    {
+        await agent.CloseStaleRunsAsync(ct);
+        return Results.Ok(new
         {
             items = await db.Set<SeoAuditRun>().AsNoTracking().Where(r => siteId == null || r.SiteId == siteId)
                 .OrderByDescending(r => r.StartedUtc).Take(30).ToListAsync(ct),
         });
+    }
 
     private static async Task<IResult> SeoFindings(Guid? siteId, string? status, string? severity, BackOfficeDbContext db,
         CancellationToken ct)

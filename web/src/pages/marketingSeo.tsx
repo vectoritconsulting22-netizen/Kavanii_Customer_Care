@@ -1,8 +1,8 @@
 // The SEO agent (advise-only): overview and switches, site audits and findings, drafted page changes to review and
 // export, keyword ideas, backlinks and registered sites. Nothing here publishes to a website.
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { errorMessage, formatDate } from '../api';
-import { FilterChips } from './coreUi';
+import { FilterChips, SearchBox } from './coreUi';
 import type { Connections } from './marketingApi';
 import { SeoTab } from './marketingInsights';
 import { ConfirmButton, EmptyState, ErrorText, Icon, Skeleton, useLoad } from './marketingShared';
@@ -248,14 +248,24 @@ function OverviewPanel({ data, manage, onChanged }: PanelProps) {
     onChanged();
   }
 
+  const open = data.sites.reduce(
+    (t, site) => ({
+      high: t.high + site.open.high,
+      medium: t.medium + site.open.medium,
+      low: t.low + site.open.low,
+    }),
+    { high: 0, medium: 0, low: 0 },
+  );
+
   return (
     <div className="seo-stack">
-      <ul className="stats">
+      <ul className="stats seo-stats">
         <Stat
           label="Open findings"
           value={data.counts.findingsOpen}
           note={`${data.counts.highOpen} high`}
           href="#/marketing/seo/audit"
+          extra={<SeverityBar open={open} />}
         />
         <Stat label="To review" value={data.counts.toReview} href="#/marketing/seo/recommendations" />
         <Stat label="Approved, not exported" value={data.counts.approved} href="#/marketing/seo/recommendations" />
@@ -267,13 +277,17 @@ function OverviewPanel({ data, manage, onChanged }: PanelProps) {
         />
       </ul>
 
+      <NextSteps data={data} />
+
       <div className="seo-two">
         <div className="card">
           <h3>How the agent works</h3>
           <ErrorText error={error} />
           <div className="seo-setting">
             <div>
-              <p className="seo-setting-label">SEO work</p>
+              <p className="seo-setting-label">
+                <span className={`seo-dot ${s.paused ? 'warn' : 'ok'}`} aria-hidden="true" /> SEO work
+              </p>
               <p className="small muted">
                 {s.paused ? 'Paused: audits, drafts and checks are all stopped.' : 'Running normally.'}
               </p>
@@ -304,30 +318,27 @@ function OverviewPanel({ data, manage, onChanged }: PanelProps) {
 
           <fieldset className="seo-fieldset" disabled={!manage || busy !== null}>
             <legend className="seo-setting-label">Mode</legend>
-            <label className="seo-radio">
-              <input
-                type="radio"
-                name="seo-mode"
-                checked={s.mode === 'manual'}
-                onChange={() => save({ mode: 'manual' }, 'mode')}
-              />
-              <span>
-                <strong>Manual</strong>
-                <span className="small muted"> Runs only when you press a button.</span>
-              </span>
-            </label>
-            <label className="seo-radio">
-              <input
-                type="radio"
-                name="seo-mode"
-                checked={s.mode === 'auto'}
-                onChange={() => save({ mode: 'auto' }, 'mode')}
-              />
-              <span>
-                <strong>Auto</strong>
-                <span className="small muted"> Audits, drafts suggestions and checks backlinks overnight.</span>
-              </span>
-            </label>
+            <div className="seo-segment">
+              {(
+                [
+                  ['manual', 'Manual', 'Runs only when you press a button.'],
+                  ['auto', 'Auto', 'Audits, drafts suggestions and checks backlinks overnight.'],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label key={value} className="seo-segment-option">
+                  <input
+                    type="radio"
+                    name="seo-mode"
+                    checked={s.mode === value}
+                    onChange={() => save({ mode: value }, 'mode')}
+                  />
+                  <span>
+                    <strong>{label}</strong>
+                    <span className="small muted">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </fieldset>
 
           {s.mode === 'auto' && (
@@ -425,15 +436,167 @@ function OverviewPanel({ data, manage, onChanged }: PanelProps) {
   );
 }
 
-function Stat({ label, value, note, href }: { label: string; value: number; note?: string; href: string }) {
+function Stat({
+  label,
+  value,
+  note,
+  href,
+  extra,
+}: {
+  label: string;
+  value: number;
+  note?: string;
+  href: string;
+  extra?: ReactNode;
+}) {
   return (
     <li className="stat">
       <a href={href} className="seo-stat-link">
         <span className="stat-label">{label}</span>
         <span className="stat-value">{value}</span>
         {note && <span className="small muted">{note}</span>}
+        {extra}
       </a>
     </li>
+  );
+}
+
+/** Open findings split by severity, as one bar. */
+function SeverityBar({ open }: { open: { high: number; medium: number; low: number } }) {
+  const total = open.high + open.medium + open.low;
+  if (total === 0) return null;
+  return (
+    <span
+      className="seo-sevbar"
+      role="img"
+      aria-label={`${open.high} high, ${open.medium} medium, ${open.low} low`}
+      title={`${open.high} high · ${open.medium} medium · ${open.low} low`}
+    >
+      {(['high', 'medium', 'low'] as Severity[]).map((sev) =>
+        open[sev] > 0 ? (
+          <span key={sev} className={`seo-sevbar-${sev}`} style={{ width: `${(open[sev] / total) * 100}%` }} />
+        ) : null,
+      )}
+    </span>
+  );
+}
+
+/** The few things worth doing now, in order, each one click away. */
+function NextSteps({ data }: { data: SeoOverview }) {
+  const c = data.counts;
+  const steps: {
+    done: boolean;
+    icon: 'globe' | 'alert' | 'sparkles' | 'send' | 'edit' | 'users';
+    title: string;
+    text: string;
+    href: string;
+    action: string;
+  }[] = [
+    {
+      done: data.sites.length > 0,
+      icon: 'globe',
+      title: 'Register your website',
+      text:
+        data.sites.length > 0
+          ? `${data.sites.length} site${data.sites.length === 1 ? '' : 's'} registered.`
+          : 'Only registered sites can be audited.',
+      href: '#/marketing/seo/sites',
+      action: 'Add a site',
+    },
+    {
+      done: c.highOpen === 0,
+      icon: 'alert',
+      title:
+        c.highOpen > 0
+          ? `Fix ${c.highOpen} high-priority finding${c.highOpen === 1 ? '' : 's'}`
+          : 'No high-priority findings',
+      text:
+        c.highOpen > 0
+          ? 'These stop pages being found or shown well in Google.'
+          : 'Run the audit again after changes to the site.',
+      href: '#/marketing/seo/audit',
+      action: 'See findings',
+    },
+    {
+      done: c.toReview === 0,
+      icon: 'sparkles',
+      title:
+        c.toReview > 0
+          ? `Review ${c.toReview} suggested change${c.toReview === 1 ? '' : 's'}`
+          : 'Nothing waiting for review',
+      text: 'Approve, edit or reject drafted titles, descriptions and headings.',
+      href: '#/marketing/seo/recommendations',
+      action: 'Review',
+    },
+    {
+      done: c.approved === 0,
+      icon: 'send',
+      title:
+        c.approved > 0
+          ? `Send ${c.approved} approved change${c.approved === 1 ? '' : 's'} to the web team`
+          : 'No approved changes to send',
+      text: 'Export them as a list; nothing changes on the website by itself.',
+      href: '#/marketing/seo/recommendations',
+      action: 'Export',
+    },
+    {
+      done: !!data.settings.brandInfo?.trim(),
+      icon: 'edit',
+      title: 'Describe the brand',
+      text: 'A few lines on what you offer and who for. Used for keyword ideas.',
+      href: '#seo-brand',
+      action: 'Write it',
+    },
+    {
+      done: c.backlinksLive > 0,
+      icon: 'users',
+      title: 'Earn your first backlinks',
+      text: 'Find sites that link to businesses like yours and track the links.',
+      href: '#/marketing/seo/backlinks',
+      action: 'Start',
+    },
+  ];
+  const left = steps.filter((s) => !s.done).length;
+  return (
+    <div className="card seo-next">
+      <div className="seo-card-head">
+        <h3>What to do next</h3>
+        <span className="small muted">
+          {left === 0 ? 'All done. Nice work.' : `${steps.length - left} of ${steps.length} done`}
+        </span>
+      </div>
+      <span className="seo-progress" aria-hidden="true">
+        <span style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
+      </span>
+      <ol className="seo-next-list">
+        {steps.map((s) => (
+          <li key={s.title} className={s.done ? 'done' : ''}>
+            <span className="seo-next-icon" aria-hidden="true">
+              <Icon name={s.done ? 'check' : s.icon} size={16} />
+            </span>
+            <span className="seo-next-text">
+              <strong>{s.title}</strong>
+              <span className="small muted">{s.text}</span>
+            </span>
+            {!s.done &&
+              (s.href.startsWith('#seo-') ? (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => document.getElementById(s.href.slice(1))?.focus()}
+                >
+                  {s.action}
+                </button>
+              ) : (
+                <a className="button secondary" href={s.href}>
+                  {s.action}
+                </a>
+              ))}
+            {s.done && <span className="visually-hidden">Done</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -443,12 +606,33 @@ const alertLabels: Record<string, string> = {
   'lost-backlink': 'Lost backlink',
 };
 
+/** Alerts with the same message (one per page) are shown once, with how many there are. */
 function Alerts({ data, manage, onChanged }: PanelProps) {
   const { busy, error, run } = useBusy();
+  const [showAll, setShowAll] = useState(false);
+  const groups = [
+    ...data.alerts
+      .reduce((m, a) => {
+        const key = `${a.kind}|${a.message}`;
+        m.set(key, [...(m.get(key) ?? []), a]);
+        return m;
+      }, new Map<string, typeof data.alerts>())
+      .values(),
+  ];
+  const shown = showAll ? groups : groups.slice(0, 5);
+
+  async function markRead(ids: string[]) {
+    await run(ids[0], async () => {
+      for (const id of ids) await readSeoAlert(id);
+      return true;
+    });
+    onChanged();
+  }
+
   return (
     <div className="card">
       <div className="seo-card-head">
-        <h3>Alerts</h3>
+        <h3>Alerts {data.alerts.length > 0 && <span className="seo-count">{data.alerts.length}</span>}</h3>
         {manage && data.alerts.length > 0 && (
           <button
             type="button"
@@ -464,30 +648,61 @@ function Alerts({ data, manage, onChanged }: PanelProps) {
       {data.alerts.length === 0 ? (
         <p className="muted">No new alerts. New high-severity findings, broken links and lost backlinks show here.</p>
       ) : (
-        <ul className="seo-alerts">
-          {data.alerts.map((a) => (
-            <li key={a.id}>
-              <span className={`badge ${a.kind === 'lost-backlink' ? 'warn' : 'bad'}`}>
-                {alertLabels[a.kind] ?? a.kind}
-              </span>
-              {a.isSample && <span className="badge neutral">Sample</span>}
-              <span className="seo-alert-text">
-                {a.message}
-                <span className="small muted"> {formatDate(a.createdUtc)}</span>
-              </span>
-              {manage && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy !== null}
-                  onClick={async () => (await run(a.id, () => readSeoAlert(a.id)), onChanged())}
-                >
-                  Mark read
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="seo-alerts">
+            {shown.map((g) => {
+              const a = g[0];
+              const pages = g.map((x) => x.url).filter((u): u is string => !!u);
+              return (
+                <li key={a.id}>
+                  <span className={`badge ${a.kind === 'lost-backlink' ? 'warn' : 'bad'}`}>
+                    {alertLabels[a.kind] ?? a.kind}
+                  </span>
+                  {a.isSample && <span className="badge neutral">Sample</span>}
+                  <span className="seo-alert-text">
+                    {a.message}
+                    <span className="small muted">
+                      {' '}
+                      {g.length > 1 ? `${g.length} pages · ` : ''}
+                      {formatDate(a.createdUtc)}
+                    </span>
+                    {pages.length > 0 && (
+                      <details className="seo-alert-pages">
+                        <summary className="small">
+                          {pages.length === 1 ? 'Show page' : `Show ${pages.length} pages`}
+                        </summary>
+                        <ul className="small">
+                          {pages.map((u) => (
+                            <li key={u} className="break">
+                              <a href={u} target="_blank" rel="noreferrer noopener">
+                                {u}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </span>
+                  {manage && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy !== null}
+                      onClick={() => markRead(g.map((x) => x.id))}
+                    >
+                      {busy === a.id ? 'Marking…' : 'Mark read'}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {groups.length > 5 && (
+            <button type="button" className="seo-linkbtn" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? 'Show fewer' : `Show ${groups.length - 5} more`}
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -495,126 +710,463 @@ function Alerts({ data, manage, onChanged }: PanelProps) {
 
 // ---------- Audit & findings ----------
 
-const severityTone: Record<Severity, string> = { high: 'bad', medium: 'warn', low: 'info' };
+const severityTone: Record<Severity, string> = {
+  high: 'bad',
+  medium: 'warn',
+  low: 'info',
+};
+
+/** Each kind of finding: a plain name and how to fix it. */
+const checkInfo: Record<string, { label: string; fix: string }> = {
+  'robots-missing': {
+    label: 'No robots.txt',
+    fix: 'Add a robots.txt file at the site root that points to your sitemap.',
+  },
+  'robots-unreachable': {
+    label: "robots.txt can't be read",
+    fix: 'Make sure /robots.txt loads for everyone and answers quickly.',
+  },
+  'robots-blocks-all': {
+    label: 'robots.txt blocks every page',
+    fix: 'Remove "Disallow: /" unless the whole site should be hidden from search.',
+  },
+  'sitemap-missing': {
+    label: 'No sitemap',
+    fix: 'Publish /sitemap.xml (most website builders can do this) and list it in robots.txt.',
+  },
+  'title-missing': {
+    label: 'Missing page title',
+    fix: 'Give every page a unique title of about 30–60 characters.',
+  },
+  'title-long': {
+    label: 'Page title too long',
+    fix: 'Shorten the title to under 60 characters, with the key words first.',
+  },
+  'title-short': {
+    label: 'Page title too short',
+    fix: 'Write a fuller title that says what the page offers.',
+  },
+  'title-duplicate': {
+    label: 'Same title on several pages',
+    fix: 'Make each title unique so Google can tell the pages apart.',
+  },
+  'meta-missing': {
+    label: 'Missing meta description',
+    fix: 'Add a 120–155 character summary that makes people want to click.',
+  },
+  'meta-long': {
+    label: 'Meta description too long',
+    fix: 'Trim it to about 155 characters so it isn’t cut off in results.',
+  },
+  'meta-short': {
+    label: 'Meta description too short',
+    fix: 'Expand it to about 120–155 characters.',
+  },
+  'meta-duplicate': {
+    label: 'Same description on several pages',
+    fix: 'Write a unique description for each page.',
+  },
+  'h1-missing': {
+    label: 'No main heading (H1)',
+    fix: 'Add one clear H1 heading near the top of the page.',
+  },
+  'h1-multiple': {
+    label: 'More than one H1',
+    fix: 'Keep a single H1 and make the others H2 or H3.',
+  },
+  'canonical-missing': {
+    label: 'No canonical link',
+    fix: 'Add <link rel="canonical"> pointing at the page’s preferred address.',
+  },
+  'canonical-offsite': {
+    label: 'Canonical points to another site',
+    fix: 'Point the canonical link at this site unless that’s intended.',
+  },
+  noindex: {
+    label: 'Hidden from Google (noindex)',
+    fix: 'Remove the noindex tag if the page should appear in search.',
+  },
+  'image-alt': {
+    label: 'Images without alt text',
+    fix: 'Describe each meaningful image in its alt text.',
+  },
+  'thin-content': {
+    label: 'Not much text',
+    fix: 'Add useful detail: what it is, who it’s for, common questions.',
+  },
+  'jsonld-missing': {
+    label: 'No structured data',
+    fix: 'Add Organization or Product JSON-LD so Google understands the page.',
+  },
+  'viewport-missing': {
+    label: 'Not set up for mobile',
+    fix: 'Add <meta name="viewport" content="width=device-width, initial-scale=1">.',
+  },
+  'lang-missing': {
+    label: 'Page language not set',
+    fix: 'Add lang="en-AU" to the <html> tag.',
+  },
+  'open-graph-missing': {
+    label: 'No social share details',
+    fix: 'Add og:title and og:description so shared links look good.',
+  },
+  'broken-link': {
+    label: 'Broken links',
+    fix: 'Fix or remove links to pages that don’t load.',
+  },
+  'page-error': {
+    label: 'Pages that fail to load',
+    fix: 'Fix the page, or redirect it to one that works.',
+  },
+  'redirect-chain': {
+    label: 'Redirect chains',
+    fix: 'Link straight to the final address.',
+  },
+  'offsite-redirect': {
+    label: 'Redirects to another website',
+    fix: 'Check the redirect is intended.',
+  },
+  'blocked-address': {
+    label: 'Address we won’t check',
+    fix: 'The address points to a private network, so it was skipped for safety.',
+  },
+};
+
+const checkLabel = (check: string) => checkInfo[check]?.label ?? check.replace(/-/g, ' ');
+
+function elapsed(fromMs: number, nowMs: number): string {
+  const s = Math.max(0, Math.round((nowMs - fromMs) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [active]);
+  return now;
+}
 
 function AuditPanel({ data, manage, onChanged }: PanelProps) {
   const [siteId, setSiteId] = useState(data.sites[0]?.id ?? '');
   const [status, setStatus] = useState<FindingStatus>('open');
   const [severity, setSeverity] = useState<'' | Severity>('');
+  const [find, setFind] = useState('');
   const findings = useLoad(
     () => (siteId ? getSeoFindings({ siteId, status }) : Promise.resolve(null)),
     [siteId, status],
   );
   const runs = useLoad(() => (siteId ? getSeoRuns(siteId) : Promise.resolve(null)), [siteId]);
   const { busy, error, run } = useBusy();
-  const [ran, setRan] = useState<string | null>(null);
+  const [ran, setRan] = useState<{ ok: boolean; text: string } | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const last = runs.data?.items[0];
+  const otherRunning = busy !== 'audit' && last?.status === 'running';
+  const now = useNow(busy === 'audit' || otherRunning);
+
+  // An audit started elsewhere (or automatically) is still going: check back every few seconds.
+  useEffect(() => {
+    if (!otherRunning) return;
+    const t = window.setInterval(() => {
+      runs.reload();
+      findings.reload();
+    }, 5000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otherRunning]);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !otherRunning) onChanged();
+    wasRunning.current = otherRunning;
+  }, [otherRunning, onChanged]);
 
   if (data.sites.length === 0) return <NoSites manage={manage} />;
 
   async function audit() {
+    setRan(null);
+    setStartedAt(Date.now());
     const r = await run('audit', () => runSeoAudit(siteId));
+    setStartedAt(null);
+    runs.reload();
     if (!r) return;
     setRan(
       r.status === 'done'
-        ? `Audit finished: ${r.pagesCrawled} pages checked, ${r.newFindings} new findings, ` +
-            `${r.findingsOpen} open in total.`
-        : r.error ?? 'The audit stopped early.',
+        ? {
+            ok: true,
+            text:
+              `Audit finished: ${r.pagesCrawled} pages checked, ${r.newFindings} new finding${r.newFindings === 1 ? '' : 's'}, ` +
+              `${r.findingsOpen} open in total.`,
+          }
+        : { ok: false, text: r.error ?? 'The audit stopped early.' },
     );
     findings.reload();
-    runs.reload();
     onChanged();
   }
 
-  const items = findings.data?.items.filter((f) => !severity || f.severity === severity) ?? [];
-  const last = runs.data?.items[0];
+  const q = find.trim().toLowerCase();
+  const items = (findings.data?.items ?? []).filter(
+    (f) =>
+      (!severity || f.severity === severity) &&
+      (!q ||
+        f.pageUrl.toLowerCase().includes(q) ||
+        f.message.toLowerCase().includes(q) ||
+        checkLabel(f.check).toLowerCase().includes(q)),
+  );
+  const groups = [
+    ...items
+      .reduce((m, f) => m.set(f.check, [...(m.get(f.check) ?? []), f]), new Map<string, SeoFinding[]>())
+      .entries(),
+  ]
+    .map(([check, list]) => ({ check, list, severity: list[0].severity }))
+    .sort(
+      (a, b) =>
+        ['high', 'medium', 'low'].indexOf(a.severity) - ['high', 'medium', 'low'].indexOf(b.severity) ||
+        b.list.length - a.list.length,
+    );
+  const site = data.sites.find((s) => s.id === siteId);
+  const running = busy === 'audit';
 
   return (
     <div className="seo-stack">
-      <div className="row filters">
-        <SitePicker data={data} value={siteId} onChange={setSiteId} id="seo-audit-site" />
-        {manage && (
-          <button type="button" className="primary" disabled={busy !== null || data.settings.paused} onClick={audit}>
-            <Icon name="search" size={16} /> {busy === 'audit' ? 'Auditing… this can take a minute' : 'Run audit'}
-          </button>
-        )}
-        <span className="small muted">
-          {last
-            ? `Last audit ${formatDate(last.startedUtc)} by ${last.startedBy}: ${last.pagesCrawled} pages` +
-              `${last.isSample ? ' (sample)' : ''}.`
-            : 'Not audited yet.'}
-        </span>
+      <div className="card seo-run">
+        <div className="seo-run-main">
+          <SitePicker data={data} value={siteId} onChange={setSiteId} id="seo-audit-site" />
+          <div className="seo-run-status">
+            {running ? (
+              <>
+                <span className="badge info">Auditing</span>
+                <span>
+                  Reading {site?.name ?? 'the site'}… <strong>{startedAt ? elapsed(startedAt, now) : ''}</strong>
+                </span>
+              </>
+            ) : !last ? (
+              <span className="muted">Not audited yet.</span>
+            ) : last.status === 'running' ? (
+              <>
+                <span className="badge info">Running</span>
+                <span>
+                  Started by {last.startedBy} {elapsed(Date.parse(last.startedUtc), now)} ago. This page updates when it
+                  finishes.
+                </span>
+              </>
+            ) : last.status === 'failed' ? (
+              <>
+                <span className="badge bad">Didn't finish</span>
+                <span>
+                  {formatDate(last.startedUtc)} by {last.startedBy}. {last.error ?? 'It stopped part way.'}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="badge ok">Done</span>
+                <span>
+                  {formatDate(last.startedUtc)} by {last.startedBy}: <strong>{last.pagesCrawled}</strong> pages checked,{' '}
+                  {last.newFindings} new finding
+                  {last.newFindings === 1 ? '' : 's'}
+                  {last.isSample ? ' (sample)' : ''}.
+                </span>
+              </>
+            )}
+          </div>
+          {manage && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy !== null || data.settings.paused || last?.status === 'running'}
+              onClick={audit}
+            >
+              <Icon name="search" size={16} /> {running ? 'Auditing…' : last ? 'Run audit again' : 'Run audit'}
+            </button>
+          )}
+        </div>
+        {(running || otherRunning) && <span className="seo-indeterminate" aria-hidden="true" />}
+        <p className="small muted">
+          {running
+            ? 'Checks up to 50 pages, a moment apart, so it usually takes under a minute. Stay on this page until it finishes.'
+            : 'Reads up to the page limit on this site only, follows robots.txt, waits between pages and doesn’t run JavaScript.'}
+        </p>
       </div>
-      <p className="small muted">
-        The audit reads up to the page limit on this site only, follows robots.txt, waits between pages and doesn't run
-        JavaScript.
-      </p>
       <ErrorText error={error ?? findings.error} />
       {ran && (
-        <p className="notice ok" role="status">
-          {ran}
+        <p className={`notice ${ran.ok ? 'ok' : 'warn'}`} role="status">
+          {ran.text}
         </p>
       )}
-      <FilterChips
-        label="Finding status"
-        value={status}
-        onChange={(v) => setStatus(v as FindingStatus)}
-        options={[
-          { value: 'open', label: 'Open' },
-          { value: 'dismissed', label: 'Dismissed' },
-          { value: 'resolved', label: 'Resolved' },
-        ]}
-      />
-      {findings.data && (
+
+      <div className="seo-toolbar">
         <FilterChips
-          label="Severity"
-          value={severity}
-          onChange={(v) => setSeverity(v as '' | Severity)}
+          label="Finding status"
+          value={status}
+          onChange={(v) => setStatus(v as FindingStatus)}
           options={[
-            { value: '', label: 'All', count: findings.data.items.length },
-            { value: 'high', label: 'High', count: findings.data.counts.high },
-            { value: 'medium', label: 'Medium', count: findings.data.counts.medium },
-            { value: 'low', label: 'Low', count: findings.data.counts.low },
+            { value: 'open', label: 'Open' },
+            { value: 'dismissed', label: 'Dismissed' },
+            { value: 'resolved', label: 'Resolved' },
           ]}
         />
-      )}
+        {findings.data && (
+          <FilterChips
+            label="Severity"
+            value={severity}
+            onChange={(v) => setSeverity(v as '' | Severity)}
+            options={[
+              { value: '', label: 'All', count: findings.data.items.length },
+              {
+                value: 'high',
+                label: 'High',
+                count: findings.data.counts.high,
+              },
+              {
+                value: 'medium',
+                label: 'Medium',
+                count: findings.data.counts.medium,
+              },
+              { value: 'low', label: 'Low', count: findings.data.counts.low },
+            ]}
+          />
+        )}
+        <SearchBox
+          id="seo-find"
+          label="Search findings"
+          placeholder="Search pages or issues"
+          value={find}
+          onChange={setFind}
+        />
+      </div>
+
       {!findings.data && !findings.error && <Skeleton rows={4} variant="cards" label="Loading findings…" />}
       {findings.data && items.length === 0 && (
         <EmptyState
-          icon="check"
-          title={status === 'open' ? 'No open findings' : `No ${status} findings`}
+          icon={q ? 'search' : 'check'}
+          title={q ? 'No findings match' : status === 'open' ? 'No open findings' : `No ${status} findings`}
           text={
-            status !== 'open'
-              ? undefined
-              : last
-                ? 'Nice work. Run the audit again after changes to the site.'
-                : 'Run an audit to check this site.'
+            q
+              ? 'Try another word, or clear the search.'
+              : status !== 'open'
+                ? undefined
+                : last?.status === 'done'
+                  ? 'Nice work. Run the audit again after changes to the site.'
+                  : 'Run an audit to check this site.'
           }
         />
       )}
-      {(['high', 'medium', 'low'] as Severity[]).map((sev) => {
-        const group = items.filter((f) => f.severity === sev);
-        if (group.length === 0) return null;
-        return (
-          <div key={sev} className="card">
-            <h3>
-              <span className={`badge ${severityTone[sev]}`}>{severityLabels[sev]}</span> {group.length} finding
-              {group.length === 1 ? '' : 's'}
-            </h3>
-            <ul className="seo-findings">
-              {group.map((f) => (
-                <FindingRow
-                  key={f.id}
-                  f={f}
-                  manage={manage}
-                  paused={data.settings.paused}
-                  onChanged={findings.reload}
-                />
-              ))}
-            </ul>
-          </div>
-        );
-      })}
+      {groups.length > 0 && (
+        <p className="small muted">
+          {items.length} finding{items.length === 1 ? '' : 's'} in {groups.length} kind{groups.length === 1 ? '' : 's'}{' '}
+          of issue. Open one to see the pages.
+        </p>
+      )}
+      <div className="seo-groups">
+        {groups.map((g) => (
+          <FindingGroup
+            key={g.check}
+            check={g.check}
+            severity={g.severity}
+            list={g.list}
+            manage={manage}
+            paused={data.settings.paused}
+            onChanged={() => {
+              findings.reload();
+              onChanged();
+            }}
+          />
+        ))}
+      </div>
     </div>
+  );
+}
+
+/** One kind of issue: how to fix it, and the pages that have it. */
+function FindingGroup({
+  check,
+  severity,
+  list,
+  manage,
+  paused,
+  onChanged,
+}: {
+  check: string;
+  severity: Severity;
+  list: SeoFinding[];
+  manage: boolean;
+  paused: boolean;
+  onChanged: () => void;
+}) {
+  const [dismissing, setDismissing] = useState(false);
+  const [note, setNote] = useState('');
+  const { busy, error, run } = useBusy();
+  const info = checkInfo[check];
+  const openOnes = list.filter((f) => f.status === 'open');
+
+  async function dismissAll(e: FormEvent) {
+    e.preventDefault();
+    const ok = await run('all', async () => {
+      for (const f of openOnes) await dismissSeoFinding(f.id, note);
+      return true;
+    });
+    if (ok) {
+      setDismissing(false);
+      setNote('');
+      onChanged();
+    }
+  }
+
+  return (
+    <details className={`seo-group sev-${severity}`}>
+      <summary>
+        <span className={`badge ${severityTone[severity]}`}>{severityLabels[severity]}</span>
+        <span className="seo-group-title">{checkLabel(check)}</span>
+        <span className="seo-group-count">
+          {list.length} page{list.length === 1 ? '' : 's'}
+        </span>
+        <span className="seo-chevron" aria-hidden="true" />
+      </summary>
+      <div className="seo-group-body">
+        {info && (
+          <p className="seo-fix">
+            <Icon name="sparkles" size={16} />{' '}
+            <span>
+              <strong>How to fix:</strong> {info.fix}
+            </span>
+          </p>
+        )}
+        <ErrorText error={error} />
+        {manage && !paused && openOnes.length > 1 && !dismissing && (
+          <button type="button" className="seo-linkbtn" onClick={() => setDismissing(true)}>
+            Dismiss all {openOnes.length}…
+          </button>
+        )}
+        {dismissing && (
+          <form className="row" onSubmit={dismissAll}>
+            <div className="field inline grow">
+              <label htmlFor={`dismiss-all-${check}`}>Why dismiss all {openOnes.length}?</label>
+              <input
+                id={`dismiss-all-${check}`}
+                required
+                maxLength={1000}
+                value={note}
+                autoFocus
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="For example: these pages are meant to be hidden"
+              />
+            </div>
+            <button type="submit" className="primary" disabled={busy !== null || !note.trim()}>
+              {busy ? 'Dismissing…' : 'Dismiss all'}
+            </button>
+            <button type="button" className="secondary" onClick={() => setDismissing(false)}>
+              Cancel
+            </button>
+          </form>
+        )}
+        <ul className="seo-findings">
+          {list.map((f) => (
+            <FindingRow key={f.id} f={f} manage={manage} paused={paused} onChanged={onChanged} />
+          ))}
+        </ul>
+      </div>
+    </details>
   );
 }
 
@@ -785,9 +1337,9 @@ function RecommendationsPanel({ data, manage, onChanged }: PanelProps) {
         </p>
       )}
       <p className="small muted">
-        Suggestions are drafts for pages with title, description or heading findings. They're checked for length,
-        plain text and claims we can't back up (like “best” or “#1”). Approved changes are exported for your web team:
-        nothing is changed on the website.
+        Suggestions are drafts for pages with title, description or heading findings. They're checked for length, plain
+        text and claims we can't back up (like “best” or “#1”). Approved changes are exported for your web team: nothing
+        is changed on the website.
       </p>
       <ErrorText error={error ?? list.error} />
       {draft && (
@@ -816,7 +1368,10 @@ function RecommendationsPanel({ data, manage, onChanged }: PanelProps) {
         label="Review status"
         value={status}
         onChange={(v) => setStatus(v as RecommendationStatus)}
-        options={recTabs.map((t) => ({ ...t, count: list.data?.counts[t.value] ?? null }))}
+        options={recTabs.map((t) => ({
+          ...t,
+          count: list.data?.counts[t.value] ?? null,
+        }))}
       />
       {!list.data && !list.error && <Skeleton rows={3} variant="cards" label="Loading suggestions…" />}
       {list.data && list.data.groups.length === 0 && (
@@ -836,14 +1391,34 @@ function RecommendationsPanel({ data, manage, onChanged }: PanelProps) {
           }
         />
       )}
+      {list.data && status === 'to-review' && <ReviewProgress counts={list.data.counts} />}
       {list.data?.groups.map((g) => (
         <div key={`${g.siteId}-${g.pageUrl}`} className="card">
-          <h3 className="seo-page-head break">
-            <a href={g.pageUrl} target="_blank" rel="noreferrer noopener">
-              {g.pageUrl}
-            </a>
-            {g.isSample && <span className="badge neutral">Sample</span>}
-          </h3>
+          <div className="seo-card-head">
+            <h3 className="seo-page-head break">
+              <a href={g.pageUrl} target="_blank" rel="noreferrer noopener">
+                {pagePath(g.pageUrl)}
+              </a>
+              {g.isSample && <span className="badge neutral">Sample</span>}
+            </h3>
+            {manage && !paused && status === 'to-review' && g.items.length > 1 && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy !== null}
+                onClick={async () => {
+                  const ok = await run(`page-${g.pageUrl}`, async () => {
+                    for (const r of g.items) await decideSeoRecommendation(r.id, 'approve');
+                    return true;
+                  });
+                  if (ok) refresh();
+                }}
+              >
+                <Icon name="check" size={16} />{' '}
+                {busy === `page-${g.pageUrl}` ? 'Approving…' : `Approve all ${g.items.length}`}
+              </button>
+            )}
+          </div>
           <ul className="seo-recs">
             {g.items.map((r) => (
               <RecommendationRow key={r.id} r={r} manage={manage && !paused} onChanged={refresh} />
@@ -851,6 +1426,33 @@ function RecommendationsPanel({ data, manage, onChanged }: PanelProps) {
           </ul>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** "https://site/a/b" as "/a/b" (the site is the same for every page). */
+function pagePath(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.host}${u.pathname === '/' ? '' : u.pathname}${u.search}`;
+  } catch {
+    return url;
+  }
+}
+
+function ReviewProgress({ counts }: { counts: Record<RecommendationStatus, number> }) {
+  const decided = counts.approved + counts.exported + counts.rejected;
+  const total = decided + counts['to-review'];
+  if (total === 0) return null;
+  return (
+    <div className="seo-review-progress">
+      <span className="small">
+        <strong>{decided}</strong> of {total} suggestions reviewed
+        {counts['to-review'] > 0 ? ` · ${counts['to-review']} to go` : ' · all done'}
+      </span>
+      <span className="seo-progress" aria-hidden="true">
+        <span style={{ width: `${(decided / total) * 100}%` }} />
+      </span>
     </div>
   );
 }
@@ -1031,8 +1633,8 @@ function KeywordIdeasPanel({ data, manage }: { data: SeoOverview; manage: boolea
         )}
       </div>
       <p className="small muted">
-        Ideas come from real Search Console searches that already show your site, and from your brand description.
-        We never show or guess search volumes. Approving an idea starts tracking it below.
+        Ideas come from real Search Console searches that already show your site, and from your brand description. We
+        never show or guess search volumes. Approving an idea starts tracking it below.
       </p>
       <ErrorText error={error ?? list.error} />
       {notes && (
@@ -1045,9 +1647,21 @@ function KeywordIdeasPanel({ data, manage }: { data: SeoOverview; manage: boolea
         value={status}
         onChange={(v) => setStatus(v as SuggestionStatus)}
         options={[
-          { value: 'suggested', label: 'To review', count: list.data?.counts.suggested ?? null },
-          { value: 'approved', label: 'Approved', count: list.data?.counts.approved ?? null },
-          { value: 'rejected', label: 'Rejected', count: list.data?.counts.rejected ?? null },
+          {
+            value: 'suggested',
+            label: 'To review',
+            count: list.data?.counts.suggested ?? null,
+          },
+          {
+            value: 'approved',
+            label: 'Approved',
+            count: list.data?.counts.approved ?? null,
+          },
+          {
+            value: 'rejected',
+            label: 'Rejected',
+            count: list.data?.counts.rejected ?? null,
+          },
         ]}
       />
       {!list.data && !list.error && <Skeleton rows={3} label="Loading keyword ideas…" />}
@@ -1067,9 +1681,11 @@ function KeywordIdeasPanel({ data, manage }: { data: SeoOverview; manage: boolea
               <th scope="col">Keyword</th>
               <th scope="col">From</th>
               <th scope="col">Why</th>
-              {manage && status === 'suggested' && <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>}
+              {manage && status === 'suggested' && (
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -1144,7 +1760,7 @@ function BacklinksPanel({ data, manage }: PanelProps) {
 
   return (
     <div className="seo-stack">
-      <ol className="seo-steps">
+      <ol className="seo-stepper">
         <li>
           <strong>Find places to look.</strong> “Suggest where to look” adds kinds of sites that often link to
           businesses like yours. We never make up websites.
@@ -1250,160 +1866,199 @@ function BacklinkCard({ b, manage, onChanged }: { b: SeoBacklink; manage: boolea
     onChanged();
   }
 
+  const [expanded, setExpanded] = useState(b.status === 'pursuing');
+  const tone: Record<BacklinkStatus, string> = {
+    idea: 'neutral',
+    pursuing: 'info',
+    live: 'ok',
+    lost: 'bad',
+    skipped: 'neutral',
+  };
+
   return (
-    <article className="card seo-backlink" aria-label={b.title}>
-      <h3 className="break">{b.title}</h3>
-      {b.guidance && <p className="small muted">{b.guidance}</p>}
-      <dl className="seo-dl">
-        {b.domain && (
-          <>
-            <dt>Domain</dt>
-            <dd>{b.domain}</dd>
-          </>
-        )}
-        {b.rel && (
-          <>
-            <dt>Link</dt>
-            <dd>
-              {b.rel}
-              {b.anchorText ? `, “${b.anchorText}”` : ''}
-            </dd>
-          </>
-        )}
-        {b.firstSeenUtc && (
-          <>
-            <dt>First seen</dt>
-            <dd>{formatDate(b.firstSeenUtc)}</dd>
-          </>
-        )}
-        {b.lastCheckedUtc && (
-          <>
-            <dt>Last checked</dt>
-            <dd>
-              {formatDate(b.lastCheckedUtc)}
-              {b.lastCheckResult ? `: ${b.lastCheckResult}` : ''}
-            </dd>
-          </>
-        )}
-      </dl>
-      {b.paidNotSponsored && (
-        <p className="notice warn small" role="status">
-          This is a paid link but it isn't marked rel="sponsored". Ask the site to add it: Google requires it.
-        </p>
-      )}
-      {checked && (
-        <p className="notice small" role="status">
-          {checked}
-        </p>
-      )}
-      <ErrorText error={error} />
-      {manage ? (
+    <article className={`card seo-backlink${expanded ? ' open' : ''}`} aria-label={b.title}>
+      <div className="seo-backlink-head">
+        <span className="seo-avatar" aria-hidden="true">
+          {(b.domain ?? b.title)
+            .replace(/^www\./, '')
+            .charAt(0)
+            .toUpperCase()}
+        </span>
+        <span className="seo-backlink-title">
+          <h3 className="break">{b.title}</h3>
+          <span className="small muted">
+            {b.domain ?? 'Kind of site to look for'}
+            {b.lastCheckedUtc ? ` · checked ${formatDate(b.lastCheckedUtc)}` : ''}
+          </span>
+        </span>
+        <span className={`badge ${tone[b.status]}`}>
+          {b.status === 'idea' ? 'Idea' : backlinkStatusLabels[b.status]}
+        </span>
+        <button
+          type="button"
+          className="secondary seo-icon-btn"
+          aria-expanded={expanded}
+          aria-label={expanded ? `Close ${b.title}` : `Open ${b.title}`}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          <span className="seo-chevron" aria-hidden="true" />
+        </button>
+      </div>
+      {expanded && (
         <>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              update({ pageUrl });
-            }}
-          >
-            <div className="field inline grow">
-              <label htmlFor={`bl-url-${b.id}`}>Page that links to you</label>
-              <input
-                id={`bl-url-${b.id}`}
-                value={pageUrl}
-                maxLength={2000}
-                onChange={(e) => setPageUrl(e.target.value)}
-                placeholder="https://…"
-              />
-            </div>
-            <button type="submit" className="secondary" disabled={busy !== null || pageUrl === (b.pageUrl ?? '')}>
-              Save
-            </button>
-          </form>
-          <div className="row">
-            <div className="field inline">
-              <label htmlFor={`bl-status-${b.id}`}>Status</label>
-              <select
-                id={`bl-status-${b.id}`}
-                value={b.status}
-                disabled={busy !== null}
-                onChange={(e) => update({ status: e.target.value as BacklinkStatus })}
+          {b.guidance && <p className="small muted">{b.guidance}</p>}
+          <dl className="seo-dl">
+            {b.domain && (
+              <>
+                <dt>Domain</dt>
+                <dd>{b.domain}</dd>
+              </>
+            )}
+            {b.rel && (
+              <>
+                <dt>Link</dt>
+                <dd>
+                  {b.rel}
+                  {b.anchorText ? `, “${b.anchorText}”` : ''}
+                </dd>
+              </>
+            )}
+            {b.firstSeenUtc && (
+              <>
+                <dt>First seen</dt>
+                <dd>{formatDate(b.firstSeenUtc)}</dd>
+              </>
+            )}
+            {b.lastCheckedUtc && (
+              <>
+                <dt>Last checked</dt>
+                <dd>
+                  {formatDate(b.lastCheckedUtc)}
+                  {b.lastCheckResult ? `: ${b.lastCheckResult}` : ''}
+                </dd>
+              </>
+            )}
+          </dl>
+          {b.paidNotSponsored && (
+            <p className="notice warn small" role="status">
+              This is a paid link but it isn't marked rel="sponsored". Ask the site to add it: Google requires it.
+            </p>
+          )}
+          {checked && (
+            <p className="notice small" role="status">
+              {checked}
+            </p>
+          )}
+          <ErrorText error={error} />
+          {manage ? (
+            <>
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  update({ pageUrl });
+                }}
               >
-                {backlinkTabs.map((s) => (
-                  <option key={s} value={s}>
-                    {s === 'idea' ? 'Idea' : backlinkStatusLabels[s]}
-                  </option>
-                ))}
-              </select>
+                <div className="field inline grow">
+                  <label htmlFor={`bl-url-${b.id}`}>Page that links to you</label>
+                  <input
+                    id={`bl-url-${b.id}`}
+                    value={pageUrl}
+                    maxLength={2000}
+                    onChange={(e) => setPageUrl(e.target.value)}
+                    placeholder="https://…"
+                  />
+                </div>
+                <button type="submit" className="secondary" disabled={busy !== null || pageUrl === (b.pageUrl ?? '')}>
+                  Save
+                </button>
+              </form>
+              <div className="row">
+                <div className="field inline">
+                  <label htmlFor={`bl-status-${b.id}`}>Status</label>
+                  <select
+                    id={`bl-status-${b.id}`}
+                    value={b.status}
+                    disabled={busy !== null}
+                    onChange={(e) => update({ status: e.target.value as BacklinkStatus })}
+                  >
+                    {backlinkTabs.map((s) => (
+                      <option key={s} value={s}>
+                        {s === 'idea' ? 'Idea' : backlinkStatusLabels[s]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <label className="field checkbox">
+                  <input
+                    type="checkbox"
+                    checked={b.paid}
+                    disabled={busy !== null}
+                    onChange={(e) => update({ paid: e.target.checked })}
+                  />
+                  Paid or sponsored
+                </label>
+              </div>
+              <div className="field">
+                <label htmlFor={`bl-notes-${b.id}`}>Notes</label>
+                <textarea
+                  id={`bl-notes-${b.id}`}
+                  rows={2}
+                  maxLength={4000}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  onBlur={() => notes !== (b.notes ?? '') && update({ notes })}
+                />
+              </div>
+              <div className="row">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy !== null || !b.pageUrl}
+                  onClick={check}
+                  title={b.pageUrl ? undefined : 'Add the page address first'}
+                >
+                  {busy === 'check' ? 'Checking…' : 'Check link'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy !== null}
+                  onClick={async () => {
+                    const r = await run('outreach', () => seoOutreachDraft(b.id));
+                    if (r) setOutreach(r.draft);
+                  }}
+                >
+                  <Icon name="mail" size={16} /> Outreach draft
+                </button>
+              </div>
+            </>
+          ) : (
+            b.pageUrl && (
+              <p className="small break">
+                Page:{' '}
+                <a href={b.pageUrl} target="_blank" rel="noreferrer noopener">
+                  {b.pageUrl}
+                </a>
+              </p>
+            )
+          )}
+          {outreach && (
+            <div className="seo-outreach">
+              <p className="seo-compare-label">
+                Outreach draft <span className="badge warn">Not sent</span>
+              </p>
+              <label htmlFor={`bl-draft-${b.id}`} className="visually-hidden">
+                Outreach draft
+              </label>
+              <textarea id={`bl-draft-${b.id}`} readOnly rows={9} value={outreach} />
+              <p className="small muted">
+                Nothing has been sent. Copy it into your own email, replace [Your name] and check every detail.{' '}
+                <CopyButton text={outreach} label="Copy outreach draft" />
+              </p>
             </div>
-            <label className="field checkbox">
-              <input
-                type="checkbox"
-                checked={b.paid}
-                disabled={busy !== null}
-                onChange={(e) => update({ paid: e.target.checked })}
-              />
-              Paid or sponsored
-            </label>
-          </div>
-          <div className="field">
-            <label htmlFor={`bl-notes-${b.id}`}>Notes</label>
-            <textarea
-              id={`bl-notes-${b.id}`}
-              rows={2}
-              maxLength={4000}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              onBlur={() => notes !== (b.notes ?? '') && update({ notes })}
-            />
-          </div>
-          <div className="row">
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy !== null || !b.pageUrl}
-              onClick={check}
-              title={b.pageUrl ? undefined : 'Add the page address first'}
-            >
-              {busy === 'check' ? 'Checking…' : 'Check link'}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy !== null}
-              onClick={async () => {
-                const r = await run('outreach', () => seoOutreachDraft(b.id));
-                if (r) setOutreach(r.draft);
-              }}
-            >
-              <Icon name="mail" size={16} /> Outreach draft
-            </button>
-          </div>
+          )}
         </>
-      ) : (
-        b.pageUrl && (
-          <p className="small break">
-            Page:{' '}
-            <a href={b.pageUrl} target="_blank" rel="noreferrer noopener">
-              {b.pageUrl}
-            </a>
-          </p>
-        )
-      )}
-      {outreach && (
-        <div className="seo-outreach">
-          <p className="seo-compare-label">
-            Outreach draft <span className="badge warn">Not sent</span>
-          </p>
-          <label htmlFor={`bl-draft-${b.id}`} className="visually-hidden">
-            Outreach draft
-          </label>
-          <textarea id={`bl-draft-${b.id}`} readOnly rows={9} value={outreach} />
-          <p className="small muted">
-            Nothing has been sent. Copy it into your own email, replace [Your name] and check every detail.{' '}
-            <CopyButton text={outreach} label="Copy outreach draft" />
-          </p>
-        </div>
       )}
     </article>
   );

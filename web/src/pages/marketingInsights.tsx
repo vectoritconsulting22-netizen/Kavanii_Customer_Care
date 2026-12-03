@@ -1,5 +1,6 @@
 // Competitors, SEO (Search Console and tracked keywords), GA4, Google Ads and AI search visibility.
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import './marketingVisibility.css';
 import { errorMessage, formatDate, formatDay } from '../api';
 import { Markdown } from './knowledgeMarkdown';
 import {
@@ -33,22 +34,69 @@ import { Bars, blank, ConfirmButton, ConnectedNote, EmptyState, ErrorText, Icon,
 
 // ---------- Competitors ----------
 
+/** How long since a competitor was last looked at, as a badge. */
+function freshness(lastReviewedUtc: string | null): {
+  tone: string;
+  text: string;
+} {
+  if (!lastReviewedUtc) return { tone: 'warn', text: 'Never reviewed' };
+  const days = Math.floor((Date.now() - Date.parse(lastReviewedUtc)) / 86_400_000);
+  if (days > 90)
+    return {
+      tone: 'warn',
+      text: `Review due (${Math.floor(days / 30)} months)`,
+    };
+  if (days === 0) return { tone: 'ok', text: 'Reviewed today' };
+  return {
+    tone: 'ok',
+    text: `Reviewed ${days} day${days === 1 ? '' : 's'} ago`,
+  };
+}
+
+function hostOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url.includes('://') ? url : `https://${url}`).host.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function tags(text: string | null): string[] {
+  return (text ?? '')
+    .split(/[,;\n]/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
 export function CompetitorsTab({ conn, manage }: { conn: Connections; manage: boolean }) {
   const list = useLoad(() => getCompetitors().then((r) => r.items), []);
   const [editing, setEditing] = useState<Competitor | 'new' | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<'cards' | 'compare'>('cards');
+  const [find, setFind] = useState('');
+
+  const q = find.trim().toLowerCase();
+  const items = (list.data ?? []).filter(
+    (c) =>
+      !q ||
+      [c.name, c.website, c.segments, c.pricingNotes, c.strengths, c.weaknesses].some((v) =>
+        v?.toLowerCase().includes(q),
+      ),
+  );
+  const due = (list.data ?? []).filter((c) => freshness(c.lastReviewedUtc).tone === 'warn').length;
 
   return (
-    <section aria-labelledby="mkt-comp">
+    <section aria-labelledby="mkt-comp" className="comp">
       <div className="gx-section-head">
         <div>
           <h2 id="mkt-comp">Competitors</h2>
           <p>
-            Researched by hand. The AI brief only summarises text you paste in; the Back Office never browses or scrapes
-            competitor sites.
+            What you know about the products practices compare Kavanii with. Researched by hand: the AI brief only
+            summarises text you paste in, and the Back Office never browses competitor sites.
           </p>
         </div>
-        {manage && (
+        {manage && !!list.data?.length && (
           <button type="button" className="primary" onClick={() => setEditing('new')}>
             Add competitor
           </button>
@@ -64,36 +112,161 @@ export function CompetitorsTab({ conn, manage }: { conn: Connections; manage: bo
         />
       )}
       <ErrorText error={list.error} />
-      {!list.data && !list.error && <Skeleton rows={3} variant="table" label="Loading competitors…" />}
-      {list.data?.length === 0 && <EmptyState icon="chart" title="No competitors yet" text="Add the products practices compare us with, and what you've learned about them." />}
-      {list.data?.map((c) => (
-        <article key={c.id} className="card">
-          <div className="toolbar">
-            <h3>
-              {c.name}{' '}
-              {c.website && (
-                <a className="small" href={c.website} target="_blank" rel="noreferrer noopener">
-                  website
-                </a>
-              )}
-            </h3>
-            <div className="row">
-              <button type="button" className="secondary" onClick={() => setOpen(open === c.id ? null : c.id)}>
-                {open === c.id ? 'Hide' : 'Details'}
+      {!list.data && !list.error && <Skeleton rows={3} variant="cards" label="Loading competitors…" />}
+      {list.data?.length === 0 && !editing && (
+        <EmptyState
+          icon="chart"
+          title="No competitors yet"
+          text="Add the products practices compare us with: their pricing, strengths and weaknesses."
+          action={
+            manage && (
+              <button type="button" className="primary" onClick={() => setEditing('new')}>
+                Add your first competitor
               </button>
-              {manage && (
-                <button type="button" className="secondary" onClick={() => setEditing(c)}>
-                  Edit
-                </button>
-              )}
+            )
+          }
+        />
+      )}
+      {list.data && list.data.length > 0 && (
+        <>
+          <div className="comp-toolbar">
+            <div className="comp-search">
+              <label htmlFor="comp-find" className="visually-hidden">
+                Search competitors
+              </label>
+              <Icon name="search" size={16} />
+              <input
+                id="comp-find"
+                type="search"
+                placeholder="Search names, segments, notes"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+              />
             </div>
+            <div className="comp-view" role="group" aria-label="View">
+              <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}>
+                Cards
+              </button>
+              <button type="button" aria-pressed={view === 'compare'} onClick={() => setView('compare')}>
+                Compare side by side
+              </button>
+            </div>
+            <span className="small muted">
+              {list.data.length} competitor{list.data.length === 1 ? '' : 's'}
+              {due > 0 ? ` · ${due} due for review` : ''}
+            </span>
           </div>
-          <p className="muted small">
-            {blank(c.segments, 'Segments not noted')} · last reviewed {formatDay(c.lastReviewedUtc, 'never')}
-          </p>
-          {open === c.id && <CompetitorDetail c={c} conn={conn} manage={manage} onChanged={list.reload} />}
-        </article>
-      ))}
+          {items.length === 0 && <EmptyState icon="search" title="No competitors match" text="Try another word." />}
+          {view === 'cards' ? (
+            <div className="comp-grid">
+              {items.map((c) => {
+                const f = freshness(c.lastReviewedUtc);
+                const isOpen = open === c.id;
+                return (
+                  <article key={c.id} className={`card comp-card${isOpen ? ' open' : ''}`}>
+                    <div className="comp-card-head">
+                      <span className="comp-avatar" aria-hidden="true">
+                        {c.name.trim().charAt(0).toUpperCase()}
+                      </span>
+                      <div className="comp-card-title">
+                        <h3>{c.name}</h3>
+                        {c.website ? (
+                          <a
+                            className="small"
+                            href={c.website.includes('://') ? c.website : `https://${c.website}`}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                          >
+                            {hostOf(c.website)} <span aria-hidden="true">↗</span>
+                          </a>
+                        ) : (
+                          <span className="small muted">No website noted</span>
+                        )}
+                      </div>
+                      <span className={`badge ${f.tone}`}>{f.text}</span>
+                    </div>
+                    {tags(c.segments).length > 0 && (
+                      <ul className="comp-tags" aria-label="Segments">
+                        {tags(c.segments).map((t) => (
+                          <li key={t}>{t}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {!isOpen && (
+                      <dl className="comp-peek">
+                        <div>
+                          <dt>Pricing</dt>
+                          <dd>{blank(c.pricingNotes, 'Not noted')}</dd>
+                        </div>
+                        <div>
+                          <dt>Strengths</dt>
+                          <dd>{blank(c.strengths, 'Not noted')}</dd>
+                        </div>
+                      </dl>
+                    )}
+                    <div className="row">
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpen(isOpen ? null : c.id)}
+                      >
+                        {isOpen ? 'Close' : 'Open'}
+                      </button>
+                      {manage && (
+                        <button type="button" className="secondary" onClick={() => setEditing(c)}>
+                          <Icon name="edit" size={16} /> Edit
+                        </button>
+                      )}
+                      {c.researchBrief && <span className="badge info">AI brief</span>}
+                    </div>
+                    {isOpen && <CompetitorDetail c={c} conn={conn} manage={manage} onChanged={list.reload} />}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            items.length > 0 && (
+              <div className="card comp-compare">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="visually-hidden">Detail</span>
+                      </th>
+                      {items.map((c) => (
+                        <th key={c.id} scope="col">
+                          {c.name}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(
+                      [
+                        ['Segments', (c: Competitor) => blank(c.segments)],
+                        ['Pricing', (c: Competitor) => blank(c.pricingNotes)],
+                        ['Strengths', (c: Competitor) => blank(c.strengths)],
+                        ['Weaknesses', (c: Competitor) => blank(c.weaknesses)],
+                        ['Last reviewed', (c: Competitor) => freshness(c.lastReviewedUtc).text],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <tr key={label}>
+                        <th scope="row">{label}</th>
+                        {items.map((c) => (
+                          <td key={c.id} className="mkt-pre">
+                            {value(c)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -200,7 +373,8 @@ function CompetitorForm({ competitor, onDone }: { competitor: Competitor | null;
     }
   }
   return (
-    <form className="card grid-form" onSubmit={submit}>
+    <form className="card grid-form comp-form" onSubmit={submit} aria-labelledby="comp-form-title">
+      <h3 id="comp-form-title">{competitor ? `Edit ${competitor.name}` : 'Add a competitor'}</h3>
       <div className="field">
         <label htmlFor="comp-name">Name</label>
         <input id="comp-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -637,92 +811,244 @@ export function AdsTab({ conn }: { conn: Connections }) {
 
 // ---------- AI search visibility ----------
 
+const assistants = ['ChatGPT', 'Gemini', 'Perplexity', 'Copilot', 'Claude', 'Google AI Overview', 'Other'];
+
+/** Open the question in an assistant the person uses themselves (the Back Office never calls them). */
+const askLinks: {
+  engine: string;
+  label: string;
+  url: (q: string) => string;
+}[] = [
+  {
+    engine: 'ChatGPT',
+    label: 'ChatGPT',
+    url: (q) => `https://chatgpt.com/?q=${encodeURIComponent(q)}`,
+  },
+  {
+    engine: 'Perplexity',
+    label: 'Perplexity',
+    url: (q) => `https://www.perplexity.ai/search?q=${encodeURIComponent(q)}`,
+  },
+  {
+    engine: 'Copilot',
+    label: 'Copilot',
+    url: (q) => `https://copilot.microsoft.com/?q=${encodeURIComponent(q)}`,
+  },
+  {
+    engine: 'Google AI Overview',
+    label: 'Google',
+    url: (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
+  },
+];
+
+const starterQuestions = [
+  'best practice management software for physios in Australia',
+  'what software do allied health clinics in Australia use for bookings and billing',
+  'easy to use clinic software for Australian allied health practices',
+  'practice management software with NDIS and Medicare claiming',
+  'best clinic software for psychologists in Australia',
+  'affordable practice management software for a small allied health clinic',
+];
+
 export function VisibilityTab({ conn, manage }: { conn: Connections; manage: boolean }) {
   const data = useLoad(() => getVisibility(), []);
   const [text, setText] = useState('');
   const [suggestions, setSuggestions] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  async function add(e: FormEvent) {
-    e.preventDefault();
+  async function addQuestion(question: string) {
+    setBusy(question);
+    setError(null);
     try {
-      await addPrompt(text);
+      await addPrompt(question);
       setText('');
       data.reload();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(null);
     }
   }
 
   async function suggest() {
-    setBusy(true);
+    setBusy('suggest');
     setError(null);
     try {
       setSuggestions((await visibilitySuggest()).suggestions);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
+  const items = data.data?.items ?? [];
+  const existing = new Set(items.map((p) => p.text.trim().toLowerCase()));
+  const starters = starterQuestions.filter((q) => !existing.has(q.toLowerCase()));
+  // Mentions by assistant, from the recent answers recorded.
+  const byEngine = [
+    ...items
+      .flatMap((p) => p.recent)
+      .reduce((m, c) => {
+        const e = m.get(c.engine) ?? { total: 0, mentioned: 0 };
+        e.total++;
+        if (c.kavaniiMentioned) e.mentioned++;
+        return m.set(c.engine, e);
+      }, new Map<string, { total: number; mentioned: number }>())
+      .entries(),
+  ].sort((a, b) => b[1].total - a[1].total);
+  const rate = data.data?.mentionRate ?? 0;
+
   return (
-    <section aria-labelledby="mkt-vis">
+    <section aria-labelledby="mkt-vis" className="vis">
       <div className="gx-section-head">
         <div>
           <h2 id="mkt-vis">AI search visibility</h2>
           <p>
-            Questions people might ask AI assistants. Ask them yourself (or, later, through an approved provider) and
-            record the answers here. The Back Office never calls AI search engines directly.
+            Does Kavanii come up when people ask AI assistants? Track the questions, ask them in each assistant, and
+            paste the answers here. The Back Office never calls AI search engines itself.
           </p>
         </div>
       </div>
+
       {data.data && (
-        <ul className="stats">
+        <ul className="stats vis-stats">
           <li className="stat">
-            <span className="stat-label">Checks recorded</span>
+            <span className="stat-label">Questions tracked</span>
+            <span className="stat-value">{items.filter((p) => p.active).length}</span>
+            <span className="small muted">{items.length - items.filter((p) => p.active).length} paused</span>
+          </li>
+          <li className="stat">
+            <span className="stat-label">Answers recorded</span>
             <span className="stat-value">{data.data.totalChecks}</span>
           </li>
           <li className="stat">
             <span className="stat-label">Kavanii mentioned</span>
-            <span className="stat-value">{formatPercent(data.data.mentionRate)}</span>
+            <span className="stat-value">{data.data.totalChecks ? formatPercent(rate) : '—'}</span>
+            <span className="vis-meter" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, rate * 100)}%` }} />
+            </span>
           </li>
         </ul>
       )}
-      {manage && (
-        <form className="row" onSubmit={add}>
-          <div className="field inline grow">
-            <label htmlFor="vis-new">New question</label>
-            <input
-              id="vis-new"
-              required
-              maxLength={500}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="best practice management software for physios in Australia"
-            />
-          </div>
-          <button type="submit" className="primary">
-            Add
-          </button>
-        </form>
-      )}
-      <ErrorText error={error ?? data.error} />
-      {data.data?.items.map((p) => (
-        <PromptCard key={p.id} p={p} manage={manage} onChanged={data.reload} />
-      ))}
+
+      <ol className="vis-how">
+        <li>
+          <strong>Add a question</strong> people might ask an AI assistant.
+        </li>
+        <li>
+          <strong>Ask it</strong> with one click in ChatGPT, Perplexity, Copilot or Google.
+        </li>
+        <li>
+          <strong>Paste the answer.</strong> Mentions of Kavanii and your competitors are found automatically.
+        </li>
+      </ol>
+
       {manage && (
         <div className="card">
-          <h3>How to improve visibility</h3>
-          <button type="button" className="secondary" disabled={busy || !conn.ai.connected} onClick={suggest}>
-            <Icon name="sparkles" size={16} /> Suggest improvements with AI
-          </button>
-          {!conn.ai.connected && <p className="muted small">{conn.ai.message}</p>}
-          {suggestions && (
-            <div className="kb-ai-card mkt-ai">
-              <Markdown source={suggestions} />
-              <span className="muted small">AI suggestions from the recorded answers.</span>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addQuestion(text);
+            }}
+          >
+            <div className="field inline grow">
+              <label htmlFor="vis-new">New question</label>
+              <input
+                id="vis-new"
+                required
+                maxLength={500}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="best practice management software for physios in Australia"
+              />
+            </div>
+            <button type="submit" className="primary" disabled={busy !== null || !text.trim()}>
+              Add question
+            </button>
+          </form>
+          {starters.length > 0 && (
+            <div className="vis-starters">
+              <span className="small muted">Ideas to start with:</span>
+              {starters.slice(0, items.length === 0 ? 6 : 3).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  className="vis-chip"
+                  disabled={busy !== null}
+                  onClick={() => addQuestion(q)}
+                  title="Add this question"
+                >
+                  + {q}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <ErrorText error={error ?? data.error} />
+      {!data.data && !data.error && <Skeleton rows={3} variant="cards" label="Loading questions…" />}
+      {data.data && items.length === 0 && (
+        <EmptyState
+          icon="sparkles"
+          title="No questions yet"
+          text={
+            manage
+              ? 'Add a question above, or pick one of the ideas.'
+              : 'Ask a Marketing lead to add the questions to track.'
+          }
+        />
+      )}
+
+      <div className="vis-list">
+        {items.map((p) => (
+          <PromptCard key={p.id} p={p} manage={manage} onChanged={data.reload} />
+        ))}
+      </div>
+
+      {(byEngine.length > 0 || manage) && (
+        <div className="vis-two">
+          {byEngine.length > 0 && (
+            <div className="card">
+              <h3>By assistant</h3>
+              <p className="small muted">How often Kavanii was mentioned in the recent answers from each.</p>
+              <Bars
+                label="Mention rate by assistant"
+                rows={byEngine.map(([engine, e]) => ({
+                  key: engine,
+                  value: Math.round((e.mentioned / e.total) * 100),
+                  note: `${e.mentioned} of ${e.total}`,
+                }))}
+                format={(n) => `${n}%`}
+              />
+            </div>
+          )}
+          {manage && (
+            <div className="card">
+              <h3>How to improve visibility</h3>
+              <p className="small muted">
+                AI reads the answers you've recorded and suggests what to publish or change.
+              </p>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy !== null || !conn.ai.connected || !data.data?.totalChecks}
+                onClick={suggest}
+              >
+                <Icon name="sparkles" size={16} /> {busy === 'suggest' ? 'Thinking…' : 'Suggest improvements with AI'}
+              </button>
+              {!conn.ai.connected && <p className="muted small">{conn.ai.message}</p>}
+              {conn.ai.connected && !data.data?.totalChecks && (
+                <p className="muted small">Record a few answers first, so there's something to learn from.</p>
+              )}
+              {suggestions && (
+                <div className="kb-ai-card mkt-ai">
+                  <Markdown source={suggestions} />
+                  <span className="muted small">AI suggestions from the recorded answers.</span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -734,76 +1060,167 @@ export function VisibilityTab({ conn, manage }: { conn: Connections; manage: boo
 function PromptCard({ p, manage, onChanged }: { p: VisibilityPrompt; manage: boolean; onChanged: () => void }) {
   const [engine, setEngine] = useState('ChatGPT');
   const [result, setResult] = useState('');
-  const [open, setOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [showAnswers, setShowAnswers] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const answerBox = useRef<HTMLTextAreaElement>(null);
 
   async function record(e: FormEvent) {
     e.preventDefault();
+    setSaving(true);
+    setError(null);
     try {
       await addCheck(p.id, { engine, resultText: result });
       setResult('');
+      setRecording(false);
+      setShowAnswers(true);
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setSaving(false);
     }
   }
 
+  function ask(link: (typeof askLinks)[number]) {
+    window.open(link.url(p.text), '_blank', 'noopener,noreferrer');
+    if (!manage) return;
+    setEngine(link.engine);
+    setRecording(true);
+    window.setTimeout(() => answerBox.current?.focus(), 50);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(p.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Couldn't copy. Select the question and copy it yourself.");
+    }
+  }
+
+  const recent = [...p.recent].sort((a, b) => a.checkedUtc.localeCompare(b.checkedUtc)).slice(-10);
+
   return (
-    <article className={`card${p.active ? '' : ' mkt-paused'}`}>
-      <div className="toolbar">
+    <article className={`card vis-card${p.active ? '' : ' mkt-paused'}`}>
+      <div className="vis-card-head">
         <h3>“{p.text}”</h3>
-        <div className="row">
-          <span className={`badge ${p.mentioned > 0 ? 'ok' : 'neutral'}`}>
-            Mentioned {p.mentioned} of {p.checks}
-          </span>
-          <button type="button" className="secondary" onClick={() => setOpen(!open)}>
-            {open ? 'Hide' : 'Answers'}
-          </button>
-          {manage && (
-            <button type="button" className="secondary" onClick={() => togglePrompt(p.id).then(onChanged, (e) => setError(errorMessage(e)))}>
-              {p.active ? 'Pause' : 'Resume'}
-            </button>
-          )}
-        </div>
+        <span className={`badge ${p.checks === 0 ? 'neutral' : p.mentioned > 0 ? 'ok' : 'warn'}`}>
+          {p.checks === 0 ? 'Not asked yet' : `Mentioned ${p.mentioned} of ${p.checks}`}
+        </span>
       </div>
-      {open && (
-        <>
-          {p.recent.map((c) => (
-            <details key={c.id} className="mkt-check">
-              <summary>
-                {formatDate(c.checkedUtc)} · {c.engine} ·{' '}
-                {c.kavaniiMentioned ? <span className="badge ok">Kavanii mentioned</span> : <span className="badge warn">Not mentioned</span>}
-                {c.competitorsMentioned && <span className="muted small"> · {c.competitorsMentioned}</span>}
-              </summary>
-              <p className="mkt-pre">{c.resultText}</p>
-              <p className="muted small">Recorded by {c.recordedBy}</p>
-            </details>
+      {recent.length > 0 && (
+        <div
+          className="vis-dots"
+          role="img"
+          aria-label={`Last ${recent.length} answers: ${recent.filter((c) => c.kavaniiMentioned).length} mention Kavanii`}
+        >
+          {recent.map((c) => (
+            <span
+              key={c.id}
+              className={c.kavaniiMentioned ? 'yes' : 'no'}
+              title={`${c.engine}, ${formatDate(c.checkedUtc)}: ${c.kavaniiMentioned ? 'Kavanii mentioned' : 'not mentioned'}`}
+            />
           ))}
-          {manage && (
-            <form onSubmit={record}>
-              <div className="row">
-                <div className="field inline">
-                  <label htmlFor={`eng-${p.id}`}>Assistant</label>
-                  <select id={`eng-${p.id}`} value={engine} onChange={(e) => setEngine(e.target.value)}>
-                    {['ChatGPT', 'Gemini', 'Perplexity', 'Copilot', 'Claude', 'Google AI Overview', 'Other'].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor={`res-${p.id}`}>Paste its answer</label>
-                <textarea id={`res-${p.id}`} rows={4} required maxLength={20000} value={result} onChange={(e) => setResult(e.target.value)} />
-              </div>
-              <ErrorText error={error} />
-              <button type="submit" className="primary">
-                Record answer
-              </button>
-              <p className="muted small">Mentions of Kavanii and of saved competitors are found automatically.</p>
-            </form>
-          )}
-        </>
+          <span className="small muted">recent answers, oldest first</span>
+        </div>
       )}
+      {p.active && (
+        <div className="vis-ask">
+          <span className="small muted">Ask it in:</span>
+          {askLinks.map((l) => (
+            <button key={l.engine} type="button" className="vis-ask-btn" onClick={() => ask(l)}>
+              {l.label} <span aria-hidden="true">↗</span>
+              <span className="visually-hidden"> (opens in a new tab)</span>
+            </button>
+          ))}
+          <button type="button" className="vis-ask-btn" onClick={copy}>
+            <Icon name="copy" size={14} /> {copied ? 'Copied' : 'Copy question'}
+          </button>
+        </div>
+      )}
+      <ErrorText error={error} />
+      {recording && manage && (
+        <form className="vis-record" onSubmit={record}>
+          <div className="row">
+            <div className="field inline">
+              <label htmlFor={`eng-${p.id}`}>Assistant</label>
+              <select id={`eng-${p.id}`} value={engine} onChange={(e) => setEngine(e.target.value)}>
+                {assistants.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor={`res-${p.id}`}>Paste its answer</label>
+            <textarea
+              id={`res-${p.id}`}
+              ref={answerBox}
+              rows={5}
+              required
+              maxLength={20000}
+              value={result}
+              onChange={(e) => setResult(e.target.value)}
+              placeholder="Copy the whole answer from the assistant and paste it here."
+            />
+          </div>
+          <div className="row">
+            <button type="submit" className="primary" disabled={saving || !result.trim()}>
+              {saving ? 'Saving…' : 'Save answer'}
+            </button>
+            <button type="button" className="secondary" onClick={() => setRecording(false)}>
+              Cancel
+            </button>
+            <span className="muted small">Mentions of Kavanii and saved competitors are found automatically.</span>
+          </div>
+        </form>
+      )}
+      <div className="row vis-actions">
+        {manage && !recording && p.active && (
+          <button type="button" className="secondary" onClick={() => setRecording(true)}>
+            <Icon name="edit" size={16} /> Record an answer
+          </button>
+        )}
+        {p.recent.length > 0 && (
+          <button
+            type="button"
+            className="secondary"
+            aria-expanded={showAnswers}
+            onClick={() => setShowAnswers(!showAnswers)}
+          >
+            {showAnswers ? 'Hide answers' : `Show answers (${p.recent.length})`}
+          </button>
+        )}
+        {manage && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => togglePrompt(p.id).then(onChanged, (e) => setError(errorMessage(e)))}
+          >
+            <Icon name={p.active ? 'pause' : 'check'} size={16} /> {p.active ? 'Pause' : 'Resume'}
+          </button>
+        )}
+      </div>
+      {showAnswers &&
+        p.recent.map((c) => (
+          <details key={c.id} className="mkt-check">
+            <summary>
+              {formatDate(c.checkedUtc)} · {c.engine} ·{' '}
+              {c.kavaniiMentioned ? (
+                <span className="badge ok">Kavanii mentioned</span>
+              ) : (
+                <span className="badge warn">Not mentioned</span>
+              )}
+              {c.competitorsMentioned && <span className="muted small"> · {c.competitorsMentioned}</span>}
+            </summary>
+            <p className="mkt-pre">{c.resultText}</p>
+            <p className="muted small">Recorded by {c.recordedBy}</p>
+          </details>
+        ))}
     </article>
   );
 }

@@ -106,7 +106,7 @@ public static partial class SeoProposalRules
 
 /// <summary>The SEO agent's work: audits, drafts, keyword ideas and backlink checks. Advice only; nothing is published.</summary>
 public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClient ai, AuditLog audit, TimeProvider clock,
-    MarketingSettings marketing, GoogleReportsClient reports)
+    MarketingSettings marketing, GoogleReportsClient reports, ILogger<SeoAgent> logger)
 {
     public const int MaxPagesPerDraft = 20;
     public const int MaxAlertsPerRun = 25;
@@ -142,8 +142,25 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
 
     // ---------- Site audit ----------
 
+    /// <summary>A run still "running" after this was cut off (the server stopped, or the request was dropped).</summary>
+    public static readonly TimeSpan StaleRun = TimeSpan.FromMinutes(15);
+
+    public const string CutOffError =
+        "The audit was cut off before it finished (the server stopped or the page was closed). Run it again.";
+
+    /// <summary>Marks runs left "running" by a server that stopped part way as failed, so they don't look like real results.</summary>
+    public async Task<int> CloseStaleRunsAsync(CancellationToken ct)
+    {
+        var now = Now;
+        var before = now - StaleRun;
+        return await db.Set<SeoAuditRun>().Where(r => r.Status == "running" && r.StartedUtc < before)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, "failed").SetProperty(r => r.Error, CutOffError)
+                .SetProperty(r => r.FinishedUtc, now), ct);
+    }
+
     public async Task<SeoAuditRun> RunAuditAsync(SeoSite site, SeoActor actor, CancellationToken ct)
     {
+        await CloseStaleRunsAsync(ct);
         var started = Now;
         var run = new SeoAuditRun
         {
@@ -153,18 +170,32 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
         db.Set<SeoAuditRun>().Add(run);
         await db.SaveChangesAsync(ct);
 
-        SeoCrawlResult crawl;
-        try { crawl = await new SeoCrawler(fetcher, clock).CrawlAsync(new Uri(site.BaseUrl), ct); }
-        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        try
         {
+            var crawl = await new SeoCrawler(fetcher, clock).CrawlAsync(new Uri(site.BaseUrl), ct);
+            return await SaveAuditAsync(site, actor, run, crawl, ct);
+        }
+        catch (Exception e)
+        {
+            // Never leave the run "running": say what happened, even when the request was dropped part way.
+            var cancelled = e is OperationCanceledException && ct.IsCancellationRequested;
+            logger.LogWarning(e, "SEO audit of {Host} failed.", site.Host);
+            db.ChangeTracker.Clear();
+            await db.Set<SeoAuditRun>().Where(r => r.Id == run.Id).ExecuteUpdateAsync(u => u
+                .SetProperty(r => r.Status, "failed")
+                .SetProperty(r => r.Error, cancelled ? CutOffError : "The audit stopped unexpectedly. Try again later.")
+                .SetProperty(r => r.FinishedUtc, Now), CancellationToken.None);
+            await WriteAuditAsync(actor, SeoAuditActions.Audit, site.Host, cancelled ? "cut off" : "failed", AuditStatus.Failure);
+            if (cancelled) throw;
             run.Status = "failed";
             run.Error = "The audit stopped unexpectedly. Try again later.";
-            run.FinishedUtc = Now;
-            await db.SaveChangesAsync(CancellationToken.None);
-            await WriteAuditAsync(actor, SeoAuditActions.Audit, site.Host, "failed", AuditStatus.Failure);
             return run;
         }
+    }
 
+    private async Task<SeoAuditRun> SaveAuditAsync(SeoSite site, SeoActor actor, SeoAuditRun run, SeoCrawlResult crawl,
+        CancellationToken ct)
+    {
         var now = Now;
         // Keep only the latest crawl's pages (they're the "Now" values for recommendations).
         db.Set<SeoPage>().RemoveRange(await db.Set<SeoPage>().Where(p => p.SiteId == site.Id).ToListAsync(ct));

@@ -1,0 +1,438 @@
+/* AI search visibility (vis-) and Competitors (comp-) in marketingInsights.tsx. Uses the tokens from styles.css. */
+
+/* ---------- AI search visibility ---------- */
+
+.vis {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.vis .stats {
+  margin: 0;
+}
+
+.vis-meter {
+  display: block;
+  height: 6px;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+}
+
+.vis-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok-text);
+}
+
+.vis-how {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  counter-reset: vis-step;
+  list-style: none;
+}
+
+.vis-how li {
+  position: relative;
+  padding: 0.75rem 0.875rem 0.75rem 3rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+  counter-increment: vis-step;
+}
+
+.vis-how li::before {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.875rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  content: counter(vis-step);
+}
+
+.vis-how strong {
+  color: var(--heading);
+}
+
+.vis-starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.vis-chip {
+  min-height: 32px;
+  padding: 0.25rem 0.75rem;
+  border: 1px dashed var(--accent-soft-border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vis-chip:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.vis-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.vis-list .card {
+  margin: 0;
+}
+
+.vis-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.vis-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.vis-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.vis-card-head .badge {
+  flex: none;
+}
+
+.vis-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.vis-dots > span:not(.small) {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.vis-dots .yes {
+  background: var(--ok-text);
+}
+
+.vis-dots .no {
+  border: 2px solid var(--border-strong);
+  background: transparent;
+}
+
+.vis-dots .small {
+  margin-left: 0.375rem;
+}
+
+.vis-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.vis-ask-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 32px;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.vis-ask-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.vis-record {
+  padding: 0.75rem;
+  border: 1px solid var(--accent-soft-border);
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+
+.vis-record textarea {
+  background: var(--surface);
+}
+
+.vis-actions {
+  margin: 0;
+}
+
+.vis-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 1rem;
+}
+
+.vis-two .card {
+  margin: 0;
+}
+
+/* ---------- Competitors ---------- */
+
+.comp {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.comp .card {
+  margin: 0;
+}
+
+.comp-form h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.comp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.comp-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 220px;
+  max-width: 420px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.comp-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.comp-search input {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.comp-view {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.comp-view button {
+  min-height: 32px;
+  padding: 0.25rem 0.875rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.comp-view button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.comp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+}
+
+.comp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: box-shadow 0.12s ease;
+}
+
+.comp-card:hover {
+  box-shadow: 0 4px 14px rgba(25, 30, 87, 0.08);
+}
+
+.comp-card.open {
+  grid-column: 1 / -1;
+}
+
+.comp-card .row {
+  margin: 0;
+}
+
+.comp-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.comp-card-head .badge {
+  flex: none;
+}
+
+.comp-card-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.comp-card-title h3 {
+  margin: 0;
+}
+
+.comp-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.comp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comp-tags li {
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.comp-peek {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.comp-peek dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.comp-peek dd {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.comp-compare {
+  overflow-x: auto;
+}
+
+.comp-compare table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+}
+
+.comp-compare th,
+.comp-compare td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.comp-compare thead th {
+  color: var(--heading);
+  font-weight: 600;
+}
+
+.comp-compare tbody th {
+  width: 120px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.comp-compare tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* The header's text takes the free width, so its button stays on the right. */
+.comp > .gx-section-head {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.comp > .gx-section-head > button {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .comp > .gx-section-head {
+    flex-wrap: wrap;
+  }
+}

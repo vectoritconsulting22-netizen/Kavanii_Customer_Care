@@ -23,8 +23,12 @@ public sealed class FakeSeoSite : ISeoHttp
     public void Text(string url, string text) => Pages[url] = new SeoHttpResponse(200, null, "text/plain", text);
     public void Redirect(string url, string to, int status = 301) => Pages[url] = new SeoHttpResponse(status, to, "text/html", "");
 
+    /// <summary>Runs before each request (for example to drop the request part way).</summary>
+    public Action<Uri>? OnGet { get; set; }
+
     public Task<SeoHttpResponse> GetAsync(Uri url, CancellationToken ct)
     {
+        OnGet?.Invoke(url);
         lock (Requests) Requests.Add(url.ToString());
         return Task.FromResult(Pages.TryGetValue(url.ToString(), out var r)
             ? r
@@ -873,5 +877,52 @@ public sealed class SeoAgentTests
         Assert.True(SeoJobs.IsDue(new SeoAgentSettings { Frequency = SeoFrequencies.Daily, LastAutoRunUtc = now.AddHours(-23) }, now));
         Assert.False(SeoJobs.IsDue(new SeoAgentSettings { Frequency = SeoFrequencies.Weekly, LastAutoRunUtc = now.AddDays(-3) }, now));
         Assert.True(SeoJobs.IsDue(new SeoAgentSettings { Frequency = SeoFrequencies.Weekly, LastAutoRunUtc = now.AddDays(-7) }, now));
+    }
+
+    [Fact]
+    public async Task An_audit_cut_off_part_way_is_shown_as_failed_not_left_running()
+    {
+        using var a = Create();
+        var marketing = await SignIn(a, StaffRole.Marketing);
+        a.Site.Text("https://cut.example.com/robots.txt", "User-agent: *\nDisallow:\n");
+        a.Site.Html("https://cut.example.com/", Page());
+        var siteId = await Register(marketing, "https://cut.example.com");
+
+        // The request is dropped while the site is being read (the page was closed, or the server stopped it).
+        using var cts = new CancellationTokenSource();
+        a.Site.OnGet = u =>
+        {
+            if (u.AbsolutePath != "/robots.txt") return;
+            cts.Cancel();
+            cts.Token.ThrowIfCancellationRequested();
+        };
+        await using (var scope = a.App.Services.CreateAsyncScope())
+        {
+            var agent = scope.ServiceProvider.GetRequiredService<SeoAgent>();
+            var site = await scope.ServiceProvider.GetRequiredService<BackOfficeDbContext>().Set<SeoSite>().FirstAsync(x => x.Id == siteId);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => agent.RunAuditAsync(site, SeoActor.Auto, cts.Token));
+        }
+        a.Site.OnGet = null;
+        var runs = (await Json(await marketing.GetAsync($"/api/marketing/seo/runs?siteId={siteId}"))).GetProperty("items");
+        var cut = Assert.Single(runs.EnumerateArray());
+        Assert.Equal("failed", cut.GetProperty("status").GetString());
+        Assert.Equal(SeoAgent.CutOffError, cut.GetProperty("error").GetString());
+
+        // A run left "running" by a server that stopped is closed the next time runs are read.
+        await a.Db(async db =>
+        {
+            db.Set<SeoAuditRun>().Add(new SeoAuditRun
+            {
+                SiteId = siteId, Trigger = "auto", StartedBy = "auto-seo", StartedUtc = DateTime.UtcNow.AddHours(-1),
+            });
+            return await db.SaveChangesAsync();
+        });
+        runs = (await Json(await marketing.GetAsync($"/api/marketing/seo/runs?siteId={siteId}"))).GetProperty("items");
+        Assert.All(runs.EnumerateArray(), r => Assert.Equal("failed", r.GetProperty("status").GetString()));
+
+        // A fresh audit still works and finishes.
+        var done = await Audit(marketing, siteId);
+        Assert.Equal("done", done.GetProperty("status").GetString());
+        Assert.Equal(1, done.GetProperty("pagesCrawled").GetInt32());
     }
 }
