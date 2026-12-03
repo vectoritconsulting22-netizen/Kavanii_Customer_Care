@@ -226,6 +226,7 @@ export const purposeLabels: Record<string, string> = {
   triage: 'Ticket triage',
   'knowledge-draft': 'Knowledge base drafts',
   'chat-agent': 'Chat assistant',
+  'ticket-answer': 'Ticket auto-answers',
   'insights-ask': 'Ask Kavanii Back Office',
   'customer-health': 'Customer health explanations',
   'sales-follow-up': 'Sales follow-up drafts',

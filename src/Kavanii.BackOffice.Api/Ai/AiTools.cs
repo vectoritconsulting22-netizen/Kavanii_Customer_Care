@@ -52,6 +52,9 @@ public static class AiPurposes
     public const string Triage = "triage";
     public const string KnowledgeDraft = "knowledge-draft";
     public const string ChatAgent = "chat-agent";
+
+    /// <summary>The first look at a new ticket: answer a simple question from the knowledge base, or hand it to a person.</summary>
+    public const string TicketAnswer = "ticket-answer";
     public const string InsightsAsk = "insights-ask";
     public const string CustomerHealth = "customer-health";
     public const string SalesFollowUp = "sales-follow-up";

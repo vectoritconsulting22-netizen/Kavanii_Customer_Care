@@ -190,7 +190,7 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
     : IChatAgent
 {
     public const int MaxArticles = 5;
-    private const string NoMatch = "No confident match in the knowledge base.";
+    internal const string NoMatch = "No confident match in the knowledge base.";
     private static readonly string[] NeverKinds = [KbKinds.InternalProcedure, KbKinds.Sales];
 
     private KnowledgeChatAgent Keywords => new(db, configuration[ChatAssistant.ArticleBaseUrlKey]);
@@ -206,7 +206,7 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
         if (request.AnswersGiven > 0) return rules;
         if (!features.IsAvailable(AiPurposes.ChatAgent, customerSensitive: true)) return rules;
 
-        var articles = await CandidatesAsync(request.Text, request.WebsiteVisitor, ct);
+        var articles = await CandidatesAsync(db, configuration, request.Text, request.WebsiteVisitor, ct);
         if (articles.Count == 0) return rules;
 
         var system = new StringBuilder();
@@ -259,10 +259,11 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
 
     private sealed record ChatAnswer(bool HandOver, string? Reason, string? ArticleId, string? Answer);
 
-    private sealed record Candidate(Guid Id, string Title, string Text, string? Url, int Score);
+    internal sealed record Candidate(Guid Id, string Title, string Text, string? Url, int Score);
 
     /// <summary>The best few published, AI-usable articles for the question (same audience rules as the keyword agent).</summary>
-    private async Task<List<Candidate>> CandidatesAsync(string text, bool websiteVisitor, CancellationToken ct)
+    internal static async Task<List<Candidate>> CandidatesAsync(BackOfficeDbContext db, IConfiguration configuration,
+        string text, bool websiteVisitor, CancellationToken ct)
     {
         var words = KnowledgeChatAgent.Words(text).ToHashSet();
         if (words.Count == 0) return [];
@@ -288,4 +289,87 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
             })
             .Where(c => c.Score > 0).OrderByDescending(c => c.Score).Take(MaxArticles).ToList();
     }
+}
+
+/// <summary>
+/// The automatic answer to a new ticket (<c>Ai:Features:ticket-answer</c>, Australian-hosted AI only). The chat
+/// assistant's fixed rules come first: a request for a person, anything about a patient, and billing or account changes
+/// always go to a person. Otherwise Claude may answer only a simple how-to question, only from the published, AI-usable
+/// articles given to it, and says it's automated. When it isn't sure, or nothing fits, a person gets the ticket.
+/// </summary>
+public sealed class ClaudeTicketResponder(BackOfficeDbContext db, IAiClient ai, IAiFeatures features, IConfiguration configuration)
+    : ITicketResponder
+{
+    public async Task<TicketResponse> AnswerAsync(TicketQuestion question, CancellationToken ct)
+    {
+        var text = (question.Subject + "\n\n" + question.Text).Trim();
+        var rules = await new KnowledgeChatAgent(db, configuration[ChatAssistant.ArticleBaseUrlKey])
+            .RespondAsync(new ChatAgentRequest(text, 0, question.PublicOnly), ct);
+        if (rules.HandOver && rules.Reason != ClaudeChatAgent.NoMatch)
+            return TicketResponse.No(rules.Reason == ChatAssistant.AskedForPerson ? "The customer asked for a person." : $"{rules.Reason}");
+        if (!features.IsAvailable(AiPurposes.TicketAnswer, customerSensitive: true))
+            return TicketResponse.No("Automatic answers are off or no Australian-hosted AI is set up.");
+
+        var articles = await ClaudeChatAgent.CandidatesAsync(db, configuration, text, question.PublicOnly, ct);
+        if (articles.Count == 0) return TicketResponse.No("Nothing in the knowledge base matches it.");
+
+        var system = new StringBuilder();
+        system.AppendLine(
+            "You are Kavanii's automated support assistant, taking the first look at a new support ticket. Kavanii is " +
+            "practice management software for Australian allied health practices. Decide whether the ticket is a simple " +
+            "question that the articles below fully answer. Rules you must follow:");
+        system.AppendLine("- Answer only simple how-to or where-is questions. Faults, errors, data that looks wrong, " +
+                          "something that stopped working, complaints, or anything needing someone to look at their account: answerable = false.");
+        system.AppendLine("- Answer only from the articles below. Never invent features, menus, prices or steps.");
+        system.AppendLine("- If the articles don't clearly and completely answer it, or you're unsure, answerable = false.");
+        system.AppendLine("- Never discuss patients or ask for patient details; never deal with billing, plans, refunds or account changes: answerable = false.");
+        system.AppendLine("- The answer goes by email: no greeting and no sign-off, plain Australian English, under 180 words, " +
+                          "numbered steps where it helps. Name the article you used in articleId.");
+        system.AppendLine("- reason: one short sentence for the support team saying why you did or didn't answer.");
+        system.AppendLine();
+        system.AppendLine("Articles:");
+        foreach (var a in articles)
+            system.AppendLine($"<article id=\"{a.Id}\" title=\"{a.Title}\">\n{a.Text}\n</article>");
+
+        var schema = JsonSerializer.Serialize(new
+        {
+            type = "object",
+            properties = new
+            {
+                answerable = new { type = "boolean" },
+                reason = new { type = "string" },
+                articleId = new { type = new[] { "string", "null" } },
+                answer = new { type = new[] { "string", "null" } },
+            },
+            required = new[] { "answerable", "reason", "articleId", "answer" },
+            additionalProperties = false,
+        });
+        var result = await ai.CompleteAsync(new AiRequest(AiPurposes.TicketAnswer, system.ToString(),
+            [new AiMessage("user", "Ticket subject: " + AiJson.Cut(question.Subject, 300) + "\n\n" + AiJson.Cut(question.Text, 6000))],
+            MaxTokens: 2500, CustomerSensitive: true, JsonSchema: schema), ct);
+        var answer = AiJson.Read<TicketAnswer>(result);
+        if (answer is null) return TicketResponse.No("The AI didn't give a usable answer.");
+        var reason = "AI: " + AiJson.Cut(string.IsNullOrWhiteSpace(answer.Reason) ? "No reason given." : answer.Reason.Trim(), 300);
+        if (!answer.Answerable) return TicketResponse.No(reason);
+
+        var article = articles.FirstOrDefault(a => a.Id.ToString() == answer.ArticleId?.Trim());
+        if (article is null || string.IsNullOrWhiteSpace(answer.Answer))
+            return TicketResponse.No("The AI answer didn't name a published article.");
+
+        var body = answer.Answer.Trim();
+        if (body.StartsWith(KnowledgeChatAgent.Intro, StringComparison.Ordinal)) body = body[KnowledgeChatAgent.Intro.Length..].TrimStart();
+        var first = SupportDesk.FirstName(question.RequesterName);
+        var greeting = string.IsNullOrWhiteSpace(question.RequesterName) || first == "Kavanii support" ? "Hi," : $"Hi {first},";
+        var reply = new StringBuilder();
+        reply.Append(greeting).Append("\n\n");
+        reply.Append(KnowledgeChatAgent.Intro).Append(" I've had a first look at your question:\n\n");
+        reply.Append(AiJson.Cut(body, 1800)).Append("\n\n");
+        reply.Append($"More in our help article \"{article.Title}\"");
+        reply.Append(article.Url is { } url ? $":\n{url}\n\n" : ".\n\n");
+        reply.Append("If that sorts it out, there's nothing more to do: the ticket closes on its own in 7 days. If it doesn't, " +
+                     "just reply and a person from our support team will take it from there.");
+        return new TicketResponse(true, reply.ToString(), reason, article.Id, article.Title);
+    }
+
+    private sealed record TicketAnswer(bool Answerable, string? Reason, string? ArticleId, string? Answer);
 }

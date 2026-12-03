@@ -61,6 +61,11 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         if (ticket.UpdatedUtc == default) ticket.UpdatedUtc = ticket.CreatedUtc;
         var imported = ticket.Source == TicketSources.ZohoImport;
         if (TicketStatuses.IsActive(ticket.Status) && !imported) await Sla.ComputeAsync(ticket, ct);
+        // Tickets raised in Kavanii or by email get the automatic first look (an answer from the knowledge base, or a
+        // person) instead of the rules straight away. Chats, calls and imports already have someone on them, or are history.
+        var review = !imported && TicketAutoReview.On(configuration) && TicketAutoReview.Looks(ticket) &&
+                     TicketStatuses.IsActive(ticket.Status) && ticket.AssigneeId is null;
+        if (review) ticket.AutoReview = TicketAutoReviewStates.Pending;
         if (TicketStatuses.IsPaused(ticket.Status)) SlaEngine.Pause(ticket, ticket.CreatedUtc);
 
         var format = configuration[TicketNumbers.FormatKey];
@@ -90,7 +95,8 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             }
         }
 
-        if (!imported && TicketStatuses.IsActive(ticket.Status) && ticket.AssigneeId is null)
+        if (review) signal.Kick();
+        else if (!imported && TicketStatuses.IsActive(ticket.Status) && ticket.AssigneeId is null)
             await AssignNewAsync(ticket, first?.Text, ct);
         await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
         return ticket;
@@ -143,10 +149,10 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             Visibility = MessageVisibility.Public, From = MessageFrom.Customer, AuthorName = author, Text = text,
             Channel = channel, IdempotencyKey = idempotencyKey, EmailMessageId = emailMessageId, FromEmail = fromEmail,
         };
+        var wasSolved = TicketStatuses.IsSolved(ticket.Status);
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await AddMessageCoreAsync(ticket, message, files, ct);
-            var wasSolved = TicketStatuses.IsSolved(ticket.Status);
             if (wasSolved || ticket.Status is TicketStatuses.PendingCustomer or TicketStatuses.Pending)
             {
                 await ApplyStatusAsync(ticket, TicketStatuses.Reopened, message.CreatedUtc, ct);
@@ -156,6 +162,11 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
+        // The automatic answer didn't do it: a person takes it from here (no second automatic try).
+        if (wasSolved && ticket.AutoReview == TicketAutoReviewStates.Answered && ticket.AssigneeId is null &&
+            TicketAutoReview.On(configuration))
+            await HandToPersonAsync(ticket, text, "The customer replied to the automatic answer, so it needs a person.", null,
+                reopened: true, ct);
         await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
         return message;
     }
@@ -309,17 +320,96 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
     /// Runs the assignment rules on a new ticket and records the decision. Rules about category use the suggested
     /// category while the ticket has none.
     /// </summary>
-    public async Task<AssignmentDecision> AssignNewAsync(SupportTicket ticket, string? firstText, CancellationToken ct)
+    /// <param name="leastBusyFallback">When no rule finds anyone, give it to the least busy available agent instead of
+    /// leaving it in the Unassigned queue (the automatic first look does this).</param>
+    public async Task<AssignmentDecision> AssignNewAsync(SupportTicket ticket, string? firstText, CancellationToken ct,
+        TriageSuggestion? suggestion = null, bool leastBusyFallback = false)
     {
-        var suggestion = ticket.DeskCategory is null ? await SuggestAsync(ticket, firstText, ct) : null;
+        if (ticket.DeskCategory is null) suggestion ??= await SuggestAsync(ticket, firstText, ct);
+        else suggestion = null;
         var engine = Assignment;
         var outcome = await engine.DecideAsync(ticket, ct, category: suggestion?.Category);
+        if (outcome.StaffId is null && leastBusyFallback) outcome = await engine.LeastBusyAsync(outcome.Reason, ct);
         var decision = engine.Record(ticket, outcome, AssignmentKinds.Auto);
         if (outcome.StaffId is { } staffId) SetAssignee(ticket, staffId, outcome.Team);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(AuditActorTypes.System, "assignment", "Assignment rules", SupportAuditActions.AutoAssign,
             Target(ticket), AuditStatus.Success,
             outcome.StaffId is null ? "Left in the Unassigned queue." : $"Assigned to {outcome.StaffName}.");
+        return decision;
+    }
+
+    /// <summary>
+    /// The automatic first look answered from the knowledge base: the answer goes to the customer (email and Kavanii) from
+    /// the automated assistant, and the ticket waits in Customer confirmation. A reply reopens it for a person; no reply
+    /// closes it after 7 days. Doesn't count as support's first response.
+    /// </summary>
+    public async Task<SupportMessage> AutoAnswerAsync(SupportTicket ticket, string text, string note, CancellationToken ct)
+    {
+        var now = Now;
+        var message = new SupportMessage
+        {
+            Visibility = MessageVisibility.Public, From = MessageFrom.System, AuthorName = ChatAssistant.Name, Text = text,
+            Channel = MessageChannels.Ai, CreatedUtc = now,
+        };
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await AddMessageCoreAsync(ticket, message, [], ct);
+            await AddSystemMessageAsync(ticket, Cut("Answered automatically from the knowledge base. " + note, 2000), false, ct);
+            await ApplyStatusAsync(ticket, TicketStatuses.CustomerConfirmation, now, ct);
+            ticket.AutoReview = TicketAutoReviewStates.Answered;
+            ticket.UpdatedUtc = now;
+            EnqueueEvent(ticket, TicketEventTypes.Replied, null, message, now);
+            EnqueueEmail(ticket, message, now);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        signal.Kick();
+        await audit.WriteAsync(AuditActorTypes.System, "ai", ChatAssistant.Name, SupportAuditActions.AutoAnswer, Target(ticket),
+            AuditStatus.Success, Cut(note, 500));
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        return message;
+    }
+
+    /// <summary>
+    /// Gives the ticket to a person: the assignment rules, else the least busy available agent. The customer is told who
+    /// has it and that they'll hear back as soon as possible; staff see why it wasn't answered automatically.
+    /// </summary>
+    public async Task<AssignmentDecision> HandToPersonAsync(SupportTicket ticket, string? firstText, string why,
+        TriageSuggestion? suggestion, bool reopened, CancellationToken ct)
+    {
+        var decision = await AssignNewAsync(ticket, firstText, ct, suggestion, leastBusyFallback: true);
+        var now = Now;
+        var who = decision.ChosenName is { Length: > 0 } name ? FirstName(name) : null;
+        var text = (reopened, who) switch
+        {
+            (true, not null) => $"Thanks for letting us know. Your ticket {ticket.NumberText} is now with {who} from our " +
+                                "support team, who will get back to you as soon as possible.",
+            (true, null) => $"Thanks for letting us know. Your ticket {ticket.NumberText} is now with our support team, and " +
+                            "someone will get back to you as soon as possible.",
+            (false, not null) => $"Thanks for contacting Kavanii support. Your ticket {ticket.NumberText} has been assigned " +
+                                 $"to {who} from our support team, who will get back to you as soon as possible.",
+            _ => $"Thanks for contacting Kavanii support. We've received your ticket {ticket.NumberText} and someone from " +
+                 "our support team will get back to you as soon as possible.",
+        };
+        var message = new SupportMessage
+        {
+            Visibility = MessageVisibility.Public, From = MessageFrom.System, AuthorName = "Kavanii support", Text = text,
+            Channel = MessageChannels.System, CreatedUtc = now,
+        };
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await AddSystemMessageAsync(ticket, Cut($"Not answered automatically: {why} {decision.Reason}", 2000), false, ct);
+            await AddMessageCoreAsync(ticket, message, [], ct);
+            ticket.AutoReview = TicketAutoReviewStates.Assigned;
+            ticket.UpdatedUtc = now;
+            EnqueueEvent(ticket, TicketEventTypes.Replied, null, message, now);
+            EnqueueEmail(ticket, message, now);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        signal.Kick();
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
         return decision;
     }
 
@@ -626,7 +716,9 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             .Where(m => m.TicketId == ticket.Id && m.Channel == MessageChannels.Email && m.EmailMessageId != null)
             .OrderByDescending(m => m.Id).Select(m => m.EmailMessageId).FirstOrDefault();
         var text = message.Text.TrimEnd() + "\n\n" +
-                   $"{FirstName(message.AuthorName)}, Kavanii support\n\n" +
+                   (message.From == MessageFrom.Support ? $"{FirstName(message.AuthorName)}, Kavanii support"
+                       : message.AuthorName == "Kavanii support" ? "Kavanii support" : $"{message.AuthorName}, Kavanii support") +
+                   "\n\n" +
                    $"Ticket {ticket.NumberText}. Reply to this email to add to your ticket, or see it in Kavanii under " +
                    "Support, My support tickets.\nPlease don't include patient names or health details.";
         var cc = replyAll

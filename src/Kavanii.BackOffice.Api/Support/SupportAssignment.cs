@@ -92,7 +92,25 @@ public sealed class AssignmentEngine(BackOfficeDbContext db, DateTime now)
             "");
     }
 
-    private static bool Matches(AssignmentRule r, SupportTicket t, string? category, string severity, string? plan) =>
+    /// <summary>
+    /// Load sharing when no rule found anyone: the available agent (not on leave, under their limit) with the fewest
+    /// active tickets, then whoever had one longest ago. <paramref name="before"/> is why the rules didn't place it.
+    /// </summary>
+    public async Task<AssignmentOutcome> LeastBusyAsync(string before, CancellationToken ct)
+    {
+        var agents = await AgentsAsync(ct);
+        var looked = Cut(Describe(agents, a => Why(a, null)), 2000);
+        var chosen = agents.Where(a => Available(a, null))
+            .OrderBy(a => a.Open).ThenBy(a => a.LastAssignedUtc ?? DateTime.MinValue).ThenBy(a => a.Name).FirstOrDefault();
+        var rules = before.Replace(", so it waits in the Unassigned queue", "").TrimEnd('.');
+        return chosen is null
+            ? new AssignmentOutcome(null, null, null, null, null,
+                Cut($"{rules}, and no agent is available, so it waits in the Unassigned queue.", 500), looked)
+            : new AssignmentOutcome(chosen.Id, chosen.Name, chosen.Team, null, "Least busy agent",
+                Cut($"{rules}, so it went to the least busy available agent: {chosen.Name} ({chosen.Open} open).", 500), looked);
+    }
+
+    private static bool Matches(AssignmentRule r,SupportTicket t, string? category, string severity, string? plan) =>
         (r.Severity is null || r.Severity == severity) &&
         (r.Category is null || r.Category == category) &&
         (r.Module is null || string.Equals(r.Module, t.Module, StringComparison.OrdinalIgnoreCase)) &&

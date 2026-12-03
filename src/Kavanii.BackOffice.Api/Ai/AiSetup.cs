@@ -27,12 +27,13 @@ public static class AiSetup
         services.AddSingleton<IAiToolClient>(sp => sp.GetRequiredService<AiRouter>());
         services.AddSingleton<IAiFeatures>(sp => sp.GetRequiredService<AiRouter>());
 
-        // Claude-backed support features behind Ai:Features:triage / knowledge-draft / chat-agent. Each falls back to the
+        // Claude-backed support features behind Ai:Features:triage / knowledge-draft / chat-agent / ticket-answer. Each falls back to the
         // rule-based version when AI isn't available or fails. Registered after Program.cs's TemplateKnowledgeDrafter,
         // so these win when resolved.
         services.AddSingleton<IKnowledgeDrafter, ClaudeKnowledgeDrafter>();
         services.AddSingleton<ITicketTriage, ClaudeTicketTriage>();
         services.AddScoped<IChatAgent, ClaudeChatAgent>();
+        services.AddScoped<ITicketResponder, ClaudeTicketResponder>();
         return services;
     }
 }

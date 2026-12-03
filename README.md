@@ -382,6 +382,15 @@ Ref" field) links the ticket. Nobody is emailed or told in Kavanii about importe
 - **Assignment:** rules run top to bottom on every new ticket (skill and workload, round-robin, previous owner, lead
   on duty), skipping people on leave or at their limit; the decision is kept on the ticket's History. Support, Technical,
   Admin and Platform Owner staff can own tickets. Admin tabs: Assignment rules, Team, SLA targets, Categories.
+- **Automatic first look** (`TicketAutoReview`, `Support:AutoReview:Enabled`, on by default): every new ticket raised in
+  Kavanii or by email is looked at by the AI assistant (`Ai:Features:ticket-answer`, Australian-hosted AI only) within
+  seconds. A simple how-to question (severity S3 or S4) that a published, AI-usable article fully answers gets an
+  answer from "Kavanii's assistant (automated)" by email and in Kavanii, and waits in Customer Confirmation (closes
+  after 7 days; a reply reopens it for a person). Anything else (faults, urgent, patient details, billing or account
+  changes, a request for a person, nothing in the knowledge base, or AI unavailable) goes to a person: the assignment
+  rules, else the least busy available agent. The customer is told "Your ticket … has been assigned to {first name} …,
+  who will get back to you as soon as possible", and staff see why on the ticket. Chats, calls and imports aren't
+  included.
 - **Suggested triage** (category, severity, priority, owner) is rule-based for now (`ITicketTriage`); staff accept or change it.
 - **Tech workspace** (`/api/technical`): views for developers and technical support. Technical staff see sanitised
   tickets only (no customer names, emails, phones or practice details; patient details stripped) and record

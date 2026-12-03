@@ -27,7 +27,7 @@ public static class AiEndpoints
     /// <summary>Features this server treats as customer-sensitive (Australian-hosted only).</summary>
     public static readonly HashSet<string> SensitivePurposes =
     [
-        AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.InsightsAsk,
+        AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.TicketAnswer, AiPurposes.InsightsAsk,
         AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp,
     ];
 

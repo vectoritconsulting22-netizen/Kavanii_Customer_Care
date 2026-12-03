@@ -52,6 +52,8 @@ public static class SupportModel
             e.HasIndex(x => x.SlaResponseDueUtc);
             e.HasIndex(x => x.SlaResolveDueUtc);
             e.HasIndex(x => x.DuplicateOfId);
+            e.Property(x => x.AutoReview).HasMaxLength(20);
+            e.HasIndex(x => x.AutoReview);
         });
 
         modelBuilder.Entity<SupportTimeEntry>(e =>

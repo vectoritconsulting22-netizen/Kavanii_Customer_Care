@@ -139,6 +139,12 @@ public sealed class SupportTicket
     /// <summary>When the ticket first closed, so the customer can be asked to rate it.</summary>
     public DateTime? CsatInvitedUtc { get; set; }
 
+    /// <summary>
+    /// Where the automatic first look at a new ticket is (<see cref="TicketAutoReviewStates"/>): waiting, answered from
+    /// the knowledge base, or given to a person. Null for tickets it doesn't look at (chats, phone, imports, staff-made).
+    /// </summary>
+    public string? AutoReview { get; set; }
+
     /// <summary>Set when staff accepted or dismissed the triage suggestion (the card is then hidden).</summary>
     public DateTime? TriageReviewedUtc { get; set; }
 
@@ -694,6 +700,7 @@ public static class SupportAuditActions
     public const string MacroSave = "support.macro-save";
     public const string Escalate = "support.escalate";
     public const string Duplicate = "support.duplicate";
+    public const string AutoAnswer = "support.auto-answer";
     public const string Link = "support.link";
     public const string WorkItem = "support.work-item";
     public const string Triage = "support.triage";

@@ -88,7 +88,7 @@ public sealed class AiOptions(IConfiguration configuration)
     {
         var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.InsightsAsk,
+            AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.TicketAnswer, AiPurposes.InsightsAsk,
             AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp, AiPurposes.MarketingStudio, AiPurposes.MarketingCampaign,
             AiPurposes.MarketingImage,
         };

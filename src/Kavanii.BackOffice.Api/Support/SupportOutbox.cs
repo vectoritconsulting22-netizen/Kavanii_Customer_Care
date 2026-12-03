@@ -109,7 +109,8 @@ public sealed class SupportOutboxSender(BackOfficeDbContext db, KavaniiServiceCl
 }
 
 /// <summary>
-/// Runs the support outbox straight after something is queued, and every 10 seconds anyway. Once at start it upgrades
+/// Runs the support outbox (and the automatic first look at new tickets, <see cref="TicketAutoReview"/>) straight after
+/// something is queued, and every 10 seconds anyway. Once at start it upgrades
 /// rows made before the service desk (<see cref="SupportDataUpgrade"/>); every minute it closes tickets resolved 7 days
 /// ago with no reply, and moves tickets away from owners who are on leave or no longer active.
 /// </summary>
@@ -143,6 +144,8 @@ public sealed class SupportBackgroundService(IServiceScopeFactory scopes, IConfi
                     lastHousekeeping = DateTime.UtcNow;
                     await RunHousekeepingAsync(scope.ServiceProvider, stoppingToken);
                 }
+                // The automatic first look at new tickets, before sending, so its emails go out in the same pass.
+                if (TicketAutoReview.On(configuration)) await TicketAutoReview.RunAsync(scope.ServiceProvider, stoppingToken);
                 await scope.ServiceProvider.GetRequiredService<SupportOutboxSender>().SendDueAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

@@ -91,6 +91,9 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
                 [$"ServiceApi:Clients:{SupportClientId}:SecretSha256"] = Sha256Hex(SupportClientSecret),
                 [$"ServiceApi:Clients:{SupportClientId}:Scopes"] = SupportClientScopes,
                 ["Support:BackgroundJobs"] = "false",
+                // The automatic first look at new tickets has its own tests (TicketAutoReviewTests); elsewhere tickets go
+                // straight to the assignment rules as before.
+                ["Support:AutoReview:Enabled"] = "false",
                 ["Jobs:Nightly"] = "false",
                 ["Jobs:Engage"] = "false",
                 // Always open, so chat tests don't depend on the time of day (SupportHoursTests cover real hours).

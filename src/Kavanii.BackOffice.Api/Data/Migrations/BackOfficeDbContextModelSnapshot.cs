@@ -5181,6 +5181,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("AssigneeId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AutoReview")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Browser")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
@@ -5359,6 +5363,8 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AssigneeId");
+
+                    b.HasIndex("AutoReview");
 
                     b.HasIndex("DuplicateOfId");
 
