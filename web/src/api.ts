@@ -236,6 +236,12 @@ export interface BillingSummary {
   stripeConnected: boolean;
   kavaniiConnected: boolean;
   lastKavaniiSyncUtc: string | null;
+  trialExpired?: number;
+  renewingIn30Days?: number;
+  trialsEndingIn7Days?: number;
+  cancellingAtPeriodEnd?: number;
+  /** Monthly revenue (ex GST) by plan, largest first. */
+  mrrByPlan?: { planCode: string | null; name: string; mrrCents: number; accounts: number }[];
 }
 
 export interface AccountRow {

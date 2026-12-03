@@ -13,6 +13,45 @@ public sealed class BillingStaffTests(BackOfficeFactory factory) : IClassFixture
     private static async Task<JsonElement> Json(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
     [Fact]
+    public async Task Summary_breaks_revenue_down_and_accounts_sort_by_mrr_and_next_date()
+    {
+        var tag = "Sorttest" + Guid.NewGuid().ToString("N")[..6];
+        var now = DateTime.UtcNow;
+        var small = await factory.SeedAccount(a =>
+        {
+            a.PracticeName = tag + " Alpha";
+            a.Status = BillingStatuses.Active;
+            a.PlanCode = "KAV101";
+            a.CurrentPeriodEndUtc = now.AddDays(20);
+        });
+        var big = await factory.SeedAccount(a =>
+        {
+            a.PracticeName = tag + " Beta";
+            a.Status = BillingStatuses.Active;
+            a.PlanCode = "KAV105";
+            a.CurrentPeriodEndUtc = now.AddDays(5);
+            a.CancelAtPeriodEnd = true;
+        });
+        var support = await factory.SignedInClient(StaffRole.Support);
+
+        var summary = await Json(await support.GetAsync("/api/billing/summary"));
+        var byPlan = summary.GetProperty("mrrByPlan").EnumerateArray().ToList();
+        Assert.NotEmpty(byPlan);
+        var sum = byPlan.Sum(p => p.GetProperty("mrrCents").GetInt64());
+        Assert.InRange(sum, summary.GetProperty("mrrCents").GetInt64() - byPlan.Count, summary.GetProperty("mrrCents").GetInt64() + byPlan.Count);
+        Assert.True(summary.GetProperty("renewingIn30Days").GetInt32() >= 1);
+        Assert.True(summary.GetProperty("cancellingAtPeriodEnd").GetInt32() >= 1);
+
+        var byMrr = await Json(await support.GetAsync($"/api/billing/accounts?search={tag}&sort=mrr"));
+        Assert.Equal([big.Id, small.Id], byMrr.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToArray());
+        var byNext = await Json(await support.GetAsync($"/api/billing/accounts?search={tag}&sort=next"));
+        Assert.Equal([big.Id, small.Id], byNext.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToArray());
+        var byName = await Json(await support.GetAsync($"/api/billing/accounts?search={tag}&sort=-name"));
+        Assert.Equal([big.Id, small.Id], byName.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToArray());
+        Assert.Equal(HttpStatusCode.BadRequest, (await support.GetAsync("/api/billing/accounts?sort=colour")).StatusCode);
+    }
+
+    [Fact]
     public async Task Support_can_view_billing_but_not_act()
     {
         var account = await factory.SeedAccount();

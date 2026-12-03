@@ -8,7 +8,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Kavanii.BackOffice.Api.Billing;
 
 public sealed record BillingSummaryDto(long MrrCents, int Active, int Trial, int PastDue, int CancelledThisMonth,
-    int Total, bool StripeConnected, bool KavaniiConnected, DateTime? LastKavaniiSyncUtc);
+    int Total, bool StripeConnected, bool KavaniiConnected, DateTime? LastKavaniiSyncUtc,
+    int TrialExpired = 0, int RenewingIn30Days = 0, int TrialsEndingIn7Days = 0, int CancellingAtPeriodEnd = 0,
+    IReadOnlyList<PlanMrrDto>? MrrByPlan = null);
+
+/// <summary>Monthly revenue (ex GST) from one plan, and how many accounts pay it.</summary>
+public sealed record PlanMrrDto(string? PlanCode, string Name, long MrrCents, int Accounts);
 
 public sealed record AccountRowDto(Guid Id, Guid PracticeId, string PracticeName, string Status, string? PlanCode,
     string? PlanName, string Interval, int Places, long MrrCents, DateTime? TrialEndsUtc, DateTime? CurrentPeriodEndUtc,
@@ -105,6 +110,14 @@ public static class BillingStaffEndpoints
         var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
 
         var mrr = accounts.Sum(a => BillingMath.MrrCents(a, PlanOf(a, plans), now));
+        var byPlan = accounts
+            .Select(a => (a, cents: BillingMath.MrrCents(a, PlanOf(a, plans), now)))
+            .Where(x => x.cents > 0)
+            .GroupBy(x => x.a.PlanCode)
+            .Select(g => new PlanMrrDto(g.Key, g.Key is { } code && plans.TryGetValue(code, out var p) ? p.Name : "No plan",
+                BillingMath.RoundCents(g.Sum(x => x.cents)), g.Count()))
+            .OrderByDescending(x => x.MrrCents).ToList();
+        var paying = new[] { BillingStatuses.Active, BillingStatuses.PastDue };
         return Results.Ok(new BillingSummaryDto(
             BillingMath.RoundCents(mrr),
             accounts.Count(a => a.Status == BillingStatuses.Active),
@@ -114,14 +127,24 @@ public static class BillingStaffEndpoints
             accounts.Count,
             stripe.IsConfigured,
             kavanii.IsConfigured,
-            accounts.Max(a => a.LastKavaniiSyncUtc)));
+            accounts.Max(a => a.LastKavaniiSyncUtc),
+            accounts.Count(a => a.Status == BillingStatuses.TrialExpired),
+            accounts.Count(a => paying.Contains(a.Status) && !a.CancelAtPeriodEnd &&
+                                a.CurrentPeriodEndUtc >= now && a.CurrentPeriodEndUtc < now.AddDays(30)),
+            accounts.Count(a => a.Status == BillingStatuses.Trial && a.TrialEndsUtc >= now && a.TrialEndsUtc < now.AddDays(7)),
+            accounts.Count(a => paying.Contains(a.Status) && a.CancelAtPeriodEnd),
+            byPlan));
     }
+
+    /// <summary>What happens next: the trial ending, or the subscription renewing or ending.</summary>
+    private static DateTime? NextDate(BillingAccount a) =>
+        a.Status is BillingStatuses.Trial or BillingStatuses.TrialExpired ? a.TrialEndsUtc : a.CurrentPeriodEndUtc;
 
     private static Plan? PlanOf(BillingAccount a, IReadOnlyDictionary<string, Plan> plans) =>
         a.PlanCode is not null && plans.TryGetValue(a.PlanCode, out var plan) ? plan : null;
 
     private static async Task<IResult> Accounts(BackOfficeDbContext db, TimeProvider clock, string? search,
-        string? status, int? page, int? pageSize, CancellationToken ct)
+        string? status, int? page, int? pageSize, string? sort, CancellationToken ct)
     {
         var size = Math.Clamp(pageSize ?? 50, 1, 200);
         var current = Math.Max(page ?? 1, 1);
@@ -145,11 +168,28 @@ public static class BillingStaffEndpoints
                                      a.StripeCustomerId == term);
         }
 
+        var sortKey = (sort ?? "name").Trim().ToLowerInvariant();
+        if (sortKey is not ("name" or "" or "-name" or "mrr" or "next"))
+            return Problem(StatusCodes.Status400BadRequest, "Sort must be name, -name, mrr or next.");
+
         var total = await query.CountAsync(ct);
-        var rows = await query.OrderBy(a => a.PracticeName).ThenBy(a => a.Id)
-            .Skip((current - 1) * size).Take(size).ToListAsync(ct);
         var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
         var now = clock.GetUtcNow().UtcDateTime;
+        List<BillingAccount> rows;
+        if (sortKey is "mrr" or "next")
+        {
+            // MRR depends on the plan and the date, so these two sort in memory (accounts number in the hundreds).
+            var everything = await query.ToListAsync(ct);
+            var ordered = sortKey == "mrr"
+                ? everything.OrderByDescending(a => BillingMath.MrrCents(a, PlanOf(a, plans), now))
+                : everything.OrderBy(a => NextDate(a) is null).ThenBy(a => NextDate(a));
+            rows = ordered.ThenBy(a => a.PracticeName).ThenBy(a => a.Id).Skip((current - 1) * size).Take(size).ToList();
+        }
+        else
+        {
+            var ordered = sortKey == "-name" ? query.OrderByDescending(a => a.PracticeName) : query.OrderBy(a => a.PracticeName);
+            rows = await ordered.ThenBy(a => a.Id).Skip((current - 1) * size).Take(size).ToListAsync(ct);
+        }
 
         var items = rows.Select(a =>
         {

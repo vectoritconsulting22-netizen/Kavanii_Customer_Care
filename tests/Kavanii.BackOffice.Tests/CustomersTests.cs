@@ -200,11 +200,11 @@ public sealed class CustomersTests(BackOfficeFactory factory) : IClassFixture<Ba
         Assert.Equal(1, counts.GetProperty("past_due").GetInt32());
         Assert.Equal(0, counts.GetProperty("trial").GetInt32());
         Assert.Equal(["Zeta Dental", "Mid Clinic"],
-            active.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToArray());
+            active.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()!).ToArray());
 
         var byName = await Json(await staff.GetAsync($"/api/customers?manager={manager.Id}&sort=name"));
         Assert.Equal(["Alpha Physio", "Mid Clinic", "Zeta Dental"],
-            byName.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToArray());
+            byName.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()!).ToArray());
 
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.GetAsync("/api/customers?sort=price")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/customers?sort=tickets")).StatusCode);
