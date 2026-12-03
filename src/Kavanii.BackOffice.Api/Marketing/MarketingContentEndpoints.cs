@@ -290,7 +290,7 @@ public static partial class MarketingEndpoints
         }, ct);
 
     /// <summary>
-    /// Publish: with the website connected (Growth settings), blog posts and landing pages go to it through GitHub when no
+    /// Publish: with the website connected (Admin → Settings), blog posts and landing pages go to it through GitHub when no
     /// address is given; otherwise it records where it went live and when.
     /// </summary>
     private static async Task<IResult> PublishContent(Guid id, PublishRequest? request, ClaimsPrincipal user,
@@ -320,7 +320,7 @@ public static partial class MarketingEndpoints
         {
             if (d.Status != ContentStatuses.Approved) return "Only approved content can be published.";
             if (url is null && d.Type is ContentTypes.Blog or ContentTypes.LandingPage)
-                return "Enter the address it was published at, or connect the website in Growth settings to publish it there.";
+                return "Enter the address it was published at, or connect the website in Admin → Settings to publish it there.";
             d.Status = ContentStatuses.Published;
             d.PublishedUrl = url;
             d.PublishedUtc = now;

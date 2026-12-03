@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Kavanii.BackOffice.Api.Settings;
 
 /// <summary>
-/// A setting saved in the app (Growth settings), encrypted with Data Protection. Only keys in
+/// A setting saved in the app (Admin → Settings), encrypted with Data Protection. Only keys in
 /// <see cref="Marketing.GrowthSettingsCatalog"/> can be saved. The value is never returned to the browser.
 /// </summary>
 public sealed class StoredSetting
@@ -74,7 +74,7 @@ public sealed class StoredSettingsStore : IConfigurationSource
             catch (System.Security.Cryptography.CryptographicException)
             {
                 // The key ring changed (for example a new server without the old keys). Never fatal: say which setting.
-                logger.LogWarning("The saved setting {Key} couldn't be decrypted. Enter it again in Growth settings.", row.Key);
+                logger.LogWarning("The saved setting {Key} couldn't be decrypted. Enter it again in Admin → Settings.", row.Key);
             }
         }
         Stamp = (rows.Count == 0 ? null : rows.Max(r => r.UpdatedUtc), rows.Count);

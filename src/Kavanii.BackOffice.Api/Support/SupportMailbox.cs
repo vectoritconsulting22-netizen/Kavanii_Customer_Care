@@ -11,7 +11,7 @@ namespace Kavanii.BackOffice.Api.Support;
 /// <summary>
 /// The Microsoft 365 support mailbox (for example contactsupport@kavanii.com.au), read through Microsoft Graph with an
 /// Entra app registration (client credentials, application permission Mail.Read, limited to this mailbox).
-/// Settings live under <c>Email:Mailbox:*</c> and can be saved on the Growth settings screen.
+/// Settings live under <c>Email:Mailbox:*</c> and can be saved on the Settings screen.
 /// </summary>
 public sealed record MailboxSettings(string? Address, string? TenantId, string? ClientId, string? ClientSecret,
     int PollSeconds, string GraphBaseUrl, string LoginBaseUrl, bool SendMail = false)

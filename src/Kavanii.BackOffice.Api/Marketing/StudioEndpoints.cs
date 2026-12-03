@@ -1279,7 +1279,7 @@ public static partial class MarketingEndpoints
         }
         // Not connected: simulated as before, and marked so it isn't published by surprise once the site is connected.
         if (WebsitePublishing.IsWebsiteChannel(item.Channel))
-            item.PublishError = "Not sent: the website wasn't connected when this was queued. Connect it in Growth settings, then press Publish again.";
+            item.PublishError = "Not sent: the website wasn't connected when this was queued. Connect it in Admin → Settings, then press Publish again.";
         await db.SaveChangesAsync(ct);
         var detail = new StringBuilder("simulated outbound, nothing sent; ")
             .Append($"channel {item.Channel}; ")
@@ -1305,7 +1305,7 @@ public static partial class MarketingEndpoints
         if (item.Status != StudioItemStatuses.Queued || !WebsitePublishing.IsWebsiteChannel(item.Channel))
             return Problem(StatusCodes.Status409Conflict, "Only queued blog posts and landing pages can be published to the website.");
         if (!website.Configured)
-            return Problem(StatusCodes.Status503ServiceUnavailable, "The website isn't connected. Add " + string.Join(" and ", website.Missing()) + " in Growth settings.");
+            return Problem(StatusCodes.Status503ServiceUnavailable, "The website isn't connected. Add " + string.Join(" and ", website.Missing()) + " in Admin → Settings.");
         var verdict = await gate.CheckAsync(item.ProgramId, item.Channel, ct);
         if (!verdict.Allowed) return ProgramCampaignGate.Refusal(verdict);
         var p = await db.Set<MarketingProgram>().AsNoTracking().FirstAsync(x => x.Id == item.ProgramId, ct);

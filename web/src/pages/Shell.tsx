@@ -14,6 +14,7 @@ import { TechnicalPage } from './Technical';
 import { ContactCentrePage } from './ContactCentre';
 import { MarketingPage } from './Marketing';
 import { InsightsPage } from './Insights';
+import { SettingsPage } from './Settings';
 import { marketingAreaHref, marketingAreaOf, marketingAreas, marketingTabLabel } from './marketingAreas';
 import { canEditKnowledge } from './knowledgeApi';
 import { Icon, type IconName } from './shellIcons';
@@ -36,6 +37,7 @@ type PageId =
   | 'insights'
   | 'staff'
   | 'audit'
+  | 'settings'
   | 'password';
 
 type GroupId = 'overview' | 'customers' | 'support' | 'growth' | 'admin';
@@ -70,6 +72,7 @@ const pages: {
   { id: 'marketing', label: 'Marketing', icon: 'marketing', group: 'growth', perm: [P.marketingView] },
   { id: 'staff', label: 'Staff', icon: 'staff', group: 'admin', perm: [P.staffView, P.rolesView] },
   { id: 'audit', label: 'Audit log', icon: 'audit', group: 'admin', perm: [P.auditView] },
+  { id: 'settings', label: 'Settings', icon: 'key', group: 'admin', perm: [P.marketingView] },
   // Reached from the person's own menu under their name, not the main list.
   { id: 'password', label: 'Change password', inMenu: false },
 ];
@@ -101,6 +104,8 @@ export function hiddenFor(permissions: string[]): string[] {
 /** "#/billing/accounts/abc" is page "billing" with sub-path "accounts/abc". */
 function routeFromHash(): { page: PageId; subPath: string } {
   const [id, ...rest] = window.location.hash.replace(/^#\/?/, '').split('/');
+  // Settings used to be a Growth area: old links still open it.
+  if (id === 'marketing' && rest[0] === 'settings') return { page: 'settings', subPath: '' };
   return pages.some((p) => p.id === id)
     ? { page: id as PageId, subPath: rest.join('/') }
     : { page: 'home', subPath: '' };
@@ -475,6 +480,7 @@ export function Shell({
             ) : (
               <AdminOnly title="Staff" />
             ))}
+          {page === 'settings' && <SettingsPage />}
           {page === 'audit' && (can(me, P.auditView) ? <AuditPage /> : <AdminOnly title="Audit log" />)}
           {page === 'password' &&
             (passwordChanged ? (

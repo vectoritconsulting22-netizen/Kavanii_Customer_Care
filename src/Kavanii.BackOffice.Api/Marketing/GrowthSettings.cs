@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kavanii.BackOffice.Api.Marketing;
 
-/// <summary>One setting on the Growth settings screen.</summary>
+/// <summary>One setting on the Settings screen.</summary>
 /// <param name="Kind">text, secret, multiline-secret, url, email, number, bool or select.</param>
 public sealed record GrowthSettingField(string Key, string Label, string Kind, string? Help = null,
     string? Placeholder = null, IReadOnlyList<string>? Options = null)

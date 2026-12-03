@@ -341,7 +341,7 @@ function ContentEditor({ manage, id }: { conn: Connections; manage: boolean; id:
             <input id="pub-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://kavanii.com.au/blog/..." />
             {(d.type === 'blog' || d.type === 'landing-page') && (
               <span className="muted small">
-                Leave it empty to publish it to the website through GitHub (set up in Growth settings).
+                Leave it empty to publish it to the website through GitHub (set up in Admin → Settings).
               </span>
             )}
           </div>

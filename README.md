@@ -168,7 +168,7 @@ put real values in `appsettings*.json`.
 | `Support:BackgroundJobs` | `false` turns the support outbox loop off (tests do this). Default `true` |
 | `Email:From` / `Email:FromName` | The desk's address and name on replies. Default `support@kavanii.com.au`, `Kavanii Support` |
 | `Email:InboundKey` | Shared key the email provider sends in `X-Email-Key` to `POST /webhooks/email`. Empty = email in is off (503) |
-| `Email:Mailbox:Address`, `:TenantId`, `:ClientId`, `:ClientSecret`, `:PollSeconds` | The Microsoft 365 support mailbox read through Microsoft Graph (see *Support mailbox* below). All four of the first settings are needed; checks every 60 seconds by default (at least 30). Can be saved on Growth settings |
+| `Email:Mailbox:Address`, `:TenantId`, `:ClientId`, `:ClientSecret`, `:PollSeconds` | The Microsoft 365 support mailbox read through Microsoft Graph (see *Support mailbox* below). All four of the first settings are needed; checks every 60 seconds by default (at least 30). Can be saved on Admin → Settings |
 | `Email:Smtp:Host`, `:Port`, `:Username`, `:Password`, `:EnableSsl` | SMTP for replies. Port 587 and SSL by default. Without a host (and always in Development and Testing) replies are only logged, never sent. No host outside Development and Testing = a startup warning |
 
 The app won't start if either signing key is missing, shorter than 32 bytes, the same as the other one, or (outside
@@ -353,13 +353,13 @@ practice link only when Microsoft 365 reports `dmarc=pass` for the sender's doma
 3. Certificates & secrets: New client secret; copy the *Value*. Diary its expiry.
 4. Limit the app to the support mailbox only (Exchange Online `New-ApplicationAccessPolicy -AccessRight
    RestrictAccess` with a mail-enabled security group holding the mailbox, or RBAC for Applications).
-5. Growth settings, *Support mailbox (Microsoft 365)*: the mailbox address, tenant ID, client ID and secret, then *Test
+5. Admin → Settings, *Support mailbox (Microsoft 365)*: the mailbox address, tenant ID, client ID and secret, then *Test
    connection*.
 
 Only mail that arrives after the first check becomes tickets (older mail stays in the inbox). Auto-replies
 (`Auto-Submitted`), bounces, bulk or list mail and the desk's own mail are skipped. Mail is left in the inbox untouched
 (the app only reads it). Support replies carry `Reply-To: <mailbox>` so customers' answers come back to it. The card on
-Growth settings shows when it last checked, the counts, or why it's failing (each new failure is audited once).
+Admin → Settings shows when it last checked, the counts, or why it's failing (each new failure is audited once).
 
 **Sending replies through Microsoft 365.** Turn on *Send replies through this mailbox* on the same card
 (`Email:Mailbox:SendMail`) and support replies, automatic answers and other customer emails go from the mailbox through
@@ -457,7 +457,7 @@ as a draft that a person reviews, submits and approves. Each campaign's content 
 **Fully AI** (AI copy and graphic), **Your graphics, AI copy** (choose a media-library image), or **Fully manual** (no
 AI). On Vercel set `Ai__OpenAI__ApiKey`.
 
-**Growth settings** (*Growth → Growth settings*, `/api/marketing/settings`). Admins and Platform Owners enter OpenAI,
+**Settings** (*Admin → Settings*, `/api/marketing/settings`). Admins and Platform Owners enter OpenAI,
 website (GitHub), Twilio, SMTP, Google, Google Ads and sender details in the app instead of server variables. Values are
 encrypted with Data Protection (table `StoredSetting`), override the server's own settings, apply straight away (other
 servers pick them up within a minute, `Settings:RefreshSeconds`), and secrets are never sent back to the browser. Only

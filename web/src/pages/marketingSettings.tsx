@@ -1,4 +1,4 @@
-// Growth settings: every connection Growth needs (OpenAI, website/GitHub, Twilio, email, Google, Google Ads, sender
+// Settings (Admin → Settings): every connection Growth needs (OpenAI, website/GitHub, Twilio, email, Google, Google Ads, sender
 // details) in one place. Values are saved encrypted on the server; secrets are never sent back, only whether they're set.
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../api';
@@ -23,7 +23,7 @@ const sourceTone: Record<GrowthSettingField['source'], string> = { app: 'ok', se
 export function GrowthSettingsTab() {
   const { data, setData, error } = useLoad(getGrowthSettings, []);
   if (error) return <ErrorText error={error} />;
-  if (!data) return <Skeleton rows={6} label="Loading Growth settings…" />;
+  if (!data) return <Skeleton rows={6} label="Loading settings…" />;
   return (
     <section aria-labelledby="gs-title" className="gs">
       <h2 id="gs-title" className="visually-hidden">

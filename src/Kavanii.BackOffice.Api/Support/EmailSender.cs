@@ -104,7 +104,7 @@ public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor
 }
 
 /// <summary>
-/// Picks how each customer email goes, so a change on the Growth settings screen applies straight away: through
+/// Picks how each customer email goes, so a change on the Settings screen applies straight away: through
 /// Microsoft Graph from the support mailbox when <c>Email:Mailbox:SendMail</c> is on and the mailbox is set up, else
 /// SMTP when <c>Email:Smtp:Host</c> is set, else logged only. Development and Testing only ever log.
 /// </summary>

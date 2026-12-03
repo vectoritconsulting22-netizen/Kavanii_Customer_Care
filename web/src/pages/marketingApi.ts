@@ -506,7 +506,7 @@ export const publishContent = (id: string, url: string) =>
     body: { url: url.trim() || null },
   }).then(withMessage);
 
-// ---------- Growth settings ----------
+// ---------- Settings (Admin → Settings) ----------
 
 export interface GrowthSettingField {
   key: string;

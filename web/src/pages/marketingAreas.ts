@@ -71,13 +71,6 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'ads', label: 'Ads' },
     ],
   },
-  {
-    id: 'settings',
-    label: 'Growth settings',
-    icon: 'key',
-    purpose: 'Connect OpenAI, the website (GitHub), Twilio, email, Google and Google Ads: everything Growth needs.',
-    tabs: [{ id: 'settings', label: 'Settings' }],
-  },
 ];
 
 export const defaultMarketingTab = marketingAreas[0].tabs[0].id;

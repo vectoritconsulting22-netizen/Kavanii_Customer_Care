@@ -13,7 +13,7 @@ public static class MarketingSetup
 
     public static IServiceCollection AddMarketing(this IServiceCollection services, IConfiguration configuration)
     {
-        // Read on every use, so values saved in Growth settings (and test overrides) apply straight away.
+        // Read on every use, so values saved in Admin → Settings (and test overrides) apply straight away.
         services.AddTransient(sp => MarketingSettings.From(sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient(GoogleHttpClient, http => http.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<GoogleAuth>();

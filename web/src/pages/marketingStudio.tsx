@@ -1912,7 +1912,7 @@ function StudioItemView({ id, manage }: { id: string; manage: boolean }) {
       i.publishesToWebsite
         ? `Queue this ${studioChannelLabels[i.channel]}?
 
-With the website connected in Growth settings it’s published there through GitHub${i.scheduledUtc ? ' at its scheduled time' : ' now'}. Otherwise it’s recorded as a simulation.`
+With the website connected in Admin → Settings it’s published there through GitHub${i.scheduledUtc ? ' at its scheduled time' : ' now'}. Otherwise it’s recorded as a simulation.`
         : `Queue this ${studioChannelLabels[i.channel]} content?
 
 This is a simulation: the outbound event (schedule, mode, graphic and tracked link) is recorded in the audit log. Nothing is posted or sent.`,

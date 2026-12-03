@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace Kavanii.BackOffice.Api.Marketing;
 
 /// <summary>
-/// Website settings (<c>Website:*</c>), read on every use so values saved in Growth settings apply at once. The website
+/// Website settings (<c>Website:*</c>), read on every use so values saved in Admin → Settings apply at once. The website
 /// is a GitHub repository that redeploys itself on a push (Vercel, Netlify, GitHub Pages...).
 /// </summary>
 public sealed partial class WebsiteSettings
@@ -152,7 +152,7 @@ public sealed partial class WebsitePublisher(IHttpClientFactory http, ILogger<We
 
     public async Task<WebsitePublishResult> PublishAsync(WebsiteSettings s, WebsiteDocument doc, CancellationToken ct)
     {
-        if (!s.Configured) throw new WebsitePublishException("The website isn't connected. Add " + string.Join(" and ", s.Missing()) + " in Growth settings.");
+        if (!s.Configured) throw new WebsitePublishException("The website isn't connected. Add " + string.Join(" and ", s.Missing()) + " in Admin → Settings.");
         var slug = Slug(doc.SlugHint ?? doc.Title);
         var folder = doc.Kind == WebsiteDocumentKinds.Page ? s.PagesPath : s.BlogPath;
         var path = $"{folder}/{slug}.md";

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 namespace Kavanii.BackOffice.Tests;
 
 /// <summary>
-/// Growth settings (OpenAI, website/GitHub, Twilio, email, Google... saved encrypted in the app and applied at once) and
+/// Settings (OpenAI, website/GitHub, Twilio, email, Google... saved encrypted in the app and applied at once) and
 /// publishing approved blog posts and landing pages to the website through GitHub.
 /// </summary>
 public sealed class GrowthSettingsTests

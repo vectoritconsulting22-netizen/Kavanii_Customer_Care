@@ -12,7 +12,6 @@ import { EngageTab } from './marketingEngage';
 import { ResultsTab } from './marketingResults';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import { defaultMarketingTab, marketingAreaOf } from './marketingAreas';
-import { GrowthSettingsTab } from './marketingSettings';
 import './marketing.css';
 
 /**
@@ -56,8 +55,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
         title={area.label}
         purpose={area.purpose}
         actions={
-          manage &&
-          area.id !== 'settings' && (
+          manage && (
             <button type="button" className="secondary" onClick={runUpkeep} disabled={daily === 'Running…'}>
               Run daily upkeep now
             </button>
@@ -99,7 +97,6 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
           {tab === 'engage' && <EngageTab manage={manage} sub={id} id={extra} />}
           {tab === 'results' && <ResultsTab manage={manage} />}
-          {tab === 'settings' && <GrowthSettingsTab />}
         </>
       )}
     </>
