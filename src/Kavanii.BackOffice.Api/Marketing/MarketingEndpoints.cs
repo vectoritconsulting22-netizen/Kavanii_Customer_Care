@@ -133,6 +133,7 @@ public static partial class MarketingEndpoints
         MapBrandEndpoints(view, manage);
         MapTargetEndpoints(view, manage);
         MapPipelineEndpoints(view);
+        MapDashboardEndpoints(view);
         MapMediaEndpoints(view, manage);
         MapSeoEndpoints(view, manage);
         MapProspectEndpoints(view, manage);

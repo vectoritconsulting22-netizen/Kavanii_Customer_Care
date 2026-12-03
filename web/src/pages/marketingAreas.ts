@@ -65,8 +65,9 @@ export const marketingAreas: MarketingArea[] = [
     id: 'results',
     label: 'Results & analytics',
     icon: 'chart',
-    purpose: 'The growth target and what each campaign brings in: leads, cost per lead, website analytics and ad spend.',
+    purpose: 'Progress to the customer target, the funnel, and what each campaign brings in: leads, costs, revenue and ad spend.',
     tabs: [
+      { id: 'dashboard', label: 'Dashboard' },
       { id: 'target', label: 'Growth target' },
       { id: 'results', label: 'Results' },
       { id: 'analytics', label: 'Analytics' },

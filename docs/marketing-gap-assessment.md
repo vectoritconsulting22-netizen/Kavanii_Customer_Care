@@ -160,6 +160,11 @@ Built (Phase 1 items 1–3):
   "Link won leads" does the same on demand. Leads & prospects → Today lists demos today, overdue and due follow-ups,
   trials ending within three days, trials ended unpaid and opportunities past their close date, for me, everyone or one
   owner. Every stage from a booked demo counts as a demo in the growth target and as qualified in Results.
+- **Executive marketing dashboard (item 5):** Results & analytics → Dashboard, plus a Growth target card on Home for
+  anyone with marketing access. Progress to the customer target (pace, forecast), the funnel for a period (leads, MQLs,
+  demos, trials, new customers) against the previous period of the same length, cost per lead, blended cost per
+  customer, marketing-sourced MRR, ad spend and leads by channel. Periods: this or last month, 30 or 90 days, quarter,
+  year to date or custom. Every stage and channel count opens the leads or Kavanii accounts behind it.
 
 Still open:
 

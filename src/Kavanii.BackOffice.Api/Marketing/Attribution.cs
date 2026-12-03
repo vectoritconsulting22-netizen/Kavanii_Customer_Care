@@ -270,7 +270,7 @@ public static partial class MarketingEndpoints
         });
     }
 
-    private static string ChannelLabel(string channel) => channel switch
+    internal static string ChannelLabel(string channel) => channel switch
     {
         AttributionChannels.Organic => "Organic search",
         AttributionChannels.Paid => "Paid ads",

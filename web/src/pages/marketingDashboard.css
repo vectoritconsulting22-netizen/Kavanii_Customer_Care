@@ -1,0 +1,270 @@
+/* Results & analytics → Dashboard (marketingDashboard.tsx). One series, so one hue: the growth target's validated
+   violet (#5b47b8 light, #9a82e8 dark). Changes are written out in words, so tone is never the only signal. */
+
+.ed {
+  --ed-bar: #5b47b8;
+  --ed-track: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ed {
+    --ed-bar: #9a82e8;
+  }
+}
+
+.ed .card {
+  margin: 0;
+}
+
+.ed h3 {
+  margin: 0;
+}
+
+.ed-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+}
+
+.ed-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ed-progress-head p {
+  margin: 0.25rem 0 0;
+}
+
+.ed-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.ed-hero strong {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.ed-meter {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ed-track);
+  overflow: hidden;
+}
+
+.ed-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ed-bar);
+}
+
+.ed-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.ed-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ed-facts dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+.ed-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.ed-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ed-kpis li {
+  display: flex;
+}
+
+.ed-kpi {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.ed-kpi {
+  cursor: pointer;
+}
+
+button.ed-kpi:hover,
+button.ed-kpi:focus-visible {
+  border-color: var(--accent);
+}
+
+.ed-kpi-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ed-kpi strong {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.ed-change {
+  font-size: 0.8rem;
+}
+
+.ed-change.good {
+  color: var(--ok-text);
+}
+
+.ed-change.bad {
+  color: var(--bad-text);
+}
+
+.ed-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.ed-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ed-stage {
+  display: grid;
+  grid-template-columns: 10rem 1fr 3.5rem;
+  grid-template-areas:
+    'label bar count'
+    '. meta meta';
+  align-items: center;
+  gap: 0.15rem 0.75rem;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ed-stage:hover,
+.ed-stage:focus-visible,
+.ed-stage[aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.ed-stage-label {
+  grid-area: label;
+  font-weight: 600;
+}
+
+.ed-bar-track {
+  grid-area: bar;
+  height: 14px;
+}
+
+.ed-bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--ed-bar);
+}
+
+.ed-stage-count {
+  grid-area: count;
+  font-weight: 700;
+  text-align: right;
+}
+
+.ed-stage-meta {
+  grid-area: meta;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.ed-channels table {
+  margin-top: 0.75rem;
+}
+
+.ed-channels button.link {
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+.home-marketing {
+  gap: 0.5rem;
+}
+
+.home-marketing .ed-hero {
+  margin: 0.25rem 0;
+}
+
+.ed-notes {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+@media (max-width: 60rem) {
+  .ed-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .ed-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .ed-stage {
+    grid-template-columns: 1fr 3rem;
+    grid-template-areas:
+      'label count'
+      'bar bar'
+      'meta meta';
+  }
+}

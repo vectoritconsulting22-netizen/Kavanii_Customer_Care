@@ -811,3 +811,84 @@ export type GrowthTargetRequest = {
 
 export const getGrowthTarget = () => api<GrowthTarget>(`${base}/target`);
 export const saveGrowthTarget = (r: GrowthTargetRequest) => api<GrowthTarget>(`${base}/target`, { method: 'PUT', body: r });
+
+// ---------- Executive dashboard ----------
+
+export type FunnelStageKey = 'leads' | 'mqls' | 'demos' | 'trials' | 'customers';
+
+export interface FunnelStage {
+  key: FunnelStageKey;
+  label: string;
+  count: number;
+  previous: number;
+  /** This stage as a % of the one before it, in the same period. */
+  fromPrevious: number | null;
+}
+
+export interface ChannelRow {
+  key: string;
+  label: string;
+  leads: number;
+  qualified: number;
+  trials: number;
+  customers: number;
+  mrrCents: number;
+}
+
+export interface MarketingDashboard {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  progress: {
+    activeCustomers: number;
+    targetCustomers: number;
+    targetDate: string;
+    monthsLeft: number;
+    neededPerMonth: number;
+    atPacePerMonth: number;
+    projectedAtTargetDate: number;
+    forecastMonth: string | null;
+    status: 'on-track' | 'behind' | 'reached' | 'passed';
+    newThisMonth: number;
+  };
+  funnel: FunnelStage[];
+  money: {
+    adSpend: number;
+    previousAdSpend: number;
+    costPerLead: number | null;
+    previousCostPerLead: number | null;
+    costPerCustomer: number | null;
+    previousCostPerCustomer: number | null;
+    marketingSourcedCustomers: number;
+    marketingSourcedMrrCents: number;
+    newMrrCents: number;
+  };
+  channels: ChannelRow[];
+  notes: string[];
+}
+
+export interface DrillRow {
+  kind: 'lead' | 'account';
+  id: string;
+  name: string;
+  status: string;
+  channel: string | null;
+  channelLabel: string | null;
+  when: string;
+  mrrCents: number | null;
+  leadId: string | null;
+}
+
+export interface DrillResult {
+  stage: FunnelStageKey;
+  label: string;
+  channel: string | null;
+  items: DrillRow[];
+  more: boolean;
+}
+
+export const getMarketingDashboard = (from: string, to: string) =>
+  api<MarketingDashboard>(`${base}/dashboard?${params({ from, to })}`);
+export const getDashboardDrill = (stage: FunnelStageKey, from: string, to: string, channel?: string | null) =>
+  api<DrillResult>(`${base}/dashboard/drill?${params({ stage, from, to, channel })}`);

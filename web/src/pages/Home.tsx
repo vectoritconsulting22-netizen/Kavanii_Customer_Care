@@ -3,6 +3,7 @@ import { api, P, can, canSeeCustomers, errorMessage, formatDate, formatMoney, ty
 import type { AttentionItem, Dashboard, DashboardMoney, PlanRevenue } from './dashboardApi';
 import { PageHeader, Skeleton } from './coreUi';
 import { Icon, type IconName } from './shellIcons';
+import { MarketingProgressCard } from './homeMarketing';
 import './dashboard.css';
 
 export function Home({ me }: { me: Me }) {
@@ -29,6 +30,7 @@ export function Home({ me }: { me: Me }) {
       ) : (
         <p className="muted">The dashboard isn't part of your role. Use the menu to get to your work.</p>
       )}
+      {can(me, P.marketingView) && <MarketingProgressCard />}
       {can(me, P.connectionsView) && <KavaniiStatus />}
     </>
   );
