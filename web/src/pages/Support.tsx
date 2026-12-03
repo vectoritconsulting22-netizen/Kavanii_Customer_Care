@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
-import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketSourceLabels, ticketPriorityLabels, type Agent, type ImportResult, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority } from '../api';
+import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketSourceLabels, ticketPriorityLabels, type Agent, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority } from '../api';
 import { useSupportLive } from '../live';
 import { TicketWorkspace } from './TicketWorkspace';
 import { CategoriesView, RulesView, SlaView, TeamView } from './supportAdmin';
@@ -24,15 +24,13 @@ type AdminSection = (typeof adminSections)[number];
 export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
   const [section, id] = subPath.split('/');
   const view =
-    section === 'import'
-      ? 'import'
-      : section === 'macros'
-        ? 'macros'
-        : adminSections.includes(section as AdminSection)
-          ? (section as AdminSection)
-          : section === 'tickets' && id
-            ? 'ticket'
-            : 'queue';
+    section === 'macros'
+      ? 'macros'
+      : adminSections.includes(section as AdminSection)
+        ? (section as AdminSection)
+        : section === 'tickets' && id
+          ? 'ticket'
+          : 'queue';
   const isAdmin = can(me, P.deskSettings);
 
   // The ticket screen is the full-width three-pane desk.
@@ -74,11 +72,6 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
         <a href="#/support/categories" aria-current={view === 'categories' ? 'page' : undefined}>
           Categories
         </a>
-        {isAdmin && (
-          <a href="#/support/import" aria-current={view === 'import' ? 'page' : undefined}>
-            Import from Zoho Desk
-          </a>
-        )}
       </nav>
       {!canActOnSupport(me) && (
         <p className="notice dk-gap">You can look at tickets. Only Support staff and Admins can reply or make changes.</p>
@@ -89,7 +82,6 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
       {view === 'team' && <TeamView canEdit={isAdmin} />}
       {view === 'sla' && <SlaView canEdit={isAdmin} />}
       {view === 'categories' && <CategoriesView canEdit={isAdmin} />}
-      {view === 'import' && (isAdmin ? <ImportView /> : <p>Only Admins can import tickets.</p>)}
     </>
   );
 }
@@ -101,7 +93,6 @@ const viewPurpose: Record<string, string> = {
   team: 'Who is on the desk, their teams, skills and workload.',
   sla: 'How quickly each severity must be answered and resolved.',
   categories: 'The categories triage suggests, and the words that point to them.',
-  import: 'Bring old tickets across from a Zoho Desk export.',
 };
 
 /** Initials for an avatar: "Desk Tester" → "DT". */
@@ -597,8 +588,8 @@ function labelFor(m: TicketMessage): string {
       return 'By email';
     case 'chat':
       return 'In chat';
-    case 'zoho-import':
-      return 'From Zoho Desk';
+    case 'import':
+      return 'Imported';
     default:
       return 'In Kavanii';
   }
@@ -906,171 +897,5 @@ function MacroForm({ macro, onDone }: { macro: Macro | null; onDone: () => void 
         </button>
       </div>
     </form>
-  );
-}
-
-// ---------- Zoho Desk import (Admin) ----------
-
-function ImportView() {
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [csv, setCsv] = useState<string | null>(null);
-  const [result, setResult] = useState<ImportResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function pick(file: File | undefined) {
-    setResult(null);
-    setError(null);
-    if (!file) return;
-    if (file.size > 20 * 1024 * 1024) {
-      setError('That file is over 20 MB. Export fewer tickets at a time.');
-      return;
-    }
-    setFileName(file.name);
-    setCsv(await file.text());
-  }
-
-  async function run(dryRun: boolean) {
-    if (!csv) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setResult(
-        await api<ImportResult>(`/api/support/import/zoho?dryRun=${dryRun}`, {
-          method: 'POST',
-          raw: { text: csv, contentType: 'text/csv' },
-        }),
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="card" aria-labelledby="import-heading">
-      <h2 id="import-heading">Import tickets from Zoho Desk</h2>
-      <p>
-        In Zoho Desk, export the tickets (Setup, Data Administration, Export, Tickets, as CSV). Choose the file here and
-        check it first: nothing is saved until you press Import. Each ticket keeps its Zoho ticket number, so the same file
-        can be imported again without making copies.
-      </p>
-      <div className="field">
-        <label htmlFor="import-file">Zoho Desk export (CSV)</label>
-        <input id="import-file" type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files?.[0])} />
-      </div>
-      <button type="button" className="secondary" disabled={!csv || busy} onClick={() => run(true)}>
-        {busy && !result ? 'Checking…' : 'Check the file'}
-      </button>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <div role="status" aria-live="polite">
-        {result && (
-          <div className="action">
-            <h3>{result.dryRun ? `What importing ${fileName ?? 'the file'} would do` : 'Import finished'}</h3>
-            <ul className="stats" aria-label="Import summary">
-              <li className="stat">
-                <span className="stat-label">Rows</span>
-                <span className="stat-value">{result.rows}</span>
-              </li>
-              <li className="stat">
-                <span className="stat-label">{result.dryRun ? 'To import' : 'Imported'}</span>
-                <span className="stat-value">{result.toImport}</span>
-              </li>
-              <li className="stat">
-                <span className="stat-label">Already imported</span>
-                <span className="stat-value">{result.alreadyImported}</span>
-              </li>
-              <li className="stat">
-                <span className="stat-label">Skipped</span>
-                <span className="stat-value">{result.skipped.length}</span>
-              </li>
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {result && (
-        <>
-          <h4>Columns used</h4>
-          <ul>
-            {Object.entries(result.columns).map(([field, header]) => (
-              <li key={field}>
-                {header} <span className="muted small">({field})</span>
-              </li>
-            ))}
-          </ul>
-          {result.ignoredColumns.length > 0 && (
-            <p className="muted small">Not used: {result.ignoredColumns.join(', ')}.</p>
-          )}
-          {result.skipped.length > 0 && (
-            <>
-              <h4>Skipped rows</h4>
-              <ul>
-                {result.skipped.slice(0, 50).map((s) => (
-                  <li key={s.row}>
-                    Row {s.row}: {s.reason}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {result.preview.length > 0 && (
-            <>
-              <h4>The first {result.preview.length} tickets</h4>
-              <table className="responsive dk-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Zoho number</th>
-                    <th scope="col">Subject</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">From</th>
-                    <th scope="col">Practice</th>
-                    <th scope="col">Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.preview.map((p) => (
-                    <tr key={p.row}>
-                      <td data-label="Zoho number">
-                        #{p.zohoNumber}
-                        {p.alreadyImported && <div className="muted small">Already imported</div>}
-                      </td>
-                      <td data-label="Subject" className="break">
-                        {p.subject}
-                      </td>
-                      <td data-label="Status">
-                        <TicketStatusBadge status={p.status} />
-                      </td>
-                      <td data-label="From" className="break">
-                        {p.requesterName ?? p.requesterEmail ?? <span className="muted">Unknown</span>}
-                      </td>
-                      <td data-label="Practice">{p.practiceName ?? <span className="muted">Not linked</span>}</td>
-                      <td data-label="Created">{formatDate(p.createdUtc)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-          {result.dryRun && result.toImport > 0 && (
-            <div className="action">
-              <p>
-                Importing adds {result.toImport} {result.toImport === 1 ? 'ticket' : 'tickets'} to the desk. Nobody is
-                emailed or told in Kavanii.
-              </p>
-              <button type="button" className="primary" disabled={busy} onClick={() => run(false)}>
-                {busy ? 'Importing…' : `Import ${result.toImport} ${result.toImport === 1 ? 'ticket' : 'tickets'}`}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
   );
 }

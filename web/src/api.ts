@@ -343,7 +343,7 @@ export interface KavaniiSyncResult {
 // ---------- Support desk ----------
 
 export type TicketStatus = 'open' | 'pending' | 'solved' | 'closed';
-export type TicketSource = 'kavanii' | 'chat' | 'email' | 'zoho-import' | 'web-chat' | 'phone';
+export type TicketSource = 'kavanii' | 'chat' | 'email' | 'import' | 'web-chat' | 'phone';
 export type ChatState = 'waiting' | 'active' | 'ended';
 
 export interface TicketRow {
@@ -444,12 +444,12 @@ export const ticketClassificationLabels: Record<TicketClassification, string> = 
   other: 'Other',
 };
 
-/** The channel a ticket came in on, as Zoho Desk names it. */
+/** The channel a ticket came in on. */
 export const ticketChannelLabels: Record<TicketSource, string> = {
   kavanii: 'Web (Kavanii)',
   chat: 'Chat',
   email: 'Email',
-  'zoho-import': 'Zoho Desk import',
+  import: 'Imported',
   'web-chat': 'Website chat',
   phone: 'Phone',
 };
@@ -555,28 +555,6 @@ export interface PracticeSummary {
   subscription: { id: string | null; status: string | null; planCode: string | null; places: number | null } | null;
 }
 
-export interface ImportResult {
-  dryRun: boolean;
-  rows: number;
-  toImport: number;
-  alreadyImported: number;
-  skipped: { row: number; reason: string }[];
-  columns: Record<string, string>;
-  ignoredColumns: string[];
-  preview: {
-    row: number;
-    zohoNumber: string;
-    subject: string;
-    status: TicketStatus;
-    requesterEmail: string | null;
-    requesterName: string | null;
-    practiceId: string | null;
-    practiceName: string | null;
-    createdUtc: string;
-    alreadyImported: boolean;
-  }[];
-}
-
 export const ticketStatusLabels: Record<TicketStatus, string> = {
   open: 'Open',
   pending: 'Waiting on customer',
@@ -595,7 +573,7 @@ export const ticketSourceLabels: Record<TicketSource, string> = {
   kavanii: 'Raised in Kavanii',
   chat: 'Chat',
   email: 'Email',
-  'zoho-import': 'From Zoho Desk',
+  import: 'Imported (old help desk)',
   'web-chat': 'Website chat',
   phone: 'Phone',
 };

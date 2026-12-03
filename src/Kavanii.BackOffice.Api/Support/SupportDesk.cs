@@ -59,7 +59,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         var now = Now;
         if (ticket.CreatedUtc == default) ticket.CreatedUtc = now;
         if (ticket.UpdatedUtc == default) ticket.UpdatedUtc = ticket.CreatedUtc;
-        var imported = ticket.Source == TicketSources.ZohoImport;
+        var imported = ticket.Source == TicketSources.Imported;
         // A ticket raised in Kavanii or by email gets its priority from the AI now, once, so the customer is told it and
         // the reply time straight away. Not sure (or the AI couldn't answer): an agent sets it, so the ticket goes to the
         // least busy one. With the AI switched off, nothing changes: the keyword rules and assignment rules work it.

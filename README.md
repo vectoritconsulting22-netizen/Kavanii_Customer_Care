@@ -1,7 +1,7 @@
 # Kavanii Back Office
 
 Kavanii's own internal app for running the business behind Kavanii. It will replace Zoho Billing (subscriptions on
-Stripe) and Zoho Desk (support tickets). Only Kavanii staff use it, never practices. It has its own database and talks
+Stripe) and runs Kavanii's support desk. Only Kavanii staff use it, never practices. It has its own database and talks
 to Kavanii (the practice management app) only through the APIs in [docs/api-contract.md](docs/api-contract.md).
 
 What it does so far:
@@ -14,8 +14,7 @@ What it does so far:
 - **Billing on Stripe** (contract section 5): plans, accounts, Checkout, the Customer Portal, invoices, the Stripe
   webhook, a 15-minute pick-up of new practices from Kavanii, and an outbox that tells Kavanii each practice's status.
 - **Support desk and live chat** (contract section 6): tickets raised in Kavanii, by chat or by email; an agent console
-  with replies, internal notes, assignment, status and practice links; a live chat queue; email in and out; a Zoho Desk
-  CSV import; and an outbox that tells Kavanii about replies (its bell and live chat).
+  with replies, internal notes, assignment, status and practice links; a live chat queue; email in and out; and an outbox that tells Kavanii about replies (its bell and live chat).
 - **Phase 1 (native, no Zoho):** an executive dashboard, Customers (Customer 360, the CRM), Trials, and plan
   configuration (price versions, add-ons and credit packs, promotions on Stripe coupons, policies, one-off discounts).
 - Roles: Platform Owner, Admin, Billing, Support, Sales, Technical.
@@ -35,7 +34,7 @@ src/Kavanii.BackOffice.Api/       ASP.NET Core Web API (.NET 10, EF Core 10)
   ServiceApi/                     /connect/token, /api/v1/ping, /health
   Kavanii/                        KavaniiServiceClient + GET /api/connections/kavanii
   Billing/                        plans, accounts, Stripe gateway, webhook, Kavanii sync + outbox, staff endpoints
-  Support/                        tickets, chat, email in/out, Zoho Desk import, agent hub, outbox to Kavanii
+  Support/                        tickets, chat, email in/out, agent hub, outbox to Kavanii
   Security/                       TOTP (RFC 6238), tokens, schemes and policies, keys
   Infrastructure/                 anti-forgery header, service-call audit, rate limits, security headers
   Cli/                            create-staff command
@@ -197,8 +196,7 @@ one and keep the plain secret only on the calling side.
   `subscriptions.read subscriptions.write tickets.write chat.write` (Settings, Subscription; the Support Centre's
   tickets; Talk to a person). `ping` needs no scope.
 - On **Kavanii**: the Back Office address, client id `kavanii` and the plain secret (`BackOffice:BaseUrl`,
-  `BackOffice:ClientId`, `BackOffice:ClientSecret`), and `Support:Desk` = `backoffice` to move the Support Centre over
-  (the default `zoho` keeps Zoho Desk).
+  `BackOffice:ClientId`, `BackOffice:ClientSecret`). The Support Centre and chat always use the Back Office.
 
 With no clients configured, `/connect/token` refuses everything.
 
@@ -294,21 +292,20 @@ next Checkout if there isn't one yet) and records `LegacyPriceUntil`. The Zoho i
 
 ## Support desk
 
-The Back Office runs Kavanii's support desk and live chat (contract section 6), replacing Zoho Desk. Kavanii switches over
-with one setting on Kavanii, `Support:Desk` = `backoffice`; until then nothing changes there.
+The Back Office runs Kavanii's support desk and live chat (contract section 6). It's the only desk: Kavanii's Support
+Centre always sends tickets and chats here.
 
 **Who can do what.** Support staff and Admins can use every support screen and action. Billing staff can look at
-tickets and chats but can't change anything (billing questions arrive here too). Only Admins can import from Zoho
-Desk. Every action is written to the audit log (never the words of a reply or note).
+tickets and chats but can't change anything (billing questions arrive here too). Every action is written to the audit log (never the words of a reply or note).
 
 **Tickets.** Numbered `KAV-1001` upwards. Statuses: Open, Waiting on customer (`pending`), Solved and Closed (final: the
-customer can't reply). They come from Kavanii (Raise a ticket, or a chat), by email, or from the Zoho import. On a
+customer can't reply). They come from Kavanii (Raise a ticket, or a chat), by email or by phone. On a
 ticket, agents reply to the customer or add an internal note (staff only, never sent), assign it, change the status and
 link an email ticket to a practice (from the practices Billing already knows); **Show the practice in Kavanii** reads
 Kavanii's practice summary. A public reply goes to the person in Kavanii (their bell and My support tickets) and by email
 to the requester; a customer reply reopens a waiting or solved ticket.
 
-**The ticket screen** is laid out like Zoho Desk: the ticket list on the left, **Ticket properties** in the middle and the
+**The ticket screen** has the ticket list on the left, **Ticket properties** in the middle and the
 conversation on the right.
 
 - **Properties.** Contact (name, email, phone), owner, status, closed time, tags, product name, channel, secondary
@@ -371,12 +368,6 @@ with a copy in Sent Items. It replaces SMTP basic auth, which Microsoft is retir
 `Mail.Send` (admin consent) first; *Test connection* then also sends a test email from the mailbox to itself. It
 applies straight away (no restart); turning it off goes back to SMTP. A refused send (for example no `Mail.Send`) is
 retried by the outbox with backoff and the reason kept on the outbox row. Marketing email still uses SMTP.
-
-**Zoho Desk import.** Support desk, Import from Zoho Desk (Admin): upload Zoho Desk's ticket export (CSV). **Check the
-file** shows what would happen (rows, columns used, skipped rows, the first 25 tickets) without saving. **Import**
-creates the tickets with their Zoho number kept as `zoho:<number>`; the same file again creates nothing new. Dates are
-read as Sydney time, day before month. A practice id in a column whose name has "practice" in it (Kavanii's "Practice
-Ref" field) links the ticket. Nobody is emailed or told in Kavanii about imported tickets.
 
 ## Service desk, technical workspace, knowledge base and chat (Phase 2)
 

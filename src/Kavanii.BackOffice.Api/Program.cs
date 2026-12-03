@@ -88,7 +88,6 @@ builder.Services.AddScoped<SupportDesk>(sp =>
     return desk;
 });
 builder.Services.AddScoped<SupportOutboxSender>();
-builder.Services.AddScoped<ZohoDeskImport>();
 builder.Services.AddSingleton<IKnowledgeDrafter, TemplateKnowledgeDrafter>();
 // Settings saved in the app (Growth settings, encrypted) go last, so they win over the environment. Loaded after the
 // database is ready (below) and refreshed when another server changes them.

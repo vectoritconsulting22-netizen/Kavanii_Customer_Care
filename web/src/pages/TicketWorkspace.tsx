@@ -1,4 +1,4 @@
-// One ticket, laid out like Zoho Desk: the ticket list on the left, the ticket's properties in the middle, and the
+// One ticket: the ticket list on the left, the ticket's properties in the middle, and the
 // conversation with its tabs (Resolution, Time entry, Attachments, History) on the right.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
@@ -672,7 +672,7 @@ function PropertiesPanel({
           </Prop>
         )}
         {t.appVersion && <Prop label="Kavanii version">{t.appVersion}</Prop>}
-        {t.externalRef && <Prop label="Zoho Desk ticket">#{t.externalRef.replace(/^zoho:/, '')}</Prop>}
+        {t.externalRef && <Prop label="Old help desk ticket">#{t.externalRef.replace(/^import:/, '')}</Prop>}
       </Section>
 
       <Section title="Additional information">

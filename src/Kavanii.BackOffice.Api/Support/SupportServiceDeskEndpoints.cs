@@ -344,7 +344,7 @@ public static partial class SupportServiceDeskEndpoints
         if (category is not null && !await db.Set<SupportCategory>().AnyAsync(c => c.Key == category, ct))
             return Bad("Choose a category from the list, or any.");
         var source = Opt(r?.Source)?.ToLowerInvariant();
-        if (source is not null && !TicketSources.All.Contains(source)) return Bad("Source must be kavanii, chat, email, zoho-import or web-chat, or any.");
+        if (source is not null && !TicketSources.All.Contains(source)) return Bad("Source must be kavanii, chat, email, import or web-chat, or any.");
         var module = Opt(r?.Module);
         var plan = Opt(r?.PlanCode)?.ToUpperInvariant();
         var team = Opt(r?.Team);

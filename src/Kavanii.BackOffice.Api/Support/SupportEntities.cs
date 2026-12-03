@@ -1,7 +1,7 @@
 namespace Kavanii.BackOffice.Api.Support;
 
 /// <summary>
-/// A support ticket: raised in Kavanii, by chat, by email, or imported from Zoho Desk. Never deleted. Its reference
+/// A support ticket: raised in Kavanii, by chat, by email or phone, or imported from the old help desk. Never deleted. Its reference
 /// (KAV-2026-000123, or KAV-1001 for tickets made before the yearly format) is what staff and customers quote.
 /// </summary>
 public sealed class SupportTicket
@@ -45,7 +45,7 @@ public sealed class SupportTicket
     /// <summary>The Back Office staff member working it.</summary>
     public Guid? AssigneeId { get; set; }
 
-    /// <summary>For imports: zoho:{Zoho ticket number}. Unique, so an import runs once per ticket.</summary>
+    /// <summary>For tickets imported from the old help desk: import:{its ticket number}. Unique.</summary>
     public string? ExternalRef { get; set; }
 
     /// <summary>Kavanii's Idempotency-Key for the call that created it. Unique per practice.</summary>
@@ -171,7 +171,7 @@ public sealed class SupportTicket
     public string NumberText => Reference ?? TicketNumbers.Format(Number);
 }
 
-/// <summary>Time a staff member spent on a ticket (Zoho Desk's "Time entry").</summary>
+/// <summary>Time a staff member spent on a ticket.</summary>
 public sealed class SupportTimeEntry
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -253,7 +253,7 @@ public sealed class SupportMessage
 
     public string Text { get; set; } = "";
 
-    /// <summary>How it arrived: kavanii, chat, email, agent, zoho-import or system.</summary>
+    /// <summary>How it arrived: kavanii, chat, email, agent, import or system.</summary>
     public string Channel { get; set; } = MessageChannels.Kavanii;
 
     /// <summary>The email's Message-ID (received, or the one the desk sent), for threading and duplicates.</summary>
@@ -586,7 +586,8 @@ public static class TicketSources
     public const string Kavanii = "kavanii";
     public const string Chat = "chat";
     public const string Email = "email";
-    public const string ZohoImport = "zoho-import";
+    /// <summary>Brought across from the old help desk (no longer done; these tickets are kept as they are).</summary>
+    public const string Imported = "import";
 
     /// <summary>A chat started by a visitor on Kavanii's website (anonymous until staff link it to a customer).</summary>
     public const string WebChat = "web-chat";
@@ -594,10 +595,10 @@ public static class TicketSources
     /// <summary>Made from a phone call in the contact centre (by staff, or by the AI phone agent).</summary>
     public const string Phone = "phone";
 
-    public static readonly string[] All = [Kavanii, Chat, Email, ZohoImport, WebChat, Phone];
+    public static readonly string[] All = [Kavanii, Chat, Email, Imported, WebChat, Phone];
 
     /// <summary>
-    /// The source as Kavanii knows it (contract 6.1: kavanii, chat, email, zoho-import). A website chat linked to a
+    /// The source as Kavanii knows it (contract 6.1: kavanii, chat, email, import). A website chat linked to a
     /// practice shows there as a chat; a phone ticket is a conversation with support, so it shows as a chat too.
     /// </summary>
     public static string ForKavanii(string source) => source is WebChat or Phone ? Chat : source;
@@ -622,7 +623,8 @@ public static class MessageChannels
     public const string Chat = "chat";
     public const string Email = "email";
     public const string Agent = "agent";
-    public const string ZohoImport = "zoho-import";
+    /// <summary>Brought across from the old help desk.</summary>
+    public const string Imported = "import";
     public const string System = "system";
 
     /// <summary>Written by the automated chat assistant (<see cref="IChatAgent"/>).</summary>

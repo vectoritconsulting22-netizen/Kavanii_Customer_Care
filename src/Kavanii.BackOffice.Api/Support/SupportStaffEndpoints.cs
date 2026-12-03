@@ -14,7 +14,6 @@ namespace Kavanii.BackOffice.Api.Support;
 public static class SupportStaffEndpoints
 {
     public const int MaxReply = 20_000;
-    public const int ImportBodyLimit = 20 * 1024 * 1024;
 
     public static void MapSupportStaffEndpoints(this IEndpointRouteBuilder app)
     {
@@ -39,10 +38,6 @@ public static class SupportStaffEndpoints
 
         // The chat queue (routing, first-reply timer), customer card, transfer, call-backs and files.
         app.MapSupportChatDeskEndpoints();
-
-        app.MapPost("/api/support/import/zoho", Import).WithTags("Support desk")
-            .RequireAuthorization(Perms.Policy(Perms.DeskSettingsEdit))
-            .WithMetadata(new Billing.RequestSizeLimitMetadata(ImportBodyLimit));
     }
 
     internal static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);
@@ -151,7 +146,7 @@ public static class SupportStaffEndpoints
         {
             var s = source.Trim().ToLowerInvariant();
             if (!TicketSources.All.Contains(s))
-                return Problem(StatusCodes.Status400BadRequest, "Source must be kavanii, chat, email, zoho-import or web-chat.");
+                return Problem(StatusCodes.Status400BadRequest, "Source must be kavanii, chat, email, import or web-chat.");
             query = query.Where(t => t.Source == s);
         }
         if (!string.IsNullOrWhiteSpace(priority))
@@ -179,7 +174,7 @@ public static class SupportStaffEndpoints
                                      (t.RequesterEmail != null && t.RequesterEmail.Contains(lower)) ||
                                      (t.RequesterName != null && t.RequesterName.ToLower().Contains(lower)) ||
                                      (t.PracticeName != null && t.PracticeName.ToLower().Contains(lower)) ||
-                                     t.ExternalRef == "zoho:" + term);
+                                     t.ExternalRef == "import:" + term);
         }
 
         var total = await query.CountAsync(ct);
@@ -583,26 +578,5 @@ public static class SupportStaffEndpoints
                 "Ended the chat. The ticket stays as it is.");
         }
         return Results.Ok(await DetailAsync(desk, ticket, ct));
-    }
-
-    // ---------- Zoho import ----------
-
-    private static async Task<IResult> Import(HttpContext http, bool? dryRun, ClaimsPrincipal user, ZohoDeskImport importer,
-        AuditLog audit, CancellationToken ct)
-    {
-        string csv;
-        using (var reader = new StreamReader(http.Request.Body))
-            csv = await reader.ReadToEndAsync(ct);
-        if (string.IsNullOrWhiteSpace(csv))
-            return Problem(StatusCodes.Status400BadRequest, "Choose Zoho Desk's ticket export (a CSV file) first.");
-
-        var dry = dryRun != false;
-        var result = await importer.RunAsync(csv, dry, ct);
-        if (result.Error is not null) return Problem(StatusCodes.Status400BadRequest, result.Error);
-        await audit.WriteStaffAsync(user, dry ? SupportAuditActions.ImportDryRun : SupportAuditActions.Import,
-            "Zoho Desk CSV", AuditStatus.Success,
-            $"{(dry ? "Dry run" : "Imported")}: {result.Rows} rows, {result.ToImport} {(dry ? "to import" : "imported")}, " +
-            $"{result.AlreadyImported} already imported, {result.Skipped.Count} skipped.");
-        return Results.Ok(result);
     }
 }

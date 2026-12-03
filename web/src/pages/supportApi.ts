@@ -17,7 +17,7 @@ export type DeskStatus =
   | 'escalated'
   | 'duplicate';
 
-/** Older rows (and Zoho import previews) may still show these until the upgrade has run. */
+/** Older rows may still show these until the upgrade has run. */
 export type AnyTicketStatus = DeskStatus | 'open' | 'pending' | 'solved';
 
 export const deskStatuses: DeskStatus[] = [

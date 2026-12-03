@@ -8,7 +8,7 @@ public sealed record AttachmentInput(string? FileName, string? ContentBase64, st
 public sealed record CheckedFile(string FileName, string ContentType, byte[] Content);
 
 /// <summary>
-/// The Zoho-era support centre's rules: PNG, JPG or PDF up to 10 MB, checked by file signature (never the name or the
+/// The support centre's file rules: PNG, JPG or PDF up to 10 MB, checked by file signature (never the name or the
 /// stated type), up to 3 per message from Kavanii.
 /// </summary>
 public static partial class SupportFiles

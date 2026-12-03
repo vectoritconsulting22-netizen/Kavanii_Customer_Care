@@ -37,13 +37,6 @@ public sealed class SupportStaffTests(BackOfficeFactory factory) : IClassFixture
             (await billing.PostAsJsonAsync($"/api/support/tickets/{id}/status", new { status = "solved" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await billing.PostAsJsonAsync("/api/support/presence", new { status = "available" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await billing.PostAsync("/api/support/import/zoho?dryRun=true", new StringContent("a,b", Encoding.UTF8, "text/csv"))).StatusCode);
-
-        // Support can't import (Admin only).
-        var support = await factory.SignedInClient(StaffRole.Support);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await support.PostAsync("/api/support/import/zoho?dryRun=true", new StringContent("a,b", Encoding.UTF8, "text/csv"))).StatusCode);
 
         var anonymous = factory.Client();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/support/tickets")).StatusCode);
@@ -285,93 +278,6 @@ public sealed class EmailInboundTests(BackOfficeFactory factory) : IClassFixture
         var text = await factory.WithDb(db => db.SupportMessages.AsNoTracking()
             .Where(m => m.TicketId == next.GetProperty("ticketId").GetGuid()).Select(m => m.Text).FirstAsync());
         Assert.Contains(number!, text);
-    }
-}
-
-/// <summary>Zoho Desk CSV import: dry run, import, idempotent re-upload, and refusals.</summary>
-public sealed class ZohoImportTests(BackOfficeFactory factory) : IClassFixture<BackOfficeFactory>
-{
-    private static Task<JsonElement> Json(HttpResponseMessage r) => SupportServiceApiTests.Json(r);
-
-    private const string Export =
-        "Ticket Id,Ticket Number,Subject,Description,Status,Email,Contact Name,Account Name,Created Time,Closed Time,Priority,Practice Ref,Department\r\n" +
-        "9001,101,\"Invoice, printing\",\"<p>Line one</p><p>Line \"\"two\"\"</p>\",Open,ada@clinic.test,Ada Lovelace,City Physio,28 Nov 2026 10:15 AM,,High,,Support\r\n" +
-        "9002,102,Closed one,\"Multi\nline\",Closed,grace@clinic.test,Grace Hopper,Harbour Chiro,01 Nov 2026 09:00 AM,02 Nov 2026 03:30 PM,Low,{PRACTICE},Support\r\n" +
-        "9003,103,Waiting,Waiting on them,On Hold,,,,not a date,,Medium,,Support\r\n" +
-        "9004,,No number,Text,Open,,,,,,,,Support\r\n" +
-        "9005,101,Duplicate of 101,Text,Open,,,,,,,,Support\r\n";
-
-    private async Task<HttpResponseMessage> Upload(HttpClient admin, string csv, bool dryRun) =>
-        await admin.PostAsync($"/api/support/import/zoho?dryRun={dryRun.ToString().ToLowerInvariant()}",
-            new StringContent(csv, Encoding.UTF8, "text/csv"));
-
-    [Fact]
-    public async Task A_dry_run_saves_nothing_then_the_import_runs_once()
-    {
-        var account = await factory.SeedAccount();
-        var csv = Export.Replace("{PRACTICE}", account.PracticeId.ToString());
-        var admin = await factory.SignedInClient(StaffRole.Admin);
-
-        var dry = await Json(await Upload(admin, csv, dryRun: true));
-        Assert.True(dry.GetProperty("dryRun").GetBoolean());
-        Assert.Equal(5, dry.GetProperty("rows").GetInt32());
-        Assert.Equal(2, dry.GetProperty("toImport").GetInt32());
-        Assert.Equal(0, dry.GetProperty("alreadyImported").GetInt32());
-        var skipped = dry.GetProperty("skipped").EnumerateArray().Select(s => s.GetProperty("reason").GetString()).ToList();
-        Assert.Equal(3, skipped.Count);
-        Assert.Contains(skipped, r => r!.Contains("isn't a date"));
-        Assert.Contains(skipped, r => r!.Contains("No ticket number"));
-        Assert.Contains(skipped, r => r!.Contains("twice"));
-        Assert.Equal("Ticket Number", dry.GetProperty("columns").GetProperty("number").GetString());
-        Assert.Contains("Department", dry.GetProperty("ignoredColumns").EnumerateArray().Select(c => c.GetString()));
-        Assert.Equal(0, await factory.WithDb(db => db.SupportTickets.CountAsync(t => t.Source == TicketSources.ZohoImport)));
-
-        var run = await Json(await Upload(admin, csv, dryRun: false));
-        Assert.False(run.GetProperty("dryRun").GetBoolean());
-        Assert.Equal(2, run.GetProperty("toImport").GetInt32());
-        var imported = await factory.WithDb(db => db.SupportTickets.AsNoTracking()
-            .Where(t => t.Source == TicketSources.ZohoImport).OrderBy(t => t.ExternalRef).ToListAsync());
-        Assert.Equal(["zoho:101", "zoho:102"], imported.Select(t => t.ExternalRef));
-        Assert.Equal("Invoice, printing", imported[0].Subject);
-        Assert.Equal(TicketStatuses.New, imported[0].Status);
-        Assert.Equal("high", imported[0].Impact);
-        // 10:15 am Sydney daylight time is 23:15 UTC the day before.
-        Assert.Equal(new DateTime(2026, 11, 27, 23, 15, 0, DateTimeKind.Utc), imported[0].CreatedUtc);
-        Assert.Equal(TicketStatuses.Closed, imported[1].Status);
-        Assert.Equal(account.PracticeId, imported[1].PracticeId);
-        Assert.Equal(account.PracticeName, imported[1].PracticeName);
-        var firstText = await factory.WithDb(db => db.SupportMessages.AsNoTracking()
-            .Where(m => m.TicketId == imported[0].Id && m.From == MessageFrom.Customer).Select(m => m.Text).SingleAsync());
-        Assert.Equal("Line one\nLine \"two\"", firstText);
-        // Nothing is sent to anyone for imported tickets.
-        Assert.Equal(0, await factory.WithDb(db => db.SupportOutbox.CountAsync(o => imported.Select(t => t.Id).Contains(o.TicketId!.Value))));
-
-        // The same file again creates nothing new.
-        var again = await Json(await Upload(admin, csv, dryRun: false));
-        Assert.Equal(0, again.GetProperty("toImport").GetInt32());
-        Assert.Equal(2, again.GetProperty("alreadyImported").GetInt32());
-        Assert.Equal(2, await factory.WithDb(db => db.SupportTickets.CountAsync(t => t.Source == TicketSources.ZohoImport)));
-        Assert.True(await factory.WithDb(db => db.AuditEvents.AnyAsync(a => a.Action == SupportAuditActions.Import)));
-        Assert.True(await factory.WithDb(db => db.AuditEvents.AnyAsync(a => a.Action == SupportAuditActions.ImportDryRun)));
-    }
-
-    [Fact]
-    public async Task A_file_that_isnt_a_zoho_export_is_refused()
-    {
-        var admin = await factory.SignedInClient(StaffRole.Admin);
-        var response = await Upload(admin, "Name,Phone\r\nAda,0400\r\n", dryRun: true);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Ticket Number", await response.Content.ReadAsStringAsync());
-        var cut = await Upload(admin, "Ticket Number,Subject\r\n1,\"never closed", dryRun: true);
-        Assert.Equal(HttpStatusCode.BadRequest, cut.StatusCode);
-    }
-
-    [Fact]
-    public void Csv_handles_quotes_commas_and_line_breaks()
-    {
-        var rows = Csv.Parse("a,b,c\r\n\"x, y\",\"line\nbreak\",\"say \"\"hi\"\"\"\r\n");
-        Assert.Equal(2, rows.Count);
-        Assert.Equal(["x, y", "line\nbreak", "say \"hi\""], rows[1]);
     }
 }
 

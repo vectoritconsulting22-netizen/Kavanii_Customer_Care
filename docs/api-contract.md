@@ -142,14 +142,14 @@ reached, it retries from an outbox until it can.
 
 ## 6. Support desk and live chat (v3)
 
-Decisions behind it: the desk's first release takes email in and gives Kavanii staff an agent console (phone comes later);
-Zoho Desk tickets are moved across at the cut-over (an Admin CSV import, 6.6). In Kavanii, help guides are suggested first
+Decisions behind it: the desk's first release takes email in and gives Kavanii staff an agent console (phone comes later).
+In Kavanii, help guides are suggested first
 (Kavanii's own help, no Back Office call); "Talk to a person" starts a chat; with no agent available the message becomes a
 ticket ("leave a message"). Every chat is saved as a ticket. Every signed-in Kavanii staff member can chat and raise
 tickets and sees their own; the practice owner sees all the practice's tickets and chats. Live delivery to the person in
 Kavanii uses Kavanii's SignalR, fed by the ticket-events call (6.4); polling `GET …/chats/{chatId}?after=` is the fallback.
 
-Kavanii switches desks with one global setting, `Support:Desk` = `zoho` (default) or `backoffice`.
+The Back Office is Kavanii's only support desk: the Support Centre and "Talk to a person" always come here.
 
 **No patient or clinical data goes to the Back Office.** Kavanii refuses text that looks like a Medicare or IHI number
 before calling, and shows a warning not to attach patient information. Page context is a pattern (`/patients/edit/:id`),
@@ -203,7 +203,7 @@ Ticket (a list item):
 ```json
 { "id": "guid", "number": "KAV-123", "subject": "Can't print invoices",
   "status": "open | pending | solved | closed",
-  "source": "kavanii | chat | email | zoho-import",
+  "source": "kavanii | chat | email | import",
   "category": "technical", "impact": "medium or null",
   "priority": "low | medium | high | urgent | null",
   "replyByUtc": "… or null",
@@ -413,8 +413,3 @@ minute) → `429`.
 
 Agent replies go out by email to the requester's address with the subject `[<reference>] <subject>`, through the outbox.
 
-### 6.6 Zoho Desk import (staff only)
-
-An Admin uploads Zoho Desk's ticket export (CSV) in the Back Office; a dry run shows what would happen, then the import
-runs. Each ticket keeps its Zoho ticket number as an external reference (`zoho:<number>`), so uploading the same file
-again creates nothing new. No Zoho API calls.
