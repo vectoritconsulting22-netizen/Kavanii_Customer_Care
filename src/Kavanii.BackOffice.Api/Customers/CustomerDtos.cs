@@ -6,7 +6,9 @@ public sealed record CustomerRowDto(Guid Id, Guid PracticeId, long? OrgNumber, s
     string? Specialty, string? PlanCode, string? PlanName, string Status, Guid? AccountManagerId,
     string? AccountManagerName, int OpenTickets);
 
-public sealed record CustomerPageDto(IReadOnlyList<CustomerRowDto> Items, int Total, int Page, int PageSize);
+/// <param name="StatusCounts">How many customers of each status match the other filters (search, specialty, manager).</param>
+public sealed record CustomerPageDto(IReadOnlyList<CustomerRowDto> Items, int Total, int Page, int PageSize,
+    IReadOnlyDictionary<string, int>? StatusCounts = null);
 
 public sealed record CustomerOptionsDto(IReadOnlyList<StaffRefDto> Managers, IReadOnlyList<string> Specialties,
     IReadOnlyList<ContactRoleDto> ContactRoles);

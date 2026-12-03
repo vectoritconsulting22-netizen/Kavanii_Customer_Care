@@ -77,19 +77,11 @@ public static class CustomerEndpoints
     // ---------- List ----------
 
     private static async Task<IResult> List(BackOfficeDbContext db, ClaimsPrincipal user, string? search, string? status,
-        string? specialty, string? manager, int? page, int? pageSize, CancellationToken ct)
+        string? specialty, string? manager, int? page, int? pageSize, string? sort, CancellationToken ct)
     {
         await OrgNumberAssigner.EnsureAllAsync(db, ct);
 
         var query = db.BillingAccounts.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            var s = status.Trim().ToLowerInvariant();
-            if (!BillingStatuses.All.Contains(s))
-                return Bad("Status must be trial, active, past_due, cancelled or trial_expired.");
-            query = query.Where(a => a.Status == s);
-        }
-
         if (!string.IsNullOrWhiteSpace(specialty))
         {
             var sp = specialty.Trim().ToLower();
@@ -125,10 +117,37 @@ public static class CustomerEndpoints
                      (phone != null && c.PhoneDigits != null && c.PhoneDigits.Contains(phone)))));
         }
 
+        // How many of each status match the other filters (the status chips show these).
+        var statusCounts = (await query.GroupBy(a => a.Status).Select(x => new { x.Key, Count = x.Count() }).ToListAsync(ct))
+            .ToDictionary(x => x.Key, x => x.Count);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var s = status.Trim().ToLowerInvariant();
+            if (!BillingStatuses.All.Contains(s))
+                return Bad("Status must be trial, active, past_due, cancelled or trial_expired.");
+            query = query.Where(a => a.Status == s);
+        }
+
+        var openTickets = OpenTickets(db);
+        IOrderedQueryable<BillingAccount>? ordered = (sort ?? "name").Trim().ToLowerInvariant() switch
+        {
+            "name" or "" => query.OrderBy(a => a.PracticeName),
+            "-name" => query.OrderByDescending(a => a.PracticeName),
+            "org" => query.OrderBy(a => a.OrgNumber),
+            "-org" => query.OrderByDescending(a => a.OrgNumber),
+            "newest" => query.OrderByDescending(a => a.CreatedUtc),
+            "oldest" => query.OrderBy(a => a.CreatedUtc),
+            "tickets" => query.OrderByDescending(a => openTickets.Count(t => t.PracticeId == a.PracticeId))
+                .ThenBy(a => a.PracticeName),
+            _ => null,
+        };
+        if (ordered is null) return Bad("Sort must be name, -name, org, -org, newest, oldest or tickets.");
+
         var size = Math.Clamp(pageSize ?? PageSize, 1, 100);
         var number = Math.Max(1, page ?? 1);
         var total = await query.CountAsync(ct);
-        var rows = await query.OrderBy(a => a.PracticeName).ThenBy(a => a.OrgNumber)
+        var rows = await ordered.ThenBy(a => a.OrgNumber).ThenBy(a => a.Id)
             .Skip((number - 1) * size).Take(size).ToListAsync(ct);
 
         var practiceIds = rows.Select(a => (Guid?)a.PracticeId).ToList();
@@ -144,7 +163,8 @@ public static class CustomerEndpoints
             a.Status, a.AccountManagerId,
             a.AccountManagerId is { } mid && names.TryGetValue(mid, out var mn) ? mn : null,
             openBy.GetValueOrDefault(a.PracticeId))).ToList();
-        return Results.Ok(new CustomerPageDto(items, total, number, size));
+        return Results.Ok(new CustomerPageDto(items, total, number, size,
+            BillingStatuses.All.ToDictionary(x => x, x => statusCounts.GetValueOrDefault(x))));
     }
 
     private static async Task<Dictionary<Guid, string>> StaffNamesAsync(BackOfficeDbContext db, List<Guid> ids,

@@ -3,7 +3,8 @@ import { api, canSeeCustomers, errorMessage, statusLabels, type BillingStatus, t
 import { StatusBadge } from './Billing';
 import { Customer360, useCustomerOptions } from './customers360';
 import type { CustomerPage, CustomerRow } from './customersApi';
-import { EmptyState, FilterChips, PageHeader, Pager, SearchBox, SkeletonRows, rowLink, useDebounced } from './coreUi';
+import { EmptyState, PageHeader, Pager, SearchBox, SkeletonRows, rowLink, useDebounced } from './coreUi';
+import { initials } from './Support';
 import './customers.css';
 
 /** "#/customers" is the list; "#/customers/<accountId>" (optionally "/<tab>") is the Customer 360. */
@@ -24,35 +25,72 @@ export function CustomersPage({ me, subPath }: { me: Me; subPath: string }) {
 
 const pageSize = 50;
 
+type SortKey = 'name' | '-name' | 'org' | '-org' | 'newest' | 'oldest' | 'tickets';
+
+const sortLabels: Record<SortKey, string> = {
+  name: 'Name A to Z',
+  '-name': 'Name Z to A',
+  org: 'ORG number, lowest first',
+  '-org': 'ORG number, highest first',
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+  tickets: 'Most open tickets',
+};
+
+const statusOrder: BillingStatus[] = ['active', 'trial', 'past_due', 'trial_expired', 'cancelled'];
+
+interface ListFilters {
+  search: string;
+  status: string;
+  specialty: string;
+  manager: string;
+  sort: SortKey;
+  page: number;
+}
+
+const emptyFilters: ListFilters = { search: '', status: '', specialty: '', manager: '', sort: 'name', page: 1 };
+const filtersKey = 'kbo.customers.filters';
+
+/** The filters are kept for this browser tab, so coming back from a Customer 360 lands where you were. */
+function savedFilters(): ListFilters {
+  try {
+    const raw = sessionStorage.getItem(filtersKey);
+    return raw ? { ...emptyFilters, ...(JSON.parse(raw) as Partial<ListFilters>) } : emptyFilters;
+  } catch {
+    return emptyFilters;
+  }
+}
+
 function CustomerList({ me }: { me: Me }) {
   const options = useCustomerOptions();
   const [data, setData] = useState<CustomerPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
-  const [specialty, setSpecialty] = useState('');
-  const [manager, setManager] = useState('');
-  const [page, setPage] = useState(1);
+  const [f, setF] = useState<ListFilters>(savedFilters);
+  const [search, setSearch] = useState(f.search);
   const typed = useDebounced(search.trim(), 300);
+
+  const update = (change: Partial<ListFilters>) => setF((old) => ({ ...old, page: 1, ...change }));
 
   // Search as you type: the box settles for a moment, then the list follows.
   useEffect(() => {
-    if (typed === query) return;
-    setPage(1);
-    setQuery(typed);
+    if (typed !== f.search) update({ search: typed });
   }, [typed]);
 
   useEffect(() => {
+    try {
+      sessionStorage.setItem(filtersKey, JSON.stringify(f));
+    } catch {
+      // Private mode: nothing to remember.
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-    if (query) params.set('search', query);
-    if (status) params.set('status', status);
-    if (specialty) params.set('specialty', specialty);
-    if (manager) params.set('manager', manager);
+    const params = new URLSearchParams({ page: String(f.page), pageSize: String(pageSize), sort: f.sort });
+    if (f.search) params.set('search', f.search);
+    if (f.status) params.set('status', f.status);
+    if (f.specialty) params.set('specialty', f.specialty);
+    if (f.manager) params.set('manager', f.manager);
     api<CustomerPage>(`/api/customers?${params}`)
       .then((result) => !cancelled && setData(result))
       .catch((e) => !cancelled && setError(errorMessage(e)))
@@ -60,33 +98,35 @@ function CustomerList({ me }: { me: Me }) {
     return () => {
       cancelled = true;
     };
-  }, [page, query, status, specialty, manager]);
+  }, [f]);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
-    setPage(1);
-    setQuery(search.trim());
-  }
-
-  function filter(set: (value: string) => void) {
-    return (value: string) => {
-      setPage(1);
-      set(value);
-    };
+    update({ search: search.trim() });
   }
 
   function clearFilters() {
     setSearch('');
-    setQuery('');
-    setStatus('');
-    setSpecialty('');
-    setManager('');
-    setPage(1);
+    setF({ ...emptyFilters, sort: f.sort });
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  const filtered = query || status || specialty || manager;
-  const mine = manager === 'me';
+  const filtered = !!(f.search || f.status || f.specialty || f.manager);
+  const mine = f.manager === 'me';
+  const counts = data?.statusCounts ?? null;
+  const all = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null;
+  const managerName =
+    f.manager === 'me' ? 'Me' : f.manager === 'none' ? 'No one yet' : options?.managers.find((m) => m.id === f.manager)?.name;
+
+  const active: { label: string; clear: () => void }[] = [];
+  if (f.search) active.push({ label: `“${f.search}”`, clear: () => (setSearch(''), update({ search: '' })) });
+  if (f.status) active.push({ label: statusLabels[f.status as BillingStatus], clear: () => update({ status: '' }) });
+  if (f.specialty) active.push({ label: f.specialty, clear: () => update({ specialty: '' }) });
+  if (f.manager) active.push({ label: `Manager: ${managerName ?? '…'}`, clear: () => update({ manager: '' }) });
+
+  function sortBy(asc: SortKey, desc: SortKey) {
+    update({ sort: f.sort === asc ? desc : asc });
+  }
 
   return (
     <>
@@ -94,16 +134,51 @@ function CustomerList({ me }: { me: Me }) {
         title="Customers"
         sub="Every Kavanii practice, with its contacts, subscription, trial and support history in one place."
         actions={
-          <button type="button" className={mine ? 'secondary' : 'primary'} aria-pressed={mine} onClick={() => filter(setManager)(mine ? '' : 'me')}>
+          <button type="button" className={mine ? 'secondary' : 'primary'} aria-pressed={mine} onClick={() => update({ manager: mine ? '' : 'me' })}>
             {mine ? 'Show everyone’s customers' : 'My customers'}
           </button>
         }
       />
+
+      <div className="cl-status" role="group" aria-label="Filter by status">
+        <button type="button" className="cl-status-tile all" aria-pressed={!f.status} onClick={() => update({ status: '' })}>
+          <span className="cl-status-label">All customers</span>
+          <span className="cl-status-value">{all ?? '–'}</span>
+          {counts && all ? (
+            <span className="cl-mix" aria-hidden="true">
+              {statusOrder.map((s) =>
+                counts[s] ? <span key={s} className={`tone-${s}`} style={{ flexGrow: counts[s] }} /> : null,
+              )}
+            </span>
+          ) : (
+            <span className="cl-mix" aria-hidden="true" />
+          )}
+        </button>
+        {statusOrder.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className={`cl-status-tile tone-${s}`}
+            aria-pressed={f.status === s}
+            onClick={() => update({ status: f.status === s ? '' : s })}
+          >
+            <span className="cl-status-label">
+              <span className="cl-dot" aria-hidden="true" />
+              {statusLabels[s]}
+            </span>
+            <span className="cl-status-value">{counts ? counts[s] ?? 0 : '–'}</span>
+            <span className="cl-status-note">
+              {counts && all ? `${Math.round(((counts[s] ?? 0) / all) * 100)}% of ${filtered && !f.status ? 'these' : 'all'}` : ' '}
+            </span>
+          </button>
+        ))}
+      </div>
+
       <section className="card core-table-card" aria-labelledby="customers-heading" aria-busy={loading}>
         <h2 id="customers-heading" className="visually-hidden">
           Customers
         </h2>
-        <form className="core-toolbar" onSubmit={submitSearch} role="search">
+        <form className="core-toolbar cl-toolbar" onSubmit={submitSearch} role="search">
           <SearchBox
             id="customer-search"
             label="Search by name, ORG number, contact email or phone"
@@ -114,7 +189,7 @@ function CustomerList({ me }: { me: Me }) {
           />
           <div className="core-select">
             <label htmlFor="customer-specialty">Specialty</label>
-            <select id="customer-specialty" value={specialty} onChange={(e) => filter(setSpecialty)(e.target.value)}>
+            <select id="customer-specialty" value={f.specialty} onChange={(e) => update({ specialty: e.target.value })}>
               <option value="">All</option>
               {options?.specialties.map((s) => (
                 <option key={s} value={s}>
@@ -124,8 +199,8 @@ function CustomerList({ me }: { me: Me }) {
             </select>
           </div>
           <div className="core-select">
-            <label htmlFor="customer-manager">Account manager</label>
-            <select id="customer-manager" value={manager} onChange={(e) => filter(setManager)(e.target.value)}>
+            <label htmlFor="customer-manager">Manager</label>
+            <select id="customer-manager" value={f.manager} onChange={(e) => update({ manager: e.target.value })}>
               <option value="">Anyone</option>
               <option value="me">Me ({me.name})</option>
               <option value="none">No one yet</option>
@@ -138,26 +213,36 @@ function CustomerList({ me }: { me: Me }) {
                 ))}
             </select>
           </div>
-          <FilterChips
-            label="Status"
-            value={status}
-            onChange={filter(setStatus)}
-            options={[
-              { value: '', label: 'All', count: !status && data ? data.total : null },
-              ...(Object.keys(statusLabels) as BillingStatus[]).map((s) => ({
-                value: s,
-                label: statusLabels[s],
-                count: status === s && data ? data.total : null,
-              })),
-            ]}
-          />
+          <div className="core-select">
+            <label htmlFor="customer-sort">Sort</label>
+            <select id="customer-sort" value={f.sort} onChange={(e) => update({ sort: e.target.value as SortKey })}>
+              {(Object.keys(sortLabels) as SortKey[]).map((k) => (
+                <option key={k} value={k}>
+                  {sortLabels[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </form>
+        <div className="cl-active">
           {data && (
-            <p className="core-toolbar-end" role="status">
-              {data.total} {data.total === 1 ? 'customer' : 'customers'}
+            <p className="cl-count" role="status">
+              <strong>{data.total.toLocaleString('en-AU')}</strong> {data.total === 1 ? 'customer' : 'customers'}
               {filtered ? ' match' : ''}
             </p>
           )}
-        </form>
+          {active.map((a) => (
+            <button key={a.label} type="button" className="cl-pill" onClick={a.clear} aria-label={`Remove filter ${a.label}`}>
+              {a.label}
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
+          {active.length > 1 && (
+            <button type="button" className="link-button cl-clear" onClick={clearFilters}>
+              Clear all
+            </button>
+          )}
+        </div>
 
         {error && (
           <p className="error" role="alert">
@@ -179,17 +264,17 @@ function CustomerList({ me }: { me: Me }) {
           </EmptyState>
         )}
         {(!data || data.items.length > 0) && (
-          <table className="responsive core-table">
+          <table className={`responsive core-table cl-table${loading && data ? ' cl-refreshing' : ''}`}>
             <thead>
               <tr>
-                <th scope="col">Org</th>
-                <th scope="col">Name</th>
-                <th scope="col">Specialty</th>
+                <SortHeader label="Practice" active={f.sort === 'name' || f.sort === '-name'} desc={f.sort === '-name'} onClick={() => sortBy('name', '-name')} />
+                <SortHeader label="ORG" active={f.sort === 'org' || f.sort === '-org'} desc={f.sort === '-org'} onClick={() => sortBy('org', '-org')} />
                 <th scope="col">Plan</th>
                 <th scope="col">Status</th>
                 <th scope="col">Account manager</th>
-                <th scope="col" className="num">
-                  Open tickets
+                <SortHeader label="Open tickets" num active={f.sort === 'tickets'} desc onClick={() => update({ sort: f.sort === 'tickets' ? 'name' : 'tickets' })} />
+                <th scope="col" className="cl-go-col">
+                  <span className="visually-hidden">Open</span>
                 </th>
               </tr>
             </thead>
@@ -198,7 +283,7 @@ function CustomerList({ me }: { me: Me }) {
             ) : (
               <tbody>
                 {data.items.map((c) => (
-                  <CustomerRowView key={c.id} customer={c} />
+                  <CustomerRowView key={c.id} customer={c} me={me} onManager={(id) => update({ manager: id })} />
                 ))}
               </tbody>
             )}
@@ -206,32 +291,84 @@ function CustomerList({ me }: { me: Me }) {
         )}
         {!data && loading && <p className="visually-hidden" role="status">Loading customers…</p>}
         {data && pages > 1 && (
-          <Pager page={page} pages={pages} total={data.total} noun="customers" onPage={setPage} disabled={loading} />
+          <Pager page={f.page} pages={pages} total={data.total} noun="customers" onPage={(page) => setF({ ...f, page })} disabled={loading} />
         )}
       </section>
     </>
   );
 }
 
-function CustomerRowView({ customer: c }: { customer: CustomerRow }) {
+function SortHeader({
+  label,
+  active,
+  desc,
+  num,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  desc?: boolean;
+  num?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <tr {...rowLink(`#/customers/${c.id}`)}>
-      <td data-label="Org" className="customers-org">
+    <th scope="col" className={num ? 'num' : undefined} aria-sort={active ? (desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className={`cl-sort${active ? ' on' : ''}`} onClick={onClick}>
+        {label}
+        <span className="cl-sort-arrow" aria-hidden="true">
+          {active ? (desc ? '↓' : '↑') : '↕'}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+function CustomerRowView({ customer: c, me, onManager }: { customer: CustomerRow; me: Me; onManager: (id: string) => void }) {
+  return (
+    <tr {...rowLink(`#/customers/${c.id}`)} className={`core-row-link cl-row tone-${c.status}`}>
+      <td data-label="Practice">
+        <div className="cl-name">
+          <span className={`cl-avatar tone-${c.status}`} aria-hidden="true">
+            {initials(c.name)}
+          </span>
+          <span className="cl-name-text">
+            <a href={`#/customers/${c.id}`}>
+              <strong>{c.name}</strong>
+            </a>
+            <span className="muted small">{c.specialty ?? 'Specialty not set'}</span>
+          </span>
+        </div>
+      </td>
+      <td data-label="ORG" className="customers-org">
         {c.orgNumberText}
       </td>
-      <td data-label="Name">
-        <a href={`#/customers/${c.id}`}>
-          <strong>{c.name}</strong>
-        </a>
-      </td>
-      <td data-label="Specialty">{c.specialty ?? <span className="muted">Not set</span>}</td>
       <td data-label="Plan">{c.planName ?? <span className="muted">No plan yet</span>}</td>
       <td data-label="Status">
         <StatusBadge status={c.status} />
       </td>
-      <td data-label="Account manager">{c.accountManagerName ?? <span className="muted">No one yet</span>}</td>
+      <td data-label="Account manager">
+        {c.accountManagerId ? (
+          <button type="button" className="cl-manager" title="Show only this manager’s customers" onClick={() => onManager(c.accountManagerId === me.id ? 'me' : c.accountManagerId!)}>
+            <span className="dk-avatar sm support" aria-hidden="true">
+              {initials(c.accountManagerName)}
+            </span>
+            {c.accountManagerId === me.id ? 'You' : c.accountManagerName}
+          </button>
+        ) : (
+          <span className="cl-unassigned">Unassigned</span>
+        )}
+      </td>
       <td data-label="Open tickets" className="num">
-        {c.openTickets > 0 ? <span className="badge warn">{c.openTickets}</span> : <span className="muted">0</span>}
+        {c.openTickets > 0 ? (
+          <a className="badge warn" href={`#/customers/${c.id}/tickets`} title="See their tickets">
+            {c.openTickets} open
+          </a>
+        ) : (
+          <span className="muted">None</span>
+        )}
+      </td>
+      <td className="cl-go" aria-hidden="true">
+        ›
       </td>
     </tr>
   );

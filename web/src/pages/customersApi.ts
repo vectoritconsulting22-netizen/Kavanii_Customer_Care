@@ -26,6 +26,8 @@ export interface CustomerPage {
   total: number;
   page: number;
   pageSize: number;
+  /** How many of each status match the other filters. */
+  statusCounts?: Record<BillingStatus, number>;
 }
 
 export type ContactRole = 'owner' | 'practice-manager' | 'billing' | 'other';

@@ -179,6 +179,39 @@ public sealed class CustomersTests(BackOfficeFactory factory) : IClassFixture<Ba
     }
 
     [Fact]
+    public async Task List_counts_each_status_and_sorts()
+    {
+        var manager = await factory.SeedStaff(StaffRole.Support);
+        var ids = new List<Guid>();
+        foreach (var (name, status) in new[] { ("Zeta Dental", "active"), ("Alpha Physio", "past_due"), ("Mid Clinic", "active") })
+            ids.Add((await factory.SeedAccount(a =>
+            {
+                a.PracticeName = name;
+                a.Status = status;
+                a.AccountManagerId = manager.Id;
+            })).Id);
+        var staff = await factory.SignedInClient(StaffRole.Sales);
+
+        // The counts follow the other filters but not the status filter, so every chip can show its number.
+        var active = await Json(await staff.GetAsync($"/api/customers?manager={manager.Id}&status=active&sort=-name"));
+        Assert.Equal(2, active.GetProperty("total").GetInt32());
+        var counts = active.GetProperty("statusCounts");
+        Assert.Equal(2, counts.GetProperty("active").GetInt32());
+        Assert.Equal(1, counts.GetProperty("past_due").GetInt32());
+        Assert.Equal(0, counts.GetProperty("trial").GetInt32());
+        Assert.Equal(["Zeta Dental", "Mid Clinic"],
+            active.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToArray());
+
+        var byName = await Json(await staff.GetAsync($"/api/customers?manager={manager.Id}&sort=name"));
+        Assert.Equal(["Alpha Physio", "Mid Clinic", "Zeta Dental"],
+            byName.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ToArray());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await staff.GetAsync("/api/customers?sort=price")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/customers?sort=tickets")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/customers?sort=newest")).StatusCode);
+    }
+
+    [Fact]
     public async Task Technical_staff_get_403()
     {
         var account = await factory.SeedAccount();
