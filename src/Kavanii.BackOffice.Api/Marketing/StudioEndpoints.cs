@@ -168,7 +168,7 @@ public static partial class MarketingEndpoints
         {
             campaign = dto,
             items,
-            canApprove = CanManage(user) && blocked is null,
+            canApprove = CanManageArea(user, "content") && blocked is null,
             approveBlockedReason = p.Status == ProgramStatuses.Submitted ? blocked : null,
             gate = new { gate.Allowed, gate.Reason },
         };
@@ -959,7 +959,7 @@ public static partial class MarketingEndpoints
                 v.Version, v.Kind, v.CreatedBy, v.CreatedUtc,
                 Snapshot = JsonSerializer.Deserialize<StudioSnapshot>(v.Snapshot, JsonSerializerOptions.Web),
             }),
-            canApprove = CanManage(user) && blocked is null && !StudioRules.HasErrors(checks),
+            canApprove = CanManageArea(user, "content") && blocked is null && !StudioRules.HasErrors(checks),
             approveBlockedReason = item.Status == StudioItemStatuses.InReview
                 ? blocked ?? (StudioRules.HasErrors(checks) ? "Fix the errors in the checks first." : null)
                 : null,
@@ -1172,7 +1172,8 @@ public static partial class MarketingEndpoints
             // Auto-publish (Website:AutoPublish): approved blog posts and landing pages go to the website, now or at their
             // scheduled time (the 15-minute loop). A failure is kept on the item; the approval still stands.
             if (website.AutoPublish && website.Configured && WebsitePublishing.IsWebsiteChannel(item.Channel) &&
-                ProgramCampaignGate.Evaluate(p, item.Channel).Allowed)
+                ProgramCampaignGate.Evaluate(p, item.Channel).Allowed &&
+                await Automation.ModeAsync(db, AutomationActivities.WebsitePublishing, ct) != AutomationModes.Advisory)
             {
                 item.Status = StudioItemStatuses.Queued;
                 item.QueuedUtc = now;

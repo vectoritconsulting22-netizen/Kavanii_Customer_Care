@@ -15,7 +15,7 @@ public sealed record SubscriberConsentRequest(string? Channel, bool Given, strin
 public sealed record SequenceStepInput(Guid ContentDraftId, int DelayDays);
 
 public sealed record SequenceRequest(string? Name, string? EnrolTag, string? EnrolLeadStatus, Guid? CampaignId,
-    IReadOnlyList<SequenceStepInput>? Steps);
+    IReadOnlyList<SequenceStepInput>? Steps, string? EnrolTrialState = null);
 
 public sealed record SendRequest(string? Channel, Guid ContentDraftId, string? Tag, Guid? CampaignId);
 
@@ -431,7 +431,8 @@ public static partial class MarketingEndpoints
             .ToListAsync(ct);
         return new
         {
-            seq.Id, seq.Name, seq.EnrolTag, seq.EnrolLeadStatus, seq.CampaignId, seq.CampaignName, seq.Status, seq.CreatedBy,
+            seq.Id, seq.Name, seq.EnrolTag, seq.EnrolLeadStatus, seq.EnrolTrialState,
+            enrolTrialStateLabel = seq.EnrolTrialState is null ? null : Trials.TrialStates.Label(seq.EnrolTrialState), seq.CampaignId, seq.CampaignName, seq.Status, seq.CreatedBy,
             seq.CreatedUtc, seq.UpdatedUtc,
             steps = steps.Select(s =>
             {
@@ -490,10 +491,16 @@ public static partial class MarketingEndpoints
         var status = Clean(r.EnrolLeadStatus, 20);
         if (status is not null && !LeadStatuses.All.Contains(status)) return "Choose a valid lead status.";
         if (status is LeadStatuses.DoNotContact or LeadStatuses.Won) return "Choose an open lead status.";
-        if (tag is null && status is null) return "Say who joins: subscribers with a tag, or leads at a status.";
+        var trial = Clean(r.EnrolTrialState, 30);
+        if (trial is not null && !Trials.TrialStates.All.Contains(trial)) return "Choose a valid trial state.";
+        if (trial is not null && (tag is not null || status is not null))
+            return "A trial lifecycle sequence enrols by trial state only; remove the tag and lead status.";
+        if (tag is null && status is null && trial is null)
+            return "Say who joins: subscribers with a tag, leads at a status, or practices at a trial state.";
         seq.Name = name;
         seq.EnrolTag = tag;
         seq.EnrolLeadStatus = status;
+        seq.EnrolTrialState = trial;
         seq.CampaignId = r.CampaignId;
         if (stepsLocked || r.Steps is null) return null;
         if (r.Steps.Count is 0 or > 20) return "Add 1 to 20 steps.";

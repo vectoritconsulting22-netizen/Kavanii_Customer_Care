@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { errorMessage, type Me } from '../api';
-import { connections, canManageMarketing, runDaily, type Connections } from './marketingApi';
+import { connections, canManageMarketing, canManageMarketingTab, runDaily, type Connections } from './marketingApi';
+import { AutomationTab, CommandTab, UsageTab } from './marketingCommand';
 import { CampaignsTab, ContentTab } from './marketingContent';
 import { AdsTab, AnalyticsTab, CompetitorsTab, VisibilityTab } from './marketingInsights';
 import { SeoAgentTab } from './marketingSeo';
@@ -30,7 +31,8 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
   const [conn, setConn] = useState<Connections | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [daily, setDaily] = useState<string | null>(null);
-  const manage = canManageMarketing(me);
+  const manageAll = canManageMarketing(me);
+  const manage = canManageMarketingTab(me, tab);
 
   useEffect(() => {
     connections()
@@ -58,7 +60,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
         title={area.label}
         purpose={area.purpose}
         actions={
-          manage && (
+          manageAll && (
             <button type="button" className="secondary" onClick={runUpkeep} disabled={daily === 'Running…'}>
               Run daily upkeep now
             </button>
@@ -103,6 +105,9 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'dashboard' && <DashboardTab />}
           {tab === 'results' && <ResultsTab manage={manage} />}
           {tab === 'target' && <TargetTab manage={manage} />}
+          {tab === 'command' && <CommandTab me={me} />}
+          {tab === 'automation' && <AutomationTab />}
+          {tab === 'usage' && <UsageTab />}
         </>
       )}
     </>

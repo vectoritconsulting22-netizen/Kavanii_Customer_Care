@@ -70,6 +70,9 @@ public sealed class EngageSender(BackOfficeDbContext db, MarketingSettings marke
         CancellationToken ct)
     {
         if (EmailBlocked() is { } blocked) return SendOutcome.Skip(blocked);
+        if (await Automation.StoppedAsync(db, AutomationStops.Outbound, ct) is { } stopped) return SendOutcome.Skip(stopped);
+        if (await UsageCosts.CapReachedAsync(db, UsageCategories.Email, clock.GetUtcNow().UtcDateTime, ct) is { } capped)
+            return SendOutcome.Skip(capped);
         if (EngageRules.CannotSendContent(d, "email") is { } bad) return SendOutcome.Skip(bad);
         if (EngageRules.CannotMessage(s, "email", suppressed) is { } reason) return SendOutcome.Skip(reason);
         if (await AlreadyAsync(plan.DedupeKey, ct)) return SendOutcome.Skip("Already sent");
@@ -115,6 +118,9 @@ public sealed class EngageSender(BackOfficeDbContext db, MarketingSettings marke
     public async Task<SendOutcome> SmsAsync(MarketingSubscriber s, ContentDraft d, MessagePlan plan, bool suppressed,
         CancellationToken ct)
     {
+        if (await Automation.StoppedAsync(db, AutomationStops.Outbound, ct) is { } stopped) return SendOutcome.Skip(stopped);
+        if (await UsageCosts.CapReachedAsync(db, UsageCategories.Sms, clock.GetUtcNow().UtcDateTime, ct) is { } capped)
+            return SendOutcome.Skip(capped);
         if (EngageRules.CannotSendContent(d, "sms") is { } bad) return SendOutcome.Skip(bad);
         if (EngageRules.CannotMessage(s, "sms", suppressed) is { } reason) return SendOutcome.Skip(reason);
         var body = plan.AppendText is null ? d.Body : d.Body.TrimEnd() + " " + plan.AppendText;

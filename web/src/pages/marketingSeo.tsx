@@ -5,6 +5,7 @@ import { errorMessage, formatDate } from '../api';
 import { FilterChips, SearchBox } from './coreUi';
 import type { Connections } from './marketingApi';
 import { SeoTab } from './marketingInsights';
+import { OpportunitiesPanel, RefreshPanel, TechnicalPanel } from './marketingSeoGrowth';
 import { ConfirmButton, EmptyState, ErrorText, Icon, Skeleton, useLoad } from './marketingShared';
 import {
   addSeoSite,
@@ -55,13 +56,16 @@ const subTabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'audit', label: 'Audit & findings' },
   { id: 'recommendations', label: 'Recommendations' },
+  { id: 'opportunities', label: 'Opportunities' },
+  { id: 'technical', label: 'Technical' },
+  { id: 'refresh', label: 'Refresh' },
   { id: 'keywords', label: 'Keywords' },
   { id: 'backlinks', label: 'Backlinks' },
   { id: 'sites', label: 'Sites' },
 ] as const;
 type SubTab = (typeof subTabs)[number]['id'];
 
-/** The SEO tab of Marketing: the agent's six areas. Search Console and tracked keywords live under Keywords. */
+/** The SEO tab of Marketing: the agent's areas. Search Console and tracked keywords live under Keywords. */
 export function SeoAgentTab({ conn, manage, sub }: { conn: Connections; manage: boolean; sub?: string }) {
   const tab: SubTab = subTabs.some((t) => t.id === sub) ? (sub as SubTab) : 'overview';
   const overview = useLoad(() => getSeoOverview(), []);
@@ -114,6 +118,9 @@ export function SeoAgentTab({ conn, manage, sub }: { conn: Connections; manage: 
               <SeoTab conn={conn} manage={manage} />
             </>
           )}
+          {tab === 'opportunities' && <OpportunitiesPanel manage={manage} />}
+          {tab === 'technical' && <TechnicalPanel />}
+          {tab === 'refresh' && <RefreshPanel manage={manage} />}
           {tab === 'backlinks' && <BacklinksPanel data={data} manage={manage} onChanged={overview.reload} />}
           {tab === 'sites' && <SitesPanel data={data} manage={manage} onChanged={overview.reload} />}
         </>
@@ -830,6 +837,26 @@ const checkInfo: Record<string, { label: string; fix: string }> = {
     label: 'Address we won’t check',
     fix: 'The address points to a private network, so it was skipped for safety.',
   },
+  'redirect-loop': { label: 'Redirect loops', fix: 'Change the redirect so it ends on a page that loads.' },
+  'canonical-other': {
+    label: 'Canonical points to another page',
+    fix: 'Point the canonical at the page itself unless it really is a duplicate.',
+  },
+  'orphan-page': { label: 'Pages nothing links to', fix: 'Link to them from related pages or the menu.' },
+  'deep-page': { label: 'Pages buried deep', fix: 'Link to them from the home page or a top-level page.' },
+  'sitemap-invalid': { label: 'Sitemap not valid', fix: 'Publish a valid XML sitemap and submit it in Search Console.' },
+  'sitemap-bad-url': {
+    label: 'Sitemap lists the wrong addresses',
+    fix: 'List only final, indexable, canonical addresses that load.',
+  },
+  'no-https': { label: 'Not on HTTPS', fix: 'Serve the site over HTTPS and redirect http:// to https://.' },
+  'ssl-invalid': { label: 'Security certificate problem', fix: 'Renew or reissue the certificate.' },
+  'ssl-expiring': { label: 'Security certificate expiring', fix: 'Renew it, or check auto-renewal is working.' },
+  'slow-page': { label: 'Slow on mobile', fix: 'Compress images, defer scripts and cache static files.' },
+  'poor-core-web-vitals': {
+    label: 'Poor Core Web Vitals',
+    fix: 'Fix the metric shown: LCP (faster server, smaller hero image), INP (less JavaScript), CLS (set image sizes).',
+  },
 };
 
 const checkLabel = (check: string) => checkInfo[check]?.label ?? check.replace(/-/g, ' ');
@@ -1124,11 +1151,16 @@ function FindingGroup({
         <span className="seo-chevron" aria-hidden="true" />
       </summary>
       <div className="seo-group-body">
-        {info && (
+        {(list[0]?.fix ?? info?.fix) && (
           <p className="seo-fix">
             <Icon name="sparkles" size={16} />{' '}
             <span>
-              <strong>How to fix:</strong> {info.fix}
+              {list[0]?.impact && (
+                <>
+                  <strong>Impact:</strong> {list[0].impact}{' '}
+                </>
+              )}
+              <strong>How to fix:</strong> {list[0]?.fix ?? info?.fix}
             </span>
           </p>
         )}

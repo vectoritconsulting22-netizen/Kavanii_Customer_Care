@@ -103,6 +103,12 @@ public sealed class BillingAccount
     /// <summary>Last time anyone at the practice used Kavanii, when Kavanii reports it.</summary>
     public DateTime? LastActiveUtc { get; set; }
 
+    /// <summary>Onboarding steps done, as Kavanii reports them (comma-separated keys from TrialOnboarding).</summary>
+    public string? OnboardingSteps { get; set; }
+
+    /// <summary>When onboarding and last-active were last read from Kavanii (null: typed in by staff, or never).</summary>
+    public DateTime? ActivitySyncedUtc { get; set; }
+
     /// <summary>One of <see cref="BillingStatuses"/>.</summary>
     public string Status { get; set; } = BillingStatuses.Trial;
 

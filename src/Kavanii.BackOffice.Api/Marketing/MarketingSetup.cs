@@ -37,6 +37,10 @@ public static class MarketingSetup
             ? new SampleSeoSite()
             : new HttpSeoClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<SeoOptions>()));
         services.AddSingleton<SeoFetcher>();
+        services.AddHttpClient(LiveSeoSiteProbe.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(90));
+        services.AddSingleton<ISeoSiteProbe>(sp => sp.GetRequiredService<SeoOptions>().SampleMode
+            ? new NoSeoSiteProbe()
+            : ActivatorUtilities.CreateInstance<LiveSeoSiteProbe>(sp));
         services.AddScoped<SeoAgent>();
 
         // Prospects and lead qualification (the campaign gate is registered by AddStudio).

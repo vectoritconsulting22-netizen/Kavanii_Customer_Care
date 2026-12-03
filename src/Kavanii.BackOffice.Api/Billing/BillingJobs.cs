@@ -193,6 +193,7 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
         var outboxEvery = TimeSpan.FromSeconds(Math.Max(5,
             configuration.GetValue(BillingJobSettings.OutboxSeconds, BillingJobSettings.DefaultOutboxSeconds)));
         var nextSync = clock.GetUtcNow();
+        var nextActivity = clock.GetUtcNow() + TimeSpan.FromMinutes(2);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -210,6 +211,13 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
                             AuditStatus.Success,
                             $"Checked {result.Seen} practices: {result.Created} new, {result.Renamed} renamed.");
                 });
+            }
+
+            if (clock.GetUtcNow() >= nextActivity)
+            {
+                nextActivity = clock.GetUtcNow() + TimeSpan.FromHours(1);
+                await RunSafely(stoppingToken, sp =>
+                    sp.GetRequiredService<global::Kavanii.BackOffice.Api.Trials.TrialActivitySync>().RunAsync(stoppingToken));
             }
 
             await RunSafely(stoppingToken, sp => sp.GetRequiredService<KavaniiOutboxSender>().SendDueAsync(stoppingToken));

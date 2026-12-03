@@ -484,7 +484,9 @@ export function SeoTab({ conn, manage }: { conn: Connections; manage: boolean })
                       <th scope="col">Clicks</th>
                       <th scope="col">Impressions</th>
                       <th scope="col">CTR</th>
-                      <th scope="col">Position</th>
+                      <th scope="col" title="Search Console's average position across every search it showed for, not a rank">
+                        Avg. position
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -553,7 +555,8 @@ function Keywords({ manage }: { manage: boolean }) {
     <div className="card">
       <h3>Tracked keywords</h3>
       <p className="muted small">
-        Positions come from Search Console and are saved once a day by the daily upkeep, so you can see the trend.
+        Average positions come from Search Console (the mean position across every search the page showed for, so
+        not a rank) and are saved once a day by the daily upkeep, so you can see the trend.
       </p>
       {manage && (
         <form className="row" onSubmit={add}>
@@ -578,7 +581,9 @@ function Keywords({ manage }: { manage: boolean }) {
             <tr>
               <th scope="col">Keyword</th>
               <th scope="col">Target page</th>
-              <th scope="col">Position</th>
+              <th scope="col" title="Search Console's average position over the last 7 days, not a rank">
+                Avg. position
+              </th>
               <th scope="col">Trend (90 days)</th>
               <th scope="col">Checked</th>
               {manage && <th scope="col" />}
@@ -589,7 +594,7 @@ function Keywords({ manage }: { manage: boolean }) {
               <tr key={k.id}>
                 <td>{k.keyword}</td>
                 <td className="break">{blank(k.targetPage)}</td>
-                <td>{k.currentPosition != null ? k.currentPosition.toFixed(1) : 'Not ranking'}</td>
+                <td>{k.currentPosition != null ? k.currentPosition.toFixed(1) : 'No impressions'}</td>
                 <td>
                   <Trend history={k.history} />
                 </td>

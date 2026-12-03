@@ -26,9 +26,10 @@ public sealed class NightlyJobsService(IServiceProvider services, IConfiguration
             // First pass after start, then each day from 2 am.
             if (lastRun is null || (lastRun < today && local.Hour >= 2))
             {
-                await RunAsync("marketing upkeep", ct => Marketing.MarketingJobs.RunDailyAsync(services, ct), stoppingToken);
-                await RunAsync("seo agent", ct => Marketing.SeoJobs.RunScheduledAsync(services, ct), stoppingToken);
-                await RunAsync("customer health", ct => Insights.InsightsJobs.RunNightlyAsync(services, ct), stoppingToken);
+                // Each run is recorded (Command centre → Automation), retried once, and alerted on if it still fails.
+                await RunAsync(Marketing.JobNames.MarketingUpkeep, stoppingToken);
+                await RunAsync(Marketing.JobNames.SeoAgent, stoppingToken);
+                await RunAsync(Marketing.JobNames.CustomerHealth, stoppingToken);
                 lastRun = today;
             }
             try { await Task.Delay(TimeSpan.FromMinutes(15), clock, stoppingToken); }
@@ -36,10 +37,10 @@ public sealed class NightlyJobsService(IServiceProvider services, IConfiguration
         }
     }
 
-    private async Task RunAsync(string name, Func<CancellationToken, Task> work, CancellationToken ct)
+    private async Task RunAsync(string job, CancellationToken ct)
     {
-        try { await work(ct); }
+        try { await Marketing.JobRunner.RunAsync(services, job, "schedule", null, Marketing.JobRunner.Work(job, services)!, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception e) { logger.LogWarning(e, "The nightly {Job} job failed; it runs again tomorrow.", name); }
+        catch (Exception e) { logger.LogWarning(e, "The nightly {Job} job couldn't be recorded; it runs again tomorrow.", job); }
     }
 }

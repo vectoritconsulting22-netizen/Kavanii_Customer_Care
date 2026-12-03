@@ -84,6 +84,9 @@ public sealed class NurtureSequence
     /// <summary>Contacts of leads at this status (with email consent) are enrolled.</summary>
     public string? EnrolLeadStatus { get; set; }
 
+    /// <summary>A trial state (Trials.TrialStates) that enrols the practice's contacts: the trial lifecycle sequences.</summary>
+    public string? EnrolTrialState { get; set; }
+
     public Guid? CampaignId { get; set; }
 
     /// <summary>The campaign's name when it was last checked (for results).</summary>
@@ -345,6 +348,7 @@ public sealed class NurtureSequenceConfiguration : IEntityTypeConfiguration<Nurt
         e.ToTable("MarketingSequence");
         e.HasKey(x => x.Id);
         e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        e.Property(x => x.EnrolTrialState).HasMaxLength(30);
         e.Property(x => x.EnrolTag).HasMaxLength(60);
         e.Property(x => x.EnrolLeadStatus).HasMaxLength(20);
         e.Property(x => x.CampaignName).HasMaxLength(200);

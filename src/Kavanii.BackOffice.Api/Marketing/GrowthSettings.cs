@@ -123,7 +123,7 @@ public static class GrowthSettingsCatalog
             new("Google:SearchConsoleSite", "Search Console site", "text", "Default sc-domain:kavanii.com.au.", "sc-domain:kavanii.com.au"),
             new("Google:Ga4PropertyId", "GA4 property ID", "text", "Numbers only.", "123456789"),
             new("Google:Ga4TrialEvent", "GA4 trial sign-up event", "text", "Default trial_signup.", "trial_signup"),
-        ]),
+        ], Testable: true),
 
         new("google-ads", "Google Ads", "Ad spend and results (read only).",
         [
@@ -133,7 +133,7 @@ public static class GrowthSettingsCatalog
             new("GoogleAds:ClientId", "OAuth client ID", "text", "Falls back to the Google OAuth client."),
             new("GoogleAds:ClientSecret", "OAuth client secret", "secret"),
             new("GoogleAds:RefreshToken", "Refresh token", "secret"),
-        ]),
+        ], Testable: true),
 
         new("identity", "Sender details and reviews", "Who marketing messages come from (Spam Act) and where review requests point.",
         [
@@ -348,7 +348,7 @@ public static partial class MarketingEndpoints
     /// <summary>Tries the connection with the current settings and says what happened. Sends nothing to customers.</summary>
     private static async Task<IResult> TestGrowthSettings(string group, IConfiguration config, OpenAiProvider openAi,
         WebsitePublisher website, IOptionsMonitor<TwilioOptions> twilio, IHttpClientFactory httpFactory, MicrosoftMailbox mailbox,
-        ClaimsPrincipal user,
+        PlacesClient places, GoogleReportsClient reports, TimeProvider clock, ClaimsPrincipal user,
         AuditLog audit, CancellationToken ct)
     {
         string message;
@@ -367,6 +367,14 @@ public static partial class MarketingEndpoints
                 break;
             case "support-mailbox":
                 (ok, message) = await mailbox.TestAsync(MailboxSettings.From(config), ct, config["Email:FromName"]);
+                break;
+            case "google":
+                (ok, message) = await GoogleConnectionTest.GoogleAsync(MarketingSettings.From(config), places, reports,
+                    clock.GetUtcNow().UtcDateTime, ct);
+                break;
+            case "google-ads":
+                (ok, message) = await GoogleConnectionTest.AdsAsync(MarketingSettings.From(config), reports,
+                    clock.GetUtcNow().UtcDateTime, ct);
                 break;
             default:
                 return NotFound("settings group");

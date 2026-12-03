@@ -33,6 +33,7 @@ import {
   type Sequence,
   type SmsComposition,
   type SubscriberDetail,
+  trialStates,
 } from './marketingEngageApi';
 import { getContent, getContentDetail, leadStatusLabels, leadStatuses, type ContentSummary } from './marketingApi';
 import { blank, ConfirmButton, EmptyState, ErrorText, Icon, Skeleton, useDebounced, useLoad } from './marketingShared';
@@ -785,7 +786,13 @@ function joins(s: Sequence) {
   const stage = s.enrolLeadStatus
     ? (leadStatusLabels[s.enrolLeadStatus as keyof typeof leadStatusLabels] ?? s.enrolLeadStatus)
     : null;
-  return [s.enrolTag && `tag “${s.enrolTag}”`, stage && `leads at ${stage}`].filter(Boolean).join(' and ');
+  return [
+    s.enrolTag && `tag “${s.enrolTag}”`,
+    stage && `leads at ${stage}`,
+    s.enrolTrialState && `practices at ${(s.enrolTrialStateLabel ?? s.enrolTrialState).toLowerCase()}`,
+  ]
+    .filter(Boolean)
+    .join(' and ');
 }
 
 function stepWhen(position: number, delayDays: number) {
@@ -1025,9 +1032,10 @@ function SequenceCard({
 function NewSequence({ overview, onDone }: { overview: EngageOverview | null; onDone: () => void }) {
   const content = useApprovedContent('email');
   const [name, setName] = useState('');
-  const [by, setBy] = useState<'tag' | 'stage'>('tag');
+  const [by, setBy] = useState<'tag' | 'stage' | 'trial'>('tag');
   const [tag, setTag] = useState('');
   const [stage, setStage] = useState('new');
+  const [trialState, setTrialState] = useState<string>(trialStates[0].value);
   const [campaign, setCampaign] = useState('');
   const [steps, setSteps] = useState<{ contentDraftId: string; delayDays: number }[]>([
     { contentDraftId: '', delayDays: 0 },
@@ -1044,6 +1052,7 @@ function NewSequence({ overview, onDone }: { overview: EngageOverview | null; on
         name,
         enrolTag: by === 'tag' ? tag : undefined,
         enrolLeadStatus: by === 'stage' ? stage : undefined,
+        enrolTrialState: by === 'trial' ? trialState : undefined,
         campaignId: campaign.trim() || undefined,
         steps,
       });
@@ -1069,9 +1078,28 @@ function NewSequence({ overview, onDone }: { overview: EngageOverview | null; on
           <input type="radio" name="ns-by" checked={by === 'stage'} onChange={() => setBy('stage')} /> Leads at a stage
           (with email consent)
         </label>
+        <label>
+          <input type="radio" name="ns-by" checked={by === 'trial'} onChange={() => setBy('trial')} /> Practices at a
+          trial stage
+        </label>
       </fieldset>
       {by === 'tag' ? (
         <TagPicker id="ns-tag" value={tag} onChange={setTag} overview={overview} />
+      ) : by === 'trial' ? (
+        <div className="field">
+          <label htmlFor="ns-trial">Trial stage</label>
+          <select id="ns-trial" value={trialState} onChange={(e) => setTrialState(e.target.value)}>
+            {trialStates.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <span className="small muted">
+            Their leads with email consent join. They leave when the practice subscribes or the stage no longer fits
+            (for example the trial ends).
+          </span>
+        </div>
       ) : (
         <div className="field">
           <label htmlFor="ns-stage">Lead stage</label>

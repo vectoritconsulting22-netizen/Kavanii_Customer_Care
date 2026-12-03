@@ -8,6 +8,13 @@ export function canManageMarketing(me: Me): boolean {
   return can(me, P.marketingEdit);
 }
 
+/** Who may change a tab: SEO tabs also allow the SEO role, content tabs the Content role. */
+export function canManageMarketingTab(me: Me, tab: string): boolean {
+  if (['seo', 'visibility', 'competitors'].includes(tab)) return can(me, P.marketingEdit, P.marketingSeoEdit);
+  if (['content', 'board', 'programs', 'media'].includes(tab)) return can(me, P.marketingEdit, P.marketingContentEdit);
+  return can(me, P.marketingEdit);
+}
+
 export interface ConnectionStatus {
   name: string;
   connected: boolean;

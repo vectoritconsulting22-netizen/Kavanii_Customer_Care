@@ -25,7 +25,8 @@ public static class ContactCentreSetup
         services.AddHttpClient<ITwilioGateway, TwilioGateway>(http => http.Timeout = TimeSpan.FromSeconds(15));
         services.AddScoped<ContactCentreService>();
         services.AddScoped<AiPhoneAgent>();
-        services.AddScoped<IOutboundConsentSource, CallConsentSource>();
+        services.AddScoped<CallConsentSource>();
+        services.AddScoped<IOutboundConsentSource, Marketing.LeadAwareConsentSource>();
 
         services.AddAuthorizationBuilder()
             .AddPolicy(ContactCentrePolicies.Calls, p => p.AddAuthenticationSchemes(AuthSchemes.Staff)

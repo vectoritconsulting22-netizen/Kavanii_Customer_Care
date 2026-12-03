@@ -99,7 +99,7 @@ public static partial class MarketingEndpoints
         var view = app.MapGroup("/api/marketing").WithTags("Marketing").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(RoleFilter(ViewRoles));
         var manage = app.MapGroup("/api/marketing").WithTags("Marketing").RequireAuthorization(Policies.Staff)
-            .AddEndpointFilter(RoleFilter(ManageRoles));
+            .AddEndpointFilter(ManageFilter);
 
         view.MapGet("/connections", Connections);
 
@@ -134,6 +134,11 @@ public static partial class MarketingEndpoints
         MapTargetEndpoints(view, manage);
         MapPipelineEndpoints(view);
         MapDashboardEndpoints(view);
+        MapAutomationEndpoints(view, manage);
+        MapCommandEndpoints(view, manage);
+        MapSearchOpportunityEndpoints(view, manage);
+        MapContentRefreshEndpoints(view, manage);
+        MapUsageEndpoints(view, manage);
         MapMediaEndpoints(view, manage);
         MapSeoEndpoints(view, manage);
         MapProspectEndpoints(view, manage);
@@ -149,6 +154,38 @@ public static partial class MarketingEndpoints
         async (ctx, next) => Perms.Can(ctx.HttpContext.User, roles)
             ? await next(ctx)
             : Results.Problem(title: "Your role doesn't allow this.", statusCode: StatusCodes.Status403Forbidden);
+
+    /// <summary>
+    /// Manage routes: Marketing edit allows all of them; SEO and Content roles may change only their own area.
+    /// </summary>
+    private static async ValueTask<object?> ManageFilter(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var path = ctx.HttpContext.Request.Path.Value ?? "";
+        var area = path.StartsWith("/api/marketing/", StringComparison.OrdinalIgnoreCase) ? path["/api/marketing/".Length..] : path;
+        return Perms.Can(ctx.HttpContext.User, ManagePermsFor(area))
+            ? await next(ctx)
+            : Results.Problem(title: "Your role doesn't allow this.", statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    /// <summary>Who may change a marketing area (the path after /api/marketing/).</summary>
+    internal static string[] ManagePermsFor(string area)
+    {
+        var first = area.Split('/', 2)[0].ToLowerInvariant();
+        return first switch
+        {
+            "seo" or "competitors" or "visibility" => [Perms.MarketingEdit, Perms.MarketingSeoEdit],
+            "content" or "content-refresh" or "studio" or "media" or "programs" => [Perms.MarketingEdit, Perms.MarketingContentEdit],
+            _ => ManageRoles,
+        };
+    }
+
+    /// <summary>May change this command-centre area (seo, content, or anything for Marketing edit).</summary>
+    internal static bool CanManageArea(ClaimsPrincipal user, string area) => area switch
+    {
+        "seo" => Perms.Can(user, Perms.MarketingEdit, Perms.MarketingSeoEdit),
+        "content" => Perms.Can(user, Perms.MarketingEdit, Perms.MarketingContentEdit),
+        _ => CanManage(user),
+    };
 
     // ---------- Helpers ----------
 

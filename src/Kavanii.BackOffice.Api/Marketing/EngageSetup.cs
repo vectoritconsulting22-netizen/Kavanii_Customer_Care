@@ -167,10 +167,9 @@ public sealed class EngageJobsService(IServiceProvider services, IConfiguration 
         {
             try
             {
-                var result = await EngageJobs.RunAsync(services, stoppingToken);
-                if (result.Sent + result.Stopped + result.Enrolled > 0)
-                    logger.LogInformation("Nurture: {Enrolled} enrolled, {Sent} sent, {Stopped} stopped.", result.Enrolled,
-                        result.Sent, result.Stopped);
+                // Recorded in Command centre → Automation; a failure is retried once and alerted on.
+                await JobRunner.RunAsync(services, JobNames.Engage, "schedule", null, JobRunner.Work(JobNames.Engage, services)!,
+                    stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) { logger.LogWarning(e, "The nurture job failed; it runs again in {Minutes} minutes.", minutes); }

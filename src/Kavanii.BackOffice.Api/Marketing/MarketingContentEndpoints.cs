@@ -72,7 +72,12 @@ public static partial class MarketingEndpoints
         var versions = await db.Set<ContentVersion>().AsNoTracking().Where(v => v.DraftId == d.Id)
             .OrderByDescending(v => v.Version).Take(20).ToListAsync(ct);
         var me = StaffId(user);
-        var checks = ContentChecks(d, await BrandRules.LoadAsync(db, ct));
+        var checks = ContentChecks(d, await BrandRules.LoadAsync(db, ct)).ToList();
+        // A new page for a keyword an existing page already shows for: suggest updating that page instead.
+        if (WebsitePublishing.IsWebsiteContent(d.Type) && d.PublishedUrl is null &&
+            await SearchOpportunities.ExistingPageAsync(db, d.TargetKeyword, ct) is { } existing)
+            checks.Add(new StudioCheck("existing-page", StudioCheck.Warning,
+                $"Consider updating {existing.Url} instead of a new page. {existing.Why}"));
         var checkError = checks.FirstOrDefault(c => c.Level == StudioCheck.Error);
         return new
         {
@@ -84,7 +89,7 @@ public static partial class MarketingEndpoints
                 d.UpdatedUtc,
             },
             versions = versions.Select(v => new { v.Version, v.Title, v.Body, v.CreatedBy, v.CreatedUtc }),
-            canApprove = CanManage(user) && MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) is null && checkError is null,
+            canApprove = CanManageArea(user, "content") && MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) is null && checkError is null,
             approveBlockedReason = d.Status != ContentStatuses.InReview ? null
                 : MarketingRules.CannotApprove(d, me, IsPlatformOwner(user)) ?? (checkError is null ? null : "Fix the checks first: " + checkError.Message),
         };
@@ -246,6 +251,7 @@ public static partial class MarketingEndpoints
             return null;
         }, ct);
         if (!website.AutoPublish || !website.Configured) return approved;
+        if (await Automation.ModeAsync(db, AutomationActivities.WebsitePublishing, ct) == AutomationModes.Advisory) return approved;
 
         // Auto-publish (Website:AutoPublish): approved blog posts and landing pages go straight to the website.
         var draft = await db.Set<ContentDraft>().FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -258,6 +264,8 @@ public static partial class MarketingEndpoints
         AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher, bool auto, CancellationToken ct)
     {
         var now = Now(clock);
+        if (await Automation.StoppedAsync(db, AutomationStops.Publishing, ct) is { } stopped)
+            return Problem(StatusCodes.Status409Conflict, stopped);
         try
         {
             var result = await WebsitePublishing.PublishDraftAsync(publisher, website, d, now, ct);

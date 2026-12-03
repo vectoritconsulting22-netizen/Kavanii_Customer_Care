@@ -90,6 +90,9 @@ export interface TrialDetail {
   extensions: TrialExtension[];
   history: TrialHistoryItem[];
   tasks: SalesTask[];
+  /** The set-up steps Kavanii reports (null until onboarding has been read from Kavanii). */
+  onboarding: { key: string; label: string; done: boolean }[] | null;
+  activitySyncedUtc: string | null;
 }
 
 export interface TrialRep {
@@ -130,6 +133,10 @@ export const recordProgress = (id: string, onboardingPercent: number | null, las
     method: 'POST',
     body: { onboardingPercent, lastActiveUtc },
   });
+
+/** Reads onboarding progress and last-active from Kavanii now. */
+export const syncTrialActivity = (id: string) =>
+  api<TrialDetail>(`/api/trials/${id}/sync-activity`, { method: 'POST' });
 
 export const subscribeLink = (id: string, planCode: string, interval: BillingInterval) =>
   api<{ url: string }>(`/api/trials/${id}/subscribe-link`, { method: 'POST', body: { planCode, interval } });

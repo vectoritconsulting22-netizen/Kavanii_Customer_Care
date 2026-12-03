@@ -32,7 +32,11 @@ public static class MarketingJobs
         string? scError = null;
         if (settings.HasGoogleCredentials)
         {
-            try { snapshots = await SnapshotKeywordsAsync(db, sp.GetRequiredService<GoogleReportsClient>(), settings, now, ct); }
+            try
+            {
+                snapshots = await SnapshotKeywordsAsync(db, sp.GetRequiredService<GoogleReportsClient>(), settings, now, ct);
+                await SearchOpportunities.RefreshAsync(db, sp.GetRequiredService<GoogleReportsClient>(), settings, now, ct);
+            }
             catch (GoogleApiException e) { scError = e.Message; }
             catch (HttpRequestException) { scError = "Couldn't reach Search Console."; }
         }
@@ -41,6 +45,13 @@ public static class MarketingJobs
         linked += await PipelineRules.SyncTrialStagesAsync(db, now, ct);
         var rescored = await RescoreAsync(db, now, ct,
             sp.GetService<LeadQualificationSettings>()?.MqlThreshold ?? LeadQualificationSettings.DefaultThreshold);
+        await ContentRefresh.MeasureAsync(db, now, ct);
+        try { await UsageCosts.AlertAsync(db, sp.GetRequiredService<Support.IEmailSender>(), now, ct); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Usage").LogWarning(e, "The usage alert couldn't be sent.");
+        }
+        await MarketingEndpoints.RefreshCommandAsync(db, now, ct);
         return new MarketingDailyResult(refreshed, cleared, snapshots, linked, rescored, scError);
     }
 

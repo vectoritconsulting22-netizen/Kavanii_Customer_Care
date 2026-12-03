@@ -149,6 +149,8 @@ public sealed class SeoFetcher(ISeoHttp http, ISeoHostResolver resolver, SeoOpti
 
     public SeoOptions Options => options;
 
+    public const string RedirectLoopError = "It redirects in a loop.";
+
     /// <summary>
     /// Fetches <paramref name="url"/>, following redirects (each hop checked by the guard). With
     /// <paramref name="stayOnSite"/>, a redirect to another site isn't followed: the result's final URL is that address.
@@ -188,6 +190,11 @@ public sealed class SeoFetcher(ISeoHttp http, ISeoHostResolver resolver, SeoOpti
             {
                 if (!Uri.TryCreate(current, location, out var next))
                     return Failed(url, current, redirects, "It redirects to an address that isn't valid.");
+                if (next.ToString() == url.ToString() || redirects.Contains(next.ToString()))
+                {
+                    redirects.Add(next.ToString());
+                    return Failed(url, next, redirects, RedirectLoopError);
+                }
                 redirects.Add(next.ToString());
                 if (stayOnSite is not null && !SeoCrawler.SameSite(next, stayOnSite))
                     return new SeoFetchResult(url, next, response.StatusCode, response.ContentType, "", null, redirects, null, null);

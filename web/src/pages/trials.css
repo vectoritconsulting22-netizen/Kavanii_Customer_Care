@@ -787,3 +787,36 @@ body.tr-drawer-open {
 .tr-toolbar .core-select select {
   min-width: 0;
 }
+
+.trials-onboarding {
+  margin: 0.75rem 0;
+}
+
+.trials-onboarding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.trials-onboarding-head h3 {
+  margin: 0;
+}
+
+.trials-steps {
+  list-style: none;
+  margin: 0.5rem 0 0.25rem;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.trials-steps li {
+  color: var(--muted);
+}
+
+.trials-steps li.done {
+  color: var(--ok-text);
+}

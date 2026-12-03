@@ -85,6 +85,10 @@ export interface SeoFinding {
   severity: Severity;
   pageUrl: string;
   message: string;
+  /** What the problem costs the site. */
+  impact: string | null;
+  /** How to fix it. */
+  fix: string | null;
   status: FindingStatus;
   dismissNote: string | null;
   dismissedBy: string | null;

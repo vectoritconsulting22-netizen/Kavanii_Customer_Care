@@ -36,6 +36,22 @@ public sealed class FakeSeoSite : ISeoHttp
     }
 }
 
+/// <summary>Certificate and PageSpeed answers for tests (none unless set).</summary>
+public sealed class FakeSeoProbe : ISeoSiteProbe
+{
+    public SeoCertificate? Certificate { get; set; }
+    public Dictionary<string, SeoSpeed> Speeds { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> SpeedRequests { get; } = [];
+
+    public Task<SeoCertificate?> CertificateAsync(Uri site, CancellationToken ct) => Task.FromResult(Certificate);
+
+    public Task<SeoSpeed?> PageSpeedAsync(Uri page, CancellationToken ct)
+    {
+        lock (SpeedRequests) SpeedRequests.Add(page.ToString());
+        return Task.FromResult(Speeds.TryGetValue(page.ToString(), out var s) ? s : null);
+    }
+}
+
 /// <summary>Every host is public (93.184.216.34) unless mapped otherwise.</summary>
 public sealed class FakeSeoResolver : ISeoHostResolver
 {
@@ -877,6 +893,34 @@ public sealed class SeoAgentTests
         Assert.True(SeoJobs.IsDue(new SeoAgentSettings { Frequency = SeoFrequencies.Daily, LastAutoRunUtc = now.AddHours(-23) }, now));
         Assert.False(SeoJobs.IsDue(new SeoAgentSettings { Frequency = SeoFrequencies.Weekly, LastAutoRunUtc = now.AddDays(-3) }, now));
         Assert.True(SeoJobs.IsDue(new SeoAgentSettings { Frequency = SeoFrequencies.Weekly, LastAutoRunUtc = now.AddDays(-7) }, now));
+    }
+
+    [Fact]
+    public async Task An_audit_adds_certificate_and_pagespeed_findings_with_impact_and_fix()
+    {
+        using var a = Create();
+        a.Factory.SeoProbe.Certificate = new SeoCertificate(DateTime.UtcNow.AddDays(9), "Test CA", true, null);
+        a.Factory.SeoProbe.Speeds["https://speed.example.com/"] =
+            new SeoSpeed("https://speed.example.com/", 31, 5100, 600, 0.3m, true, "SLOW");
+        var marketing = await SignIn(a, StaffRole.Marketing);
+        a.Site.Html("https://speed.example.com/", Page());
+        var id = await Register(marketing, "speed.example.com", "Speed");
+        await Audit(marketing, id);
+
+        var findings = await Findings(marketing, id);
+        var vitals = findings.Single(f => f.GetProperty("check").GetString() == SeoChecks.PoorVitals);
+        Assert.Contains("LCP 5.1s", vitals.GetProperty("message").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(vitals.GetProperty("impact").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(vitals.GetProperty("fix").GetString()));
+        Assert.Contains(findings, f => f.GetProperty("check").GetString() == SeoChecks.SslExpiring);
+        Assert.Contains(findings, f => f.GetProperty("check").GetString() == SeoChecks.SlowPage);
+
+        var technical = await Json(await marketing.GetAsync($"/api/marketing/seo/technical?siteId={id}"));
+        var speed = Assert.Single(technical.GetProperty("speed").EnumerateArray());
+        Assert.Equal(31, speed.GetProperty("score").GetInt32());
+        Assert.True(speed.GetProperty("lcpPoor").GetBoolean());
+        Assert.True(speed.GetProperty("fieldData").GetBoolean());
+        Assert.Contains(technical.GetProperty("pages").EnumerateArray(), p => p.GetProperty("depth").GetInt32() == 0);
     }
 
     [Fact]

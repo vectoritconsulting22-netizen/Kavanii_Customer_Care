@@ -33,6 +33,9 @@ public static class EngageJobs
         var now = sp.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         int enrolled = 0, sent = 0, stopped = 0, completed = 0, waiting = 0;
 
+        // Advisory mode: sequences don't send on their own (the emergency stop is checked per message by the sender).
+        if (await Automation.ModeAsync(db, AutomationActivities.EmailSequences, ct) == AutomationModes.Advisory)
+            return new EngageRunResult(0, 0, 0, 0, await db.Set<NurtureSequence>().CountAsync(s => s.Status == SequenceStatuses.Active, ct), false);
         var sequences = await db.Set<NurtureSequence>().Where(s => s.Status == SequenceStatuses.Active).ToListAsync(ct);
         var suppressed = await sender.SuppressedAsync("email", ct);
         foreach (var seq in sequences)
@@ -57,6 +60,9 @@ public static class EngageJobs
             var subscribers = await db.Set<MarketingSubscriber>().Where(s => subscriberIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
             var leadIds = subscribers.Values.Select(s => s.LeadId).OfType<Guid>().ToList();
             var leads = await db.Set<Lead>().AsNoTracking().Where(l => leadIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
+            var accountIds = leads.Values.Select(l => l.LinkedAccountId).OfType<Guid>().ToList();
+            var accounts = seq.EnrolTrialState is null ? []
+                : await db.BillingAccounts.AsNoTracking().Where(a => accountIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
             var contentIds = steps.Select(s => s.ContentDraftId).Distinct().ToList();
             var content = await db.Set<ContentDraft>().AsNoTracking().Where(d => contentIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
 
@@ -66,7 +72,10 @@ public static class EngageJobs
                 var s = subscribers.GetValueOrDefault(e.SubscriberId);
                 var lead = s?.LeadId is { } lid ? leads.GetValueOrDefault(lid) : null;
                 var stop = s is null ? "Removed from the list"
-                    : StopReason(s, lead, s.Email is not null && suppressed.Contains(s.Email));
+                    : seq.EnrolTrialState is { } trialState
+                        ? LifecycleStopReason(s, lead, lead?.LinkedAccountId is { } aid ? accounts.GetValueOrDefault(aid) : null,
+                            trialState, s.Email is not null && suppressed.Contains(s.Email), now)
+                        : StopReason(s, lead, s.Email is not null && suppressed.Contains(s.Email));
                 if (stop is not null)
                 {
                     Stop(e, stop, now);
@@ -136,6 +145,19 @@ public static class EngageJobs
     }
 
     /// <summary>
+    /// Trial lifecycle sequences are for practices in a trial, so being linked to an account isn't "converted": they stop
+    /// when the practice pays, the trial state no longer fits, or the usual consent and do-not-contact rules say so.
+    /// </summary>
+    public static string? LifecycleStopReason(MarketingSubscriber s, Lead? lead, Billing.BillingAccount? account, string state,
+        bool suppressed, DateTime now)
+    {
+        if (suppressed) return "Unsubscribed";
+        if (EngageRules.CannotMessage(s, "email", false) is { } reason) return reason;
+        if (lead?.Status == LeadStatuses.DoNotContact) return "Lead marked do not contact";
+        return Trials.TrialStates.StopReason(account, state, now);
+    }
+
+    /// <summary>
     /// Enrols everyone who matches the sequence and isn't in it yet (nobody joins the same sequence twice). By lead
     /// stage, leads with email consent but no subscriber row get one, with their consent copied from the lead.
     /// </summary>
@@ -157,6 +179,22 @@ public static class EngageJobs
             foreach (var lead in leads)
             {
                 var s = await EngageAudience.EnsureFromLeadAsync(db, lead, "nurture enrolment", now, ct);
+                if (s is not null) candidates.Add(s);
+            }
+        }
+        if (seq.EnrolTrialState is { } trialState)
+        {
+            // Practices in the trial state; their contacts are the leads linked to the account, with email consent.
+            var trials = (await db.BillingAccounts.AsNoTracking()
+                    .Where(a => a.Status == Billing.BillingStatuses.Trial || a.Status == Billing.BillingStatuses.TrialExpired)
+                    .ToListAsync(ct))
+                .Where(a => Trials.TrialStates.InState(a, trialState, now)).Select(a => a.Id).ToList();
+            var leads = await db.Set<Lead>().Where(l => l.LinkedAccountId != null && trials.Contains(l.LinkedAccountId.Value) &&
+                                                       l.ContactEmail != null && l.EmailConsent &&
+                                                       l.Status != LeadStatuses.DoNotContact).ToListAsync(ct);
+            foreach (var lead in leads)
+            {
+                var s = await EngageAudience.EnsureFromLeadAsync(db, lead, "trial lifecycle enrolment", now, ct);
                 if (s is not null) candidates.Add(s);
             }
         }

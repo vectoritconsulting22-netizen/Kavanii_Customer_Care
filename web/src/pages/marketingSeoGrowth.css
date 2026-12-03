@@ -1,0 +1,183 @@
+/* SEO → Opportunities, Technical and Refresh. */
+
+.sg > .card {
+  margin-bottom: 1rem;
+}
+
+.sg h3,
+.sg h4 {
+  margin-top: 0;
+}
+
+.sg .gx-section-head {
+  align-items: flex-start;
+}
+
+.sg-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem 1rem;
+}
+
+.sg-note {
+  display: block;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.sg table.responsive th[scope='row'] {
+  color: inherit;
+  font-size: 0.875rem;
+  white-space: normal;
+  max-width: 28rem;
+}
+
+.sg-flag {
+  margin-left: 0.4rem;
+}
+
+.sg-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+.sg-form .row,
+.sg-form .error {
+  grid-column: 1 / -1;
+}
+
+.sg-cannibal,
+.sg-cannibal ul,
+.sg-notes {
+  margin: 0;
+}
+
+.sg-cannibal {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sg-cannibal p {
+  margin: 0 0 0.25rem;
+}
+
+.sg-notes {
+  padding-left: 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.sg-depth {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.sg-depth li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.sg-depth li.warn {
+  background: var(--warn-bg);
+}
+
+.sg-depth-count {
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sg-depth-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.sg-depth-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.sg details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 0.5rem 0;
+}
+
+.sg-queue {
+  margin-top: 0.75rem;
+  align-items: flex-end;
+}
+
+.sg-subhead {
+  margin: 0 0 0.5rem;
+}
+
+.sg-queue-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sg-item {
+  margin: 0;
+}
+
+.sg-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.sg-ba {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.sg-ba dt {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.sg-ba dd {
+  margin: 0.15rem 0 0;
+}
+
+.sg-links ul {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.sg-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sg table.responsive tbody tr:last-child th {
+  border-bottom: none;
+}

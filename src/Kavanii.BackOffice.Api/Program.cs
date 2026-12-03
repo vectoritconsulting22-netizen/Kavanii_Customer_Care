@@ -72,6 +72,7 @@ builder.Services.AddSingleton<IStripeGateway, StripeGateway>();
 builder.Services.AddScoped<BillingService>();
 builder.Services.AddScoped<PlanSyncService>();
 builder.Services.AddScoped<KavaniiPracticeSync>();
+builder.Services.AddScoped<global::Kavanii.BackOffice.Api.Trials.TrialActivitySync>();
 builder.Services.AddScoped<KavaniiOutboxSender>();
 if (!isCli) builder.Services.AddHostedService<BillingBackgroundService>();
 

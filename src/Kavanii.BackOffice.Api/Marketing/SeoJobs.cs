@@ -27,10 +27,13 @@ public static class SeoJobs
         var settings = await agent.SettingsAsync(ct);
         var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         if (settings.Paused || settings.Mode != SeoModes.Auto || !IsDue(settings, now)) return null;
-        return await RunCycleAsync(scope.ServiceProvider, ct);
+        // Automation controls: advisory means no scheduled runs; approval means drafts always wait for review.
+        var mode = await Automation.ModeAsync(scope.ServiceProvider.GetRequiredService<BackOfficeDbContext>(), AutomationActivities.SeoAgent, ct);
+        if (mode == AutomationModes.Advisory) return null;
+        return await RunCycleAsync(scope.ServiceProvider, ct, applyPolicy: mode == AutomationModes.Autopilot);
     }
 
-    public static async Task<SeoCycleResult> RunCycleAsync(IServiceProvider sp, CancellationToken ct)
+    public static async Task<SeoCycleResult> RunCycleAsync(IServiceProvider sp, CancellationToken ct, bool applyPolicy = true)
     {
         var db = sp.GetRequiredService<BackOfficeDbContext>();
         var agent = sp.GetRequiredService<SeoAgent>();
@@ -43,7 +46,7 @@ public static class SeoJobs
         foreach (var site in sites)
             newFindings += (await agent.RunAuditAsync(site, SeoActor.Auto, ct)).NewFindings;
 
-        var draft = await agent.DraftRecommendationsAsync(null, SeoActor.Auto, applyPolicy: true, ct);
+        var draft = await agent.DraftRecommendationsAsync(null, SeoActor.Auto, applyPolicy, ct);
 
         var siteById = sites.ToDictionary(s => s.Id);
         var backlinks = await db.Set<SeoBacklink>()

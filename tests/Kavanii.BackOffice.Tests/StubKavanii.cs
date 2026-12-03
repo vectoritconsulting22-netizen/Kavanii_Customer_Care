@@ -38,6 +38,11 @@ public sealed class StubKavanii : HttpMessageHandler
     /// <summary>ABNs by practice id, returned in the summary (null when not set, as before).</summary>
     public ConcurrentDictionary<Guid, string> Abns { get; } = new();
 
+    public sealed record Usage(int Practitioners, int Staff, int Locations, int Sms);
+
+    /// <summary>Counts returned in the summary by practice id (default 1 practitioner, 2 staff, 1 location, 0 SMS).</summary>
+    public ConcurrentDictionary<Guid, Usage> Activity { get; } = new();
+
     /// <summary>Password reset and revoke calls received, and statuses for the next reset calls in order (empty = 200).</summary>
     public ConcurrentQueue<(string Path, JsonElement Body)> PasswordResets { get; } = new();
 
@@ -73,7 +78,8 @@ public sealed class StubKavanii : HttpMessageHandler
             return Json(new
             {
                 practiceId = p.PracticeId, name = p.Name, abn = Abns.TryGetValue(p.PracticeId, out var abn) ? abn : null, owners = Array.Empty<object>(),
-                activePractitioners = 1, activeStaff = 2, locations = 1, smsSentLast30Days = 0,
+                activePractitioners = Activity.TryGetValue(p.PracticeId, out var act) ? act.Practitioners : 1,
+                activeStaff = act?.Staff ?? 2, locations = act?.Locations ?? 1, smsSentLast30Days = act?.Sms ?? 0,
                 subscription = new { id = (string?)null, status = p.SubscriptionStatus, planCode = p.PlanCode, places = p.Places, trialEndsAt = p.TrialEndsAt },
             });
         }

@@ -70,6 +70,8 @@ public static class Perms
     public const string MarketingView = "marketing.marketing:view";
     public const string MarketingEdit = "marketing.marketing:edit";
     public const string MarketingOversight = "marketing.oversight:edit";
+    public const string MarketingSeoEdit = "marketing.seo:edit";
+    public const string MarketingContentEdit = "marketing.content:edit";
 
     // Administration
     public const string StaffView = "admin.staff:view";
@@ -145,8 +147,15 @@ public static class Perms
         new("marketing", "Marketing", "Finding new practices: research, leads, SEO, content and campaigns.", "marketing",
         [
             new("marketing.marketing", "Marketing",
-                "View opens research and works leads. Edit manages content, campaigns, SEO, competitors and connections.",
+                "View opens research, the dashboard and the command centre, and works leads. Edit manages everything in " +
+                "Marketing: campaigns, sequences, automation, usage and cost, plus all SEO and content.",
                 [View, Edit]),
+            new("marketing.seo", "SEO",
+                "Run audits, approve SEO fixes, keep the keyword register, competitors and AI visibility. (Marketing edit includes this.)",
+                [Edit]),
+            new("marketing.content", "Content",
+                "Write, submit and refresh content, the content studio and the media library. (Marketing edit includes this.)",
+                [Edit]),
             new("marketing.oversight", "Marketing oversight",
                 "Approve campaigns and content they submitted themselves, and archive campaigns.", [Edit]),
         ]),
@@ -186,6 +195,8 @@ public static class Perms
         [KnowledgeOversight] = [KnowledgeEdit],
         [MarketingView] = [CustomersView],
         [MarketingOversight] = [MarketingEdit],
+        [MarketingSeoEdit] = [MarketingView],
+        [MarketingContentEdit] = [MarketingView],
         [StaffCreate] = [RolesView],
         [StaffEdit] = [RolesView],
         [RolesView] = [StaffView],
@@ -298,6 +309,34 @@ public static class Perms
         if (set.Contains(MarketingEdit)) held.Add(StaffRole.Marketing);
         return StaffAccess.Decode(StaffAccess.Encode(held));
     }
+
+    /// <summary>
+    /// The extra built-in roles (job roles, not new responsibilities): each maps to an existing responsibility for
+    /// queues and labels; the permissions are what differ.
+    /// </summary>
+    public static readonly (Guid Id, string Name, string Description, StaffRole Responsibility, string[] Permissions)[] JobRoles =
+    [
+        (new("6b1c0f0e-0000-4000-8000-000000000008"), "Marketing manager",
+            "Runs marketing: approves campaigns and content, sets automation and spending caps, sees revenue.", StaffRole.Marketing,
+            [CustomersView, DashboardView, RevenueView, InsightsView, TrialsView, KnowledgePublishedView, MarketingView,
+             MarketingEdit, MarketingOversight]),
+        (new("6b1c0f0e-0000-4000-8000-000000000009"), "SEO specialist",
+            "Audits the website, approves SEO fixes and keeps the keyword register. Sees the rest of Marketing.",
+            StaffRole.Marketing, [CustomersView, KnowledgePublishedView, MarketingView, MarketingSeoEdit]),
+        (new("6b1c0f0e-0000-4000-8000-00000000000a"), "Content manager",
+            "Writes and refreshes content, runs the content studio and media library. Sees the rest of Marketing.",
+            StaffRole.Marketing, [CustomersView, KnowledgePublishedView, KnowledgeDraftsView, MarketingView, MarketingContentEdit]),
+        (new("6b1c0f0e-0000-4000-8000-00000000000b"), "Sales manager",
+            "Leads the sales team: trials, the pipeline, assignments, sales calls and revenue.", StaffRole.Sales,
+            [CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, TrialsView, TrialsEdit, BillingView, CallsUse,
+             OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView]),
+        (new("6b1c0f0e-0000-4000-8000-00000000000c"), "Sales rep",
+            "Works leads and trials: follow-ups, demos and sales calls. No revenue figures.", StaffRole.Sales,
+            [CustomersView, DashboardView, TrialsView, TrialsEdit, CallsUse, OutboundAiUse, KnowledgePublishedView, MarketingView]),
+        (new("6b1c0f0e-0000-4000-8000-00000000000d"), "Read-only",
+            "Sees customers, trials, the dashboard, marketing and the knowledge base. Changes nothing.", StaffRole.Marketing,
+            [CustomersView, DashboardView, TrialsView, KnowledgePublishedView, MarketingView]),
+    ];
 
     // ---------- Checks ----------
 

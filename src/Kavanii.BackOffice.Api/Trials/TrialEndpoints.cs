@@ -29,7 +29,10 @@ public sealed record SalesTaskDto(Guid Id, Guid AccountId, string OrgNumber, str
 
 public sealed record TrialDetailDto(TrialCardDto Trial, Guid PracticeId, string? PlanCode, string Interval,
     bool HasLiveSubscription, bool StripeConnected, IReadOnlyList<TrialExtensionDto> Extensions,
-    IReadOnlyList<TrialHistoryItemDto> History, IReadOnlyList<SalesTaskDto> Tasks);
+    IReadOnlyList<TrialHistoryItemDto> History, IReadOnlyList<SalesTaskDto> Tasks,
+    IReadOnlyList<OnboardingStepDto>? Onboarding = null, DateTime? ActivitySyncedUtc = null);
+
+public sealed record OnboardingStepDto(string Key, string Label, bool Done);
 
 public sealed record TrialRepDto(Guid Id, string Name, string Role);
 
@@ -74,6 +77,7 @@ public static class TrialEndpoints
         act.MapPost("/{accountId:guid}/extend", Extend);
         act.MapPost("/{accountId:guid}/rep", AssignRep);
         act.MapPost("/{accountId:guid}/progress", Progress);
+        act.MapPost("/{accountId:guid}/sync-activity", SyncActivity);
         act.MapPost("/{accountId:guid}/subscribe-link", SubscribeLink);
         act.MapPost("/tasks/{id:guid}/done", TaskDone);
     }
@@ -214,7 +218,11 @@ public static class TrialEndpoints
             extensions.Select(x => new TrialExtensionDto(x.Id, x.Days, x.Reason, x.OldEndUtc, x.NewEndUtc, x.StaffName,
                 x.CreatedUtc)).ToList(),
             history,
-            tasks.Select(t => ToDto(t, a, names)).ToList());
+            tasks.Select(t => ToDto(t, a, names)).ToList(),
+            a.ActivitySyncedUtc is null ? null
+                : TrialOnboarding.All.Select(x => new OnboardingStepDto(x.Key, x.Label,
+                    (a.OnboardingSteps ?? "").Split(',').Contains(x.Key))).ToList(),
+            a.ActivitySyncedUtc);
     }
 
     private static SalesTaskDto ToDto(SalesTask t, BillingAccount? a, IReadOnlyDictionary<Guid, string> names) =>
@@ -334,6 +342,25 @@ public static class TrialEndpoints
             $"Sales rep changed from {oldName ?? "none"} to {rep?.Name ?? "none"}.");
         return Results.Ok(await DetailFor(a, db, stripe, clock, ct));
     }
+
+    /// <summary>Reads onboarding progress and last-active from Kavanii now, instead of waiting for the hourly sync.</summary>
+    private static async Task<IResult> SyncActivity(Guid accountId, ClaimsPrincipal user, BackOfficeDbContext db,
+        TrialActivitySync sync, Kavanii.KavaniiServiceClient kavanii, IStripeGateway stripe, AuditLog audit, TimeProvider clock,
+        CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == accountId, ct);
+        if (a is null) return AccountNotFound();
+        if (!kavanii.IsConfigured) return Bad("The Kavanii connection isn't set up, so progress can't be read yet.");
+        var result = await sync.SyncAsync(a, clock.GetUtcNow().UtcDateTime, ct);
+        if (result is null)
+            return Results.Problem(statusCode: 502, title: "Kavanii didn't answer. Try again shortly.");
+        await db.SaveChangesAsync(ct);
+        await audit.WriteStaffAsync(user, Progress_Action, $"{OrgNumbers.Format(a.OrgNumber)} ({a.Id})", AuditStatus.Success,
+            $"synced from Kavanii: onboarding {a.OnboardingPercent}%");
+        return Results.Ok(await DetailFor(a, db, stripe, clock, ct));
+    }
+
+    private const string Progress_Action = "trials.progress";
 
     private static async Task<IResult> Progress(Guid accountId, TrialProgressRequest? request, ClaimsPrincipal user,
         BackOfficeDbContext db, IStripeGateway stripe, AuditLog audit, TimeProvider clock, CancellationToken ct)

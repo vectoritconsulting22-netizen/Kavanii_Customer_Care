@@ -162,6 +162,8 @@ export interface Sequence {
   name: string;
   enrolTag: string | null;
   enrolLeadStatus: string | null;
+  enrolTrialState: string | null;
+  enrolTrialStateLabel: string | null;
   campaignId: string | null;
   campaignName: string | null;
   status: 'draft' | 'active' | 'paused';
@@ -176,6 +178,7 @@ export interface SequenceInput {
   name: string;
   enrolTag?: string;
   enrolLeadStatus?: string;
+  enrolTrialState?: string;
   campaignId?: string;
   steps: { contentDraftId: string; delayDays: number }[];
 }
@@ -490,3 +493,11 @@ export interface RevenueView {
 
 export const getRevenue = (from: string, to: string, model: 'first' | 'last') =>
   api<RevenueView>(`${base}/results/revenue?${query({ from, to, model })}`);
+
+/** Trial states that enrol a practice's contacts in a lifecycle sequence (Trials.TrialStates on the server). */
+export const trialStates = [
+  { value: 'trial-started', label: 'Trial started (welcome)' },
+  { value: 'trial-low-setup', label: 'Trial under half set up after 3 days (education)' },
+  { value: 'trial-ending', label: 'Trial ending within 5 days (expiry reminder)' },
+  { value: 'trial-expired', label: 'Trial ended without paying, last 30 days (conversion)' },
+] as const;

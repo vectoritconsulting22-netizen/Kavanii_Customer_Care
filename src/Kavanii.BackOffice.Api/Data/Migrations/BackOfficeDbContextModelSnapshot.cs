@@ -81,6 +81,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("AccountManagerId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ActivitySyncedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("CancelAtPeriodEnd")
                         .HasColumnType("boolean");
 
@@ -126,6 +129,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<int?>("OnboardingPercent")
                         .HasColumnType("integer");
+
+                    b.Property<string>("OnboardingSteps")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<long?>("OrgNumber")
                         .HasColumnType("bigint");
@@ -1039,6 +1046,72 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "Technical team",
                             Permissions = ",technical.workspace:edit,knowledge.published:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-000000000008"),
+                            Access = ",Marketing,",
+                            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Runs marketing: approves campaigns and content, sets automation and spending caps, sees revenue.",
+                            IsBuiltIn = true,
+                            Name = "Marketing manager",
+                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,",
+                            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-000000000009"),
+                            Access = ",Marketing,",
+                            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Audits the website, approves SEO fixes and keeps the keyword register. Sees the rest of Marketing.",
+                            IsBuiltIn = true,
+                            Name = "SEO specialist",
+                            Permissions = ",customers.records:view,knowledge.published:view,marketing.marketing:view,marketing.seo:edit,",
+                            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-00000000000a"),
+                            Access = ",Marketing,",
+                            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Writes and refreshes content, runs the content studio and media library. Sees the rest of Marketing.",
+                            IsBuiltIn = true,
+                            Name = "Content manager",
+                            Permissions = ",customers.records:view,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.content:edit,",
+                            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-00000000000b"),
+                            Access = ",Sales,",
+                            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Leads the sales team: trials, the pipeline, assignments, sales calls and revenue.",
+                            IsBuiltIn = true,
+                            Name = "Sales manager",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,",
+                            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-00000000000c"),
+                            Access = ",Sales,",
+                            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Works leads and trials: follow-ups, demos and sales calls. No revenue figures.",
+                            IsBuiltIn = true,
+                            Name = "Sales rep",
+                            Permissions = ",customers.records:view,customers.dashboard:view,trials.trials:view,trials.trials:edit,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,marketing.marketing:view,",
+                            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-00000000000d"),
+                            Access = ",Marketing,",
+                            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Sees customers, trials, the dashboard, marketing and the knowledge base. Changes nothing.",
+                            IsBuiltIn = true,
+                            Name = "Read-only",
+                            Permissions = ",customers.records:view,customers.dashboard:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,",
+                            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });
 
@@ -1566,6 +1639,62 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("MarketingAdSpend", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.AutomationSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AlertEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("EmailSequencesMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SeoAgentMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("StopAds")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("StopOutbound")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("StopPublishing")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("StopReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("StoppedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("StoppedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WebsitePublishingMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MarketingAutomation", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.BrandProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -1809,6 +1938,98 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("ContentDraft", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.ContentRefreshItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("AfterClicks")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly?>("AfterFrom")
+                        .HasColumnType("date");
+
+                    b.Property<double?>("AfterImpressions")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("AfterPosition")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly?>("AfterTo")
+                        .HasColumnType("date");
+
+                    b.Property<double?>("BeforeClicks")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly?>("BeforeFrom")
+                        .HasColumnType("date");
+
+                    b.Property<double?>("BeforeImpressions")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("BeforePosition")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly?>("BeforeTo")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ContentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<double?>("PeakClicks")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RefreshedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("RefreshedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("Url");
+
+                    b.ToTable("MarketingContentRefresh", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.ContentVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1920,6 +2141,113 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("MarketingGrowthTarget", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.JobRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AlertSent")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("FinishedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Job")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("StartedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("Job", "StartedUtc");
+
+                    b.ToTable("JobRun", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.KeywordPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CheckedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("Clicks")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Impressions")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Keyword")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("PagesShowing")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("Position")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("RankingUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("TargetUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Keyword")
+                        .IsUnique();
+
+                    b.ToTable("MarketingKeywordPage", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.KeywordSnapshot", b =>
@@ -2919,6 +3247,102 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("MarketingProgram", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.MarketingRecommendation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("AutomationEligible")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Cost")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Evidence")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Impact")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("LastSeenUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("RequiresApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ScheduledForUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceKey")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "Priority");
+
+                    b.ToTable("MarketingRecommendation", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.MarketingSubscriber", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3109,6 +3533,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("EnrolTrialState")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -3293,6 +3721,54 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("CampaignId", "Status");
 
                     b.ToTable("MarketingProspect", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.SearchConsoleRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("Clicks")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Ctr")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("FetchedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Impressions")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Page")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<double>("Position")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Query")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Period", "Query");
+
+                    b.ToTable("MarketingSearchConsoleRow", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.SeoAgentSettings", b =>
@@ -3543,6 +4019,14 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<DateTime>("FirstSeenUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Fix")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Impact")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
                     b.Property<bool>("IsSample")
                         .HasColumnType("boolean");
 
@@ -3646,11 +4130,20 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<DateTime>("CrawledUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("Depth")
+                        .HasColumnType("integer");
+
                     b.Property<string>("H1")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
                     b.Property<int>("H1Count")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("InSitemap")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Inlinks")
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsSample")
@@ -3692,6 +4185,55 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("SiteId", "Url");
 
                     b.ToTable("SeoPage", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.SeoPageSpeed", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CheckedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Cls")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)");
+
+                    b.Property<bool>("FieldData")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("InpMs")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LcpMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Overall")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Strategy")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId", "Url");
+
+                    b.ToTable("SeoPageSpeed", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.SeoRecommendation", b =>
@@ -4039,6 +4581,67 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("MarketingStudioSettings", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.UsageCostSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("AiCap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("AiInputPerMillion")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("AiOutputPerMillion")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<int>("AlertPercent")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Alerted")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<decimal?>("EmailCap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("EmailPerThousand")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("ImagePrice")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("ImagesCap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("SmsCap")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<decimal?>("SmsPerSegment")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MarketingUsageCosts", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.VisibilityCheck", b =>

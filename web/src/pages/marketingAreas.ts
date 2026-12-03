@@ -17,6 +17,17 @@ export interface MarketingArea {
 
 export const marketingAreas: MarketingArea[] = [
   {
+    id: 'command',
+    label: 'Command centre',
+    icon: 'check',
+    purpose: 'What to do next across marketing and sales, how much runs on its own, and what it costs.',
+    tabs: [
+      { id: 'command', label: 'What to do next' },
+      { id: 'automation', label: 'Automation' },
+      { id: 'usage', label: 'Usage and cost' },
+    ],
+  },
+  {
     id: 'pipeline',
     label: 'Leads & prospects',
     icon: 'funnel',

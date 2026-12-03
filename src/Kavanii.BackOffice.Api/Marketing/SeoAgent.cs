@@ -106,7 +106,7 @@ public static partial class SeoProposalRules
 
 /// <summary>The SEO agent's work: audits, drafts, keyword ideas and backlink checks. Advice only; nothing is published.</summary>
 public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClient ai, AuditLog audit, TimeProvider clock,
-    MarketingSettings marketing, GoogleReportsClient reports, ILogger<SeoAgent> logger)
+    MarketingSettings marketing, GoogleReportsClient reports, ISeoSiteProbe probe, IConfiguration config, ILogger<SeoAgent> logger)
 {
     public const int MaxPagesPerDraft = 20;
     public const int MaxAlertsPerRun = 25;
@@ -173,6 +173,7 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
         try
         {
             var crawl = await new SeoCrawler(fetcher, clock).CrawlAsync(new Uri(site.BaseUrl), ct);
+            crawl = await ProbeAsync(site, crawl, ct);
             return await SaveAuditAsync(site, actor, run, crawl, ct);
         }
         catch (Exception e)
@@ -193,6 +194,38 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
         }
     }
 
+    /// <summary>
+    /// The site-level checks: certificate expiry and PageSpeed (home plus the most linked pages, Seo:PageSpeedPages,
+    /// default 3). Results are Google's or the server's own; when a probe can't answer, nothing is reported.
+    /// </summary>
+    private async Task<SeoCrawlResult> ProbeAsync(SeoSite site, SeoCrawlResult crawl, CancellationToken ct)
+    {
+        var baseUri = new Uri(site.BaseUrl);
+        var issues = crawl.Issues.ToList();
+        issues.AddRange(TechnicalSeo.CertificateIssues(baseUri, await probe.CertificateAsync(baseUri, ct), Now));
+        if (IsSample) return crawl with { Issues = issues };
+
+        var max = Math.Clamp(config.GetValue("Seo:PageSpeedPages", 3), 0, 10);
+        var home = SeoCrawler.Normalise(baseUri);
+        var now = Now;
+        foreach (var url in TechnicalSeo.SpeedTargets(crawl.Pages, home, max))
+        {
+            var speed = await probe.PageSpeedAsync(new Uri(url), ct);
+            if (speed is null) continue;
+            issues.AddRange(TechnicalSeo.SpeedIssues(speed));
+            var row = await db.Set<SeoPageSpeed>().FirstOrDefaultAsync(p => p.SiteId == site.Id && p.Url == url, ct);
+            if (row is null) db.Set<SeoPageSpeed>().Add(row = new SeoPageSpeed { SiteId = site.Id, Url = url });
+            row.Score = speed.Score;
+            row.LcpMs = speed.LcpMs;
+            row.InpMs = speed.InpMs;
+            row.Cls = speed.Cls;
+            row.FieldData = speed.FieldData;
+            row.Overall = Cut(speed.Overall, 16);
+            row.CheckedUtc = now;
+        }
+        return crawl with { Issues = issues };
+    }
+
     private async Task<SeoAuditRun> SaveAuditAsync(SeoSite site, SeoActor actor, SeoAuditRun run, SeoCrawlResult crawl,
         CancellationToken ct)
     {
@@ -206,7 +239,8 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
                 Title = Cut(p.Facts?.Title, 1000), MetaDescription = Cut(p.Facts?.MetaDescription, 2000),
                 H1 = Cut(p.Facts?.H1s.FirstOrDefault(), 1000), H1Count = p.Facts?.H1s.Count ?? 0,
                 Canonical = Cut(p.Facts?.Canonical, 2000), WordCount = p.Facts?.WordCount ?? 0,
-                TextSample = Cut(p.Facts?.TextSample, 4000), IsSample = run.IsSample, CrawledUtc = now,
+                TextSample = Cut(p.Facts?.TextSample, 4000), Depth = p.Depth, Inlinks = p.Inlinks, InSitemap = p.InSitemap,
+                IsSample = run.IsSample, CrawledUtc = now,
             });
 
         var existing = await db.Set<SeoFinding>().Where(f => f.SiteId == site.Id).ToDictionaryAsync(f => f.Key, ct);
@@ -235,6 +269,9 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
             f.Severity = issue.Severity;
             f.PageUrl = Cut(issue.PageUrl, 2000)!;
             f.Message = Cut(issue.Message, 2000)!;
+            var guide = SeoCheckGuide.For(issue.Check);
+            f.Impact = Cut(guide.Impact, 400);
+            f.Fix = Cut(guide.Fix, 400);
             f.LastSeenUtc = now;
             f.LastRunId = run.Id;
             f.IsSample = run.IsSample;

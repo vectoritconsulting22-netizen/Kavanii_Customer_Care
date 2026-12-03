@@ -97,7 +97,7 @@ public static class InsightsEndpoints
 
         var now = Now(clock);
         var money = DashboardEndpoints.SeesMoney(user);
-        var tools = new InsightsToolbox(db, now, money);
+        var tools = new InsightsToolbox(db, now, money, Security.Perms.Can(user, Security.Perms.MarketingView));
         var system =
             "You answer questions from Kavanii staff about Kavanii's own business (customers are allied health practices " +
             "using Kavanii). Use only the tools; never guess or estimate a figure the tools didn't give. After each " +

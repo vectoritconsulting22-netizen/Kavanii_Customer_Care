@@ -62,6 +62,13 @@ public sealed class SeoPage
     /// <summary>The start of the page's visible text, for AI drafts (untrusted).</summary>
     public string? TextSample { get; set; }
 
+    /// <summary>Clicks from the home page (null when no crawled link reaches it).</summary>
+    public int? Depth { get; set; }
+
+    /// <summary>Crawled pages that link here.</summary>
+    public int Inlinks { get; set; }
+
+    public bool InSitemap { get; set; }
     public bool IsSample { get; set; }
     public DateTime CrawledUtc { get; set; }
 }
@@ -98,6 +105,13 @@ public sealed class SeoFinding
     public string Severity { get; set; } = SeoSeverities.Low;
     public string PageUrl { get; set; } = "";
     public string Message { get; set; } = "";
+
+    /// <summary>What the problem costs the site (from <see cref="SeoCheckGuide"/>).</summary>
+    public string? Impact { get; set; }
+
+    /// <summary>How to fix it.</summary>
+    public string? Fix { get; set; }
+
     public string Status { get; set; } = SeoFindingStatuses.Open;
     public string? DismissNote { get; set; }
     public string? DismissedBy { get; set; }
@@ -341,6 +355,8 @@ public sealed class SeoFindingConfiguration : IEntityTypeConfiguration<SeoFindin
         e.Property(x => x.Severity).HasMaxLength(10).IsRequired();
         e.Property(x => x.PageUrl).HasMaxLength(2000).IsRequired();
         e.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+        e.Property(x => x.Impact).HasMaxLength(400);
+        e.Property(x => x.Fix).HasMaxLength(400);
         e.Property(x => x.Status).HasMaxLength(20).IsRequired();
         e.Property(x => x.DismissNote).HasMaxLength(1000);
         e.Property(x => x.DismissedBy).HasMaxLength(200);

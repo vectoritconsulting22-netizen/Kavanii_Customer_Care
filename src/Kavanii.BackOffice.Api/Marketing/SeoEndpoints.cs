@@ -45,6 +45,7 @@ public static partial class MarketingEndpoints
         view.MapGet("/seo/recommendations", SeoRecommendations);
         view.MapGet("/seo/keyword-suggestions", SeoKeywordSuggestions);
         view.MapGet("/seo/backlinks", SeoBacklinks);
+        view.MapGet("/seo/technical", SeoTechnical);
 
         manage.MapPut("/seo/settings", SeoUpdateSettings);
         manage.MapPost("/seo/alerts/{id:guid}/read", SeoReadAlert);
@@ -315,9 +316,42 @@ public static partial class MarketingEndpoints
             items = shown.OrderBy(f => Rank(f.Severity)).ThenBy(f => f.PageUrl).ThenBy(f => f.Check).Take(1000)
                 .Select(f => new
                 {
-                    f.Id, f.SiteId, f.Check, f.Severity, f.PageUrl, f.Message, f.Status, f.DismissNote, f.DismissedBy,
+                    f.Id, f.SiteId, f.Check, f.Severity, f.PageUrl, f.Message,
+                    Impact = f.Impact ?? SeoCheckGuide.For(f.Check).Impact, Fix = f.Fix ?? SeoCheckGuide.For(f.Check).Fix,
+                    f.Status, f.DismissNote, f.DismissedBy,
                     f.DismissedUtc, f.IsSample, f.FirstSeenUtc, f.LastSeenUtc,
                 }),
+        });
+    }
+
+    /// <summary>Site structure from the latest crawl (depth, internal links, sitemap) and PageSpeed results.</summary>
+    private static async Task<IResult> SeoTechnical(Guid? siteId, BackOfficeDbContext db, CancellationToken ct)
+    {
+        var pages = db.Set<SeoPage>().AsNoTracking();
+        var speeds = db.Set<SeoPageSpeed>().AsNoTracking();
+        if (siteId is not null)
+        {
+            pages = pages.Where(p => p.SiteId == siteId);
+            speeds = speeds.Where(p => p.SiteId == siteId);
+        }
+        var list = await pages.Select(p => new { p.SiteId, p.Url, p.StatusCode, p.Depth, p.Inlinks, p.InSitemap, p.WordCount })
+            .ToListAsync(ct);
+        var depthBuckets = list.Where(p => p.StatusCode == 200)
+            .GroupBy(p => p.Depth is null ? "Not linked" : p.Depth >= 4 ? "4+ clicks" : $"{p.Depth} click{(p.Depth == 1 ? "" : "s")}")
+            .Select(g => new { label = g.Key, count = g.Count() }).OrderBy(g => g.label).ToList();
+        return Results.Ok(new
+        {
+            pages = list.OrderBy(p => p.Depth ?? 99).ThenByDescending(p => p.Inlinks).ThenBy(p => p.Url).Take(500),
+            depth = depthBuckets,
+            maxDepth = SeoStructure.MaxDepth,
+            speed = (await speeds.ToListAsync(ct)).OrderBy(s => s.Score ?? 101).Select(s => new
+            {
+                s.SiteId, s.Url, s.Score, s.LcpMs, s.InpMs, s.Cls, s.FieldData, s.Overall, s.CheckedUtc,
+                lcpPoor = s.LcpMs > TechnicalSeo.LcpPoorMs, inpPoor = s.InpMs > TechnicalSeo.InpPoorMs,
+                clsPoor = s.Cls > TechnicalSeo.ClsPoor,
+            }),
+            note = "Speed and Core Web Vitals come from Google PageSpeed Insights (mobile). \"Real visitors\" means Google's " +
+                   "field data; otherwise it's Google's lab test. Nothing here is estimated.",
         });
     }
 

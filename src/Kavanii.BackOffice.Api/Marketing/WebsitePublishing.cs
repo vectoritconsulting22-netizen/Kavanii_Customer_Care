@@ -30,6 +30,8 @@ public static partial class WebsitePublishing
     public static async Task<WebsitePublishResult> PublishStudioItemAsync(BackOfficeDbContext db, WebsitePublisher publisher,
         WebsiteSettings settings, StudioItem item, MarketingProgram program, DateTime now, CancellationToken ct)
     {
+        if (await Automation.StoppedAsync(db, AutomationStops.Publishing, ct) is { } stopped)
+            throw new WebsitePublishException(stopped);
         var body = (item.Body ?? item.ShortBody ?? "").Trim();
         if (StudioRules.TrackedLink(item, program) is { } link)
             body += $"\n\n[{item.Cta ?? program.CallToAction ?? "Find out more"}]({link})";
@@ -80,6 +82,9 @@ public static partial class WebsitePublishing
         var gate = sp.GetRequiredService<ICampaignGate>();
         var audit = sp.GetRequiredService<AuditLog>();
         var now = sp.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        // Advisory mode or the emergency stop: scheduled posts wait (they aren't marked failed).
+        if (await Automation.StoppedAsync(db, AutomationStops.Publishing, ct) is not null ||
+            await Automation.ModeAsync(db, AutomationActivities.WebsitePublishing, ct) == AutomationModes.Advisory) return 0;
         var due = await db.Set<StudioItem>()
             .Where(i => i.Status == StudioItemStatuses.Queued && i.PublishedUtc == null && i.PublishError == null &&
                         (i.Channel == StudioChannels.SeoArticle || i.Channel == StudioChannels.LandingPage) &&

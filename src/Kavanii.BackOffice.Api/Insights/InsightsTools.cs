@@ -20,7 +20,7 @@ public sealed record InsightFigure(string Tool, string Label, string Value);
 /// fields from the others. Results hold business data only: no contact details and never patient data (ticket
 /// subjects are cleaned the same way the technical workspace cleans them).
 /// </summary>
-public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool seesMoney)
+public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool seesMoney, bool seesMarketing = false)
 {
     public const string NotForRole = "Money figures aren't available for your role.";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -32,7 +32,36 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
 
     /// <summary>The tools for this asker (money tools only for roles that see money).</summary>
     public IReadOnlyList<AiToolDefinition> Definitions =>
-        All.Where(t => seesMoney || !MoneyTools.Contains(t.Name)).ToList();
+        All.Where(t => seesMoney || !MoneyTools.Contains(t.Name))
+            .Concat(seesMarketing ? MarketingTools : []).ToList();
+
+    public const string NotForMarketing = "Marketing figures aren't available for your role.";
+
+    /// <summary>Marketing tools, for people who can see Marketing (read-only, like the rest).</summary>
+    public static readonly IReadOnlyList<AiToolDefinition> MarketingTools =
+    [
+        Tool("get_marketing_dashboard",
+            "The marketing dashboard for a period: progress to the customer target (pace, forecast), the funnel (new " +
+            "leads, marketing-qualified, demos, trials, new customers) against the previous period, ad spend, cost per " +
+            "lead, cost per customer, marketing-sourced customers and MRR, and leads by channel. Call this for questions " +
+            "about marketing performance, the funnel, the growth target or lead sources.",
+            new
+            {
+                period = new { type = new[] { "string", "null" }, @enum = new object?[] { "this-month", "last-month", "last-30-days", "last-90-days", null }, description = "Default this-month." },
+            }),
+        Tool("list_recommendations",
+            "The command centre's open recommendations, highest priority first: action, reason, evidence, area, impact, " +
+            "cost and status. Call this for questions about what marketing or sales should do next.",
+            new
+            {
+                area = new { type = new[] { "string", "null" }, @enum = new object?[] { "seo", "content", "sales", "trials", "growth", "operations", null }, description = "Only this area." },
+                limit = new { type = new[] { "integer", "null" }, description = "Most to return, 1 to 50. Default 15." },
+            }),
+        Tool("list_followups_due",
+            "Sales follow-ups that are due today or overdue, with the lead, owner, next action and when it was due. " +
+            "Call this for questions about who needs following up.",
+            new { limit = new { type = new[] { "integer", "null" }, description = "Most to return, 1 to 50. Default 20." } }),
+    ];
 
     public static readonly IReadOnlyList<AiToolDefinition> All =
     [
@@ -102,6 +131,7 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
     public async Task<AiToolOutput> ExecuteAsync(AiToolCall call, CancellationToken ct)
     {
         if (MoneyTools.Contains(call.Name) && !seesMoney) return new AiToolOutput(NotForRole, true);
+        if (MarketingTools.Any(t => t.Name == call.Name) && !seesMarketing) return new AiToolOutput(NotForMarketing, true);
         object result = call.Name switch
         {
             "get_revenue_summary" => await RevenueAsync(call.Name, ct),
@@ -112,9 +142,67 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
             "list_failed_payments" => await FailedPaymentsAsync(call.Name, ct),
             "get_customer_health" => await HealthAsync(call, ct),
             "list_at_risk_customers" => await AtRiskAsync(call, ct),
+            "get_marketing_dashboard" => await MarketingDashboardAsync(call, ct),
+            "list_recommendations" => await RecommendationsAsync(call, ct),
+            "list_followups_due" => await FollowUpsAsync(call, ct),
             _ => throw new ArgumentException($"Unknown tool {call.Name}."),
         };
         return result is string error ? new AiToolOutput(error, true) : new AiToolOutput(JsonSerializer.Serialize(result, Json));
+    }
+
+    // ---------- Marketing ----------
+
+    private async Task<object> MarketingDashboardAsync(AiToolCall call, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(now);
+        var (from, to) = OneOf(call, "period", "this-month", "last-month", "last-30-days", "last-90-days") switch
+        {
+            "last-month" => (new DateOnly(today.Year, today.Month, 1).AddMonths(-1), new DateOnly(today.Year, today.Month, 1).AddDays(-1)),
+            "last-30-days" => (today.AddDays(-29), today),
+            "last-90-days" => (today.AddDays(-89), today),
+            _ => (new DateOnly(today.Year, today.Month, 1), today),
+        };
+        var d = await new Marketing.MarketingDashboardService(db).BuildAsync(from, to, now, ct);
+        return new
+        {
+            d.From, d.To, d.PreviousFrom, d.PreviousTo, d.Progress,
+            funnel = d.Funnel,
+            money = seesMoney ? (object)d.Money : new { d.Money.MarketingSourcedCustomers, note = "Money figures aren't available for your role." },
+            channels = d.Channels.Select(c => new { c.Label, c.Leads, c.Qualified, c.Trials, c.Customers, mrrCents = seesMoney ? c.MrrCents : (long?)null }),
+            d.Notes,
+        };
+    }
+
+    private async Task<object> RecommendationsAsync(AiToolCall call, CancellationToken ct)
+    {
+        var area = OneOf(call, "area", "seo", "content", "sales", "trials", "growth", "operations");
+        var q = db.Set<Marketing.MarketingRecommendation>().AsNoTracking()
+            .Where(r => Marketing.RecommendationStatuses.Active.Contains(r.Status));
+        if (area is not null) q = q.Where(r => r.Area == area);
+        var rows = await q.OrderByDescending(r => r.Priority).Take(Limit(call, 15))
+            .Select(r => new { r.Action, r.Reason, r.Evidence, r.Area, r.Impact, r.Cost, r.Priority, r.Status, r.AutomationEligible })
+            .ToListAsync(ct);
+        return new { count = rows.Count, recommendations = rows };
+    }
+
+    private async Task<object> FollowUpsAsync(AiToolCall call, CancellationToken ct)
+    {
+        var end = now.Date.AddDays(1);
+        var rows = await db.Set<Marketing.Lead>().AsNoTracking()
+            .Where(l => l.NextActionDueUtc != null && l.NextActionDueUtc < end && !Marketing.PipelineRules.Closed.Contains(l.Status))
+            .OrderBy(l => l.NextActionDueUtc).Take(Limit(call, 20))
+            .Select(l => new { l.PracticeName, l.Status, l.NextAction, l.NextActionDueUtc, l.OwnerId }).ToListAsync(ct);
+        var ownerIds = rows.Where(r => r.OwnerId != null).Select(r => r.OwnerId!.Value).Distinct().ToList();
+        var owners = await db.StaffUsers.AsNoTracking().Where(s => ownerIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+        return new
+        {
+            count = rows.Count,
+            followUps = rows.Select(r => new
+            {
+                r.PracticeName, r.Status, r.NextAction, dueUtc = r.NextActionDueUtc, overdue = r.NextActionDueUtc < now.Date,
+                owner = r.OwnerId is { } o ? owners.GetValueOrDefault(o) : null,
+            }),
+        };
     }
 
     // ---------- Input checks ----------

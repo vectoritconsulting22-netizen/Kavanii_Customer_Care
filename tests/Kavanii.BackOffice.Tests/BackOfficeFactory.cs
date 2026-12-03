@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kavanii.BackOffice.Tests;
 
@@ -108,6 +109,8 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             if (!UseRealStripeGateway) services.AddSingleton<IStripeGateway>(Stripe);
+            // Never probe real certificates or call PageSpeed from tests.
+            services.AddSingleton<Kavanii.BackOffice.Api.Marketing.ISeoSiteProbe>(SeoProbe);
             if (KavaniiHandler is { } handler)
                 services.AddHttpClient<KavaniiServiceClient>().ConfigurePrimaryHttpMessageHandler(() => new NonDisposing(handler));
             if (GraphHandler is { } graph)
@@ -118,6 +121,8 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
                     .ConfigurePrimaryHttpMessageHandler(() => new NonDisposing(github));
         });
     }
+
+    public FakeSeoProbe SeoProbe { get; } = new();
 
     /// <summary>The client factory disposes handlers it's given; keep the test's stub alive across calls.</summary>
     private sealed class NonDisposing(HttpMessageHandler inner) : DelegatingHandler(inner)
@@ -271,6 +276,24 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
     public async Task<HttpClient> SignedInClient(StaffRole role)
     {
         var staff = await SeedStaff(role);
+        return await SignIn(staff);
+    }
+
+    /// <summary>Signs in a new staff member holding the role definition <paramref name="roleDefinitionId"/> (built-in or custom).</summary>
+    public async Task<HttpClient> SignedInClientAs(Guid roleDefinitionId)
+    {
+        var staff = await SeedStaff(StaffRole.Marketing);
+        await WithDb(async db =>
+        {
+            var u = await db.StaffUsers.FirstAsync(x => x.Id == staff.Id);
+            u.RoleDefinitionId = roleDefinitionId;
+            return await db.SaveChangesAsync();
+        });
+        return await SignIn(staff);
+    }
+
+    private async Task<HttpClient> SignIn(SeededStaff staff)
+    {
         var client = Client();
         var step = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = staff.Email, password = staff.Password });
         step.EnsureSuccessStatusCode();

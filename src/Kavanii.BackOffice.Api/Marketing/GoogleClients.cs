@@ -237,6 +237,8 @@ public sealed class PlacesClient(IHttpClientFactory http)
 
 public sealed record SearchRow(string Key, double Clicks, double Impressions, double Ctr, double Position);
 
+public sealed record SearchKeysRow(IReadOnlyList<string> Keys, double Clicks, double Impressions, double Ctr, double Position);
+
 public sealed record Ga4Row(string Key, long Sessions, long Users, double KeyEvents, double TrialSignups);
 
 public sealed record AdsCampaignRow(string Id, string Name, string Status, decimal Cost, long Clicks, long Impressions,
@@ -275,6 +277,32 @@ public sealed class GoogleReportsClient(IHttpClientFactory http, GoogleAuth auth
                 var key = r.GetProperty("keys").EnumerateArray().FirstOrDefault().GetString() ?? "";
                 rows.Add(new SearchRow(key, D(r, "clicks"), D(r, "impressions"), D(r, "ctr"), D(r, "position")));
             }
+        return rows;
+    }
+
+    /// <summary>Search Analytics rows by several dimensions at once (for example query and page).</summary>
+    public async Task<IReadOnlyList<SearchKeysRow>> SearchAnalyticsKeysAsync(MarketingSettings s, string[] dimensions,
+        DateOnly start, DateOnly end, int rowLimit, CancellationToken ct)
+    {
+        if (!s.HasGoogleCredentials) throw new NotConnectedException(s.SearchConsole);
+        var token = await auth.GoogleTokenAsync(s, GoogleAuth.SearchConsoleScope, ct);
+        var dims = new JsonArray();
+        foreach (var d in dimensions) dims.Add(d);
+        var body = new JsonObject
+        {
+            ["startDate"] = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["endDate"] = end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["dimensions"] = dims,
+            ["rowLimit"] = rowLimit,
+        };
+        var url = SearchConsoleBase + Uri.EscapeDataString(s.SearchConsoleSite) + "/searchAnalytics/query";
+        var json = await PostAsync(url, token, body, null, "Search Console", ct);
+        using var doc = JsonDocument.Parse(json);
+        var rows = new List<SearchKeysRow>();
+        if (doc.RootElement.TryGetProperty("rows", out var list))
+            foreach (var r in list.EnumerateArray())
+                rows.Add(new SearchKeysRow(r.GetProperty("keys").EnumerateArray().Select(k => k.GetString() ?? "").ToList(),
+                    D(r, "clicks"), D(r, "impressions"), D(r, "ctr"), D(r, "position")));
         return rows;
     }
 

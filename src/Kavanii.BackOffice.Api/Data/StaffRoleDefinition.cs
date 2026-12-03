@@ -57,6 +57,13 @@ public sealed class StaffRoleDefinition
         BuiltIn(StaffRole.Billing, "Billing team", "Keeps subscriptions paid: invoices, refunds and failed payments."),
         BuiltIn(StaffRole.Sales, "Sales team", "Turns trials into customers: trials, follow-ups and sales calls."),
         BuiltIn(StaffRole.Technical, "Technical team", "Fixes product problems raised by Support, without seeing customer details."),
+        .. Perms.JobRoles.Select(j => new StaffRoleDefinition
+        {
+            Id = j.Id, Name = j.Name, Description = j.Description, Access = StaffAccess.Encode([j.Responsibility]),
+            Permissions = Perms.Encode(Perms.Closure(j.Permissions)), IsBuiltIn = true,
+            CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc),
+            UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc),
+        }),
     ];
 
     private static StaffRoleDefinition BuiltIn(StaffRole role, string name, string description) => new()

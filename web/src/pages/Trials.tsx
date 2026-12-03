@@ -24,6 +24,7 @@ import {
   getTrial,
   historyLabels,
   recordProgress,
+  syncTrialActivity,
   subscribeLink,
   taskDone,
   type SalesTask,
@@ -649,6 +650,7 @@ function DetailPanel({ me, id, onChanged }: { me: Me; id: string; onChanged: () 
         </div>
       </dl>
       <div role="status">{message && <p className="notice ok trials-saved">{message}</p>}</div>
+      <Onboarding detail={detail} canAct={canAct} onDone={done} />
 
       <div className={`trials-score${t.likely ? ' likely' : ''}`}>
         <p className="trials-score-head">
@@ -757,6 +759,58 @@ function DetailPanel({ me, id, onChanged }: { me: Me; id: string; onChanged: () 
 }
 
 type DoneHandler = (updated: TrialDetail, message: string) => void;
+
+/** The set-up steps Kavanii reports, and a button to read them again now. */
+function Onboarding({ detail, canAct, onDone }: { detail: TrialDetail; canAct: boolean; onDone: DoneHandler }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sync() {
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await syncTrialActivity(detail.trial.accountId), 'Progress read from Kavanii.');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const steps = detail.onboarding;
+  return (
+    <div className="trials-onboarding">
+      <div className="trials-onboarding-head">
+        <h3>Set-up in Kavanii</h3>
+        {canAct && (
+          <button type="button" className="secondary" disabled={busy} onClick={sync}>
+            {busy ? 'Reading…' : 'Sync from Kavanii'}
+          </button>
+        )}
+      </div>
+      {steps ? (
+        <>
+          <ul className="trials-steps">
+            {steps.map((s) => (
+              <li key={s.key} className={s.done ? 'done' : ''}>
+                <span aria-hidden="true">{s.done ? '✓' : '○'}</span> {s.label}
+                <span className="visually-hidden">{s.done ? ' (done)' : ' (not yet)'}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Synced from Kavanii {formatDate(detail.activitySyncedUtc)}. Updated every hour while the trial runs.
+          </p>
+        </>
+      ) : (
+        <p className="muted small">
+          Not read from Kavanii yet. The hourly sync fills this in; until then progress can be recorded by hand.
+        </p>
+      )}
+      <FormError error={error} />
+    </div>
+  );
+}
 
 function FormError({ error }: { error: string | null }) {
   return error ? (

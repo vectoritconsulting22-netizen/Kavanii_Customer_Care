@@ -34,6 +34,17 @@ public static class SeoChecks
     public const string RedirectChain = "redirect-chain";
     public const string OffsiteRedirect = "offsite-redirect";
     public const string Blocked = "blocked-address";
+    public const string RedirectLoop = "redirect-loop";
+    public const string CanonicalOther = "canonical-other";
+    public const string OrphanPage = "orphan-page";
+    public const string DeepPage = "deep-page";
+    public const string SitemapInvalid = "sitemap-invalid";
+    public const string SitemapBadUrl = "sitemap-bad-url";
+    public const string NoHttps = "no-https";
+    public const string SslInvalid = "ssl-invalid";
+    public const string SslExpiring = "ssl-expiring";
+    public const string SlowPage = "slow-page";
+    public const string PoorVitals = "poor-core-web-vitals";
 
     public const int TitleMax = 60;
     public const int TitleMin = 15;
@@ -273,9 +284,11 @@ public sealed class SeoRobots
     }
 }
 
-public sealed record SeoCrawledPage(string Url, int StatusCode, SeoPageFacts? Facts);
+public sealed record SeoCrawledPage(string Url, int StatusCode, SeoPageFacts? Facts, int? Depth = null, int Inlinks = 0,
+    bool InSitemap = false);
 
-public sealed record SeoCrawlResult(IReadOnlyList<SeoCrawledPage> Pages, IReadOnlyList<SeoIssue> Issues, int SkippedByRobots);
+public sealed record SeoCrawlResult(IReadOnlyList<SeoCrawledPage> Pages, IReadOnlyList<SeoIssue> Issues, int SkippedByRobots,
+    bool Complete = true);
 
 /// <summary>
 /// Crawls one registered site: same host only, robots.txt respected, at most <see cref="SeoOptions.MaxPages"/> pages,
@@ -342,6 +355,7 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
         // Sitemaps: from robots.txt (same site only), else /sitemap.xml.
         var queue = new Queue<Uri>();
         queue.Enqueue(origin);
+        var sitemapKeys = new HashSet<string>();
         var sitemapUrls = robots.Sitemaps
             .Select(s => Uri.TryCreate(origin, s, out var u) ? u : null)
             .Where(u => u is not null && SameSite(u, siteHost)).Cast<Uri>().Take(3).ToList();
@@ -359,12 +373,23 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
                 var r = await Fetch(sm);
                 if (!r.Ok || r.StatusCode != 200 || !SameSite(r.FinalUrl, siteHost)) continue;
                 sitemapFound = true;
+                if (!r.Body.Contains("<urlset", StringComparison.OrdinalIgnoreCase) &&
+                    !r.Body.Contains("<sitemapindex", StringComparison.OrdinalIgnoreCase))
+                {
+                    issues.Add(new SeoIssue(SeoChecks.SitemapInvalid, SeoSeverities.Medium, sm.ToString(),
+                        "This sitemap isn't a valid XML sitemap (no <urlset> or <sitemapindex>), so search engines will ignore it."));
+                    continue;
+                }
                 var isIndex = r.Body.Contains("<sitemapindex", StringComparison.OrdinalIgnoreCase);
                 foreach (var loc in SeoHtml.SitemapLocations(r.Body))
                     if (Uri.TryCreate(loc, UriKind.Absolute, out var u) && SameSite(u, siteHost))
                     {
                         if (isIndex) pending.Enqueue(u);
-                        else queue.Enqueue(u);
+                        else
+                        {
+                            queue.Enqueue(u);
+                            sitemapKeys.Add(Normalise(u));
+                        }
                     }
             }
             if (!sitemapFound)
@@ -376,6 +401,7 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
         var status = new Dictionary<string, int>(); // requested or final URL -> status (0 = couldn't be fetched)
         var visited = new HashSet<string>();
         var outgoing = new List<(string From, List<Uri> Links)>();
+        var finalOf = new Dictionary<string, string>(); // requested URL -> where it redirected (same site)
         var skipped = 0;
 
         while (queue.Count > 0 && pages.Count < options.MaxPages && !robots.BlocksEverything)
@@ -399,6 +425,14 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
                 issues.Add(new SeoIssue(SeoChecks.RedirectChain, SeoSeverities.Medium, key,
                     $"This address goes through {r.Redirects.Count} redirects ({string.Join(" → ", r.Redirects)}). " +
                     "Link straight to the final page; chains are slower and can lose search value."));
+            if (r.Error == SeoFetcher.RedirectLoopError)
+            {
+                status[key] = 0;
+                issues.Add(new SeoIssue(SeoChecks.RedirectLoop, SeoSeverities.High, key,
+                    $"This address redirects in a loop ({string.Join(" → ", r.Redirects)}), so nobody can open it. " +
+                    "Point the redirect at a page that loads."));
+                continue;
+            }
             if (r.Error is not null)
             {
                 status[key] = 0;
@@ -409,6 +443,7 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
             if (!SameSite(r.FinalUrl, siteHost)) continue;
             var finalKey = Normalise(r.FinalUrl);
             status[finalKey] = r.StatusCode;
+            if (finalKey != key) finalOf[key] = finalKey;
             if (finalKey != key && !visited.Add(finalKey)) continue;
             if (r.StatusCode >= 400)
             {
@@ -443,7 +478,11 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
 
         issues.AddRange(Duplicates(pages, p => p.Facts?.Title, SeoChecks.TitleDuplicate, "title"));
         issues.AddRange(Duplicates(pages, p => p.Facts?.MetaDescription, SeoChecks.MetaDuplicate, "meta description"));
-        return new SeoCrawlResult(pages, issues, skipped);
+        // Structure needs the whole link graph: only a crawl that reached every page can say a page has no links to it.
+        var complete = pages.Count < options.MaxPages;
+        var (shaped, structural) = SeoStructure.Analyse(pages, outgoing, finalOf, status, sitemapKeys, Normalise(origin), complete);
+        issues.AddRange(structural);
+        return new SeoCrawlResult(shaped, issues, skipped, complete);
     }
 
     public static IEnumerable<SeoIssue> PageIssues(string url, SeoPageFacts f, string? xRobots, string siteHost)
@@ -481,6 +520,10 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
         else if (Uri.TryCreate(f.Canonical, UriKind.Absolute, out var c) && !SameSite(c, siteHost))
             yield return new(SeoChecks.CanonicalOffsite, SeoSeverities.Medium, url,
                 $"The canonical link points to another website ({c.IdnHost}), which tells Google to show that site instead.");
+        else if (c is not null && Normalise(c) != url)
+            yield return new(SeoChecks.CanonicalOther, SeoSeverities.Low, url,
+                $"The canonical link points to {Normalise(c)}, not this page, so Google is told to index that page instead. " +
+                "That's right for a duplicate; otherwise make the canonical point to the page itself.");
 
         var robots = $"{f.MetaRobots} {xRobots}";
         if (robots.Contains("noindex", StringComparison.OrdinalIgnoreCase))

@@ -789,6 +789,8 @@ public static class ContactCentreEndpoints
         var consent = digits.Length == 0 ? null : await consents.GetAsync(relatedType, request?.RelatedId, digits, ct);
         var gate = OutboundAiGate.Check(cc.Options.AiOutboundEnabled, consent, e164, request?.TimeZone, cc.Now,
             OutboundAiGate.Holidays(cc.Options.PublicHolidays));
+        if (await Marketing.Automation.StoppedAsync(db, Marketing.AutomationStops.Outbound, ct) is { } stopped)
+            gate = gate with { Allowed = false, Reasons = [.. gate.Reasons, stopped] };
         if (gate.Allowed && !cc.Twilio.IsConfigured) return NotConnected();
         if (gate.Allowed && !cc.Ai.IsConfigured)
             gate = gate with { Allowed = false, Reasons = ["AI isn't connected on this server."] };
