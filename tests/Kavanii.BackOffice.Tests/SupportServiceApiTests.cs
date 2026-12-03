@@ -159,6 +159,30 @@ public sealed class SupportServiceApiTests(BackOfficeFactory factory) : IClassFi
     }
 
     [Fact]
+    public async Task Staff_no_longer_choose_an_impact_and_kavanii_is_told_the_reply_time()
+    {
+        var practice = Guid.NewGuid();
+        var client = await factory.SupportServiceClient(Guid.NewGuid());
+        var created = await client.PostAsJsonAsync($"/api/v1/practices/{practice}/tickets", new
+        {
+            subject = "Reminder texts", description = "Our reminder texts didn't go out this morning.", category = "other",
+            name = "Ada Lovelace", email = "ada@example.test",
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var ticket = await Json(created);
+        Assert.Equal(JsonValueKind.Null, ticket.GetProperty("impact").ValueKind);
+        Assert.Equal(JsonValueKind.String, ticket.GetProperty("replyByUtc").ValueKind);
+        Assert.True(ticket.TryGetProperty("priority", out _));
+
+        var bad = await client.PostAsJsonAsync($"/api/v1/practices/{practice}/tickets", new
+        {
+            subject = "Reminder texts", description = "Our reminder texts didn't go out this morning.", impact = "huge",
+            name = "Ada Lovelace", email = "ada@example.test",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
     public async Task Bad_fields_and_files_are_refused_plainly()
     {
         var practice = Guid.NewGuid();

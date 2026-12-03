@@ -2,9 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace Kavanii.BackOffice.Api.Support;
 
-/// <summary>A triage suggestion for a ticket. Confidence is 0 to 1.</summary>
+/// <summary>A triage suggestion for a ticket. Confidence is 0 to 1. <see cref="Source"/> is ai or rules (<see cref="PrioritySources"/>).</summary>
 public sealed record TriageSuggestion(string Category, string CategoryName, string Severity, string Priority,
-    double Confidence, IReadOnlyList<string> Reasons);
+    double Confidence, IReadOnlyList<string> Reasons, string Source = PrioritySources.Rules);
 
 /// <summary>What the ticket screen shows: the suggestion and who the rules would give it to.</summary>
 public sealed record TriageSuggestionDto(string Category, string CategoryName, string Severity, string Priority,
@@ -17,6 +17,16 @@ public sealed record TriageSuggestionDto(string Category, string CategoryName, s
 public interface ITicketTriage
 {
     TriageSuggestion Suggest(string subject, string? text, string? kavaniiImpact, IReadOnlyList<SupportCategory> categories);
+
+    /// <summary>
+    /// The same, without holding a thread while the AI answers. Never throws for an AI problem: the keyword rules answer
+    /// instead (<see cref="TriageSuggestion.Source"/> says which).
+    /// </summary>
+    Task<TriageSuggestion> TriageAsync(string subject, string? text, string? kavaniiImpact, IReadOnlyList<SupportCategory> categories,
+        CancellationToken ct) => Task.FromResult(Suggest(subject, text, kavaniiImpact, categories));
+
+    /// <summary>The AI is switched on for triage. When it's off, new tickets keep the keyword rules' priority as before.</summary>
+    bool AiOn => false;
 }
 
 /// <summary>

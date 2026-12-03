@@ -54,6 +54,9 @@ public static partial class SupportTicketToolsEndpoints
         if (t is null) return TicketNotFound();
         if (request is null) return Bad("Send the properties to change.");
         var changed = new List<string>();
+        var priorityChanged = false;
+        var priorityReason = (request.PriorityReason ?? "").Trim();
+        if (priorityReason.Length > 500) return Bad("The reason for the priority can be up to 500 characters.");
 
         if (request.Subject is not null)
         {
@@ -67,7 +70,7 @@ public static partial class SupportTicketToolsEndpoints
             var priority = request.Priority.Trim().ToLowerInvariant();
             if (priority.Length == 0) priority = TicketPriorities.None;
             if (!TicketPriorities.IsValid(priority)) return Bad("Priority must be none, low, medium, high or urgent.");
-            if (priority != t.Priority) { changed.Add($"priority {t.Priority} to {priority}"); t.Priority = priority; }
+            if (priority != t.Priority) { changed.Add($"priority {t.Priority} to {priority}"); t.Priority = priority; priorityChanged = true; }
         }
 
         if (request.Classification is not null)
@@ -184,6 +187,17 @@ public static partial class SupportTicketToolsEndpoints
             if (team.Length > 60) return Bad("The team can be up to 60 characters.");
             var value = team.Length == 0 ? null : team;
             if (value != t.AssignedTeam) { changed.Add($"team {t.AssignedTeam ?? "none"} to {value ?? "none"}"); t.AssignedTeam = value; }
+        }
+
+        if (priorityChanged || severityChanged)
+        {
+            // From now on the priority is the agent's: the AI set it once, when the ticket arrived.
+            t.PrioritySource = PrioritySources.Agent;
+            t.PriorityConfidence = null;
+            t.PriorityCheckNeeded = false;
+            t.PrioritySetUtc = desk.Now;
+            t.PriorityReasons = priorityReason.Length == 0 ? null : priorityReason;
+            if (priorityReason.Length > 0) changed.Add($"reason: {priorityReason}");
         }
 
         if (changed.Count > 0)

@@ -18,6 +18,10 @@ public class TicketDto
     public string Source { get; init; } = "";
     public string? Category { get; init; }
     public string? Impact { get; init; }
+    /// <summary>low, medium, high or urgent; null until it's set.</summary>
+    public string? Priority { get; init; }
+    /// <summary>When the customer can expect support's first reply (the response target). Null once replied, or while paused.</summary>
+    public DateTime? ReplyByUtc { get; init; }
     public RaisedByDto RaisedBy { get; init; } = new(null, null);
     public bool Mine { get; init; }
     public Guid? ChatId { get; init; }
@@ -72,7 +76,15 @@ public sealed record StaffChatDto(Guid Id, string State, Guid? AgentId, string? 
 public sealed record StaffTicketRowDto(Guid Id, string Number, string Subject, string Status, string Source,
     Guid? PracticeId, string? PracticeName, string? RequesterName, string? RequesterEmail, Guid? AssigneeId,
     string? AssigneeName, string? ChatState, DateTime CreatedUtc, DateTime UpdatedUtc, string Priority,
-    string Severity, string? DeskCategory, string? AssignedTeam, SlaDto Sla);
+    string Severity, string? DeskCategory, string? AssignedTeam, SlaDto Sla, PriorityInfoDto? PriorityInfo = null);
+
+/// <summary>Who set the priority (ai, rules or agent), how sure the AI was, why, and whether an agent is to set it.</summary>
+public sealed record PriorityInfoDto(string? Source, double? Confidence, IReadOnlyList<string> Reasons, bool CheckNeeded,
+    DateTime? SetUtc)
+{
+    public static PriorityInfoDto Of(SupportTicket t) => new(t.PrioritySource, t.PriorityConfidence,
+        SupportDesk.Lines(t.PriorityReasons), t.PriorityCheckNeeded, t.PrioritySetUtc);
+}
 
 public sealed record StaffTicketDetailDto(Guid Id, string Number, string Subject, string Status, string Source,
     Guid? PracticeId, string? PracticeName, string? RequesterName, string? RequesterEmail, Guid? KavaniiUserId,
@@ -86,7 +98,7 @@ public sealed record StaffTicketDetailDto(Guid Id, string Number, string Subject
     string Severity, string? DeskCategory, string? DeskCategoryName, string Environment, string? AssignedTeam, SlaDto Sla,
     DateTime? ResolvedUtc, int ReopenedCount, string KavaniiStatus, TicketRefDto? DuplicateOf,
     IReadOnlyList<TicketLinkDto> Links, IReadOnlyList<WorkItemDto> WorkItems, int? CsatScore, string? CsatComment,
-    DateTime? CsatUtc, bool CanBeRated, TriageSuggestionDto? Suggestion);
+    DateTime? CsatUtc, bool CanBeRated, TriageSuggestionDto? Suggestion, PriorityInfoDto? PriorityInfo = null);
 
 public sealed record TicketRefDto(Guid Id, string Number, string Subject, string Status);
 
@@ -115,7 +127,7 @@ public sealed record StaffReplyRequest(string? Text, bool? Internal, string? Sta
 public sealed record TicketPropertiesRequest(string? Subject, string? Priority, string? Classification,
     List<string>? Tags, string? Phone, string? ProductName, List<string>? CcEmails, string? RequesterName,
     string? RequesterEmail, string? Severity = null, string? DeskCategory = null, string? Module = null,
-    string? Environment = null, string? AssignedTeam = null);
+    string? Environment = null, string? AssignedTeam = null, string? PriorityReason = null);
 
 public sealed record ResolutionRequest(string? Text);
 

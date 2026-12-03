@@ -1105,6 +1105,46 @@ button.small-button {
   min-height: 34px;
 }
 
+/* Who set the priority. Amber when the AI wasn't sure and an agent is to set it. */
+.priority-card.priority-check {
+  border-color: var(--warn-border);
+  border-left-color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.priority-card.priority-check .suggestion-tag {
+  color: var(--warn-text);
+}
+
+.priority-reasons {
+  margin: 0 0 0.4rem;
+  padding-left: 1.1rem;
+}
+
+.priority-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  max-width: 34rem;
+}
+
+.priority-form .row {
+  grid-column: 1 / -1;
+}
+
+/* Who set the priority, beside it in the queue. */
+.priority-by {
+  margin-left: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.priority-by.check {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
 .desk-tabs {
   display: flex;
   flex-wrap: wrap;

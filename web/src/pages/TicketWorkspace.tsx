@@ -49,6 +49,7 @@ import {
   type DeskCategory,
   type DeskDetail as TicketDetail,
   type DeskPage as TicketPage,
+  prioritySourceLabels,
   type Environment,
   type SlaState,
 } from './supportApi';
@@ -996,6 +997,7 @@ function TicketMain({
         </p>
       )}
 
+      {t.priorityInfo?.source && <PriorityCard ticket={t} canAct={canAct} onChange={onChange} />}
       {t.suggestion && <SuggestionCard ticket={t} canAct={canAct} onChange={onChange} />}
 
       {t.chat && t.chat.state !== 'ended' && (
@@ -1564,6 +1566,125 @@ function HistoryTab({ ticket: t }: { ticket: TicketDetail }) {
 }
 
 // ---------- Service desk: suggestion, related tickets, development work, CSAT ----------
+
+/**
+ * Who set the priority and why. The AI sets it once, when the ticket arrives; after that it's the agent's to change,
+ * with a reason. When the AI wasn't sure, the ticket went to the least busy agent, who sets it here.
+ */
+function PriorityCard({
+  ticket: t,
+  canAct,
+  onChange,
+}: {
+  ticket: TicketDetail;
+  canAct: boolean;
+  onChange: (t: TicketDetail) => void;
+}) {
+  const info = t.priorityInfo!;
+  const [changing, setChanging] = useState(false);
+  const [priority, setPriority] = useState<TicketPriority>(t.priority);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function open() {
+    setPriority(t.priority === 'none' ? 'medium' : t.priority);
+    setReason('');
+    setError(null);
+    setChanging(true);
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(
+        await api<TicketDetail>(`/api/support/tickets/${t.id}/properties`, {
+          method: 'POST',
+          body: { priority, priorityReason: reason.trim() },
+        }),
+      );
+      setChanging(false);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const by = info.source ? prioritySourceLabels[info.source] : 'Priority';
+  return (
+    <aside className={`suggestion priority-card${info.checkNeeded ? ' priority-check' : ''}`} aria-label="Priority">
+      <p className="suggestion-line">
+        <span className="suggestion-tag">
+          {info.source === 'ai' && <span aria-hidden="true">✦ </span>}
+          {by}:
+        </span>{' '}
+        {t.priority === 'none' ? 'No priority yet' : ticketPriorityLabels[t.priority]}
+        {info.source === 'ai' && info.confidence != null && (
+          <span className="muted small"> ({Math.round(info.confidence * 100)}% sure)</span>
+        )}
+        {info.setUtc && <span className="muted small"> · {formatDate(info.setUtc)}</span>}
+      </p>
+      {info.checkNeeded && (
+        <p className="small">
+          <strong>The AI wasn't sure how urgent this is.</strong> Please read the ticket and set the priority.
+        </p>
+      )}
+      {info.reasons.length > 0 && (
+        <ul className="muted small priority-reasons">
+          {info.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
+      {canAct && !changing && (
+        <div className="row">
+          <button type="button" className={info.checkNeeded ? 'primary small-button' : 'secondary small-button'} onClick={open}>
+            {info.checkNeeded ? 'Set priority' : 'Change priority'}
+          </button>
+        </div>
+      )}
+      {canAct && changing && (
+        <form className="priority-form" onSubmit={save}>
+          <label htmlFor="pc-priority">Priority</label>
+          <select id="pc-priority" value={priority} disabled={busy} onChange={(e) => setPriority(e.target.value as TicketPriority)}>
+            {(Object.keys(ticketPriorityLabels) as TicketPriority[])
+              .filter((p) => p !== 'none')
+              .map((p) => (
+                <option key={p} value={p}>
+                  {ticketPriorityLabels[p]}
+                </option>
+              ))}
+          </select>
+          <label htmlFor="pc-reason">Why (optional)</label>
+          <input
+            id="pc-reason"
+            maxLength={500}
+            placeholder="For example: the whole practice can't send invoices"
+            value={reason}
+            disabled={busy}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="row">
+            <button type="submit" className="primary small-button" disabled={busy}>
+              Save
+            </button>
+            <button type="button" className="secondary small-button" disabled={busy} onClick={() => setChanging(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </aside>
+  );
+}
 
 /** "Suggested: Messaging · S2 · High → Priya [Accept] [Change]". Keyword triage, no AI service is called. */
 function SuggestionCard({

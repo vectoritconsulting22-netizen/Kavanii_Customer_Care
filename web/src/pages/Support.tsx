@@ -14,6 +14,7 @@ import {
   type DeskDetail,
   type DeskPage,
   type DeskRow,
+  prioritySourceLabels,
 } from './supportApi';
 import './desk.css';
 
@@ -162,6 +163,22 @@ export function SlaMark({ row }: { row: Pick<DeskRow, 'sla'> }) {
 const priorityTone: Record<TicketPriority, string> = { none: 'neutral', low: 'neutral', medium: 'info', high: 'warn', urgent: 'bad' };
 
 /** A coloured dot for the priority (nothing for "none"), with the word for screen readers or on request. */
+/** "AI", "agent" or "check" beside the priority in the queue: who set it, and whether an agent still needs to. */
+function PriorityBy({ info }: { info: DeskRow['priorityInfo'] }) {
+  if (!info?.source) return null;
+  if (info.checkNeeded)
+    return (
+      <span className="priority-by check" title="The AI wasn't sure how urgent this is. An agent is to set the priority.">
+        Check
+      </span>
+    );
+  return (
+    <span className="priority-by" title={prioritySourceLabels[info.source]}>
+      {info.source === 'ai' ? '✦ AI' : info.source === 'agent' ? 'Agent' : 'Rules'}
+    </span>
+  );
+}
+
 export function PriorityMark({ priority, withLabel, badge }: { priority: TicketPriority; withLabel?: boolean; badge?: boolean }) {
   if (badge)
     return priority === 'none' ? (
@@ -200,6 +217,7 @@ const queueViews: { value: string; label: string }[] = [
   { value: '', label: 'All tickets' },
   { value: 'mine', label: 'My tickets' },
   { value: 'unassigned', label: 'Unassigned' },
+  { value: 'priority-check', label: 'AI unsure, agent to set' },
   { value: 'overdue', label: 'Overdue SLA' },
   { value: 'due-soon', label: 'Due soon' },
   { value: 'pending-customer', label: 'Pending customer' },
@@ -472,6 +490,7 @@ function TicketQueue() {
                   </td>
                   <td data-label="Priority">
                     <PriorityMark priority={t.priority} badge />
+                    <PriorityBy info={t.priorityInfo} />
                   </td>
                   <td data-label="SLA">
                     <SlaMark row={t} />

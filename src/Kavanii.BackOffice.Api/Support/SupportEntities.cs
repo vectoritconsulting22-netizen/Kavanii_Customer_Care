@@ -63,6 +63,26 @@ public sealed class SupportTicket
     /// <summary>One of <see cref="TicketPriorities"/>. "none" until someone sets it.</summary>
     public string Priority { get; set; } = TicketPriorities.None;
 
+    /// <summary>
+    /// Who set <see cref="Priority"/> and <see cref="Severity"/>: one of <see cref="PrioritySources"/>, or null when nobody
+    /// has (older tickets, chats, imports). The AI sets it once, when a ticket arrives; after that it's the agent's.
+    /// </summary>
+    public string? PrioritySource { get; set; }
+
+    /// <summary>How sure the AI was, 0 to 1 (null when the rules or an agent set it).</summary>
+    public double? PriorityConfidence { get; set; }
+
+    /// <summary>Why, one reason a line (the AI's, the rules', or the agent's own words). Null when none were given.</summary>
+    public string? PriorityReasons { get; set; }
+
+    public DateTime? PrioritySetUtc { get; set; }
+
+    /// <summary>
+    /// The AI wasn't sure of the priority (or couldn't be asked), so an agent was given the ticket to set it. Cleared when
+    /// an agent sets the priority or severity.
+    /// </summary>
+    public bool PriorityCheckNeeded { get; set; }
+
     /// <summary>One of <see cref="TicketClassifications"/>, or null.</summary>
     public string? Classification { get; set; }
 
@@ -521,6 +541,19 @@ public static class TicketSeverities
         S3 => TicketPriorities.Medium,
         _ => TicketPriorities.Low,
     };
+}
+
+/// <summary>Who set a ticket's priority (<see cref="SupportTicket.PrioritySource"/>).</summary>
+public static class PrioritySources
+{
+    /// <summary>The AI, when the ticket arrived.</summary>
+    public const string Ai = "ai";
+
+    /// <summary>The keyword rules, because the AI couldn't be asked or didn't answer in time.</summary>
+    public const string Rules = "rules";
+
+    /// <summary>A person on the desk.</summary>
+    public const string Agent = "agent";
 }
 
 public static class TicketEnvironments

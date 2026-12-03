@@ -102,8 +102,11 @@ public static class SupportServiceEndpoints
         if (description.Length is < 10 or > 8000) return Invalid("description must be 10 to 8000 characters.");
         var category = (request?.Category ?? "").Trim().ToLowerInvariant();
         if (!Categories.Contains(category)) return Invalid("category isn't one of Kavanii's support categories.");
-        var impact = (request?.Impact ?? "").Trim().ToLowerInvariant();
-        if (!Impacts.Contains(impact)) return Invalid("impact must be critical, high, medium or low.");
+        // Kavanii no longer asks staff how urgent it is (the AI decides here), so impact is optional. A security concern
+        // still arrives as critical.
+        string? impact = (request?.Impact ?? "").Trim().ToLowerInvariant();
+        if (impact.Length == 0) impact = null;
+        else if (!Impacts.Contains(impact)) return Invalid("impact must be critical, high, medium or low, or left out.");
         var (files, fileError) = SupportFiles.Check(request?.Attachments);
         if (fileError is not null) return Error(StatusCodes.Status400BadRequest, "invalid_attachment", fileError);
 

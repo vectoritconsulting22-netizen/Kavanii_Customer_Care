@@ -79,11 +79,14 @@ public sealed class TicketAutoReviewTests
         var busy = await Staff(host, "Busy Bee", open: 2);
         var free = await Staff(host, "Priya Shah");
 
+        au.Script.Enqueue(_ => au.Text(Triage)); // the AI sets the priority when the ticket arrives, once
         var ticket = await Raise(host, $"How do I change {word} reminder times?", $"Where do I set the {word} reminder time?");
         Assert.Equal(TicketAutoReviewStates.Pending, ticket.AutoReview);
         Assert.Null(ticket.AssigneeId);
+        Assert.Equal(PrioritySources.Ai, ticket.PrioritySource);
+        Assert.Equal("low", ticket.Priority);
+        Assert.False(ticket.PriorityCheckNeeded);
 
-        au.Script.Enqueue(_ => au.Text(Triage));
         au.Script.Enqueue(_ => au.Text(JsonSerializer.Serialize(new
         {
             answerable = true, reason = "The reminders article covers it.", articleId = article.ToString(),
@@ -123,7 +126,7 @@ public sealed class TicketAutoReviewTests
         Assert.NotEqual(busy, t.AssigneeId);
         Assert.Contains((await Messages(host, t.Id)), m => m.Visibility == MessageVisibility.Public &&
                                                            m.Text.Contains("is now with Priya from our support team"));
-        Assert.Equal(before + 1, au.Requests.Count); // only the triage suggestion, no second answer
+        Assert.Equal(before, au.Requests.Count); // no second answer, and the priority isn't asked again
     }
 
     [Fact]
@@ -136,8 +139,8 @@ public sealed class TicketAutoReviewTests
         await Staff(host, "Busy Bee", open: 3);
         var free = await Staff(host, "Sam Lee", open: 1);
 
-        var ticket = await Raise(host, $"{word} export crashes", $"Every time I export {word} reports the page goes blank.");
         au.Script.Enqueue(_ => au.Text(Triage));
+        var ticket = await Raise(host, $"{word} export crashes", $"Every time I export {word} reports the page goes blank.");
         au.Script.Enqueue(_ => au.Text("""{"answerable":false,"reason":"It's a fault, not a how-to.","articleId":null,"answer":null}"""));
         await Run(host);
 
@@ -170,10 +173,13 @@ public sealed class TicketAutoReviewTests
         await ChatTestKit.SeedArticle(host.Root, $"Changing {word} plans", $"Open Billing, then {word}.");
         await Staff(host, "Alex Kim");
 
+        au.Script.Enqueue(_ => au.Text(Triage));
         var patient = await Raise(host, $"{word} question", $"How do I change the {word} for my patient's notes?");
+        au.Script.Enqueue(_ => au.Text(Triage));
         var billing = await Raise(host, $"{word} plan", $"Please cancel my subscription and refund the {word} charge.");
-        var urgent = await Raise(host, $"{word} down", $"The whole clinic can't log in to {word}.", TicketSeverities.S1);
-        for (var i = 0; i < 3; i++) au.Script.Enqueue(_ => au.Text(Triage));
+        au.Script.Enqueue(_ => au.Text("""{"category":"other","severity":"s1","confidence":0.9,"reasons":["The whole clinic can't log in."]}"""));
+        var urgent = await Raise(host, $"{word} down", $"The whole clinic can't log in to {word}.");
+        Assert.Equal("urgent", urgent.Priority);
         Assert.Equal(3, await Run(host));
 
         foreach (var id in new[] { patient.Id, billing.Id, urgent.Id })
@@ -199,5 +205,53 @@ public sealed class TicketAutoReviewTests
         Assert.NotNull(t.AssigneeId);
         Assert.Contains(await Messages(host, t.Id), m => m.Text.Contains("has been assigned to Alex"));
         Assert.Empty(au.Requests);
+    }
+
+    [Fact]
+    public async Task When_the_AI_is_sure_it_sets_the_priority_once_and_the_reasons_are_kept()
+    {
+        var au = new FakeAiProvider(AiOptions.Bedrock, true);
+        using var host = Host(au);
+        await Staff(host, "Alex Kim");
+        au.Script.Enqueue(_ => au.Text(
+            """{"category":"other","severity":"s2","confidence":0.85,"reasons":["Invoices can't be sent.","Patients are waiting."]}"""));
+        var ticket = await Raise(host, "Invoices not sending", "None of our invoices are sending this morning.");
+
+        var t = await Ticket(host, ticket.Id);
+        Assert.Equal("high", t.Priority);
+        Assert.Equal(TicketSeverities.S2, t.Severity);
+        Assert.Equal(PrioritySources.Ai, t.PrioritySource);
+        Assert.Equal(0.85, t.PriorityConfidence);
+        Assert.Equal(["Invoices can't be sent.", "Patients are waiting."], SupportDesk.Lines(t.PriorityReasons));
+        Assert.False(t.PriorityCheckNeeded);
+        Assert.NotNull(t.SlaResponseDueUtc); // so Kavanii can show "We'll reply by"
+        Assert.Single(au.Requests);
+
+        // The first look uses the stored priority; it doesn't ask the AI to triage again.
+        au.Script.Enqueue(_ => au.Text("""{"answerable":false,"reason":"A fault.","articleId":null,"answer":null}"""));
+        await Run(host);
+        Assert.DoesNotContain(au.Requests.Skip(1), r => r.System.Contains("You triage support tickets"));
+        Assert.Equal("high", (await Ticket(host, ticket.Id)).Priority);
+    }
+
+    [Fact]
+    public async Task When_the_AI_is_not_sure_the_least_busy_agent_gets_the_ticket_and_sets_the_priority()
+    {
+        var au = new FakeAiProvider(AiOptions.Bedrock, true);
+        using var host = Host(au);
+        await Staff(host, "Busy Bee", open: 2);
+        var free = await Staff(host, "Priya Shah");
+        au.Script.Enqueue(_ => au.Text("""{"category":"other","severity":"s3","confidence":0.3,"reasons":["Hard to tell."]}"""));
+        var ticket = await Raise(host, "Something odd", "It looks a bit strange today.");
+
+        var t = await Ticket(host, ticket.Id);
+        Assert.Equal(free, t.AssigneeId);
+        Assert.True(t.PriorityCheckNeeded);
+        Assert.Equal(PrioritySources.Ai, t.PrioritySource);
+        Assert.NotEqual(TicketAutoReviewStates.Pending, t.AutoReview); // no automatic answer while it's unsure
+        Assert.Contains(await Messages(host, t.Id), m => m.Text.Contains("has been assigned to Priya"));
+        var decision = await host.WithDb(db => db.Set<AssignmentDecision>().AsNoTracking().SingleAsync(d => d.TicketId == t.Id));
+        Assert.Contains("wasn't sure", decision.Reason);
+        Assert.Equal(0, await Run(host));
     }
 }

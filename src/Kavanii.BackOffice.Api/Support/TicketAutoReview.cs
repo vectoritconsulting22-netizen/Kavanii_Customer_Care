@@ -108,7 +108,8 @@ public static class TicketAutoReview
         TicketResponse response;
         try
         {
-            suggestion = await desk.SuggestAsync(ticket, first, ct);
+            // The AI already set the priority when the ticket arrived: use that rather than asking again.
+            suggestion = SupportDesk.Stored(ticket) ?? await desk.SuggestAsync(ticket, first, ct);
             var severity = new[] { suggestion.Severity, ticket.Severity }.Min() ?? TicketSeverities.S3;
             var responder = services.GetService<ITicketResponder>();
             response =

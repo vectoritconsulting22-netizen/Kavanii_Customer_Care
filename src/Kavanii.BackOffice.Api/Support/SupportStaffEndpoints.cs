@@ -107,9 +107,13 @@ public static class SupportStaffEndpoints
             case "escalated":
                 query = query.Where(t => t.Status == TicketStatuses.Escalated);
                 break;
+            case "priority-check":
+                // The AI wasn't sure of the priority: an agent is to set it.
+                query = query.Where(t => t.PriorityCheckNeeded && TicketStatuses.Active.Contains(t.Status));
+                break;
             default:
                 return Problem(StatusCodes.Status400BadRequest,
-                    "View must be mine, unassigned, overdue, due-soon, pending-customer or escalated.");
+                    "View must be mine, unassigned, overdue, due-soon, pending-customer, escalated or priority-check.");
         }
         if (!string.IsNullOrWhiteSpace(severity))
         {
@@ -188,7 +192,7 @@ public static class SupportStaffEndpoints
         var items = rows.Select(t => new StaffTicketRowDto(t.Id, t.NumberText, t.Subject, t.Status, t.Source, t.PracticeId,
             t.PracticeName, t.RequesterName, t.RequesterEmail, t.AssigneeId, NameOf(names, t.AssigneeId),
             chats.TryGetValue(t.Id, out var state) ? state : null, t.CreatedUtc, t.UpdatedUtc, t.Priority, t.Severity,
-            t.DeskCategory, t.AssignedTeam, SlaEngine.View(t, now))).ToList();
+            t.DeskCategory, t.AssignedTeam, SlaEngine.View(t, now), PriorityInfoDto.Of(t))).ToList();
         return Results.Ok(new StaffTicketPageDto(current, size, total, items));
     }
 
@@ -238,7 +242,7 @@ public static class SupportStaffEndpoints
                 .Select(w => new WorkItemDto(w.Id, w.Ref, w.Title, w.Url, w.Status, w.Release, w.UpdatedUtc)).ToList(),
             t.CsatScore, t.CsatComment, t.CsatUtc,
             t.CsatScore is null && (TicketStatuses.IsClosed(t.Status) || TicketStatuses.IsSolved(t.Status)),
-            t.TriageReviewedUtc is null && TicketStatuses.IsActive(t.Status) ? await SuggestionAsync(desk, t, ct) : null);
+            t.TriageReviewedUtc is null && TicketStatuses.IsActive(t.Status) ? await SuggestionAsync(desk, t, ct) : null, PriorityInfoDto.Of(t));
     }
 
     private static async Task<TicketRefDto?> RefAsync(BackOfficeDbContext db, Guid id, CancellationToken ct)
@@ -266,6 +270,9 @@ public static class SupportStaffEndpoints
     /// <summary>The triage suggestion with who the rules would give it to. Shown until staff accept or dismiss it.</summary>
     internal static async Task<TriageSuggestionDto?> SuggestionAsync(SupportDesk desk, SupportTicket t, CancellationToken ct)
     {
+        // The priority was set when the ticket arrived (by the AI, or for an agent to check) or by an agent: it's the
+        // agent's from here, so no more suggestions (and no AI call each time the ticket is opened).
+        if (t.PrioritySource is not null) return null;
         var s = await desk.SuggestAsync(t, null, ct);
         // Nothing to suggest when the ticket already says the same.
         if (t.DeskCategory == s.Category && t.Severity == s.Severity && t.Priority == s.Priority) return null;

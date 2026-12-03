@@ -132,12 +132,29 @@ export interface Sla {
   minutesLeft: number | null;
 }
 
+/** Who set the priority, how sure the AI was and why. The AI sets it once, when the ticket arrives; then it's the agent's. */
+export interface PriorityInfo {
+  source: 'ai' | 'rules' | 'agent' | null;
+  confidence: number | null;
+  reasons: string[];
+  /** The AI wasn't sure: an agent is to set the priority. */
+  checkNeeded: boolean;
+  setUtc: string | null;
+}
+
+export const prioritySourceLabels: Record<'ai' | 'rules' | 'agent', string> = {
+  ai: 'Set by AI',
+  rules: 'Set by rules',
+  agent: 'Set by agent',
+};
+
 export interface DeskRow extends Omit<TicketRow, 'status'> {
   status: DeskStatus;
   severity: Severity;
   deskCategory: string | null;
   assignedTeam: string | null;
   sla: Sla;
+  priorityInfo: PriorityInfo | null;
 }
 
 export interface DeskPage {
@@ -204,6 +221,7 @@ export interface DeskDetail extends Omit<TicketDetail, 'status'> {
   csatUtc: string | null;
   canBeRated: boolean;
   suggestion: TriageSuggestion | null;
+  priorityInfo: PriorityInfo | null;
 }
 
 export interface AssignmentDecision {

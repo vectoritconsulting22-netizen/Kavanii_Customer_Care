@@ -36,6 +36,8 @@ public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogg
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
     private readonly KeywordTicketTriage _rules = new();
 
+    public bool AiOn => features.IsAvailable(AiPurposes.Triage, customerSensitive: true);
+
     public TriageSuggestion Suggest(string subject, string? text, string? kavaniiImpact,
         IReadOnlyList<SupportCategory> categories)
     {
@@ -50,6 +52,27 @@ public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogg
         catch (TimeoutException)
         {
             logger?.LogInformation("AI triage took longer than {Seconds}s; using the keyword rules", Timeout.TotalSeconds);
+            return rule;
+        }
+    }
+
+    public async Task<TriageSuggestion> TriageAsync(string subject, string? text, string? kavaniiImpact,
+        IReadOnlyList<SupportCategory> categories, CancellationToken ct)
+    {
+        var rule = _rules.Suggest(subject, text, kavaniiImpact, categories);
+        if (!features.IsAvailable(AiPurposes.Triage, customerSensitive: true)) return rule;
+        try
+        {
+            return await SuggestAsync(subject, text, kavaniiImpact, categories, rule, ct).WaitAsync(Timeout, ct);
+        }
+        catch (TimeoutException)
+        {
+            logger?.LogInformation("AI triage took longer than {Seconds}s; using the keyword rules", Timeout.TotalSeconds);
+            return rule;
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            logger?.LogWarning(e, "AI triage failed; using the keyword rules");
             return rule;
         }
     }
@@ -96,7 +119,7 @@ public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogg
             .Select(r => "AI: " + AiJson.Cut(r.Trim(), 200)).ToList();
         if (reasons.Count == 0) reasons.Add("AI suggestion.");
         return new TriageSuggestion(category.Key, category.Name, answer.Severity!, TicketSeverities.Priority(answer.Severity!),
-            Math.Round(Math.Clamp(answer.Confidence, 0, 0.95), 2), reasons);
+            Math.Round(Math.Clamp(answer.Confidence, 0, 0.95), 2), reasons, PrioritySources.Ai);
     }
 
     private sealed record TriageAnswer(string? Category, string? Severity, double Confidence, List<string>? Reasons);

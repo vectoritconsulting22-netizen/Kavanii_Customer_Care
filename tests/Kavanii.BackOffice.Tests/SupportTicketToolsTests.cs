@@ -39,8 +39,14 @@ public sealed class SupportTicketToolsTests(BackOfficeFactory factory) : IClassF
         {
             priority = "High", classification = "problem", tags = new[] { "Printing", "invoices", "printing" },
             phone = "0400 000 000", productName = "Invoices", ccEmails = new[] { "Grace@Example.test" },
+            priorityReason = "Two practices can't print invoices.",
         }));
         Assert.Equal("high", saved.GetProperty("priority").GetString());
+        // From now on the priority is the agent's, with their reason; it's no longer waiting for a check.
+        var info = saved.GetProperty("priorityInfo");
+        Assert.Equal("agent", info.GetProperty("source").GetString());
+        Assert.False(info.GetProperty("checkNeeded").GetBoolean());
+        Assert.Equal("Two practices can't print invoices.", info.GetProperty("reasons")[0].GetString());
         Assert.Equal("problem", saved.GetProperty("classification").GetString());
         Assert.Equal(["printing", "invoices"], saved.GetProperty("tags").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal("grace@example.test", saved.GetProperty("ccEmails")[0].GetString());
@@ -64,7 +70,8 @@ public sealed class SupportTicketToolsTests(BackOfficeFactory factory) : IClassF
         var history = await Json(await agent.GetAsync($"/api/support/tickets/{id}/history"));
         Assert.Contains(history.GetProperty("items").EnumerateArray(),
             h => h.GetProperty("action").GetString() == SupportAuditActions.Properties &&
-                 h.GetProperty("detail").GetString()!.Contains("priority none to high"));
+                 h.GetProperty("detail").GetString()!.Contains("priority none to high") &&
+                 h.GetProperty("detail").GetString()!.Contains("reason: Two practices"));
     }
 
     [Fact]

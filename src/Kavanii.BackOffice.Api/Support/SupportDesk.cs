@@ -60,10 +60,17 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         if (ticket.CreatedUtc == default) ticket.CreatedUtc = now;
         if (ticket.UpdatedUtc == default) ticket.UpdatedUtc = ticket.CreatedUtc;
         var imported = ticket.Source == TicketSources.ZohoImport;
+        // A ticket raised in Kavanii or by email gets its priority from the AI now, once, so the customer is told it and
+        // the reply time straight away. Not sure (or the AI couldn't answer): an agent sets it, so the ticket goes to the
+        // least busy one. With the AI switched off, nothing changes: the keyword rules and assignment rules work it.
+        var unsure = false;
+        if (!imported && Triage.AiOn && TicketAutoReview.Looks(ticket) && TicketStatuses.IsActive(ticket.Status) &&
+            ticket.PrioritySource is null && ticket.AssigneeId is null)
+            unsure = !await PrioritiseAsync(ticket, first?.Text, now, ct);
         if (TicketStatuses.IsActive(ticket.Status) && !imported) await Sla.ComputeAsync(ticket, ct);
         // Tickets raised in Kavanii or by email get the automatic first look (an answer from the knowledge base, or a
         // person) instead of the rules straight away. Chats, calls and imports already have someone on them, or are history.
-        var review = !imported && TicketAutoReview.On(configuration) && TicketAutoReview.Looks(ticket) &&
+        var review = !imported && !unsure && TicketAutoReview.On(configuration) && TicketAutoReview.Looks(ticket) &&
                      TicketStatuses.IsActive(ticket.Status) && ticket.AssigneeId is null;
         if (review) ticket.AutoReview = TicketAutoReviewStates.Pending;
         if (TicketStatuses.IsPaused(ticket.Status)) SlaEngine.Pause(ticket, ticket.CreatedUtc);
@@ -96,6 +103,9 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         }
 
         if (review) signal.Kick();
+        else if (unsure)
+            await HandToPersonAsync(ticket, first?.Text, "The AI wasn't sure how urgent it is, so an agent sets the priority.",
+                null, reopened: false, ct, leastBusyOnly: true);
         else if (!imported && TicketStatuses.IsActive(ticket.Status) && ticket.AssigneeId is null)
             await AssignNewAsync(ticket, first?.Text, ct);
         await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
@@ -316,20 +326,66 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         return Triage.Suggest(t.Subject, firstText, t.Source == TicketSources.Kavanii ? t.Impact : null, categories);
     }
 
+    /// <summary>The lowest AI confidence that sets a priority without an agent checking it (<c>Support:AiPriority:MinConfidence</c>).</summary>
+    public double PriorityMinConfidence => Math.Clamp(configuration.GetValue("Support:AiPriority:MinConfidence", 0.6), 0, 1);
+
+    /// <summary>
+    /// Sets a new ticket's priority, severity and (when the AI is sure) category from the AI, once. Returns false when
+    /// the AI wasn't sure or couldn't be asked: the keyword rules' priority stands for now and an agent is to set it
+    /// (<see cref="SupportTicket.PriorityCheckNeeded"/>). Doesn't save.
+    /// </summary>
+    public async Task<bool> PrioritiseAsync(SupportTicket ticket, string? firstText, DateTime now, CancellationToken ct)
+    {
+        var categories = await db.Set<SupportCategory>().AsNoTracking().ToListAsync(ct);
+        var s = await Triage.TriageAsync(ticket.Subject, firstText, ticket.Source == TicketSources.Kavanii ? ticket.Impact : null,
+            categories, ct);
+        var sure = s.Source == PrioritySources.Ai && s.Confidence >= PriorityMinConfidence;
+        ticket.Severity = s.Severity;
+        ticket.Priority = s.Priority;
+        if (sure && ticket.DeskCategory is null && categories.Any(c => c.Key == s.Category)) ticket.DeskCategory = s.Category;
+        ticket.PrioritySource = s.Source;
+        ticket.PriorityConfidence = s.Source == PrioritySources.Ai ? s.Confidence : null;
+        var reasons = s.Reasons.Select(r => r.StartsWith("AI: ", StringComparison.Ordinal) ? r[4..] : r)
+            .Where(r => r.Length > 0).Take(3).ToList();
+        ticket.PriorityReasons = reasons.Count == 0 ? null : Cut(string.Join("\n", reasons), 1000);
+        ticket.PrioritySetUtc = now;
+        ticket.PriorityCheckNeeded = !sure;
+        return sure;
+    }
+
+    /// <summary>The priority already set on the ticket, as a suggestion (so the first look doesn't ask the AI again).</summary>
+    public static TriageSuggestion? Stored(SupportTicket t) => t.PrioritySource is null
+        ? null
+        : new TriageSuggestion(t.DeskCategory ?? "other", t.DeskCategory ?? "Other", t.Severity, t.Priority,
+            t.PriorityConfidence ?? 0, Lines(t.PriorityReasons), t.PrioritySource);
+
+    /// <summary>Stored reasons, one a line.</summary>
+    public static string[] Lines(string? text) =>
+        (text ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     /// <summary>
     /// Runs the assignment rules on a new ticket and records the decision. Rules about category use the suggested
     /// category while the ticket has none.
     /// </summary>
     /// <param name="leastBusyFallback">When no rule finds anyone, give it to the least busy available agent instead of
     /// leaving it in the Unassigned queue (the automatic first look does this).</param>
+    /// <param name="leastBusyOnly">Skip the rules: the least busy available agent (the AI wasn't sure of the priority).</param>
     public async Task<AssignmentDecision> AssignNewAsync(SupportTicket ticket, string? firstText, CancellationToken ct,
-        TriageSuggestion? suggestion = null, bool leastBusyFallback = false)
+        TriageSuggestion? suggestion = null, bool leastBusyFallback = false, bool leastBusyOnly = false)
     {
-        if (ticket.DeskCategory is null) suggestion ??= await SuggestAsync(ticket, firstText, ct);
-        else suggestion = null;
         var engine = Assignment;
-        var outcome = await engine.DecideAsync(ticket, ct, category: suggestion?.Category);
-        if (outcome.StaffId is null && leastBusyFallback) outcome = await engine.LeastBusyAsync(outcome.Reason, ct);
+        AssignmentOutcome outcome;
+        if (leastBusyOnly)
+        {
+            outcome = await engine.LeastBusyAsync("The AI wasn't sure of the priority", ct);
+        }
+        else
+        {
+            if (ticket.DeskCategory is null) suggestion ??= await SuggestAsync(ticket, firstText, ct);
+            else suggestion = null;
+            outcome = await engine.DecideAsync(ticket, ct, category: suggestion?.Category);
+            if (outcome.StaffId is null && leastBusyFallback) outcome = await engine.LeastBusyAsync(outcome.Reason, ct);
+        }
         var decision = engine.Record(ticket, outcome, AssignmentKinds.Auto);
         if (outcome.StaffId is { } staffId) SetAssignee(ticket, staffId, outcome.Team);
         await db.SaveChangesAsync(ct);
@@ -376,9 +432,9 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
     /// has it and that they'll hear back as soon as possible; staff see why it wasn't answered automatically.
     /// </summary>
     public async Task<AssignmentDecision> HandToPersonAsync(SupportTicket ticket, string? firstText, string why,
-        TriageSuggestion? suggestion, bool reopened, CancellationToken ct)
+        TriageSuggestion? suggestion, bool reopened, CancellationToken ct, bool leastBusyOnly = false)
     {
-        var decision = await AssignNewAsync(ticket, firstText, ct, suggestion, leastBusyFallback: true);
+        var decision = await AssignNewAsync(ticket, firstText, ct, suggestion, leastBusyFallback: true, leastBusyOnly: leastBusyOnly);
         var now = Now;
         var who = decision.ChosenName is { Length: > 0 } name ? FirstName(name) : null;
         var text = (reopened, who) switch
@@ -772,10 +828,18 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             })
             .ToListAsync(ct);
 
+    /// <summary>The priority Kavanii shows: null until one is set.</summary>
+    public static string? KavaniiPriority(SupportTicket t) => t.Priority == TicketPriorities.None ? null : t.Priority;
+
+    /// <summary>When the customer can expect the first reply: the response target, while nobody has replied and the clock runs.</summary>
+    public static DateTime? ReplyBy(SupportTicket t) =>
+        t.FirstResponseUtc is null && t.SlaPausedUtc is null && TicketStatuses.IsActive(t.Status) ? t.SlaResponseDueUtc : null;
+
     public static TicketDto Row(SupportTicket t, Guid viewer, Guid? chatId) => new()
     {
         Id = t.Id, Number = t.NumberText, Subject = t.Subject, Status = TicketStatuses.ForKavanii(t.Status), Source = TicketSources.ForKavanii(t.Source),
-        Category = t.Category, Impact = t.Impact, RaisedBy = new RaisedByDto(t.KavaniiUserId, t.RequesterName),
+        Category = t.Category, Impact = t.Impact, Priority = KavaniiPriority(t), ReplyByUtc = ReplyBy(t),
+            RaisedBy = new RaisedByDto(t.KavaniiUserId, t.RequesterName),
         Mine = t.KavaniiUserId == viewer, ChatId = chatId, CreatedUtc = t.CreatedUtc, UpdatedUtc = t.UpdatedUtc,
     };
 
@@ -787,7 +851,8 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         return new TicketDetailDto
         {
             Id = t.Id, Number = t.NumberText, Subject = t.Subject, Status = TicketStatuses.ForKavanii(t.Status), Source = TicketSources.ForKavanii(t.Source),
-            Category = t.Category, Impact = t.Impact, RaisedBy = new RaisedByDto(t.KavaniiUserId, t.RequesterName),
+            Category = t.Category, Impact = t.Impact, Priority = KavaniiPriority(t), ReplyByUtc = ReplyBy(t),
+            RaisedBy = new RaisedByDto(t.KavaniiUserId, t.RequesterName),
             Mine = t.KavaniiUserId == viewer, ChatId = chatId, CreatedUtc = t.CreatedUtc, UpdatedUtc = t.UpdatedUtc,
             Description = messages.FirstOrDefault(m => m.From == MessageFrom.Customer)?.Text,
             Messages = messages, CanReply = !TicketStatuses.IsClosed(t.Status),

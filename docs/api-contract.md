@@ -204,12 +204,19 @@ Ticket (a list item):
 { "id": "guid", "number": "KAV-123", "subject": "Can't print invoices",
   "status": "open | pending | solved | closed",
   "source": "kavanii | chat | email | zoho-import",
-  "category": "technical", "impact": "medium",
+  "category": "technical", "impact": "medium or null",
+  "priority": "low | medium | high | urgent | null",
+  "replyByUtc": "… or null",
   "raisedBy": { "userId": "guid or null", "name": "Ada Lovelace" },
   "mine": true,
   "chatId": "guid or null",
   "createdUtc": "…", "updatedUtc": "…" }
 ```
+
+`priority` is set by the desk, not by the person raising the ticket: the AI reads a new ticket once, when it arrives, and
+sets it (with the AI switched off, the keyword rules do); after that only an agent changes it. It's `null` until set.
+`replyByUtc` is when support's first reply is due (the response target for the ticket's severity and the practice's
+plan); it's `null` once support has replied, while the ticket is waiting on the customer, and when it isn't active.
 
 `mine` is true when `raisedBy.userId` is the `X-Kavanii-User`. Ticket detail is a Ticket plus
 `"description"` (the first message's text), `"messages": [ Message ]` (oldest first; public messages only, never
@@ -255,7 +262,10 @@ stores the file name made safe.
 ```
 
 `subject` is required (up to 150 characters), `description` 10 to 8000. `category` and `impact` use Kavanii's lists
-(SupportCategories, SupportImpacts). `name` and `email` are the person's, for the agent and email replies.
+(SupportCategories, SupportImpacts) and are optional: from December 2026 Kavanii no longer asks staff how urgent a ticket
+is, and sends `impact` only for a security ticket (`critical`). A blank `impact` is stored as none; an unknown one is
+refused. The AI sets the priority when the ticket arrives; when it isn't sure, the ticket goes straight to the least busy
+available agent, who sets it. `name` and `email` are the person's, for the agent and email replies.
 → `201` Ticket detail (`source` = `kavanii`). The same `Idempotency-Key` → `200` with the same ticket.
 
 `GET {backoffice}/api/v1/practices/{practiceId}/tickets?status=active&page=1&pageSize=50`

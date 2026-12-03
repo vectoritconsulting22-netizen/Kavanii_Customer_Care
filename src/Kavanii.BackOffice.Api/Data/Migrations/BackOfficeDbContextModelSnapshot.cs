@@ -5277,6 +5277,23 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("character varying(10)")
                         .HasDefaultValue("none");
 
+                    b.Property<bool>("PriorityCheckNeeded")
+                        .HasColumnType("boolean");
+
+                    b.Property<double?>("PriorityConfidence")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("PriorityReasons")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("PrioritySetUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PrioritySource")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("ProductName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -5375,6 +5392,8 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("Priority");
+
+                    b.HasIndex("PriorityCheckNeeded");
 
                     b.HasIndex("Reference")
                         .IsUnique();
