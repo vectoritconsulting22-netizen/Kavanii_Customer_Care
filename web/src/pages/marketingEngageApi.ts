@@ -385,13 +385,14 @@ export interface ResultsView {
 
 export const getResults = (from?: string, to?: string) => api<ResultsView>(`${base}/results?${query({ from, to })}`);
 
-export const adPlatforms = ['google-ads', 'linkedin', 'meta', 'other'] as const;
+export const adPlatforms = ['google-ads', 'linkedin', 'meta', 'other', 'microsoft'] as const;
 export type AdPlatform = (typeof adPlatforms)[number];
 export const adPlatformLabels: Record<string, string> = {
   'google-ads': 'Google Ads',
   linkedin: 'LinkedIn',
   meta: 'Meta (Facebook and Instagram)',
   other: 'Other',
+  microsoft: 'Microsoft Advertising',
 };
 
 export interface AdSpendView {

@@ -45,6 +45,7 @@ public static class ContactCentreWebhooks
         g.MapPost("/ai/handover", AiHandover);
         g.MapPost("/ai/outbound", AiOutbound);
         g.MapPost("/ai/outbound/choice", AiOutboundChoice);
+        g.MapSalesCallWebhooks();
     }
 
     private sealed class RequestSizeLimitMetadata(long max) : IRequestSizeLimitMetadata

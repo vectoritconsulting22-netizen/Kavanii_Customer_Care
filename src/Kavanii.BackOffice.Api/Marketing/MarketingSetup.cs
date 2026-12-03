@@ -19,6 +19,8 @@ public static class MarketingSetup
         services.AddSingleton<GoogleAuth>();
         services.AddSingleton<PlacesClient>();
         services.AddSingleton<GoogleReportsClient>();
+        services.AddSingleton<GoogleAdsManager>();
+        services.AddSingleton<AdSpendApis>();
         services.AddSingleton<UnsubscribeTokens>();
         services.AddScoped<MarketingAudience>();
         services.AddStudio();
@@ -50,6 +52,16 @@ public static class MarketingSetup
         services.AddSingleton<IHostAddressResolver, DnsHostAddressResolver>();
         services.AddSingleton<IWebPageFetcher, SafeWebPageFetcher>();
         services.AddScoped<ContactFinder>();
+        services.AddHttpClient(DataForSeoClient.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(90));
+        services.AddScoped<DataForSeoClient>();
+
+        // Social publishing (LinkedIn, Facebook, Instagram), Google Business Profile and AI visibility signals.
+        services.AddHttpClient(SocialPublisher.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<SocialPublisher>();
+        services.AddTransient(sp => SocialSettings.From(sp.GetRequiredService<IConfiguration>()));
+        services.AddSingleton<BusinessProfileClient>();
+        services.TryAddSingleton<ILocalRankSource, NoLocalRankSource>();
+        services.AddSingleton<AiReferralsClient>();
 
         // Engage and results: audience, sequences, sends, SMS, reviews, ad spend.
         services.AddEngage();

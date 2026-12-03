@@ -1230,7 +1230,7 @@ public static partial class MarketingEndpoints
     /// </summary>
     private static async Task<IResult> QueueStudioItem(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
         ICampaignGate gate, AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher,
-        CancellationToken ct)
+        SocialSettings social, SocialPublisher socialPublisher, CancellationToken ct)
     {
         var (item, p, problem) = await EditableItemAsync(db, id, ct);
         if (problem is not null) return problem;
@@ -1282,6 +1282,17 @@ public static partial class MarketingEndpoints
                 item.PublishedChangeUrl is { } change ? $"published to website: {change}" : item.PublishError ?? "queued for website");
             return Results.Ok(new { detail = await StudioItemDetailAsync(db, item, user, ct), message });
         }
+        // LinkedIn, Facebook and Instagram really post when connected (now, or at the scheduled time).
+        if (SocialPublishing.IsSocialChannel(item.Channel) && social.Configured(item.Channel))
+        {
+            var socialMessage = await QueueSocialAsync(db, socialPublisher, social, item, p, now, ct);
+            await db.SaveChangesAsync(ct);
+            await audit.WriteStaffAsync(user, StudioAuditActions.Queue, $"content {item.Id}",
+                item.PublishError is null ? AuditStatus.Success : AuditStatus.Failure,
+                item.PublishedUtc is not null ? $"posted to {item.Channel}: {item.PublishedUrl}" : item.PublishError ?? $"queued for {item.Channel}");
+            return Results.Ok(new { detail = await StudioItemDetailAsync(db, item, user, ct), message = socialMessage });
+        }
+        if (SocialPublishing.IsSocialChannel(item.Channel)) item.PublishError = SocialPublishing.NotConnectedNote(item.Channel);
         // Not connected: simulated as before, and marked so it isn't published by surprise once the site is connected.
         if (WebsitePublishing.IsWebsiteChannel(item.Channel))
             item.PublishError = "Not sent: the website wasn't connected when this was queued. Connect it in Admin → Settings, then press Publish again.";
@@ -1303,10 +1314,12 @@ public static partial class MarketingEndpoints
     /// <summary>Retries a queued blog post or landing page that failed to publish (or re-sends one after a site change).</summary>
     private static async Task<IResult> PublishStudioItemAgain(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
         ICampaignGate gate, AuditLog audit, TimeProvider clock, WebsiteSettings website, WebsitePublisher publisher,
-        CancellationToken ct)
+        SocialSettings social, SocialPublisher socialPublisher, CancellationToken ct)
     {
         var item = await db.Set<StudioItem>().FirstOrDefaultAsync(i => i.Id == id, ct);
         if (item is null) return NotFound("content");
+        if (item.Status == StudioItemStatuses.Queued && SocialPublishing.IsSocialChannel(item.Channel))
+            return await PublishSocialAgain(item, user, db, gate, audit, clock, socialPublisher, social, ct);
         if (item.Status != StudioItemStatuses.Queued || !WebsitePublishing.IsWebsiteChannel(item.Channel))
             return Problem(StatusCodes.Status409Conflict, "Only queued blog posts and landing pages can be published to the website.");
         if (!website.Configured)

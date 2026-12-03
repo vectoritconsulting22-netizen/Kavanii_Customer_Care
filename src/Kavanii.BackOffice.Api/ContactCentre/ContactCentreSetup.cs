@@ -27,6 +27,9 @@ public static class ContactCentreSetup
         services.AddScoped<AiPhoneAgent>();
         services.AddScoped<CallConsentSource>();
         services.AddScoped<IOutboundConsentSource, Marketing.LeadAwareConsentSource>();
+        services.AddHttpClient<IDncrWashClient, DncrWashClient>(http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<SalesCallRunner>();
+        services.AddHostedService<SalesCallScheduler>();
 
         services.AddAuthorizationBuilder()
             .AddPolicy(ContactCentrePolicies.Calls, p => p.AddAuthenticationSchemes(AuthSchemes.Staff)

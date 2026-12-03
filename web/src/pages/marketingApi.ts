@@ -10,8 +10,8 @@ export function canManageMarketing(me: Me): boolean {
 
 /** Who may change a tab: SEO tabs also allow the SEO role, content tabs the Content role. */
 export function canManageMarketingTab(me: Me, tab: string): boolean {
-  if (['seo', 'visibility', 'competitors'].includes(tab)) return can(me, P.marketingEdit, P.marketingSeoEdit);
-  if (['content', 'board', 'programs', 'media'].includes(tab)) return can(me, P.marketingEdit, P.marketingContentEdit);
+  if (['seo', 'visibility', 'competitors', 'link-outreach', 'ai-signals'].includes(tab)) return can(me, P.marketingEdit, P.marketingSeoEdit);
+  if (['content', 'board', 'programs', 'media', 'social', 'ab-tests'].includes(tab)) return can(me, P.marketingEdit, P.marketingContentEdit);
   return can(me, P.marketingEdit);
 }
 

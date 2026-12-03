@@ -302,7 +302,8 @@ public static class AdPlatforms
     public const string LinkedIn = "linkedin";
     public const string Meta = "meta";
     public const string Other = "other";
-    public static readonly string[] All = [GoogleAds, LinkedIn, Meta, Other];
+    public const string Microsoft = "microsoft";
+    public static readonly string[] All = [GoogleAds, LinkedIn, Meta, Other, Microsoft];
 }
 
 // ---------- EF configuration ----------

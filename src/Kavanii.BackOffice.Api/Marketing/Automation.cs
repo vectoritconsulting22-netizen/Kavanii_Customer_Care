@@ -30,13 +30,22 @@ public static class AutomationActivities
     public const string WebsitePublishing = "website-publishing";
     public const string EmailSequences = "email-sequences";
     public const string SeoAgent = "seo-agent";
-    public static readonly string[] All = [WebsitePublishing, EmailSequences, SeoAgent];
+    public const string AiSalesCalls = "ai-sales-calls";
+    public const string BacklinkOutreach = "backlink-outreach";
+    public const string SocialPublishing = "social-publishing";
+    public const string Ads = "ads";
+    public static readonly string[] All =
+        [WebsitePublishing, EmailSequences, SeoAgent, SocialPublishing, BacklinkOutreach, Ads, AiSalesCalls];
 
     public static string Label(string a) => a switch
     {
         WebsitePublishing => "Website publishing",
         EmailSequences => "Email sequences",
         SeoAgent => "SEO agent",
+        AiSalesCalls => "AI sales calls",
+        BacklinkOutreach => "Backlink outreach follow-ups",
+        SocialPublishing => "Social publishing",
+        Ads => "Ad changes",
         _ => a,
     };
 
@@ -44,7 +53,11 @@ public static class AutomationActivities
     {
         WebsitePublishing => "Advisory: scheduled and approve-then-publish posts wait; staff publish by hand. Approval or autopilot: approved posts go out on schedule.",
         EmailSequences => "Advisory: active sequences don't send. Approval or autopilot: active sequences send their due steps.",
+        BacklinkOutreach => "Advisory: follow-ups aren't drafted. Approval: due follow-ups are drafted for a person to approve. Autopilot: due follow-ups (at most two) send on their own. The first email always needs a person.",
         SeoAgent => "Advisory: no scheduled SEO runs. Approval: scheduled runs draft fixes for review. Autopilot: the agent's own draft policy applies.",
+        AiSalesCalls => "Advisory: campaigns show who would be called; nothing dials. Approval: a person presses Call next for each call. Autopilot: active campaigns dial on their own, one at a time. Always locked until the compliance sign-off.",
+        SocialPublishing => "Advisory: scheduled social posts wait; staff publish by hand. Approval or autopilot: approved, queued posts go out to LinkedIn, Facebook and Instagram on schedule.",
+        Ads => "Advisory: ad recommendations only; nothing is changed in Google Ads. Approval: a person approves each change, then it's applied. Autopilot: negative keywords for wasted search terms are added within the budget cap; budgets and pauses still need a person.",
         _ => "",
     };
 }
@@ -75,6 +88,14 @@ public sealed class AutomationSettings
     /// </summary>
     public string SeoAgentMode { get; set; } = AutomationModes.Autopilot;
 
+    /// <summary>Advisory by default: AI sales calls never dial until someone chooses approval or autopilot.</summary>
+    public string AiSalesCallsMode { get; set; } = AutomationModes.Advisory;
+    /// <summary>Approval by default: outreach follow-ups are drafted, and a person sends each one.</summary>
+    public string BacklinkOutreachMode { get; set; } = AutomationModes.Approval;
+    public string SocialPublishingMode { get; set; } = AutomationModes.Approval;
+    /// <summary>Changes to Google Ads (negatives, budgets, pauses). Approval by default.</summary>
+    public string AdsMode { get; set; } = AutomationModes.Approval;
+
     /// <summary>Where job failure alerts are emailed (empty: only shown in the Back Office).</summary>
     public string? AlertEmail { get; set; }
 
@@ -86,6 +107,10 @@ public sealed class AutomationSettings
         AutomationActivities.WebsitePublishing => WebsitePublishingMode,
         AutomationActivities.EmailSequences => EmailSequencesMode,
         AutomationActivities.SeoAgent => SeoAgentMode,
+        AutomationActivities.AiSalesCalls => AiSalesCallsMode,
+        AutomationActivities.BacklinkOutreach => BacklinkOutreachMode,
+        AutomationActivities.SocialPublishing => SocialPublishingMode,
+        AutomationActivities.Ads => AdsMode,
         _ => AutomationModes.Approval,
     };
 
@@ -110,6 +135,10 @@ public sealed class AutomationSettingsConfiguration : IEntityTypeConfiguration<A
         e.Property(x => x.WebsitePublishingMode).HasMaxLength(20).IsRequired();
         e.Property(x => x.EmailSequencesMode).HasMaxLength(20).IsRequired();
         e.Property(x => x.SeoAgentMode).HasMaxLength(20).IsRequired();
+        e.Property(x => x.AiSalesCallsMode).HasMaxLength(20).IsRequired().HasDefaultValue(AutomationModes.Advisory);
+        e.Property(x => x.BacklinkOutreachMode).HasMaxLength(20).IsRequired().HasDefaultValue(AutomationModes.Approval);
+        e.Property(x => x.SocialPublishingMode).HasMaxLength(20).IsRequired().HasDefaultValue(AutomationModes.Approval);
+        e.Property(x => x.AdsMode).HasMaxLength(20).IsRequired().HasDefaultValue(AutomationModes.Approval);
         e.Property(x => x.AlertEmail).HasMaxLength(254);
         e.Property(x => x.UpdatedBy).HasMaxLength(200);
     }
@@ -318,7 +347,9 @@ public static class JobRunner
 // ---------- Endpoints ----------
 
 public sealed record AutomationRequest(bool? StopPublishing, bool? StopOutbound, bool? StopAds, string? StopReason,
-    string? WebsitePublishingMode, string? EmailSequencesMode, string? SeoAgentMode, string? AlertEmail);
+    string? WebsitePublishingMode, string? EmailSequencesMode, string? SeoAgentMode, string? AlertEmail,
+    string? AiSalesCallsMode = null, string? BacklinkOutreachMode = null, string? SocialPublishingMode = null,
+    string? AdsMode = null);
 
 public static partial class MarketingEndpoints
 {
@@ -363,7 +394,7 @@ public static partial class MarketingEndpoints
                 key = a, label = AutomationActivities.Label(a), mode = s.ModeOf(a), explain = AutomationActivities.Explain(a),
             }),
             jobs,
-            adsNote = "No ad platform changes are made from the Back Office yet (spend is imported), so the ads stop has nothing to halt today; it will apply to any ad automation added later.",
+            adsNote = "The ads stop blocks every Google Ads change from the Back Office (negatives, budgets, pauses), whatever the mode.",
             canManage = CanManage(user),
         });
     }
@@ -372,7 +403,8 @@ public static partial class MarketingEndpoints
         AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
         if (r is null) return Bad("Nothing to change.");
-        foreach (var m in new[] { r.WebsitePublishingMode, r.EmailSequencesMode, r.SeoAgentMode })
+        foreach (var m in new[] { r.WebsitePublishingMode, r.EmailSequencesMode, r.SeoAgentMode, r.AiSalesCallsMode,
+                     r.BacklinkOutreachMode, r.SocialPublishingMode, r.AdsMode })
             if (m is not null && !AutomationModes.All.Contains(m)) return Bad("Choose advisory, approval or autopilot.");
         var email = Clean(r.AlertEmail, 254);
         if (email is not null && (!email.Contains('@') || email.Contains(' '))) return Bad("Enter a valid alert email address.");
@@ -408,6 +440,10 @@ public static partial class MarketingEndpoints
         Mode(AutomationActivities.WebsitePublishing, r.WebsitePublishingMode, () => s.WebsitePublishingMode, v => s.WebsitePublishingMode = v);
         Mode(AutomationActivities.EmailSequences, r.EmailSequencesMode, () => s.EmailSequencesMode, v => s.EmailSequencesMode = v);
         Mode(AutomationActivities.SeoAgent, r.SeoAgentMode, () => s.SeoAgentMode, v => s.SeoAgentMode = v);
+        Mode(AutomationActivities.AiSalesCalls, r.AiSalesCallsMode, () => s.AiSalesCallsMode, v => s.AiSalesCallsMode = v);
+        Mode(AutomationActivities.BacklinkOutreach, r.BacklinkOutreachMode, () => s.BacklinkOutreachMode, v => s.BacklinkOutreachMode = v);
+        Mode(AutomationActivities.SocialPublishing, r.SocialPublishingMode, () => s.SocialPublishingMode, v => s.SocialPublishingMode = v);
+        Mode(AutomationActivities.Ads, r.AdsMode, () => s.AdsMode, v => s.AdsMode = v);
         if (r.AlertEmail is not null && email != s.AlertEmail)
         {
             s.AlertEmail = email;

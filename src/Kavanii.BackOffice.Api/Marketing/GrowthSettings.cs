@@ -66,6 +66,7 @@ public static class GrowthSettingsCatalog
             new("Website:PagesUrlPrefix", "Pages address prefix", "text", "Default none (pages live at /<slug>).", ""),
             new("Website:ImagesPath", "Images folder", "text", "Where graphics go. Default public/images/marketing.", "public/images/marketing"),
             new("Website:ImagesUrl", "Images address", "text", "How the site serves that folder. Default /images/marketing.", "/images/marketing"),
+            new("Website:LlmsTxtPath", "llms.txt file", "text", "Where the approved llms.txt goes in the repository. Default public/llms.txt.", "public/llms.txt"),
         ], Testable: true),
 
         new("twilio", "Twilio (SMS and calls)", "Sends marketing SMS and review requests, and runs the contact centre phones.",
@@ -135,6 +136,61 @@ public static class GrowthSettingsCatalog
             new("GoogleAds:RefreshToken", "Refresh token", "secret"),
         ], Testable: true),
 
+        new("dataforseo", "DataForSEO", "Keyword volume, difficulty and intent, true Google ranks in Australia, competitor keywords and the backlink gap (pay as you go).",
+        [
+            new("DataForSeo:Login", "API login", "text", "From DataForSEO → API access.", "you@example.com"),
+            new("DataForSeo:Password", "API password", "secret"),
+            new("DataForSeo:MonthlyBudgetUsd", "Monthly budget (US$)", "text", "Calls stop once this month's DataForSEO charges reach it. Default 20.", "20"),
+            new("DataForSeo:MaxRankChecksPerMonth", "Rank checks a month", "text", "Each keyword on each device is one check a day. Default 600.", "600"),
+            new("DataForSeo:AudPerUsd", "A$ per US$", "text", "Optional. Shows DataForSEO's charges in Usage and cost in A$.", "1.55"),
+        ], Testable: true),
+        new("dncr", "Do Not Call Register", "Washes AI sales call numbers against ACMA's Do Not Call Register before they're dialled.",
+        [
+            new(DncrSettings.ApiUrlKey, "Wash service address", "url", "The wash API address from your DNCR account.", "https://..."),
+            new(DncrSettings.AccountIdKey, "Account ID", "text", "Your telemarketer account ID on the Register."),
+            new(DncrSettings.ApiKeyKey, "API key", "secret"),
+        ], Testable: true,
+        Note: "Results are kept for 30 days, then numbers are washed again. Numbers on the Register are never called. Without " +
+              "this service, only leads with recorded express consent to be called can be dialled."),
+        new("mailchimp", "Mailchimp", "Bulk email: audience sync of consented subscribers, broadcasts and their reports.",
+        [
+            new(MailchimpSettings.ApiKeyKey, "API key", "secret",
+                "Mailchimp → Profile → Extras → API keys. The part after the dash (for example us21) is the datacenter.",
+                "0123456789abcdef-us21"),
+            new(MailchimpSettings.AudienceKey, "Audience ID", "text", "Audience → Settings → Audience name and defaults.", "a1b2c3d4e5"),
+            new(MailchimpSettings.WebhookSecretKey, "Webhook secret", "secret",
+                "Any long random text. The webhook address is the Back Office public address + /webhooks/marketing/mailchimp/<this secret>."),
+            new(MailchimpSettings.ReplyToKey, "Reply-to address", "email", "Where replies to broadcasts go. Defaults to the support From address."),
+            new(MailchimpSettings.SendBroadcastsKey, "Send broadcasts through Mailchimp", "bool",
+                "Tag broadcasts go out as Mailchimp campaigns instead of from the Back Office. One-to-one email and sequences stay as they are."),
+        ], Testable: true,
+        Note: "Only subscribers with recorded email consent are added, and nobody Mailchimp has as unsubscribed or bounced is ever " +
+              "resubscribed. In Mailchimp add a webhook (Audience → Settings → Webhooks) for unsubscribes, cleaned addresses, " +
+              "profile and email changes, sent by the account and by subscribers."),
+        new("microsoft-ads", "Microsoft Advertising", "Daily ad spend by campaign (read only), into Results.",
+        [
+            new("MicrosoftAds:DeveloperToken", "Developer token", "secret", "Microsoft Advertising, Tools, Developer portal."),
+            new("MicrosoftAds:ClientId", "Application (client) ID", "text", "The Entra app registered for the Advertising API."),
+            new("MicrosoftAds:ClientSecret", "Client secret", "secret", "Only for a web app registration."),
+            new("MicrosoftAds:RefreshToken", "Refresh token", "secret", "From signing in once with the msads.manage scope."),
+            new("MicrosoftAds:CustomerId", "Customer ID", "text", null, "123456789"),
+            new("MicrosoftAds:AccountId", "Account ID", "text", "The account (not the account number).", "123456789"),
+        ], Testable: true, Note: "Spend must be in A$; an account billed in another currency is refused. The CSV import still works."),
+
+        new("meta-ads", "Meta Ads", "Daily ad spend by campaign from Facebook and Instagram ads (read only), into Results.",
+        [
+            new("MetaAds:AccessToken", "Access token", "secret", "A system user token with ads_read for the ad account."),
+            new("MetaAds:AdAccountId", "Ad account ID", "text", "Numbers only (without act_).", "1234567890"),
+            new("MetaAds:ApiVersion", "Graph API version", "text", "Default v23.0. Keep this current.", "v23.0"),
+        ], Testable: true, Note: "Spend must be in A$; an account billed in another currency is refused. The CSV import still works."),
+
+        new("linkedin-ads", "LinkedIn Ads", "Daily ad spend by campaign from Campaign Manager (read only), into Results.",
+        [
+            new("LinkedInAds:AccessToken", "Access token", "secret", "With the r_ads_reporting and r_ads scopes."),
+            new("LinkedInAds:AccountId", "Ad account ID", "text", "Numbers only.", "512345678"),
+            new("LinkedInAds:ApiVersion", "API version", "text", "YYYYMM. Default 202510. LinkedIn retires versions after a year.", "202510"),
+        ], Testable: true, Note: "Spend must be in A$; an account billed in another currency is refused. The CSV import still works."),
+
         new("identity", "Sender details and reviews", "Who marketing messages come from (Spam Act) and where review requests point.",
         [
             new("Marketing:SenderName", "Sender name", "text", null, "Kavanii Pty Ltd"),
@@ -144,6 +200,33 @@ public static class GrowthSettingsCatalog
             new("Marketing:GooglePlaceId", "Google Place ID", "text", "For the review link."),
             new("Marketing:ReviewLink", "Review link", "url", "Overrides the Google review link."),
         ]),
+
+        new("linkedin", "LinkedIn page", "Posts approved studio content to the Kavanii LinkedIn page and reads comments on it.",
+        [
+            new("LinkedIn:AccessToken", "Access token", "secret",
+                "A page admin's token from a LinkedIn app with Community Management access (w_organization_social, r_organization_social). Tokens expire; update it here."),
+            new("LinkedIn:OrganizationId", "Organization ID", "text", "The number in the page's admin address.", "12345678"),
+            new("LinkedIn:ApiVersion", "API version", "text", $"yyyyMM. Default {SocialSettings.DefaultLinkedInVersion}.", SocialSettings.DefaultLinkedInVersion),
+        ], Testable: true, Note: "Without these, LinkedIn posting in the studio is simulated: it's recorded, not posted."),
+
+        new("meta", "Facebook and Instagram", "Posts approved studio content to the Kavanii Facebook Page and Instagram Business account, and reads comments.",
+        [
+            new("Meta:PageAccessToken", "Page access token", "secret",
+                "A long-lived Page token with pages_manage_posts, pages_read_engagement, instagram_basic, instagram_content_publish and instagram_manage_comments."),
+            new("Meta:PageId", "Facebook Page ID", "text", null, "1234567890"),
+            new("Meta:InstagramAccountId", "Instagram Business account ID", "text", "The Instagram account linked to the Page.", "17841400000000000"),
+            new("Meta:GraphVersion", "Graph API version", "text", $"Default {SocialSettings.DefaultGraphVersion}.", SocialSettings.DefaultGraphVersion),
+        ], Testable: true, Note: "Instagram fetches post images from the Back Office, so it also needs the Back Office public address (Sender details). Without these settings, posting is simulated."),
+
+        new("google-business", "Google Business Profile", "Local updates, review replies and profile performance on Google Search and Maps.",
+        [
+            new("GoogleBusiness:Eligible", "Kavanii has a real address or service area", "bool", BusinessProfileSettings.EligibilityNote),
+            new("GoogleBusiness:AccountId", "Account ID", "text", "accounts/… or just the number. Test the connection to list them.", "accounts/123456789"),
+            new("GoogleBusiness:LocationId", "Location ID", "text", "locations/… Empty: the account's first location.", "locations/123456789"),
+            new("GoogleBusiness:ClientId", "OAuth client ID", "text", "Falls back to the Google OAuth client."),
+            new("GoogleBusiness:ClientSecret", "OAuth client secret", "secret", "Falls back to the Google OAuth client secret."),
+            new("GoogleBusiness:RefreshToken", "Refresh token", "secret", "From a profile manager who granted the business.manage scope."),
+        ], Testable: true, Note: "Off by default. Nothing is read from or sent to Google Business Profile until the first setting is on."),
     ];
 
     public static readonly IReadOnlyDictionary<string, GrowthSettingField> Fields =
@@ -214,6 +297,36 @@ public static partial class MarketingEndpoints
             case "google-ads":
                 var ads = MarketingSettings.From(config).Ads;
                 return (ads.Connected, ads.Message);
+            case "dataforseo":
+                var dfs = DataForSeoSettings.From(config);
+                return (dfs.Connected, dfs.Status.Message);
+            case "dncr":
+                var dncr = DncrSettings.From(config);
+                return dncr.Configured ? (true, "Set up. Numbers are washed before AI sales calls.")
+                    : (false, "Not set up. Missing: " + string.Join(", ", dncr.Missing()) + ". Only leads with recorded consent can be called.");
+            case "mailchimp":
+                var mc = MailchimpSettings.From(config);
+                return mc.Configured
+                    ? (true, $"Audience {mc.AudienceId} on {mc.Datacenter}. " +
+                             (mc.SendBroadcasts ? "Broadcasts go through Mailchimp." : "Broadcasts still go from the Back Office.") +
+                             (mc.WebhookSecret is null ? " No webhook secret yet: Mailchimp unsubscribes won't reach the Back Office." : ""))
+                    : (false, "Not connected. Add " + string.Join(", ", mc.Missing()) + ".");
+            case "linkedin" or "meta":
+                var social = SocialSettings.From(config);
+                var channels = id == "linkedin" ? new[] { StudioChannels.LinkedIn } : [StudioChannels.Facebook, StudioChannels.Instagram];
+                var on = channels.Where(social.Configured).Select(StudioChannels.Label).ToList();
+                return on.Count > 0
+                    ? (true, string.Join(" and ", on) + " connected. Approved, queued posts go out for real.")
+                    : (false, "Not connected: posting is simulated. Add " + string.Join(", ", channels.SelectMany(social.Missing).Distinct()) + ".");
+            case "google-business":
+                var gbp = BusinessProfileSettings.From(config).Status();
+                return (gbp.Connected, gbp.Message);
+            case "microsoft-ads":
+                return AdSpendApis.Status(AdPlatforms.Microsoft, config);
+            case "meta-ads":
+                return AdSpendApis.Status(AdPlatforms.Meta, config);
+            case "linkedin-ads":
+                return AdSpendApis.Status(AdPlatforms.LinkedIn, config);
             case "identity":
                 var sender = MarketingSettings.From(config).Sender;
                 return (sender.Connected, sender.Connected ? "Sender details set." : sender.Message);
@@ -349,7 +462,7 @@ public static partial class MarketingEndpoints
     private static async Task<IResult> TestGrowthSettings(string group, IConfiguration config, OpenAiProvider openAi,
         WebsitePublisher website, IOptionsMonitor<TwilioOptions> twilio, IHttpClientFactory httpFactory, MicrosoftMailbox mailbox,
         PlacesClient places, GoogleReportsClient reports, TimeProvider clock, ClaimsPrincipal user,
-        AuditLog audit, CancellationToken ct)
+        AuditLog audit, DataForSeoClient dataForSeo, IDncrWashClient dncrClient, MailchimpClient mailchimp, CancellationToken ct)
     {
         string message;
         var ok = true;
@@ -375,6 +488,25 @@ public static partial class MarketingEndpoints
             case "google-ads":
                 (ok, message) = await GoogleConnectionTest.AdsAsync(MarketingSettings.From(config), reports,
                     clock.GetUtcNow().UtcDateTime, ct);
+                break;
+            case "dataforseo":
+                (ok, message) = await DataForSeoTest.RunAsync(dataForSeo, ct);
+                break;
+            case "dncr":
+                (ok, message) = await dncrClient.TestAsync(ct);
+                break;
+            case "mailchimp":
+                (ok, message) = await mailchimp.TestAsync(MailchimpSettings.From(config), ct);
+                break;
+            case "linkedin" or "meta":
+                (ok, message) = await SocialConnectionTest.RunAsync(group, config, httpFactory, ct);
+                break;
+            case "google-business":
+                (ok, message) = await BusinessProfileConnectionTest.RunAsync(BusinessProfileSettings.From(config), httpFactory, clock, ct);
+                break;
+            case "microsoft-ads" or "meta-ads" or "linkedin-ads":
+                (ok, message) = await new AdSpendApis(httpFactory).TestAsync(
+                    AdSpendApis.Platforms.First(p => AdSpendApis.Group(p) == group), config, ct);
                 break;
             default:
                 return NotFound("settings group");

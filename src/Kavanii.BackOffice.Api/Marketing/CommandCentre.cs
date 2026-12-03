@@ -36,6 +36,8 @@ public static class RecommendationSources
     public const string SearchOpportunity = "search-opportunity";
     public const string ContentRefresh = "content-refresh";
     public const string UsageCap = "usage-cap";
+    public const string BacklinkOutreach = "backlink-outreach";
+    public const string ReviewAlert = "review-alert";
 }
 
 public static class RecommendationImpacts
@@ -244,6 +246,16 @@ public sealed class CommandCentre(BackOfficeDbContext db)
         list.AddRange(await SearchOpportunities.CandidatesAsync(db, now, ct));
         list.AddRange(await ContentRefresh.CandidatesAsync(db, now, ct));
         list.AddRange(await UsageCosts.CandidatesAsync(db, now, ct));
+        list.AddRange(await SeoDataRules.CandidatesAsync(db, now, ct));
+        list.AddRange(await ContactCentre.SalesCallRunner.CandidatesAsync(db, now, ct));
+        list.AddRange(await BacklinkOutreachReplies.CandidatesAsync(db, now, ct));
+        list.AddRange(await ReviewHistory.CandidatesAsync(db, now, ct));
+        list.AddRange(await SocialPublishing.CandidatesAsync(db, now, ct));
+        list.AddRange(await BusinessProfileRules.CandidatesAsync(db, now, ct));
+        list.AddRange(await AiVisibilitySignals.CandidatesAsync(db, now, ct));
+        list.AddRange(await AdsManager.CandidatesAsync(db, now, ct));
+        list.AddRange(await AbTests.CandidatesAsync(db, now, ct));
+        list.AddRange(await StrategyPlanner.CandidatesAsync(db, now, ct));
         return list;
     }
 

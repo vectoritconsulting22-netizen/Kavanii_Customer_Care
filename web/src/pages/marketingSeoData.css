@@ -1,0 +1,60 @@
+/* SEO → Keywords: DataForSEO data, rank history and competitor panels. */
+.sd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sd-clusters,
+.sd-comp-list,
+.sd-competitors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sd-clusters li,
+.sd-comp-list li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.sd-detail-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.sd-detail-body h5 {
+  margin: 0 0 0.25rem;
+}
+
+.sd-history {
+  margin: 0;
+}
+
+.sd-history svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+
+.sd-history polyline {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.sd-desktop {
+  stroke: var(--accent, #2563eb);
+}
+
+.sd-mobile {
+  stroke: var(--accent-2, #7c3aed);
+  stroke-dasharray: 4 3;
+}
+
+.sd-top10 {
+  stroke: var(--border, #d1d5db);
+  stroke-width: 1;
+}

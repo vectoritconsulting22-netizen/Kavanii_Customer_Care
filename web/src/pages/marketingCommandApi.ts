@@ -48,6 +48,7 @@ export const areaLabels: Record<string, string> = {
   trials: 'Trials',
   growth: 'Growth',
   operations: 'Operations',
+  ads: 'Paid ads',
 };
 
 export const recommendationStatusLabels: Record<RecommendationStatus, string> = {
@@ -70,6 +71,20 @@ export const sourceLabels: Record<string, string> = {
   'search-opportunity': 'Search Console',
   'content-refresh': 'Content decay',
   'usage-cap': 'Usage and cost',
+  'social-post': 'Social post',
+  'social-comment': 'Social comments',
+  'gbp-review': 'Google review',
+  'gbp-post': 'Business Profile update',
+  'ai-crawler': 'AI crawler access',
+  'llms-txt': 'llms.txt',
+  'ai-answers': 'AI answers',
+  'ad-change': 'Google Ads',
+  'ab-winner': 'A/B test',
+  'budget-shift': 'Strategy planner',
+  'rank-drop': 'Rank tracking',
+  'competitor-gap': 'Competitor keywords',
+  'backlink-outreach': 'Backlink outreach',
+  'review-alert': 'Review alerts',
 };
 
 export const getCommand = (status: string, area: string) =>
@@ -134,6 +149,10 @@ export interface AutomationChange {
   websitePublishingMode?: AutomationMode;
   emailSequencesMode?: AutomationMode;
   seoAgentMode?: AutomationMode;
+  aiSalesCallsMode?: AutomationMode;
+  backlinkOutreachMode?: AutomationMode;
+  socialPublishingMode?: AutomationMode;
+  adsMode?: AutomationMode;
   alertEmail?: string;
 }
 
@@ -148,6 +167,10 @@ export const modeField: Record<string, keyof AutomationChange> = {
   'website-publishing': 'websitePublishingMode',
   'email-sequences': 'emailSequencesMode',
   'seo-agent': 'seoAgentMode',
+  'ai-sales-calls': 'aiSalesCallsMode',
+  'backlink-outreach': 'backlinkOutreachMode',
+  'social-publishing': 'socialPublishingMode',
+  ads: 'adsMode',
 };
 
 export const getAutomation = () => api<AutomationView>(`${base}/automation`);

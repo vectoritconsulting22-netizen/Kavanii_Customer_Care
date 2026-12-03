@@ -45,6 +45,12 @@ public static class ReviewsJobs
         try
         {
             await RefreshAsync(sp, ct);
+            // Best effort: AI sentiment labels for the new reviews.
+            try
+            {
+                await ReviewHistory.LabelSentimentAsync(db, sp.GetRequiredService<global::Kavanii.BackOffice.Api.Ai.IAiClient>(), now, 10, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { }
             return true;
         }
         catch (Exception e) when (e is GoogleApiException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
@@ -53,7 +59,7 @@ public static class ReviewsJobs
         }
     }
 
-    /// <summary>Fetches now and keeps only the latest snapshot. Throws <see cref="GoogleApiException"/> on Google errors.</summary>
+    /// <summary>Fetches now and adds a snapshot (history kept) and any reviews not seen before. Throws <see cref="GoogleApiException"/> on Google errors.</summary>
     public static async Task<GoogleReviewSnapshot> RefreshAsync(IServiceProvider sp, CancellationToken ct)
     {
         var db = sp.GetRequiredService<BackOfficeDbContext>();
@@ -67,8 +73,9 @@ public static class ReviewsJobs
             PlaceId = engage.GooglePlaceId!, Rating = summary.Rating, ReviewCount = summary.ReviewCount,
             ReviewsJson = json.Length > 50000 ? "[]" : json, CheckedUtc = now,
         };
-        db.Set<GoogleReviewSnapshot>().RemoveRange(await db.Set<GoogleReviewSnapshot>().ToListAsync(ct));
+        // History is kept (daily snapshots for the trend, each review once); ReviewHistory prunes old snapshots.
         db.Set<GoogleReviewSnapshot>().Add(snapshot);
+        await ReviewHistory.RecordAsync(db, engage.GooglePlaceId!, summary.Reviews, now, ct);
         await db.SaveChangesAsync(ct);
         return snapshot;
     }

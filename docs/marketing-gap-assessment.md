@@ -52,16 +52,16 @@ The biggest gaps are the ones that tie marketing to the 100-customer goal:
 | 12 | AI content and publishing | Done (website), Simulated (social, email and ads in Studio) | Studio: 8 channels, claim and length checks, two-person approval, scheduling, version history. Blog and landing pages publish to GitHub. | Content calendar and strategy, FAQ and comparison types, references and structured data. The Content tab skips the Studio checks. |
 | 13 | Content refresh and decay | Done | Decay from Search Console page trends, a refresh queue, before and after from the first full period after the refresh, link suggestions. | — |
 | 14 | Backlinks and outreach | Partial | Manual or imported backlink list. Live, lost and rel checks with re-checking and alerts. Generic idea types. Outreach draft (never sent). | Discovery, competitor gap, quality scoring. Sending outreach with follow-ups and response tracking. |
-| 15 | Rank tracking | Partial | Daily snapshots of Search Console average position, clicks and impressions for tracked keywords, with 90-day history. | True rank by device and location, ranking URL, competitors, SERP features. Needs a SERP provider. |
-| 16 | Local SEO and Google Business Profile | Missing | Place ID used to read reviews only. | GBP management (if Kavanii is eligible), local ranks, citations. |
-| 17 | Reviews and reputation | Partial | Google reviews through Places (rating, count, 5 most recent). AI reply drafts. Compliant review-request campaigns. | History and trends, other platforms, sentiment, new-review alerts, response tracking. |
-| 18 | AI search visibility | Partial (manual) | Questions to track. One-click "ask in ChatGPT, Perplexity, Copilot, Google". Pasted answers with mentions detected. AI suggestions. | Cited sources, trends, AI referral traffic from GA4, AI-crawler and robots checks, optional llms.txt. |
-| 19 | Paid advertising | Partial (read-only) | Google Ads campaign metrics (read-only). CSV or manual spend for Google, Meta and LinkedIn. Cost per lead and per MQL. AI ad copy. | Waste detection, negatives, budget recommendations, approved changes with budget caps. Microsoft, Meta and LinkedIn APIs. |
-| 20 | Social media | Simulated | AI posts and images for LinkedIn, Facebook and Instagram, with approval and scheduling. Posting is only recorded. | Real publishing (platform app reviews needed), inbox, listening. |
+| 15 | Rank tracking | Built (needs DataForSEO) | Search Console snapshots, plus DataForSEO: true Google AU rank by device for tracked keywords (ranking URL, SERP features), keyword volume, CPC, difficulty and intent, competitor keywords and the backlink gap, within a monthly budget and check limit. | A DataForSEO account. Local (map pack) ranks only if GBP goes ahead. |
+| 16 | Local SEO and Google Business Profile | Built, off until eligible | GBP updates (drafted, approved, posted), review sync and replies, profile performance, behind an eligibility switch. | Confirm eligibility; citations. |
+| 17 | Reviews and reputation | Partial | Google reviews through Places, kept as a daily history (400 days) with trends, new-review alerts and AI sentiment. AI reply drafts. Compliant review-request campaigns. GBP replies when GBP is on. | Other platforms (Capterra, G2: limited APIs). |
+| 18 | AI search visibility | Partial (manual answers) | Questions, one-click asks and pasted answers as before; plus AI referral traffic from GA4, a robots.txt check for AI crawlers and an llms.txt draft that someone else approves before it's published. | Automated answer checks only through an approved provider. |
+| 19 | Paid advertising | Built (needs API access) | Google Ads waste detection, negative keywords, budget and pause suggestions applied only after approval (autopilot: negatives only), a monthly budget cap, the ads stop and before/after audit. Microsoft, Meta and LinkedIn spend by API. | Google Ads standard access and the platform apps. |
+| 20 | Social media | Built (needs app review) | Approved Studio posts publish to LinkedIn, Facebook and Instagram once each is connected (simulated until then), with a comments inbox and replies sent only by a person. | LinkedIn and Meta app review; listening. |
 | 21 | Lead generation | Done | Google Places search by specialty and area. Website contact finder. Source and date kept. Review before a lead is created. Duplicates and existing customers excluded. Public details aren't treated as consent. | Services, locations and "recommended approach" as fields. Other data sources. |
 | 22 | CRM and pipeline | Partial | Lead statuses, scoring and MQL handover, owner and next action, event history, won-lead to account linking. | The brief's stages (interested, demo completed, trial active/expired, proposal). Opportunity value, close date, lost reason, demo scheduling, a daily task list, pipeline forecast. |
-| 23 | AI sales calling | Partial (support only) | AI phone agent for support. Scripted outbound call with AI disclosure and opt-out. Strong gate: off by default, consent, calling hours, Do Not Call. | Conversational sales agent, campaigns, retries, outcome summaries. Do Not Call Register check. |
-| 24 | Email marketing | Partial | SMTP sends and nurture sequences, consent, one-click unsubscribe, suppression, open and click tracking. Simulated without SMTP. | Mailchimp (if chosen), bounce handling, A/B tests, triggers from trial events. |
+| 23 | AI sales calling | Built, locked | Campaigns, qualification, demo booking, call summaries, retries and Do Not Call Register washing, on top of the existing gate. Nothing dials until an admin completes the compliance sign-off. | The sign-off itself; a DNCR wash subscription. |
+| 24 | Email marketing | Built (needs Mailchimp) | SMTP sends and sequences as before; Mailchimp audience sync of consented subscribers, tag broadcasts as Mailchimp campaigns with reports, and unsubscribe, cleaned and profile webhooks. | A Mailchimp account; A/B subject tests. |
 | 25 | SMS | Done (Twilio), Simulated without it | Sender prefix, STOP handling, AU-mobile only, segment counts. | Delivery callbacks, reply tracking, cost in dollars. |
 | 26 | Landing pages and A/B testing | Missing | Landing pages publish to the website. GA4 sessions and key events. | Variants, traffic split, significance, funnel and form-abandonment tracking. |
 | 27 | Trials and conversion | Done | Billing sync from Kavanii (business data only). Onboarding steps and last-active synced from Kavanii. Trial lanes and likelihood. Welcome, education, expiry and conversion sequences by trial state. Conversion, churn, MRR and ARR. | — |
@@ -204,10 +204,54 @@ Built (Phase 1 items 1–3):
   Marketing manager, SEO specialist, Content manager, Sales manager, Sales rep and Read-only. Existing roles are
   unchanged.
 
+Built (Phase 2, 4 December 2026). Every external API below was written from the providers' documentation and is
+tested only against fakes; each needs checking against the live service when its account is connected.
+- **Keyword and rank data (item 15):** SEO → Keywords. DataForSEO keyword volume, CPC, difficulty and intent; daily
+  true rank in Google Australia by device with the ranking URL and SERP features; competitor keywords; the backlink gap
+  (as backlink ideas). A monthly US$ budget and a rank-check limit stop calls; spend shows in Usage and cost. Rank
+  drops and competitor gaps feed the command centre. No figures are shown that DataForSEO didn't return.
+- **Mailchimp (item 16):** Email, SMS & reviews → Mailchimp. Only subscribers with recorded email consent are synced;
+  Mailchimp unsubscribes and cleaned addresses come back by webhook and are never resubscribed. Tag broadcasts can go
+  out as Mailchimp campaigns (static segments) with their reports; sequences and one-to-one email stay on SMTP.
+- **Social publishing (item 17):** Campaigns & content → Social posts & inbox. Approved, queued Studio posts go out to
+  LinkedIn, Facebook and Instagram on schedule, simulated (and labelled) for a network that isn't connected. A comments
+  inbox; replies are sent only when a person presses Send. Controlled by the "Social publishing" automation mode.
+- **Paid ads (item 18):** Results & analytics → Ad changes. Daily Google Ads search-term waste, negative keyword,
+  budget and pause suggestions. Nothing changes in Google Ads until a person approves; advisory refuses approval;
+  autopilot adds only negatives, up to a daily limit. Budget increases need a monthly cap and must stay inside it; the
+  live budget is re-read first and shared budgets are refused. The ads stop blocks every change. Microsoft, Meta and
+  LinkedIn spend sync daily for the last 7 days (replacing that platform's imported rows for those days).
+- **Backlink outreach (item 19):** SEO & visibility → Backlink outreach. One email at a time from the Microsoft 365
+  mailbox after approval; up to two follow-ups 7 days apart (sent on their own only on autopilot); replies picked up
+  from the mailbox; the stops and unsubscribe list apply.
+- **AI sales calls (item 20):** Leads & prospects → AI sales calls. Campaigns, a script that says it's an AI, a
+  qualification flow, demo booking, call summaries, retries within calling hours and public holidays, and Do Not Call
+  Register washing (results kept 30 days). Locked until an admin completes the compliance sign-off, and then still
+  subject to the AI outbound switch, consent, the outbound stop and the "AI sales calls" mode (advisory by default).
+  The wash API format is a placeholder: ACMA's wash interface needs confirming before it's switched on.
+- **Landing page A/B tests (item 21):** Campaigns & content → A/B tests. Each version is published as its own page; a
+  small split script assigns visitors by cookie and records views and conversions; a winner is called only with 200
+  visitors a version, 20 conversions and p < 0.05 (split across challengers). Deploying the winner is a person's
+  action, refused without a significant winner or while publishing is stopped. The website must allow raw HTML in
+  pages, and conversions are best recorded on a thank-you page.
+- **Google Business Profile (item 22):** SEO & visibility → Google Business Profile. Off until "Kavanii has a real
+  address or service area" is ticked. Updates drafted and approved before posting, review replies and performance.
+- **Review history (item 23):** Email, SMS & reviews → Review history. Daily Google review history kept 400 days,
+  rating and count trends, new-review alerts and sentiment. Other platforms aren't connected.
+- **AI visibility signals (item 24):** SEO & visibility → AI referrals & crawlers. Visits from AI assistants in GA4,
+  which AI crawlers robots.txt lets in, and an llms.txt drafted from the brand profile, approved by someone other
+  than its author, then published to the website. Answers are still checked by hand.
+- **Strategy planner (item 25):** Results & analytics → Strategy. Channel mix by leads, customers, MRR and cost per
+  customer from attribution; rule-based suggestions labelled as suggestions, dollar figures as estimates; a monthly
+  marketing calendar. Nothing moves money on its own.
+- **Automation:** new modes for social publishing, backlink outreach, ad changes and AI sales calls.
+
 Still open:
 
-1. **Bulk email:** Mailchimp, or keep SMTP and add bounce handling.
-2. **Social publishing:** apply for LinkedIn and Meta app access now (the reviews take weeks), or keep posting by hand.
-3. **AI sales calling:** who signs off Australian telemarketing compliance, and whether to subscribe to Do Not Call
-   Register washing.
-4. **Google Business Profile:** whether Kavanii qualifies (it needs a real address or service area).
+1. **Accounts and app reviews:** DataForSEO, Mailchimp, LinkedIn and Meta apps, Google Ads standard access, Microsoft,
+   Meta and LinkedIn ads access. Until each is connected, that feature is off or simulated and says so.
+2. **AI sales calling:** who signs off Australian telemarketing compliance, a Do Not Call Register wash subscription,
+   and confirming the wash API format.
+3. **Google Business Profile:** whether Kavanii qualifies (it needs a real address or service area).
+4. **Review sentiment:** reviews are public, so sentiment is scored by the default AI provider, not only the
+   Australian-hosted one. Confirm that's acceptable.

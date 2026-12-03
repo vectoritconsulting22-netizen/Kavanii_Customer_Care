@@ -126,6 +126,7 @@ public static class EngageSetup
         services.AddTransient(sp => EngageSettings.From(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<EngageSender>();
         services.AddSingleton<ReviewsClient>();
+        services.AddSingleton<MailchimpClient>();
 
         // Real email only with SMTP configured, outside Development and Testing (like the support desk's sender).
         services.AddSingleton<SimulatedMarketingEmailSender>();

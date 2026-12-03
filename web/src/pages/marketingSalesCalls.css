@@ -1,0 +1,114 @@
+/* Leads & prospects → AI sales calls. */
+.sc {
+  display: grid;
+  gap: 1rem;
+}
+
+.sc h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.sc-locked {
+  font-weight: 600;
+}
+
+.sc-facts {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sc-script ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.sc-signoff fieldset,
+.sc-statuses {
+  border: 0;
+  margin: 0.75rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sc-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sc-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.sc-check.inline {
+  align-items: center;
+}
+
+.sc-campaigns {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sc-campaign {
+  border: 1px solid var(--border, #e2e5ea);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.sc-campaign-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.sc-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sc-new {
+  border-top: 1px solid var(--border, #e2e5ea);
+  padding-top: 0.75rem;
+}
+
+.sc-table-wrap {
+  overflow-x: auto;
+}
+
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sc-table th,
+.sc-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border, #e2e5ea);
+}
+
+.sc-why {
+  color: var(--warn-text, #8a5a00);
+}
+
+.sc-answers {
+  white-space: pre-wrap;
+  font: inherit;
+  margin: 0.25rem 0 0;
+}

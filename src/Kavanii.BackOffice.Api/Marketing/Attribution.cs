@@ -25,6 +25,12 @@ public sealed record PublicLeadRequest(string? PracticeName, string? ContactName
 public sealed record AttributionRow(string Key, string Label, Guid? CampaignId, int Leads, int Trials, int Customers,
     long MrrCents, decimal AdSpend, decimal? CacDollars, decimal? RoiPercent);
 
+public sealed record AttributionTotals(int Customers, long MrrCents, decimal AdSpend, decimal? CacDollars,
+    decimal? RoiPercent, int UnattributedCustomers, long UnattributedMrrCents, decimal UnspentAdSpend);
+
+public sealed record AttributionReport(DateOnly From, DateOnly To, string Model, AttributionTotals Totals,
+    List<AttributionRow> Channels, List<AttributionRow> Campaigns, string[] Notes);
+
 public static partial class AttributionRules
 {
     /// <summary>Forms sent faster than this are treated as bots.</summary>
@@ -121,10 +127,16 @@ public static partial class MarketingEndpoints
         BackOfficeDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var (start, end) = Period(from, to, clock);
+        return Results.Ok(await BuildAttributionAsync(start, end, model, db, Now(clock), ct));
+    }
+
+    /// <summary>The revenue attribution report, for the endpoint and the strategy planner.</summary>
+    internal static async Task<AttributionReport> BuildAttributionAsync(DateOnly start, DateOnly end, string? model,
+        BackOfficeDbContext db, DateTime now, CancellationToken ct)
+    {
         var startUtc = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var endUtc = end.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var touchModel = model == AttributionRules.LastTouch ? AttributionRules.LastTouch : AttributionRules.FirstTouch;
-        var now = Now(clock);
 
         var accounts = await db.BillingAccounts.AsNoTracking().ToListAsync(ct);
         var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
@@ -247,27 +259,19 @@ public static partial class MarketingEndpoints
             .ToList();
 
         var totalMrr = customers.Sum(Mrr);
-        return Results.Ok(new
-        {
-            from = start, to = end, model = touchModel,
-            totals = new
-            {
-                customers = customers.Count, mrrCents = totalMrr, adSpend = totalSpend,
-                cacDollars = AttributionRules.Cac(totalSpend, customers.Count), roiPercent = AttributionRules.Roi(totalMrr, totalSpend),
-                unattributedCustomers, unattributedMrrCents = unattributedMrr,
-                unspentAdSpend = spendByCampaign.GetValueOrDefault(""),
-            },
+        return new AttributionReport(start, end, touchModel,
+            new AttributionTotals(customers.Count, totalMrr, totalSpend, AttributionRules.Cac(totalSpend, customers.Count),
+                AttributionRules.Roi(totalMrr, totalSpend), unattributedCustomers, unattributedMrr,
+                spendByCampaign.GetValueOrDefault("")),
             channels, campaigns,
-            notes = new[]
-            {
+            [
                 "Customers are trials that became paying in the period (and won leads that signed up before that was recorded).",
                 "MRR is what those customers pay today, excluding GST. ROI is first-year: (12 × MRR − ad spend) ÷ ad spend.",
                 "Ad spend comes from imported or hand-entered ad costs; all of it counts towards the Paid channel. Spend on ad " +
                 "campaigns not linked to a campaign isn't in any campaign row.",
                 "Unattributed: customers with no lead, or whose lead has no recorded visit or campaign. Website form leads " +
                 "carry their UTM tags automatically.",
-            },
-        });
+            ]);
     }
 
     internal static string ChannelLabel(string channel) => channel switch

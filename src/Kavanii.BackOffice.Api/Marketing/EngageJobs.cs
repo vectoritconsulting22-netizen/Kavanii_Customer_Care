@@ -22,6 +22,9 @@ public static class EngageJobs
         var result = await RunSequencesAsync(sp, ct);
         var reviews = await ReviewsJobs.RefreshIfDueAsync(sp, ct);
         await WebsitePublishing.PublishDueAsync(sp, ct); // scheduled blog posts and landing pages
+        await BacklinkOutreachJobs.RunAsync(sp, ct); // due outreach follow-ups (drafted, or sent in autopilot)
+        await MailchimpJobs.PullReportsIfDueAsync(sp, ct); // Mailchimp campaign reports
+        await SocialPublishing.PublishDueAsync(sp, ct); // scheduled LinkedIn, Facebook and Instagram posts
         return result with { ReviewsChecked = reviews };
     }
 

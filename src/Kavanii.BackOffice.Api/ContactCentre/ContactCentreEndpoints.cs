@@ -57,6 +57,7 @@ public static class ContactCentreEndpoints
         sales.MapGet("/consent", GetConsent);
         sales.MapPost("/consent", SetConsent);
 
+        app.MapSalesCallEndpoints();
         app.MapContactCentreWebhooks();
     }
 

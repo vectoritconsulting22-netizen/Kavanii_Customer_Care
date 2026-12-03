@@ -25,7 +25,7 @@ public sealed record MessagePlan(string Kind, string DedupeKey, Guid? CampaignId
 /// </summary>
 public sealed class EngageSender(BackOfficeDbContext db, MarketingSettings marketing, EngageSettings settings,
     IMarketingEmailSender email, UnsubscribeTokens tokens, ITwilioGateway twilio, IOptionsMonitor<TwilioOptions> twilioOptions,
-    TimeProvider clock, ILogger<EngageSender> logger)
+    TimeProvider clock, ILogger<EngageSender> logger, IConfiguration configuration)
 {
     public bool EmailIsReal => email.SendsRealEmail;
 
@@ -70,6 +70,9 @@ public sealed class EngageSender(BackOfficeDbContext db, MarketingSettings marke
         CancellationToken ct)
     {
         if (EmailBlocked() is { } blocked) return SendOutcome.Skip(blocked);
+        // With Mailchimp connected and chosen, tag broadcasts go through it (MailchimpEndpoints); sequences stay here.
+        if (plan.Kind == MessageKinds.Broadcast && MailchimpSettings.From(configuration).SendsBroadcasts)
+            return SendOutcome.Skip(MailchimpSettings.BroadcastsGoThroughMailchimp);
         if (await Automation.StoppedAsync(db, AutomationStops.Outbound, ct) is { } stopped) return SendOutcome.Skip(stopped);
         if (await UsageCosts.CapReachedAsync(db, UsageCategories.Email, clock.GetUtcNow().UtcDateTime, ct) is { } capped)
             return SendOutcome.Skip(capped);

@@ -1,0 +1,147 @@
+/* Mailchimp, backlink outreach and review history. */
+.mc,
+.lo,
+.rh {
+  display: grid;
+  gap: 16px;
+}
+
+.mc-card,
+.lo-card {
+  display: grid;
+  gap: 10px;
+}
+
+.lo-list {
+  display: grid;
+  gap: 12px;
+}
+
+.lo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lo-head h3 {
+  margin: 0;
+}
+
+.lo-reply {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+}
+
+.lo-email {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.lo-body {
+  white-space: pre-wrap;
+  font: inherit;
+  margin: 0;
+}
+
+.lo-draft textarea {
+  width: 100%;
+}
+
+.rh-toolbar {
+  align-items: center;
+  gap: 8px;
+}
+
+.rh-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.rh-tile p {
+  margin: 0;
+}
+
+.rh-big {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.rh-up {
+  color: var(--ok-text);
+}
+
+.rh-down {
+  color: var(--bad-text);
+}
+
+.rh-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.rh-chart {
+  margin: 0;
+}
+
+.rh-chart figcaption {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.rh-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.rh-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.rh-axis {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.rh-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.rh-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.rh-dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.rh-tip {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.rh-reviews {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.rh-review p {
+  margin: 0 0 6px;
+}

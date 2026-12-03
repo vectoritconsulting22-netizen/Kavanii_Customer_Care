@@ -14,6 +14,12 @@ import { ProspectsTab } from './marketingProspects';
 import { EngageTab } from './marketingEngage';
 import { ResultsTab } from './marketingResults';
 import { TargetTab } from './marketingTarget';
+import { SalesCallsTab } from './marketingSalesCalls';
+import { LinkOutreachTab, MailchimpTab, ReviewHistoryTab } from './marketingP2Email';
+import { AiSignalsTab, LocalTab, SocialTab } from './marketingSocial';
+import { AdChangesTab } from './marketingAdChanges';
+import { AbTestsTab } from './marketingAbTests';
+import { StrategyTab } from './marketingStrategy';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import { defaultMarketingTab, marketingAreaOf } from './marketingAreas';
 import './marketing.css';
@@ -108,6 +114,16 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'command' && <CommandTab me={me} />}
           {tab === 'automation' && <AutomationTab />}
           {tab === 'usage' && <UsageTab />}
+          {tab === 'sales-calls' && <SalesCallsTab />}
+          {tab === 'mailchimp' && <MailchimpTab manage={manage} />}
+          {tab === 'review-history' && <ReviewHistoryTab manage={manage} />}
+          {tab === 'link-outreach' && <LinkOutreachTab manage={manage} />}
+          {tab === 'social' && <SocialTab manage={manage} />}
+          {tab === 'local' && <LocalTab manage={manage} />}
+          {tab === 'ai-signals' && <AiSignalsTab manage={manage} />}
+          {tab === 'ad-changes' && <AdChangesTab manage={manage} />}
+          {tab === 'ab-tests' && <AbTestsTab manage={manage} id={id} />}
+          {tab === 'strategy' && <StrategyTab />}
         </>
       )}
     </>

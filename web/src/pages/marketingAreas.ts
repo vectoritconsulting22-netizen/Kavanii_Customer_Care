@@ -37,6 +37,7 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'leads', label: 'Leads' },
       { id: 'prospects', label: 'Prospects' },
       { id: 'research', label: 'Market research' },
+      { id: 'sales-calls', label: 'AI sales calls' },
     ],
   },
   {
@@ -49,6 +50,8 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'board', label: 'Content board' },
       { id: 'content', label: 'Content' },
       { id: 'media', label: 'Media library' },
+      { id: 'social', label: 'Social posts & inbox' },
+      { id: 'ab-tests', label: 'A/B tests' },
     ],
   },
   {
@@ -59,6 +62,8 @@ export const marketingAreas: MarketingArea[] = [
     tabs: [
       { id: 'engage', label: 'Engage' },
       { id: 'campaigns', label: 'Email sends' },
+      { id: 'mailchimp', label: 'Mailchimp' },
+      { id: 'review-history', label: 'Review history' },
     ],
   },
   {
@@ -70,6 +75,9 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'seo', label: 'SEO' },
       { id: 'visibility', label: 'AI search visibility' },
       { id: 'competitors', label: 'Competitors' },
+      { id: 'link-outreach', label: 'Backlink outreach' },
+      { id: 'ai-signals', label: 'AI referrals & crawlers' },
+      { id: 'local', label: 'Google Business Profile' },
     ],
   },
   {
@@ -83,6 +91,8 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'results', label: 'Results' },
       { id: 'analytics', label: 'Analytics' },
       { id: 'ads', label: 'Ads' },
+      { id: 'ad-changes', label: 'Ad changes' },
+      { id: 'strategy', label: 'Strategy' },
     ],
   },
 ];

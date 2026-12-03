@@ -6,6 +6,7 @@ import { FilterChips, SearchBox } from './coreUi';
 import type { Connections } from './marketingApi';
 import { SeoTab } from './marketingInsights';
 import { OpportunitiesPanel, RefreshPanel, TechnicalPanel } from './marketingSeoGrowth';
+import { SeoCompetitorDataPanel, SeoDataPanel } from './marketingSeoData';
 import { ConfirmButton, EmptyState, ErrorText, Icon, Skeleton, useLoad } from './marketingShared';
 import {
   addSeoSite,
@@ -115,7 +116,9 @@ export function SeoAgentTab({ conn, manage, sub }: { conn: Connections; manage: 
           {tab === 'keywords' && (
             <>
               <KeywordIdeasPanel data={data} manage={manage} />
+              <SeoDataPanel manage={manage} />
               <SeoTab conn={conn} manage={manage} />
+              <SeoCompetitorDataPanel manage={manage} />
             </>
           )}
           {tab === 'opportunities' && <OpportunitiesPanel manage={manage} />}

@@ -18,11 +18,12 @@ public static class UsageCategories
     public const string Images = "images";
     public const string Sms = "sms";
     public const string Email = "email";
+    public const string SeoData = "seo-data";
     public static readonly string[] All = [Ai, Images, Sms, Email];
 
     public static string Label(string c) => c switch
     {
-        Ai => "AI text", Images => "AI images", Sms => "SMS", Email => "Email", _ => c,
+        Ai => "AI text", Images => "AI images", Sms => "SMS", Email => "Email", SeoData => "SEO data", _ => c,
     };
 }
 
@@ -83,7 +84,8 @@ public sealed record UsageLine(string Category, string Label, string Units, long
 public static partial class UsageCosts
 {
     /// <summary>What was used since the start of the Sydney month (raw counts; never estimated).</summary>
-    public sealed record Usage(long InputTokens, long OutputTokens, long Images, long SmsSegments, long Emails);
+    public sealed record Usage(long InputTokens, long OutputTokens, long Images, long SmsSegments, long Emails,
+        long SeoDataCalls = 0, decimal SeoDataUsd = 0);
 
     public static async Task<Usage> MeasureAsync(BackOfficeDbContext db, DateTime now, CancellationToken ct)
     {
@@ -99,10 +101,11 @@ public static partial class UsageCosts
             .Where(m => m.Status == MessageStatuses.Sent && m.SentUtc >= from);
         var segments = await sent.Where(m => m.Channel == "sms").SumAsync(m => (long)Math.Max(1, m.Segments), ct);
         var emails = await sent.CountAsync(m => m.Channel == "email", ct);
-        return new Usage(text?.In ?? 0, text?.Out ?? 0, images, segments, emails);
+        var seo = await SeoDataUsage.MeasureAsync(db, from, ct);
+        return new Usage(text?.In ?? 0, text?.Out ?? 0, images, segments, emails, seo.Calls, seo.Usd);
     }
 
-    public static List<UsageLine> Lines(Usage u, UsageCostSettings s)
+    public static List<UsageLine> Lines(Usage u, UsageCostSettings s, decimal? audPerUsd = null)
     {
         decimal? Round(decimal? v) => v is null ? null : Math.Round(v.Value, 2);
         int? Pct(decimal? cost, decimal? cap) => cost is null || cap is not > 0 ? null : (int)Math.Floor(cost.Value * 100 / cap.Value);
@@ -122,6 +125,7 @@ public static partial class UsageCosts
                 Pct(sms, s.SmsCap), s.SmsPerSegment is not null, "Marketing SMS parts really sent × your price per part."),
             new(UsageCategories.Email, UsageCategories.Label(UsageCategories.Email), "emails", u.Emails, null, email, s.EmailCap,
                 Pct(email, s.EmailCap), s.EmailPerThousand is not null, "Marketing emails really sent × your price per thousand."),
+            SeoDataUsage.Line(u, audPerUsd),
         ];
     }
 
@@ -207,7 +211,7 @@ public static partial class MarketingEndpoints
         var now = Now(clock);
         var s = await UsageCosts.LoadAsync(db, ct);
         var usage = await UsageCosts.MeasureAsync(db, now, ct);
-        var lines = UsageCosts.Lines(usage, s);
+        var lines = UsageCosts.Lines(usage, s, DataForSeoSettings.From(config).AudPerUsd);
         var budget = config.GetValue<long>("Ai:MonthlyTokenBudget");
         return Results.Ok(new
         {

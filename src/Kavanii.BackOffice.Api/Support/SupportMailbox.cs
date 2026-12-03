@@ -330,6 +330,9 @@ public static class SupportMailboxReader
             foreach (var m in await mailbox.NewMessagesAsync(settings, cursor.WatermarkUtc, ct))
             {
                 var skip = m.SkipReason ?? (m.From == ownFrom ? "sent by the desk itself" : null);
+                // A reply to backlink outreach is recorded there, not made into a ticket.
+                if (skip is null && await global::Kavanii.BackOffice.Api.Marketing.BacklinkOutreachReplies.MatchAsync(db, m, now, ct))
+                    skip = "a reply to backlink outreach";
                 if (skip is null)
                 {
                     var files = m.HasAttachments ? await mailbox.AttachmentsAsync(settings, m.Id, ct) : [];

@@ -141,13 +141,23 @@ public static partial class MarketingEndpoints
         MapUsageEndpoints(view, manage);
         MapMediaEndpoints(view, manage);
         MapSeoEndpoints(view, manage);
+        MapSeoDataEndpoints(view, manage);
         MapProspectEndpoints(view, manage);
         MapQualificationEndpoints(view);
         MapEngageEndpoints(view, manage);
         MapReviewsEndpoints(view, manage);
+        MapReviewHistoryEndpoints(view, manage);
+        MapMailchimpEndpoints(app, view, manage);
+        MapBacklinkOutreachEndpoints(view, manage);
         MapResultsEndpoints(view, manage);
         MapEngagePublicEndpoints(app);
         MapAttributionEndpoints(app, view);
+        MapSocialEndpoints(app, view, manage);
+        MapBusinessProfileEndpoints(view, manage);
+        MapAiVisibilitySignalEndpoints(view, manage);
+        MapAdsManagerEndpoints(view, manage);
+        MapAbTestEndpoints(app, view, manage);
+        MapStrategyEndpoints(view);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>
@@ -174,7 +184,7 @@ public static partial class MarketingEndpoints
         return first switch
         {
             "seo" or "competitors" or "visibility" => [Perms.MarketingEdit, Perms.MarketingSeoEdit],
-            "content" or "content-refresh" or "studio" or "media" or "programs" => [Perms.MarketingEdit, Perms.MarketingContentEdit],
+            "content" or "content-refresh" or "studio" or "media" or "programs" or "social" => [Perms.MarketingEdit, Perms.MarketingContentEdit],
             _ => ManageRoles,
         };
     }

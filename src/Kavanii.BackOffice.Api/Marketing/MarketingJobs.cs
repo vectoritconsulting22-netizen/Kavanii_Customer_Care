@@ -51,6 +51,8 @@ public static class MarketingJobs
         {
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Usage").LogWarning(e, "The usage alert couldn't be sent.");
         }
+        await SeoDataRules.DailyAsync(sp, now, ct);
+        await AdsManager.DailyAsync(sp, now, ct);
         await MarketingEndpoints.RefreshCommandAsync(db, now, ct);
         return new MarketingDailyResult(refreshed, cleared, snapshots, linked, rescored, scError);
     }
