@@ -14,8 +14,11 @@ namespace Kavanii.BackOffice.Api.Support;
 /// Settings live under <c>Email:Mailbox:*</c> and can be saved on the Growth settings screen.
 /// </summary>
 public sealed record MailboxSettings(string? Address, string? TenantId, string? ClientId, string? ClientSecret,
-    int PollSeconds, string GraphBaseUrl, string LoginBaseUrl)
+    int PollSeconds, string GraphBaseUrl, string LoginBaseUrl, bool SendMail = false)
 {
+    /// <summary>Send customer emails (support replies) from this mailbox through Graph (Mail.Send) instead of SMTP.</summary>
+    public const string SendMailKey = "Email:Mailbox:SendMail";
+
     public const string AddressKey = "Email:Mailbox:Address";
     public const string TenantKey = "Email:Mailbox:TenantId";
     public const string ClientIdKey = "Email:Mailbox:ClientId";
@@ -28,8 +31,12 @@ public sealed record MailboxSettings(string? Address, string? TenantId, string? 
         return new MailboxSettings(V(c, AddressKey)?.ToLowerInvariant(), V(c, TenantKey), V(c, ClientIdKey), V(c, SecretKey),
             Math.Max(30, c.GetValue(PollKey, 60)),
             (V(c, "Email:Mailbox:GraphBaseUrl") ?? "https://graph.microsoft.com/v1.0").TrimEnd('/'),
-            (V(c, "Email:Mailbox:LoginBaseUrl") ?? "https://login.microsoftonline.com").TrimEnd('/'));
+            (V(c, "Email:Mailbox:LoginBaseUrl") ?? "https://login.microsoftonline.com").TrimEnd('/'),
+            c.GetValue(SendMailKey, false));
     }
+
+    /// <summary>Customer emails go out through Graph: switched on and fully set up.</summary>
+    public bool SendsMail => SendMail && Configured;
 
     public bool Configured => Missing().Count == 0;
 
@@ -142,6 +149,33 @@ public sealed class MicrosoftMailbox(IHttpClientFactory httpFactory, TimeProvide
         return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
     }
 
+    /// <summary>
+    /// Sends an email from the mailbox through Graph (application permission Mail.Send). It goes as MIME so the desk's
+    /// own Message-ID, In-Reply-To and References stay, and customers' replies thread onto the ticket. A copy is kept in
+    /// the mailbox's Sent Items.
+    /// </summary>
+    public async Task SendAsync(MailboxSettings s, string fromName, OutboundEmail email, CancellationToken ct)
+    {
+        var token = await TokenAsync(s, ct);
+        var mime = MimeText.Build(s.Address!, fromName, email, clock.GetUtcNow());
+        using var http = httpFactory.CreateClient(HttpClientName);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{MailboxUrl(s)}/sendMail")
+        {
+            Content = new StringContent(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(mime)),
+                System.Text.Encoding.ASCII, "text/plain"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await http.SendAsync(request, ct);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            throw new MailboxException(
+                $"Microsoft refused to send from {s.Address}. Give the app the Microsoft Graph application permission " +
+                "Mail.Send with admin consent, and make sure its mailbox access policy includes this mailbox.");
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new MailboxException($"Microsoft 365 has no mailbox called {s.Address}.");
+        if (!response.IsSuccessStatusCode)
+            throw new MailboxException($"Microsoft Graph answered {(int)response.StatusCode} when sending. It will be tried again.");
+    }
+
     private string MailboxUrl(MailboxSettings s) => $"{s.GraphBaseUrl}/users/{Uri.EscapeDataString(s.Address!)}";
 
     /// <summary>Inbox messages received at or after <paramref name="since"/>, oldest first.</summary>
@@ -233,14 +267,22 @@ public sealed class MicrosoftMailbox(IHttpClientFactory httpFactory, TimeProvide
     }
 
     /// <summary>Signs in and opens the inbox. Reads nothing into the desk.</summary>
-    public async Task<(bool Ok, string Message)> TestAsync(MailboxSettings s, CancellationToken ct)
+    public async Task<(bool Ok, string Message)> TestAsync(MailboxSettings s, CancellationToken ct, string? fromName = null)
     {
         if (!s.Configured) return (false, "Add " + string.Join(", ", s.Missing()) + " first.");
         try
         {
             using var doc = await GetAsync(s, $"{MailboxUrl(s)}/mailFolders/inbox?$select=totalItemCount,unreadItemCount", ct);
             var total = doc.RootElement.TryGetProperty("totalItemCount", out var t) ? t.GetInt32() : 0;
-            return (true, $"Connected to {s.Address}. The inbox has {total} messages; only mail that arrives from now on becomes tickets.");
+            var read = $"Connected to {s.Address}. The inbox has {total} messages; only mail that arrives from now on becomes tickets.";
+            if (!s.SendMail) return (true, read);
+            // Sending is on: send a test email to the mailbox itself (the reader ignores the mailbox's own mail).
+            var domain = s.Address![(s.Address.IndexOf('@') + 1)..];
+            await SendAsync(s, fromName ?? "Kavanii Support", new OutboundEmail(s.Address, null,
+                "Kavanii Back Office: test email sent through Microsoft Graph",
+                "This test shows the Back Office can send customer emails from this mailbox. No action needed.",
+                $"<kav-test-{Guid.NewGuid():N}@{domain}>", null), ct);
+            return (true, read + $" A test email was sent from {s.Address} to itself, so sending works too.");
         }
         catch (MailboxException ex)
         {

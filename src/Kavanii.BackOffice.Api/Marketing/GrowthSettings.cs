@@ -103,10 +103,14 @@ public static class GrowthSettingsCatalog
             new(MailboxSettings.SecretKey, "Client secret", "secret",
                 "Certificates & secrets, New client secret: paste the Value (not the Secret ID). Note when it expires."),
             new(MailboxSettings.PollKey, "Check every (seconds)", "number", "Default 60, at least 30.", "60"),
+            new(MailboxSettings.SendMailKey, "Send replies through this mailbox", "bool",
+                "Support replies and other customer emails go from this mailbox through Microsoft Graph instead of SMTP. " +
+                "Needs Mail.Send. Test connection then sends a test email to the mailbox itself."),
         ], Testable: true,
-        Note: "In Microsoft Entra: register an app, add the Microsoft Graph application permission Mail.Read and grant admin " +
-              "consent, then limit the app to this one mailbox (Exchange application access policy or RBAC for Applications). " +
-              "Only mail that arrives after it's connected becomes tickets; auto-replies, bounces and bulk mail are ignored."),
+        Note: "In Microsoft Entra: register an app, add the Microsoft Graph application permissions Mail.Read (and Mail.Send " +
+              "to send replies) and grant admin consent, then limit the app to this one mailbox (Exchange application access " +
+              "policy or RBAC for Applications). Only mail that arrives after it's connected becomes tickets; auto-replies, " +
+              "bounces and bulk mail are ignored."),
 
         new("google", "Google (Places, Search Console, Analytics)", "Market research, search performance and website analytics.",
         [
@@ -185,6 +189,9 @@ public static partial class MarketingEndpoints
                 var missing = t.Missing();
                 return missing.Count == 0 ? (true, "Connected.") : (false, "Not connected. Missing: " + string.Join(", ", missing) + ".");
             case "email":
+                if (MailboxSettings.From(config).SendsMail)
+                    return (true, $"Support email goes through Microsoft 365 ({MailboxSettings.From(config).Address}); " +
+                                  (string.IsNullOrWhiteSpace(config["Email:Smtp:Host"]) ? "no SMTP server." : "SMTP is kept for marketing email."));
                 return string.IsNullOrWhiteSpace(config["Email:Smtp:Host"])
                     ? (false, "No SMTP server: email is recorded, not sent.")
                     : (true, $"SMTP server {config["Email:Smtp:Host"]}.");
@@ -194,9 +201,10 @@ public static partial class MarketingEndpoints
                 var cursor = sp.GetRequiredService<BackOfficeDbContext>().Set<MailboxCursor>().AsNoTracking()
                     .FirstOrDefault(c => c.Mailbox == mb.Address);
                 if (cursor?.LastError is { } failing) return (false, $"Not reading {mb.Address}: {failing}");
-                return (true, cursor?.LastSuccessUtc is { } at
+                var sending = mb.SendMail ? " Replies are sent from it through Microsoft Graph." : "";
+                return (true, (cursor?.LastSuccessUtc is { } at
                     ? $"Reading {mb.Address}. Last checked {at:d MMM HH:mm} UTC: {cursor.TicketsCreated} tickets made and {cursor.RepliesAdded} replies added so far."
-                    : $"Set up for {mb.Address}. The first check runs within a minute.");
+                    : $"Set up for {mb.Address}. The first check runs within a minute.") + sending);
             case "google":
                 var m = MarketingSettings.From(config);
                 var parts = new[] { m.Places, m.SearchConsole, m.Analytics };
@@ -358,7 +366,7 @@ public static partial class MarketingEndpoints
                 (ok, message) = await TestTwilioAsync(twilio.CurrentValue, httpFactory, ct);
                 break;
             case "support-mailbox":
-                (ok, message) = await mailbox.TestAsync(MailboxSettings.From(config), ct);
+                (ok, message) = await mailbox.TestAsync(MailboxSettings.From(config), ct, config["Email:FromName"]);
                 break;
             default:
                 return NotFound("settings group");

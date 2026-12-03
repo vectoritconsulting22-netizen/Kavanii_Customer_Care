@@ -5,6 +5,7 @@ using System.Text.Json;
 using Kavanii.BackOffice.Api.Data;
 using Kavanii.BackOffice.Api.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kavanii.BackOffice.Tests;
@@ -20,6 +21,7 @@ public sealed class SupportMailboxTests
         public List<object> Messages { get; } = [];
         public Dictionary<string, object[]> Attachments { get; } = [];
         public List<string> Urls { get; } = [];
+        public List<(string ContentType, string Mime)> Sent { get; } = [];
         public HttpStatusCode TokenStatus { get; set; } = HttpStatusCode.OK;
         public HttpStatusCode MailStatus { get; set; } = HttpStatusCode.OK;
 
@@ -31,6 +33,13 @@ public sealed class SupportMailboxTests
                 return Task.FromResult(Reply(TokenStatus, new { access_token = "token-1", expires_in = 3600 }));
             if (request.Headers.Authorization?.Parameter != "token-1") return Task.FromResult(Reply(HttpStatusCode.Unauthorized, new { }));
             if (MailStatus != HttpStatusCode.OK) return Task.FromResult(Reply(MailStatus, new { }));
+            if (url.EndsWith("/sendMail") && request.Method == HttpMethod.Post)
+            {
+                // Graph's MIME send: the body is the whole email, base64.
+                var raw = request.Content!.ReadAsStringAsync(ct).GetAwaiter().GetResult();
+                Sent.Add((request.Content.Headers.ContentType!.MediaType!, Encoding.UTF8.GetString(Convert.FromBase64String(raw))));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted));
+            }
             if (url.Contains("/attachments"))
             {
                 var id = url.Split("/messages/")[1].Split('/')[0];
@@ -170,4 +179,78 @@ public sealed class SupportMailboxTests
     [InlineData("dmarc=pass action=none header.from=other.test", false)]
     public void Only_a_dmarc_pass_for_the_senders_own_domain_counts_as_authenticated(string header, bool expected) =>
         Assert.Equal(expected, MicrosoftMailbox.Authenticated("pat@clinic.test", [header]));
+
+    private static RoutedEmailSender Sender(BackOfficeFactory factory, bool realAllowed = true) => new(
+        factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<EmailOptions>>(),
+        factory.Services.GetRequiredService<IConfiguration>(), factory.Services.GetRequiredService<MicrosoftMailbox>(),
+        factory.Emails, realAllowed);
+
+    private const string Crlf = "\r\n";
+
+    private static string Body(string mime)
+    {
+        var parts = mime.Split(Crlf + Crlf, 2);
+        return Encoding.UTF8.GetString(Convert.FromBase64String(parts[1].Replace(Crlf, "")));
+    }
+
+    [Fact]
+    public async Task Replies_go_out_through_Microsoft_Graph_from_the_mailbox_with_threading_headers()
+    {
+        var graph = new FakeGraph();
+        using var factory = Factory(graph);
+        factory.Settings[MailboxSettings.SendMailKey] = "true";
+        var sender = Sender(factory);
+        Assert.Equal("graph", sender.Route);
+        Assert.True(sender.SendsRealEmail);
+
+        await sender.SendAsync(new OutboundEmail("pat@clinic.test", "Pat Customer", "[KAV-2026-000001] Can't print",
+            "Hi Pat,\nTry this.\n\nSam, Kavanii support", "<kav-1001-5-abc@kavanii.test>", "<orig-1@mail.test>",
+            ["cc@clinic.test"]), CancellationToken.None);
+
+        var (type, mime) = Assert.Single(graph.Sent);
+        Assert.Equal("text/plain", type);
+        Assert.Contains(graph.Urls, u => u.EndsWith($"/users/{Uri.EscapeDataString(Mailbox)}/sendMail"));
+        Assert.Contains($"From: \"Kavanii Support\" <{Mailbox}>" + Crlf, mime);
+        Assert.Contains("To: \"Pat Customer\" <pat@clinic.test>" + Crlf, mime);
+        Assert.Contains("Cc: cc@clinic.test" + Crlf, mime);
+        Assert.Contains("Subject: [KAV-2026-000001] Can't print" + Crlf, mime);
+        Assert.Contains("Message-ID: <kav-1001-5-abc@kavanii.test>" + Crlf, mime);
+        Assert.Contains("In-Reply-To: <orig-1@mail.test>" + Crlf, mime);
+        Assert.Contains("References: <orig-1@mail.test>" + Crlf, mime);
+        Assert.Equal("Hi Pat," + Crlf + "Try this." + Crlf + Crlf + "Sam, Kavanii support", Body(mime));
+        Assert.Empty(factory.Emails.Sent); // sent for real, not just logged
+
+        // Without the switch it's SMTP when set up, else logged only.
+        using var off = Factory(new FakeGraph());
+        Assert.Equal("log", Sender(off).Route);
+        // Development and Testing never send for real.
+        Assert.Equal("log", Sender(factory, realAllowed: false).Route);
+    }
+
+    [Fact]
+    public async Task A_refused_send_says_to_grant_Mail_Send()
+    {
+        var graph = new FakeGraph { MailStatus = HttpStatusCode.Forbidden };
+        using var factory = Factory(graph);
+        factory.Settings[MailboxSettings.SendMailKey] = "true";
+        var error = await Assert.ThrowsAsync<MailboxException>(() => Sender(factory).SendAsync(
+            new OutboundEmail("pat@clinic.test", null, "Hi", "Text", "<m-1@kavanii.test>", null), CancellationToken.None));
+        Assert.Contains("Mail.Send", error.Message);
+        Assert.DoesNotContain("secret-1", error.Message);
+    }
+
+    [Fact]
+    public void Customer_text_can_not_add_headers_and_non_ascii_is_encoded()
+    {
+        var mime = MimeText.Build(Mailbox, "Kavanii Support", new OutboundEmail("pat@clinic.test", "Zoë \"Pat\" O'Neil",
+            "Résumé of my issue" + Crlf + "Bcc: evil@attacker.test", "Body ✓", "<m-2@kavanii.test>", null), DateTimeOffset.UtcNow);
+        var headers = mime.Split(Crlf + Crlf, 2)[0];
+        Assert.DoesNotContain(Crlf + "Bcc:", headers);
+        Assert.Contains("Subject: =?utf-8?B?", headers);
+        Assert.Contains("To: =?utf-8?B?", headers);
+        var subject = string.Concat(headers.Split("Subject: ")[1].Split(Crlf + "Date:")[0].Split(Crlf + " ")
+            .Select(w => Encoding.UTF8.GetString(Convert.FromBase64String(w["=?utf-8?B?".Length..^2]))));
+        Assert.Equal("Résumé of my issue  Bcc: evil@attacker.test", subject);
+        Assert.Equal("Body ✓", Body(mime));
+    }
 }

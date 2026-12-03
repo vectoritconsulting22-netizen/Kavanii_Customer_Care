@@ -364,6 +364,14 @@ Only mail that arrives after the first check becomes tickets (older mail stays i
 (the app only reads it). Support replies carry `Reply-To: <mailbox>` so customers' answers come back to it. The card on
 Growth settings shows when it last checked, the counts, or why it's failing (each new failure is audited once).
 
+**Sending replies through Microsoft 365.** Turn on *Send replies through this mailbox* on the same card
+(`Email:Mailbox:SendMail`) and support replies, automatic answers and other customer emails go from the mailbox through
+Graph (`/users/<mailbox>/sendMail`, MIME so the desk's Message-ID, In-Reply-To and References keep replies threaded),
+with a copy in Sent Items. It replaces SMTP basic auth, which Microsoft is retiring. Add the *Application* permission
+`Mail.Send` (admin consent) first; *Test connection* then also sends a test email from the mailbox to itself. It
+applies straight away (no restart); turning it off goes back to SMTP. A refused send (for example no `Mail.Send`) is
+retried by the outbox with backoff and the reason kept on the outbox row. Marketing email still uses SMTP.
+
 **Zoho Desk import.** Support desk, Import from Zoho Desk (Admin): upload Zoho Desk's ticket export (CSV). **Check the
 file** shows what would happen (rows, columns used, skipped rows, the first 25 tickets) without saving. **Import**
 creates the tickets with their Zoho number kept as `zoho:<number>`; the same file again creates nothing new. Dates are

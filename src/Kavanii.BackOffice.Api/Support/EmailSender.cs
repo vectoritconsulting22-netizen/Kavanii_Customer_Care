@@ -67,7 +67,7 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
     }
 }
 
-/// <summary>Sends through the SMTP server in <c>Email:Smtp:*</c>. Used only outside Development and Testing.</summary>
+/// <summary>Sends through the SMTP server in <c>Email:Smtp:*</c> (through <see cref="RoutedEmailSender"/>).</summary>
 public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor<EmailOptions> options,
     IConfiguration configuration) : IEmailSender
 {
@@ -103,6 +103,31 @@ public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor
     }
 }
 
+/// <summary>
+/// Picks how each customer email goes, so a change on the Growth settings screen applies straight away: through
+/// Microsoft Graph from the support mailbox when <c>Email:Mailbox:SendMail</c> is on and the mailbox is set up, else
+/// SMTP when <c>Email:Smtp:Host</c> is set, else logged only. Development and Testing only ever log.
+/// </summary>
+public sealed class RoutedEmailSender(Microsoft.Extensions.Options.IOptionsMonitor<EmailOptions> options,
+    IConfiguration configuration, MicrosoftMailbox mailbox, LoggingEmailSender log, bool realAllowed) : IEmailSender
+{
+    private readonly SmtpEmailSender _smtp = new(options, configuration);
+
+    public string Route => !realAllowed ? "log"
+        : MailboxSettings.From(configuration).SendsMail ? "graph"
+        : !string.IsNullOrWhiteSpace(configuration["Email:Smtp:Host"]) ? "smtp"
+        : "log";
+
+    public bool SendsRealEmail => Route != "log";
+
+    public Task SendAsync(OutboundEmail email, CancellationToken ct) => Route switch
+    {
+        "graph" => mailbox.SendAsync(MailboxSettings.From(configuration), options.CurrentValue.FromName, email, ct),
+        "smtp" => _smtp.SendAsync(email, ct),
+        _ => log.SendAsync(email, ct),
+    };
+}
+
 public static class EmailSetup
 {
     public static IServiceCollection AddSupportEmail(this IServiceCollection services, IConfiguration configuration,
@@ -111,14 +136,12 @@ public static class EmailSetup
         services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.Section);
         services.AddHttpClient(MicrosoftMailbox.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<MicrosoftMailbox>();
-        var smtpHost = configuration["Email:Smtp:Host"];
-        var real = !string.IsNullOrWhiteSpace(smtpHost) && !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
-        if (real) services.AddSingleton<IEmailSender, SmtpEmailSender>();
-        else
-        {
-            services.AddSingleton<LoggingEmailSender>();
-            services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<LoggingEmailSender>());
-        }
+        var realAllowed = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
+        services.AddSingleton<LoggingEmailSender>();
+        services.AddSingleton(sp => new RoutedEmailSender(
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<EmailOptions>>(), sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<MicrosoftMailbox>(), sp.GetRequiredService<LoggingEmailSender>(), realAllowed));
+        services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<RoutedEmailSender>());
         return services;
     }
 }

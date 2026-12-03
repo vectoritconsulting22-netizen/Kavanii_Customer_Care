@@ -66,7 +66,8 @@ public sealed class SupportOutboxSender(BackOfficeDbContext db, KavaniiServiceCl
                 logger.LogWarning("Kavanii refused ticket event {EventId}: {Error}", row.EventId, e.Message);
             }
             catch (Exception e) when (e is KavaniiServiceException or JsonException or HttpRequestException or
-                                          System.Net.Mail.SmtpException or InvalidOperationException or IOException)
+                                          System.Net.Mail.SmtpException or InvalidOperationException or IOException or
+                                          MailboxException)
             {
                 row.LastError = Cut(e.Message, 500);
                 if (attemptAt - row.CreatedUtc >= GiveUpAfter)
