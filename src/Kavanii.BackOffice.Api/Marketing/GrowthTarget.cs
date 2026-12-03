@@ -205,13 +205,11 @@ public sealed class GrowthTargetService(BackOfficeDbContext db)
             .Select(l => new { l.Id, l.CreatedUtc, l.MqlUtc, l.Status, l.LinkedAccountId })
             .ToListAsync(ct);
         var demoLeadIds = (await db.Set<LeadEvent>().AsNoTracking()
-                .Where(e => e.Kind == LeadEventKinds.Status && e.Code == LeadStatuses.DemoBooked)
+                .Where(e => e.Kind == LeadEventKinds.Status && (e.Code == LeadStatuses.DemoBooked || e.Code == LeadStatuses.DemoCompleted))
                 .Select(e => e.LeadId).Distinct().ToListAsync(ct))
             .ToHashSet();
-        bool ReachedDemo(string status, Guid id) =>
-            status is LeadStatuses.DemoBooked or LeadStatuses.Trial or LeadStatuses.Won || demoLeadIds.Contains(id);
-        static bool ReachedTrial(string status, Guid? account) =>
-            status is LeadStatuses.Trial or LeadStatuses.Won || account is not null;
+        bool ReachedDemo(string status, Guid id) => PipelineRules.DemoOrLater.Contains(status) || demoLeadIds.Contains(id);
+        static bool ReachedTrial(string status, Guid? account) => PipelineRules.TrialOrLater.Contains(status) || account is not null;
 
         var created = leads.Where(l => l.CreatedUtc >= since).ToList();
         var mqls = leads.Where(l => l.MqlUtc >= since).ToList();
@@ -272,9 +270,11 @@ public sealed class GrowthTargetService(BackOfficeDbContext db)
         var from = thisMonth.AddMonths(-HistoryMonths);
         var monthLeads = await db.Set<Lead>().AsNoTracking().Where(l => l.CreatedUtc >= from).Select(l => l.CreatedUtc).ToListAsync(ct);
         var monthMqls = await db.Set<Lead>().AsNoTracking().Where(l => l.MqlUtc >= from).Select(l => l.MqlUtc!.Value).ToListAsync(ct);
-        var monthDemos = await db.Set<LeadEvent>().AsNoTracking()
-            .Where(e => e.Kind == LeadEventKinds.Status && e.Code == LeadStatuses.DemoBooked && e.OccurredUtc >= from)
-            .Select(e => e.OccurredUtc).ToListAsync(ct);
+        // A lead's demo counts once, in the month it was first booked (or completed, if never booked here).
+        var monthDemos = (await db.Set<LeadEvent>().AsNoTracking()
+                .Where(e => e.Kind == LeadEventKinds.Status && (e.Code == LeadStatuses.DemoBooked || e.Code == LeadStatuses.DemoCompleted))
+                .Select(e => new { e.LeadId, e.OccurredUtc }).ToListAsync(ct))
+            .GroupBy(e => e.LeadId).Select(g => g.Min(e => e.OccurredUtc)).Where(d => d >= from).ToList();
         var months = new List<GrowthMonth>();
         for (var m = from; m <= thisMonth; m = m.AddMonths(1))
         {

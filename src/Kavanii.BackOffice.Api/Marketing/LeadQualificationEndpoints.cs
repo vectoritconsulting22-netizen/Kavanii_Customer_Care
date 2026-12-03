@@ -123,7 +123,7 @@ public static partial class MarketingEndpoints
     public static string? CannotHandover(Lead lead)
     {
         if (lead.Status == LeadStatuses.DoNotContact) return "This lead is marked do not contact.";
-        if (lead.Status is LeadStatuses.Won or LeadStatuses.Lost) return $"This lead is already {lead.Status}.";
+        if (lead.Status is LeadStatuses.Won or LeadStatuses.Lost or LeadStatuses.NotInterested) return $"This lead is already {lead.Status}.";
         if (lead.Stage == LeadStages.Sql) return "This lead has already been handed to Sales.";
         if (lead.Stage != LeadStages.Mql)
             return "Only marketing-qualified leads (MQL) can be handed to Sales. This lead hasn't reached the score threshold yet.";

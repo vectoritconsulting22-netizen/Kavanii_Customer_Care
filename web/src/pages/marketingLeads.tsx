@@ -3,6 +3,7 @@ import { CallButton } from './contactCentreCall';
 import { useState, type FormEvent } from 'react';
 import { errorMessage, formatDate, formatDay, type Me } from '../api';
 import { Markdown } from './knowledgeMarkdown';
+import { LostReasonPrompt, PipelineCard } from './marketingPipeline';
 import { LeadQualificationPanel, StageBadge } from './marketingQualification';
 import {
   australianStates,
@@ -267,7 +268,22 @@ export function LeadsTab({ me, conn, id }: { me: Me; conn: Connections; id?: str
 }
 
 function leadTone(s: LeadStatus): string {
-  return s === 'do-not-contact' ? 'bad' : s === 'won' ? 'ok' : s === 'trial' || s === 'demo-booked' ? 'info' : 'neutral';
+  switch (s) {
+    case 'do-not-contact':
+      return 'bad';
+    case 'won':
+      return 'ok';
+    case 'demo-booked':
+    case 'demo-completed':
+    case 'proposal':
+    case 'trial':
+      return 'info';
+    case 'trial-expired':
+    case 'follow-up':
+      return 'warn';
+    default:
+      return 'neutral';
+  }
 }
 
 function ConsentChip({ kind, given }: { kind: 'email' | 'call'; given: boolean }) {
@@ -304,7 +320,7 @@ function LeadsList() {
   async function link() {
     try {
       const r = await linkAccounts();
-      setMessage(`${r.linked} won lead${r.linked === 1 ? '' : 's'} linked to a new customer.`);
+      setMessage(`${r.linked} won lead${r.linked === 1 ? '' : 's'} linked to a new customer; ${r.trials} trial stage${r.trials === 1 ? '' : 's'} updated.`);
       leads.reload();
     } catch (e) {
       setMessage(errorMessage(e));
@@ -570,6 +586,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDnc, setConfirmDnc] = useState(false);
+  const [askLost, setAskLost] = useState<'lost' | 'not-interested' | null>(null);
 
   async function act(work: () => Promise<LeadDetail>) {
     setBusy(true);
@@ -695,8 +712,14 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
               disabled={busy || lead.status === 'won'}
               onChange={(e) => {
                 const s = e.target.value as LeadStatus;
+                setAskLost(null);
                 if (s === 'do-not-contact') {
                   setConfirmDnc(true);
+                  return;
+                }
+                if (s === 'lost' || s === 'not-interested') {
+                  setConfirmDnc(false);
+                  setAskLost(s);
                   return;
                 }
                 setConfirmDnc(false);
@@ -721,6 +744,18 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
                   void act(() => setLeadStatus(lead.id, 'do-not-contact'));
                 }}
                 onCancel={() => setConfirmDnc(false)}
+              />
+            )}
+            {askLost && (
+              <LostReasonPrompt
+                status={askLost}
+                busy={busy}
+                onConfirm={(reason, note) => {
+                  const s = askLost;
+                  setAskLost(null);
+                  void act(() => setLeadStatus(lead.id, s, reason, note));
+                }}
+                onCancel={() => setAskLost(null)}
               />
             )}
           </div>
@@ -768,6 +803,7 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
           </label>
         </div>
       </div>
+      <PipelineCard key={lead.updatedUtc} lead={lead} busy={busy} act={act} />
       <div className="mkt-two">
         <div className="card">
           <h3>

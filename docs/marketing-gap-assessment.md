@@ -153,6 +153,13 @@ Built (Phase 1 items 1–3):
   campaign matched from the Studio `utm_campaign`), and Results → Revenue and return: new customers, MRR won, ad spend,
   CAC and first-year ROI by channel and campaign, first- or last-touch, with unattributed customers shown. The website
   must send `X-Requested-With: backoffice`, and its origin must be in `Web:ChatOrigins` for browser calls.
+- **Pipeline stages and opportunities (item 4):** new lead statuses Interested, Follow-up, Demo completed, Proposal,
+  Trial expired and Not interested ("Trial" is shown as Trial active). The lead page has an Opportunity card: book or
+  move a demo, record it as happened or a no-show, monthly value and expected close. Lost needs a reason (not
+  interested can have one). Leads follow the practice's Kavanii account each night (trial, trial expired, won), and
+  "Link won leads" does the same on demand. Leads & prospects → Today lists demos today, overdue and due follow-ups,
+  trials ending within three days, trials ended unpaid and opportunities past their close date, for me, everyone or one
+  owner. Every stage from a booked demo counts as a demo in the growth target and as qualified in Results.
 
 Still open:
 

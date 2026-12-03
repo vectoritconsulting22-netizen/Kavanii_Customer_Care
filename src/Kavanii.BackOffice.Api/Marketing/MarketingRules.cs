@@ -213,7 +213,11 @@ public static partial class MarketingRules
 
         switch (lead.Status)
         {
+            case LeadStatuses.Proposal: reasons.Add(new ScoreReason("Proposal sent", 20)); break;
+            case LeadStatuses.DemoCompleted: reasons.Add(new ScoreReason("Demo completed", 18)); break;
             case LeadStatuses.DemoBooked: reasons.Add(new ScoreReason("Demo booked", 15)); break;
+            case LeadStatuses.Interested: reasons.Add(new ScoreReason("Interested", 10)); break;
+            case LeadStatuses.FollowUp: reasons.Add(new ScoreReason("Following up", 6)); break;
             case LeadStatuses.Contacted: reasons.Add(new ScoreReason("Contacted", 8)); break;
             case LeadStatuses.Researching: reasons.Add(new ScoreReason("Being researched", 3)); break;
         }

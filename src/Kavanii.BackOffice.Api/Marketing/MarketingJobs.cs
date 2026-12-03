@@ -38,6 +38,7 @@ public static class MarketingJobs
         }
 
         var linked = await MarketingRules.LinkWonLeadsAsync(db, now, ct);
+        linked += await PipelineRules.SyncTrialStagesAsync(db, now, ct);
         var rescored = await RescoreAsync(db, now, ct,
             sp.GetService<LeadQualificationSettings>()?.MqlThreshold ?? LeadQualificationSettings.DefaultThreshold);
         return new MarketingDailyResult(refreshed, cleared, snapshots, linked, rescored, scError);

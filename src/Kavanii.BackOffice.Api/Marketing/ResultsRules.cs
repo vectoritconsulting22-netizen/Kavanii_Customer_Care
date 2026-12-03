@@ -132,7 +132,7 @@ public static class ResultsRules
     /// Leads have no separate MQL stage, so "MQL or better" means the lead got past first contact: demo booked, trial
     /// or won (including leads that became customers).
     /// </summary>
-    public static readonly string[] QualifiedStatuses = [LeadStatuses.DemoBooked, LeadStatuses.Trial, LeadStatuses.Won];
+    public static readonly string[] QualifiedStatuses = PipelineRules.DemoOrLater;
 
     /// <summary>MQL or better: the MQL/SQL stage, a later sales status, or already a customer.</summary>
     public static bool IsQualified(string? stage, string status, Guid? linkedAccountId) =>

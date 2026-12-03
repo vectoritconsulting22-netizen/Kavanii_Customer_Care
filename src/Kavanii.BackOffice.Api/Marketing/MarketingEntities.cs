@@ -175,15 +175,29 @@ public static class LeadStatuses
     public const string New = "new";
     public const string Researching = "researching";
     public const string Contacted = "contacted";
+    public const string Interested = "interested";
+    public const string FollowUp = "follow-up";
     public const string DemoBooked = "demo-booked";
+    public const string DemoCompleted = "demo-completed";
+    public const string Proposal = "proposal";
+
+    /// <summary>Trial active: the practice has signed up and is trialling Kavanii.</summary>
     public const string Trial = "trial";
+    public const string TrialExpired = "trial-expired";
     public const string Won = "won";
     public const string Lost = "lost";
+    public const string NotInterested = "not-interested";
     public const string DoNotContact = "do-not-contact";
-    public static readonly string[] All = [New, Researching, Contacted, DemoBooked, Trial, Won, Lost, DoNotContact];
 
-    /// <summary>Still being worked (shortlist and pipeline).</summary>
-    public static readonly string[] Open = [New, Researching, Contacted, DemoBooked];
+    /// <summary>In pipeline order.</summary>
+    public static readonly string[] All =
+    [
+        New, Researching, Contacted, Interested, FollowUp, DemoBooked, DemoCompleted, Proposal, Trial, TrialExpired, Won,
+        Lost, NotInterested, DoNotContact,
+    ];
+
+    /// <summary>Still being worked before a trial (shortlist and pipeline).</summary>
+    public static readonly string[] Open = [New, Researching, Contacted, Interested, FollowUp, DemoBooked, DemoCompleted, Proposal, TrialExpired];
 }
 
 public static class LeadSizes

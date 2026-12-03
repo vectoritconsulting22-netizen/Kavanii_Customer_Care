@@ -20,8 +20,9 @@ export const marketingAreas: MarketingArea[] = [
     id: 'pipeline',
     label: 'Leads & prospects',
     icon: 'funnel',
-    purpose: 'Find practices, review prospects, and qualify and hand over your leads.',
+    purpose: "Today's follow-ups, then find practices, review prospects, and work leads from first look to signed up.",
     tabs: [
+      { id: 'today', label: 'Today' },
       { id: 'leads', label: 'Leads' },
       { id: 'prospects', label: 'Prospects' },
       { id: 'research', label: 'Market research' },

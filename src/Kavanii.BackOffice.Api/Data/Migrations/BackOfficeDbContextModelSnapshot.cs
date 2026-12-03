@@ -2031,6 +2031,12 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTime?>("DemoAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DemoCompletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("DoNotCall")
                         .HasColumnType("boolean");
 
@@ -2046,6 +2052,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<DateTime?>("EngagedUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("ExpectedCloseDate")
+                        .HasColumnType("date");
 
                     b.Property<DateTime?>("FirstTouchUtc")
                         .HasColumnType("timestamp with time zone");
@@ -2084,6 +2093,14 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("LostNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("LostReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTime?>("MqlUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2097,6 +2114,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<long?>("OpportunityValueCents")
+                        .HasColumnType("bigint");
 
                     b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid");

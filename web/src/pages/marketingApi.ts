@@ -78,10 +78,16 @@ export const leadStatuses = [
   'new',
   'researching',
   'contacted',
+  'interested',
+  'follow-up',
   'demo-booked',
+  'demo-completed',
+  'proposal',
   'trial',
+  'trial-expired',
   'won',
   'lost',
+  'not-interested',
   'do-not-contact',
 ] as const;
 export type LeadStatus = (typeof leadStatuses)[number];
@@ -90,12 +96,62 @@ export const leadStatusLabels: Record<LeadStatus, string> = {
   new: 'New',
   researching: 'Researching',
   contacted: 'Contacted',
+  interested: 'Interested',
+  'follow-up': 'Follow-up',
   'demo-booked': 'Demo booked',
-  trial: 'Trial',
+  'demo-completed': 'Demo completed',
+  proposal: 'Proposal',
+  trial: 'Trial active',
+  'trial-expired': 'Trial expired',
   won: 'Won',
   lost: 'Lost',
+  'not-interested': 'Not interested',
   'do-not-contact': 'Do not contact',
 };
+
+export const lostReasons = ['price', 'features', 'timing', 'competitor', 'no-response', 'not-a-fit', 'other'] as const;
+export type LostReason = (typeof lostReasons)[number];
+export const lostReasonLabels: Record<LostReason, string> = {
+  price: 'Price',
+  features: 'Missing features',
+  timing: 'Not the right time',
+  competitor: 'Chose a competitor',
+  'no-response': 'Stopped responding',
+  'not-a-fit': 'Not a fit',
+  other: 'Other',
+};
+
+export interface LeadPipeline {
+  opportunityValueCents: number | null;
+  expectedCloseDate: string | null;
+  demoAtUtc: string | null;
+  demoCompletedUtc: string | null;
+  lostReason: LostReason | null;
+  lostNote: string | null;
+  nextAction: string | null;
+  nextActionDueUtc: string | null;
+}
+
+export type TodayKind = 'demo' | 'overdue' | 'today' | 'trial-ending' | 'trial-expired' | 'close-date';
+
+export interface TodayItem {
+  kind: TodayKind;
+  leadId: string;
+  practiceName: string;
+  status: LeadStatus;
+  ownerId: string | null;
+  ownerName: string | null;
+  what: string;
+  dueUtc: string | null;
+  opportunityValueCents: number | null;
+}
+
+export interface TodayList {
+  date: string;
+  owner: string;
+  items: TodayItem[];
+  byOwner: { owner: string; count: number }[];
+}
 
 export const leadSources = ['manual', 'places', 'website', 'referral', 'event'] as const;
 export const leadSizes = ['solo', 'small', 'medium', 'large'] as const;
@@ -202,6 +258,7 @@ export interface LeadDetail {
   currentSoftware: string | null;
   /** On create: "created", or "merged" when it matched an existing lead's email or phone. */
   result?: 'created' | 'merged' | null;
+  pipeline?: LeadPipeline | null;
 }
 
 export interface LeadInput {
@@ -234,8 +291,15 @@ export const getLead = (id: string) => api<LeadDetail>(`${base}/leads/${id}`);
 export const createLead = (input: LeadInput) => api<LeadDetail>(`${base}/leads`, { method: 'POST', body: input });
 export const updateLead = (id: string, input: LeadInput) =>
   api<LeadDetail>(`${base}/leads/${id}`, { method: 'PUT', body: input });
-export const setLeadStatus = (id: string, status: LeadStatus) =>
-  api<LeadDetail>(`${base}/leads/${id}/status`, { method: 'POST', body: { status } });
+export const setLeadStatus = (id: string, status: LeadStatus, lostReason?: LostReason, lostNote?: string) =>
+  api<LeadDetail>(`${base}/leads/${id}/status`, { method: 'POST', body: { status, lostReason, lostNote } });
+export const scheduleDemo = (id: string, at: string, note?: string) =>
+  api<LeadDetail>(`${base}/leads/${id}/demo`, { method: 'POST', body: { at, note } });
+export const demoOutcome = (id: string, outcome: 'completed' | 'no-show', note?: string, followUpAt?: string) =>
+  api<LeadDetail>(`${base}/leads/${id}/demo/outcome`, { method: 'POST', body: { outcome, note, followUpAt } });
+export const setOpportunity = (id: string, monthlyValue: number | null, expectedClose: string | null) =>
+  api<LeadDetail>(`${base}/leads/${id}/opportunity`, { method: 'PUT', body: { monthlyValue, expectedClose } });
+export const getToday = (owner: string) => api<TodayList>(`${base}/today?${params({ owner })}`);
 export const setLeadOwner = (id: string, ownerId: string | null) =>
   api<LeadDetail>(`${base}/leads/${id}/owner`, { method: 'POST', body: { ownerId } });
 export const setLeadConsent = (id: string, channel: 'email' | 'sms' | 'call', given: boolean, source?: string) =>
@@ -244,7 +308,7 @@ export const setDoNotCall = (id: string, doNotCall: boolean) =>
   api<LeadDetail>(`${base}/leads/${id}/do-not-call`, { method: 'POST', body: { doNotCall } });
 export const convertLead = (id: string) => api<LeadDetail>(`${base}/leads/${id}/convert`, { method: 'POST' });
 export const explainLead = (id: string) => api<LeadDetail>(`${base}/leads/${id}/explain`, { method: 'POST' });
-export const linkAccounts = () => api<{ linked: number }>(`${base}/leads/link-accounts`, { method: 'POST' });
+export const linkAccounts = () => api<{ linked: number; trials: number }>(`${base}/leads/link-accounts`, { method: 'POST' });
 export const getOwners = () => api<{ items: Owner[] }>(`${base}/owners`);
 export const addSuppression = (kind: 'email' | 'phone', value: string) =>
   api<void>(`${base}/suppressions`, { method: 'POST', body: { kind, value } });

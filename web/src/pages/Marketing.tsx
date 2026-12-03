@@ -5,6 +5,7 @@ import { CampaignsTab, ContentTab } from './marketingContent';
 import { AdsTab, AnalyticsTab, CompetitorsTab, VisibilityTab } from './marketingInsights';
 import { SeoAgentTab } from './marketingSeo';
 import { LeadsTab, ResearchTab } from './marketingLeads';
+import { TodayTab } from './marketingPipeline';
 import { MediaTab } from './marketingMedia';
 import { BoardTab, ProgramsTab } from './marketingStudio';
 import { ProspectsTab } from './marketingProspects';
@@ -83,6 +84,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
         <>
           {tab === 'research' && <ResearchTab conn={conn} />}
           {tab === 'prospects' && <ProspectsTab conn={conn} manage={manage} />}
+          {tab === 'today' && <TodayTab me={me} />}
           {tab === 'leads' && <LeadsTab me={me} conn={conn} id={id} />}
           {tab === 'competitors' && <CompetitorsTab conn={conn} manage={manage} />}
           {tab === 'seo' && <SeoAgentTab conn={conn} manage={manage} sub={id} />}

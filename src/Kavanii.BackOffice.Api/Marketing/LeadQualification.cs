@@ -353,6 +353,8 @@ public sealed class LeadQualificationConfiguration : IEntityTypeConfiguration<Le
         e.Property(x => x.UtmTerm).HasMaxLength(200);
         e.Property(x => x.UtmContent).HasMaxLength(200);
         e.HasIndex(x => x.Stage);
+        e.Property(x => x.LostReason).HasMaxLength(20);
+        e.Property(x => x.LostNote).HasMaxLength(500);
     }
 }
 

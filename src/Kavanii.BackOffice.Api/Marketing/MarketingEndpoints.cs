@@ -31,7 +31,8 @@ public sealed record LeadDetailDto(Guid Id, string Source, string? PlaceId, stri
     string? OwnerName, int Score, IReadOnlyList<ScoreReason> Reasons, string? ScoreExplanation,
     ConsentDto Email, ConsentDto Sms, ConsentDto Call, bool DoNotCall, string? Notes, DateTime? WonUtc,
     Guid? LinkedAccountId, string? LinkedAccountName, DateTime? LastContactedUtc, CallCheckDto CallCheck,
-    DateTime CreatedUtc, DateTime UpdatedUtc, string Stage, string? CurrentSoftware, string? Result = null);
+    DateTime CreatedUtc, DateTime UpdatedUtc, string Stage, string? CurrentSoftware, string? Result = null,
+    PipelineDto? Pipeline = null);
 
 public sealed record ConsentDto(bool Given, DateTime? GivenUtc, string? Source);
 
@@ -41,7 +42,7 @@ public sealed record LeadRequest(string? Source, string? PracticeName, string? C
     string? ContactPhone, string? Website, string? Specialty, string? Suburb, string? State, string? Postcode,
     string? SizeEstimate, string? Notes, string? CurrentSoftware = null);
 
-public sealed record LeadStatusRequest(string? Status);
+public sealed record LeadStatusRequest(string? Status, string? LostReason = null, string? LostNote = null);
 
 public sealed record LeadOwnerRequest(Guid? OwnerId);
 
@@ -131,6 +132,7 @@ public static partial class MarketingEndpoints
         MapGrowthSettingsEndpoints(view);
         MapBrandEndpoints(view, manage);
         MapTargetEndpoints(view, manage);
+        MapPipelineEndpoints(view);
         MapMediaEndpoints(view, manage);
         MapSeoEndpoints(view, manage);
         MapProspectEndpoints(view, manage);
@@ -393,7 +395,7 @@ public static partial class MarketingEndpoints
             new ConsentDto(l.CallConsent, l.CallConsentUtc, l.CallConsentSource), l.DoNotCall, l.Notes, l.WonUtc,
             l.LinkedAccountId, linkedName, l.LastContactedUtc,
             new CallCheckDto(allowed, reason, allowed ? MarketingRules.CallLink(l) : null), l.CreatedUtc, l.UpdatedUtc,
-            l.Stage, l.CurrentSoftware);
+            l.Stage, l.CurrentSoftware, null, PipelineOf(l));
     }
 
     private static async Task<IResult> Leads(string? status, Guid? ownerId, string? q, string? specialty, string? state,
@@ -510,10 +512,30 @@ public static partial class MarketingEndpoints
         var status = Clean(request?.Status, 20);
         if (status is null || !LeadStatuses.All.Contains(status)) return Bad("Choose a valid status.");
         if (status == LeadStatuses.Won) return Bad("Use Convert to mark a lead won.");
+        var lostReason = Clean(request!.LostReason, 20);
+        if (status is LeadStatuses.Lost or LeadStatuses.NotInterested)
+        {
+            if (lostReason is not null && !LostReasons.All.Contains(lostReason)) return Bad("Choose a valid reason.");
+            if (status == LeadStatuses.Lost && lostReason is null) return Bad("Choose why the lead was lost.");
+        }
         var old = lead.Status;
         var now = Now(clock);
         lead.Status = status;
-        if (status is LeadStatuses.Contacted or LeadStatuses.DemoBooked) lead.LastContactedUtc = now;
+        if (status is LeadStatuses.Lost or LeadStatuses.NotInterested)
+        {
+            lead.LostReason = lostReason;
+            lead.LostNote = Clean(request.LostNote, 500);
+            lead.NextAction = null;
+            lead.NextActionDueUtc = null;
+        }
+        else
+        {
+            lead.LostReason = null;
+            lead.LostNote = null;
+        }
+        if (status == LeadStatuses.DemoCompleted) lead.DemoCompletedUtc ??= now;
+        if (status is LeadStatuses.Contacted or LeadStatuses.Interested or LeadStatuses.FollowUp or LeadStatuses.DemoBooked
+            or LeadStatuses.DemoCompleted or LeadStatuses.Proposal) lead.LastContactedUtc = now;
         if (status == LeadStatuses.DoNotContact)
         {
             // Do not contact means every channel: withdraw consent and suppress the address and number.
@@ -524,12 +546,8 @@ public static partial class MarketingEndpoints
         }
         lead.UpdatedUtc = now;
         // Kept for the growth target: demos booked and trials started by month.
-        if (old != status)
-            db.Set<LeadEvent>().Add(new LeadEvent
-            {
-                LeadId = lead.Id, Kind = LeadEventKinds.Status, Code = status, Detail = $"{old} -> {status}",
-                CreatedBy = StaffName(user), OccurredUtc = now,
-            });
+        AddStatusEvent(db, lead, old, status, StaffName(user), now,
+            lead.LostReason is { } why ? $"{old} -> {status} ({why})" : null);
         await RescoreAsync(db, lead, ct);
         await db.SaveChangesAsync(ct);
         await audit.WriteStaffAsync(user, MarketingAuditActions.LeadStatus, $"lead {lead.Id}", AuditStatus.Success,
@@ -612,6 +630,7 @@ public static partial class MarketingEndpoints
         if (lead.Status == LeadStatuses.DoNotContact)
             return Problem(StatusCodes.Status409Conflict, "This lead is marked do not contact.");
         var now = Now(clock);
+        AddStatusEvent(db, lead, lead.Status, LeadStatuses.Won, StaffName(user), now);
         lead.Status = LeadStatuses.Won;
         lead.WonUtc = now;
         lead.UpdatedUtc = now;
@@ -637,8 +656,10 @@ public static partial class MarketingEndpoints
         TimeProvider clock, CancellationToken ct)
     {
         var linked = await MarketingRules.LinkWonLeadsAsync(db, Now(clock), ct);
-        await audit.WriteStaffAsync(user, MarketingAuditActions.LeadLink, null, AuditStatus.Success, $"{linked} linked");
-        return Results.Ok(new { linked });
+        var trials = await PipelineRules.SyncTrialStagesAsync(db, Now(clock), ct);
+        await audit.WriteStaffAsync(user, MarketingAuditActions.LeadLink, null, AuditStatus.Success,
+            $"{linked} linked, {trials} trial stages updated");
+        return Results.Ok(new { linked, trials });
     }
 
     private static async Task<IResult> ExplainLead(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, IAiClient ai,
