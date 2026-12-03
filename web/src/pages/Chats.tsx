@@ -28,13 +28,35 @@ import './desk.css';
 import './chats.css';
 
 /**
- * Chats: three columns. Left, the queues (Waiting, Mine, With AI agent). Middle, the conversation with replies, articles,
- * saved replies, files and the AI draft. Right, the customer card. Every chat is also a ticket.
+ * Chats: an inbox on the left (search, filter chips, one-click Take), the conversation in the middle with replies,
+ * articles, saved replies, files and the AI draft, and the customer card on the right. Every chat is also a ticket.
  */
+type ChatFilter = 'open' | 'waiting' | 'mine' | 'ai' | 'others' | 'ended';
+
+const filterLabels: Record<ChatFilter, string> = {
+  open: 'All open',
+  waiting: 'Waiting',
+  mine: 'Mine',
+  ai: 'AI agent',
+  others: 'Others',
+  ended: 'Ended today',
+};
+
+const groupEmpty: Record<Exclude<ChatFilter, 'open'>, string> = {
+  waiting: 'Nobody is waiting. Nice work.',
+  mine: 'You have no chats open.',
+  ai: 'The assistant isn’t talking to anyone.',
+  others: 'Nobody else has a chat open.',
+  ended: 'No chats have ended today yet.',
+};
+
 export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
   const canAct = canActOnSupport(me);
   const [queue, setQueue] = useState<ChatQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ChatFilter>('open');
+  const [search, setSearch] = useState('');
+  const [taking, setTaking] = useState<string | null>(null);
   const selected = subPath.split('/')[0] || null;
   const now = useNow();
 
@@ -52,12 +74,85 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
   const live = useSupportLive(load, load, 30000, 5000);
 
   const items = queue?.items ?? [];
-  const waiting = items.filter((c) => c.state === 'waiting' && c.handler === 'person');
-  const mine = items.filter((c) => c.state === 'active' && c.agentId === me.id);
-  const withAi = items.filter((c) => c.state === 'waiting' && c.handler === 'ai');
-  const others = items.filter((c) => c.state === 'active' && c.agentId !== me.id);
-  const ended = items.filter((c) => c.state === 'ended');
+  const groups: Record<Exclude<ChatFilter, 'open'>, ChatQueueRow[]> = {
+    // Longest wait first, so the next person to help is always at the top.
+    waiting: items
+      .filter((c) => c.state === 'waiting' && c.handler === 'person')
+      .sort((a, b) => Date.parse(a.queuedUtc) - Date.parse(b.queuedUtc)),
+    mine: items.filter((c) => c.state === 'active' && c.agentId === me.id),
+    ai: items.filter((c) => c.state === 'waiting' && c.handler === 'ai'),
+    others: items.filter((c) => c.state === 'active' && c.agentId !== me.id),
+    ended: items.filter((c) => c.state === 'ended'),
+  };
   const current = items.find((c) => c.id === selected) ?? null;
+  const atLimit = !!queue && queue.myActive >= queue.maxChatsPerAgent;
+  const overdue = groups.waiting.filter((c) => now > Date.parse(c.firstReplyDueUtc)).length;
+
+  const term = search.trim().toLowerCase();
+  const matches = (c: ChatQueueRow) =>
+    !term ||
+    [c.requesterName, c.practiceName, c.number, c.subject, c.lastMessage, c.agentName]
+      .some((v) => v?.toLowerCase().includes(term));
+  const shownGroups = (filter === 'open' ? (['mine', 'waiting', 'ai', 'others'] as const) : [filter]).map((g) => ({
+    key: g,
+    chats: groups[g].filter(matches),
+  }));
+  const visible = shownGroups.flatMap((g) => g.chats);
+
+  // The waiting count in the browser tab, so a new chat is noticed from another tab.
+  useEffect(() => {
+    const before = document.title;
+    return () => {
+      document.title = before;
+    };
+  }, []);
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, '');
+    document.title = groups.waiting.length > 0 ? `(${groups.waiting.length}) ${base}` : base;
+  }, [groups.waiting.length]);
+
+  // Keyboard: J / K move between chats in the list (/ stays the app-wide search). Ignored while typing.
+  const visibleIds = visible.map((c) => c.id).join(',');
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (e.key !== 'j' && e.key !== 'k') return;
+      const ids = visibleIds ? visibleIds.split(',') : [];
+      if (ids.length === 0) return;
+      const at = selected ? ids.indexOf(selected) : -1;
+      const next = e.key === 'j' ? Math.min(ids.length - 1, at + 1) : Math.max(0, at === -1 ? 0 : at - 1);
+      window.location.hash = `#/chats/${ids[next]}`;
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visibleIds, selected]);
+
+  async function take(chat: ChatQueueRow) {
+    setTaking(chat.id);
+    setError(null);
+    try {
+      await chatsApi.accept(chat.id);
+      window.location.hash = `#/chats/${chat.id}`;
+      setFilter('open');
+      load();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setTaking(null);
+    }
+  }
+
+  const counts: Record<ChatFilter, number> = {
+    open: groups.waiting.length + groups.mine.length + groups.ai.length + groups.others.length,
+    waiting: groups.waiting.length,
+    mine: groups.mine.length,
+    ai: groups.ai.length,
+    others: groups.others.length,
+    ended: groups.ended.length,
+  };
+  const longest = groups.waiting[0];
 
   return (
     <>
@@ -76,23 +171,70 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
         <a href="#/support">Tickets</a>
         <a href="#/chats" aria-current="page">
           Chats
+          {counts.waiting > 0 && <span className="chats-tab-count">{counts.waiting}</span>}
         </a>
       </nav>
-      <div className="chats-top">
-        {!canAct && <p className="notice">You can look at chats. Only Support staff and Admins can take them.</p>}
-        {queue && (
-          <p className="chats-status small" role="status">
-            <span className={`dk-live-dot${live ? ' on' : ''}`} aria-hidden="true" />
-            <span>
-              {availabilityText(queue.availability)} You have{' '}
-              <strong>
-                {queue.myActive} of {queue.maxChatsPerAgent}
-              </strong>{' '}
-              chats. {live ? 'Updates as they happen.' : 'Checks for updates every 5 seconds.'}
+
+      {!canAct && <p className="notice">You can look at chats. Only Support staff and Admins can take them.</p>}
+      {queue && (
+        <div className="chats-stats" role="group" aria-label="Chats at a glance">
+          <button
+            type="button"
+            className={`chats-stat${overdue > 0 ? ' bad' : counts.waiting > 0 ? ' warn' : ''}`}
+            aria-pressed={filter === 'waiting'}
+            onClick={() => setFilter(filter === 'waiting' ? 'open' : 'waiting')}
+          >
+            <span className="chats-stat-label">Waiting for a person</span>
+            <span className="chats-stat-value">{counts.waiting}</span>
+            <span className="chats-stat-note">
+              {longest
+                ? `Longest ${formatWait(now - Date.parse(longest.queuedUtc))}${overdue > 0 ? ` · ${overdue} overdue` : ''}`
+                : 'Nobody waiting'}
             </span>
-          </p>
-        )}
-      </div>
+          </button>
+          <button
+            type="button"
+            className="chats-stat"
+            aria-pressed={filter === 'mine'}
+            onClick={() => setFilter(filter === 'mine' ? 'open' : 'mine')}
+          >
+            <span className="chats-stat-label">My chats</span>
+            <span className="chats-stat-value">
+              {queue.myActive}
+              <span className="chats-stat-of"> of {queue.maxChatsPerAgent}</span>
+            </span>
+            <span className="chats-meter" aria-hidden="true">
+              <span
+                className={atLimit ? 'full' : ''}
+                style={{ width: `${Math.min(100, (queue.myActive / Math.max(1, queue.maxChatsPerAgent)) * 100)}%` }}
+              />
+            </span>
+            <span className="chats-stat-note">{atLimit ? 'At your limit: end one to take more' : 'Room for more'}</span>
+          </button>
+          <button
+            type="button"
+            className="chats-stat info"
+            aria-pressed={filter === 'ai'}
+            onClick={() => setFilter(filter === 'ai' ? 'open' : 'ai')}
+          >
+            <span className="chats-stat-label">With the AI agent</span>
+            <span className="chats-stat-value">{counts.ai}</span>
+            <span className="chats-stat-note">You can step in any time</span>
+          </button>
+          <div className={`chats-stat static${queue.availability.available ? ' ok' : ''}`}>
+            <span className="chats-stat-label">
+              <span className={`dk-live-dot${live ? ' on' : ''}`} aria-hidden="true" /> Team
+            </span>
+            <span className="chats-stat-value">
+              {queue.availability.agentsOnline}
+              <span className="chats-stat-of"> available</span>
+            </span>
+            <span className="chats-stat-note" role="status">
+              {availabilityText(queue.availability)}
+            </span>
+          </div>
+        </div>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -101,20 +243,72 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
       {!queue && !error && <p aria-busy="true">Loading chats…</p>}
 
       <div className="chats-grid">
-        <div className="chats-lists">
-          <ChatList title="Waiting" empty="Nobody is waiting." chats={waiting} selected={selected} me={me} now={now} />
-          <ChatList title="Mine" empty="You have no chats open." chats={mine} selected={selected} me={me} now={now} />
-          <ChatList title="With AI agent" empty="None." chats={withAi} selected={selected} me={me} now={now} />
-          <details className="card chats-more">
-            <summary>
-              Others’ chats ({others.length}) and ended today ({ended.length})
-            </summary>
-            <ChatList title="Others’ chats" empty="None." chats={others} selected={selected} me={me} now={now} plain />
-            <ChatList title="Ended today" empty="None yet." chats={ended} selected={selected} me={me} now={now} plain />
-          </details>
-        </div>
+        <section className="card chats-inbox" aria-label="Chat list">
+          <div className="chats-search">
+            <label htmlFor="chats-search" className="visually-hidden">
+              Search chats
+            </label>
+            <span className="chats-search-icon" aria-hidden="true" />
+            <input
+              id="chats-search"
+              type="search"
+              placeholder="Search chats"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setSearch('');
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+          </div>
+          <div className="chats-chips" role="tablist" aria-label="Show">
+            {(Object.keys(filterLabels) as ChatFilter[]).map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={filter === f}
+                className={`chats-chip${filter === f ? ' on' : ''}${f === 'waiting' && overdue > 0 ? ' alarm' : ''}`}
+                onClick={() => setFilter(f)}
+              >
+                {filterLabels[f]}
+                <span className="chats-chip-count">{counts[f]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="chats-inbox-list" role="tabpanel" aria-label={filterLabels[filter]}>
+            {queue &&
+              shownGroups.map((g) =>
+                filter === 'open' && g.chats.length === 0 && (term || g.key !== 'waiting') ? null : (
+                  <ChatGroup
+                    key={g.key}
+                    title={filter === 'open' ? filterLabels[g.key] : null}
+                    empty={term ? 'No chats match your search.' : groupEmpty[g.key]}
+                    chats={g.chats}
+                    selected={selected}
+                    me={me}
+                    now={now}
+                    canTake={canAct && !atLimit}
+                    taking={taking}
+                    onTake={take}
+                  />
+                ),
+              )}
+            {queue && filter === 'open' && visible.length === 0 && term && (
+              <p className="chats-none">No open chats match “{search.trim()}”.</p>
+            )}
+          </div>
+        </section>
         {selected && queue && !current && (
-          <p className="chats-missing">That chat isn't in the list any more. It may have ended over a day ago.</p>
+          <div className="chats-missing dk-empty">
+            <p className="dk-empty-title">That chat isn’t in the list any more</p>
+            <p className="muted small">It may have ended over a day ago. Its ticket still has the whole conversation.</p>
+            <a className="button dk-button secondary" href="#/chats">
+              Back to chats
+            </a>
+          </div>
         )}
         {current && queue && (
           <ChatWorkspace
@@ -122,15 +316,69 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
             me={me}
             chat={current}
             canAct={canAct}
-            atLimit={queue.myActive >= queue.maxChatsPerAgent}
+            atLimit={atLimit}
             now={now}
             onChanged={load}
           />
         )}
         {!selected && queue && (
-          <div className="chats-missing dk-empty">
-            <p className="dk-empty-title">Choose a chat</p>
-            <p className="muted small">Pick someone from Waiting or Mine to see the conversation and the customer here.</p>
+          <div className="chats-missing chats-welcome">
+            <span className="chats-welcome-art" aria-hidden="true">
+              <span />
+              <span />
+            </span>
+            {longest ? (
+              <>
+                <p className="dk-empty-title">
+                  {counts.waiting === 1 ? '1 person is' : `${counts.waiting} people are`} waiting for a reply
+                </p>
+                <p className="muted small">
+                  {longest.requesterName ?? 'Someone'} has waited longest ({formatWait(now - Date.parse(longest.queuedUtc))}).
+                </p>
+                <div className="row chats-welcome-actions">
+                  {canAct && (
+                    <button type="button" className="primary" disabled={atLimit || taking !== null} onClick={() => take(longest)}>
+                      Take {longest.requesterName?.split(' ')[0] ?? 'the next chat'}’s chat
+                    </button>
+                  )}
+                  <a className="button dk-button secondary" href={`#/chats/${longest.id}`}>
+                    Have a look first
+                  </a>
+                </div>
+              </>
+            ) : counts.mine > 0 ? (
+              <>
+                <p className="dk-empty-title">Pick up where you left off</p>
+                <p className="muted small">
+                  You have {counts.mine === 1 ? 'a chat' : `${counts.mine} chats`} open. Choose one from the list.
+                </p>
+                <a className="button dk-button primary" href={`#/chats/${groups.mine[0].id}`}>
+                  Open {groups.mine[0].requesterName ?? 'my chat'}
+                </a>
+              </>
+            ) : (
+              <>
+                <p className="dk-empty-title">All quiet for now</p>
+                <p className="muted small">
+                  New chats appear here the moment they arrive{live ? '' : ' (checked every 5 seconds)'}. The number in
+                  the browser tab shows who’s waiting while you work elsewhere.
+                </p>
+              </>
+            )}
+            <dl className="chats-shortcuts" aria-label="Keyboard shortcuts">
+              <div>
+                <dt>
+                  <kbd className="chats-kbd">J</kbd> <kbd className="chats-kbd">K</kbd>
+                </dt>
+                <dd>Next or previous chat</dd>
+              </div>
+              <div>
+                <dt>
+                  <kbd className="chats-kbd">Enter</kbd>
+                </dt>
+                <dd>Send a reply (Shift+Enter for a new line)</dd>
+              </div>
+            </dl>
           </div>
         )}
       </div>
@@ -139,9 +387,9 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
 }
 
 function availabilityText(a: Availability): string {
-  if (a.available) return `Chat is on offer: ${a.agentsOnline} ${a.agentsOnline === 1 ? 'person' : 'people'} available.`;
+  if (a.available) return 'Chat is on offer to customers.';
   return a.withinHours
-    ? 'Nobody is available, so Kavanii offers "leave a message" and website visitors are told we\'ll email.'
+    ? 'Nobody is available, so customers are offered “leave a message”.'
     : `Outside support hours (${a.hours.text}).`;
 }
 
@@ -155,68 +403,85 @@ function useNow(): number {
   return now;
 }
 
-function ChatList({
+function ChatGroup({
   title,
   empty,
   chats,
   selected,
   me,
   now,
-  plain,
+  canTake,
+  taking,
+  onTake,
 }: {
-  title: string;
+  title: string | null;
   empty: string;
   chats: ChatQueueRow[];
   selected: string | null;
   me: Me;
   now: number;
-  plain?: boolean;
+  canTake: boolean;
+  taking: string | null;
+  onTake: (c: ChatQueueRow) => void;
 }) {
-  const id = `chats-${title.replace(/\W+/g, '-').toLowerCase()}`;
-  const body = (
-    <>
-      <h2 id={id} className="chats-list-title">
-        <span>{title}</span>
-        <span className="dk-pill-count">{chats.length}</span>
-      </h2>
+  return (
+    <div className="chats-group">
+      {title && (
+        <h2 className="chats-list-title">
+          <span>{title}</span>
+          <span className="dk-pill-count">{chats.length}</span>
+        </h2>
+      )}
       {chats.length === 0 ? (
-        <p className="muted small">{empty}</p>
+        <p className="chats-none">{empty}</p>
       ) : (
         <ul className="chat-list">
-          {chats.map((c) => (
-            <li key={c.id}>
-              <a href={`#/chats/${c.id}`} aria-current={c.id === selected ? 'true' : undefined}>
-                <span className="chats-row-top">
-                  <span className="dk-avatar sm customer" aria-hidden="true">
-                    {initials(c.requesterName ?? 'Someone')}
+          {chats.map((c) => {
+            const waiting = c.state === 'waiting';
+            const late = waiting && c.handler === 'person' && now > Date.parse(c.firstReplyDueUtc);
+            return (
+              <li key={c.id} className={`chats-row${late ? ' late' : ''}${waiting && canTake ? ' takeable' : ''}`}>
+                <a href={`#/chats/${c.id}`} aria-current={c.id === selected ? 'true' : undefined}>
+                  <span className="chats-row-top">
+                    <span className="dk-avatar sm customer" aria-hidden="true">
+                      {initials(c.requesterName ?? 'Someone')}
+                    </span>
+                    <strong className="chats-row-name">{c.requesterName ?? 'Someone'}</strong>
+                    <WaitBadge c={c} now={now} />
                   </span>
-                  <strong className="chats-row-name">{c.requesterName ?? 'Someone'}</strong>
-                  <WaitBadge c={c} now={now} />
-                </span>
-                <span className="chats-tags">
-                  <span className={`chats-tag ${c.source}`}>{chatSourceLabels[c.source]}</span>
-                  {c.source === 'website' && !c.verified && <span className="chats-tag">Not verified</span>}
-                  {c.offeredToId === me.id && c.state === 'waiting' && <span className="chats-tag offer">Offered to you</span>}
-                </span>
-                {c.practiceName && <span className="muted small">{c.practiceName}</span>}
-                <span className="small break chats-row-last">{c.lastMessage ?? c.subject}</span>
-                <span className="muted small">
-                  {c.number} · {rowTiming(c, now)}
-                  {c.agentName && c.state !== 'waiting' && ` · ${c.agentName}`}
-                </span>
-              </a>
-            </li>
-          ))}
+                  <span className="small break chats-row-last">{c.lastMessage ?? c.subject}</span>
+                  <span className="chats-tags">
+                    <span className={`chats-tag ${c.source}`}>{chatSourceLabels[c.source]}</span>
+                    {c.source === 'website' && !c.verified && <span className="chats-tag">Not verified</span>}
+                    {c.offeredToId === me.id && waiting && <span className="chats-tag offer">Offered to you</span>}
+                    {c.handoverReason && c.handler === 'person' && waiting && (
+                      <span className="chats-tag handover">From the AI agent</span>
+                    )}
+                  </span>
+                  <span className="muted small chats-row-meta">
+                    {c.practiceName && <>{c.practiceName} · </>}
+                    {c.number}
+                    {c.agentName && c.state !== 'waiting' && ` · ${c.agentName}`}
+                    {c.state === 'ended' && ` · ${rowTiming(c, now)}`}
+                  </span>
+                </a>
+                {waiting && canTake && (
+                  <button
+                    type="button"
+                    className="primary chats-row-take"
+                    disabled={taking !== null}
+                    onClick={() => onTake(c)}
+                    aria-label={`Take the chat with ${c.requesterName ?? 'this person'}`}
+                  >
+                    {taking === c.id ? 'Taking…' : c.handler === 'ai' ? 'Step in' : 'Take'}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
-    </>
-  );
-  return plain ? (
-    <section aria-labelledby={id}>{body}</section>
-  ) : (
-    <section className="card" aria-labelledby={id}>
-      {body}
-    </section>
+    </div>
   );
 }
 
@@ -227,9 +492,9 @@ function WaitBadge({ c, now }: { c: ChatQueueRow; now: number }) {
   if (c.handler === 'ai') return <span className="badge info chats-wait">AI {formatWait(now - Date.parse(c.startedUtc))}</span>;
   const overdue = now > Date.parse(c.firstReplyDueUtc);
   return (
-    <span className={`badge ${overdue ? 'bad' : 'warn'} chats-wait`}>
+    <span className={`badge ${overdue ? 'bad' : 'warn'} chats-wait`} title={overdue ? 'First reply overdue' : 'Waiting'}>
       {formatWait(now - Date.parse(c.queuedUtc))}
-      <span className="visually-hidden"> waiting</span>
+      <span className="visually-hidden">{overdue ? ' waiting, first reply overdue' : ' waiting'}</span>
     </span>
   );
 }
@@ -237,11 +502,7 @@ function WaitBadge({ c, now }: { c: ChatQueueRow; now: number }) {
 function rowTiming(c: ChatQueueRow, now: number): string {
   if (c.state === 'ended') return `ended ${formatDate(c.endedUtc ?? c.lastActivityUtc)}`;
   if (c.handler === 'ai' && c.state === 'waiting') return `with the assistant for ${formatWait(now - Date.parse(c.startedUtc))}`;
-  if (c.state === 'waiting') {
-    const due = Date.parse(c.firstReplyDueUtc);
-    const wait = `waiting ${formatWait(now - Date.parse(c.queuedUtc))}`;
-    return now > due ? `${wait} (first reply overdue)` : wait;
-  }
+  if (c.state === 'waiting') return `waiting ${formatWait(now - Date.parse(c.queuedUtc))}`;
   return formatDate(c.lastActivityUtc);
 }
 
@@ -279,17 +540,21 @@ function PresenceToggle({ onChanged }: { onChanged: () => void }) {
   const available = presence?.status === 'available';
   return (
     <div className="chats-presence">
-      <span role="status" className={`chats-presence-state${available ? ' on' : ''}`}>
-        <span className="chats-presence-dot" aria-hidden="true" />
-        {presence === null ? 'Checking…' : available ? 'You are Available for chats.' : 'You are Away.'}
-      </span>
       <button
         type="button"
-        className={available ? 'secondary' : 'primary'}
+        role="switch"
+        aria-checked={available}
+        className={`chats-switch${available ? ' on' : ''}`}
         disabled={busy || presence === null}
         onClick={() => set(available ? 'away' : 'available')}
       >
-        {available ? 'Set me to Away' : 'Set me to Available'}
+        <span className="chats-switch-track" aria-hidden="true">
+          <span className="chats-switch-thumb" />
+        </span>
+        <span className="chats-switch-text">
+          <strong>{presence === null ? 'Checking…' : available ? 'Available for chats' : 'Away'}</strong>
+          <span className="small">{available ? 'New chats can come to you' : 'Turn on to receive chats'}</span>
+        </span>
       </button>
       {error && (
         <span className="error" role="alert">
