@@ -8,6 +8,7 @@ using Kavanii.BackOffice.Api.ContactCentre;
 using Kavanii.BackOffice.Api.Data;
 using Kavanii.BackOffice.Api.Security;
 using Kavanii.BackOffice.Api.Settings;
+using Kavanii.BackOffice.Api.Support;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -89,6 +90,24 @@ public static class GrowthSettingsCatalog
             new("Marketing:FromAddress", "Marketing from address", "email", "Falls back to the support address.", "hello@kavanii.com.au"),
         ], Note: "Turning real email on or off (adding or removing the SMTP server) takes effect after the next restart or deploy."),
 
+        new("support-mailbox", "Support mailbox (Microsoft 365)",
+            "Email to the support address becomes a ticket, and customers' replies are added to their ticket.",
+        [
+            new(MailboxSettings.AddressKey, "Mailbox address", "email",
+                "The Microsoft 365 mailbox customers write to. Support replies ask customers to reply here.",
+                "contactsupport@kavanii.com.au"),
+            new(MailboxSettings.TenantKey, "Directory (tenant) ID", "text", "From the app registration's Overview in Microsoft Entra.",
+                "00000000-0000-0000-0000-000000000000"),
+            new(MailboxSettings.ClientIdKey, "Application (client) ID", "text", "From the same Overview page.",
+                "00000000-0000-0000-0000-000000000000"),
+            new(MailboxSettings.SecretKey, "Client secret", "secret",
+                "Certificates & secrets, New client secret: paste the Value (not the Secret ID). Note when it expires."),
+            new(MailboxSettings.PollKey, "Check every (seconds)", "number", "Default 60, at least 30.", "60"),
+        ], Testable: true,
+        Note: "In Microsoft Entra: register an app, add the Microsoft Graph application permission Mail.Read and grant admin " +
+              "consent, then limit the app to this one mailbox (Exchange application access policy or RBAC for Applications). " +
+              "Only mail that arrives after it's connected becomes tickets; auto-replies, bounces and bulk mail are ignored."),
+
         new("google", "Google (Places, Search Console, Analytics)", "Market research, search performance and website analytics.",
         [
             new("Google:PlacesApiKey", "Places API key", "secret"),
@@ -169,6 +188,15 @@ public static partial class MarketingEndpoints
                 return string.IsNullOrWhiteSpace(config["Email:Smtp:Host"])
                     ? (false, "No SMTP server: email is recorded, not sent.")
                     : (true, $"SMTP server {config["Email:Smtp:Host"]}.");
+            case "support-mailbox":
+                var mb = MailboxSettings.From(config);
+                if (!mb.Configured) return (false, "Not connected. Add " + string.Join(", ", mb.Missing()) + ".");
+                var cursor = sp.GetRequiredService<BackOfficeDbContext>().Set<MailboxCursor>().AsNoTracking()
+                    .FirstOrDefault(c => c.Mailbox == mb.Address);
+                if (cursor?.LastError is { } failing) return (false, $"Not reading {mb.Address}: {failing}");
+                return (true, cursor?.LastSuccessUtc is { } at
+                    ? $"Reading {mb.Address}. Last checked {at:d MMM HH:mm} UTC: {cursor.TicketsCreated} tickets made and {cursor.RepliesAdded} replies added so far."
+                    : $"Set up for {mb.Address}. The first check runs within a minute.");
             case "google":
                 var m = MarketingSettings.From(config);
                 var parts = new[] { m.Places, m.SearchConsole, m.Analytics };
@@ -311,7 +339,8 @@ public static partial class MarketingEndpoints
 
     /// <summary>Tries the connection with the current settings and says what happened. Sends nothing to customers.</summary>
     private static async Task<IResult> TestGrowthSettings(string group, IConfiguration config, OpenAiProvider openAi,
-        WebsitePublisher website, IOptionsMonitor<TwilioOptions> twilio, IHttpClientFactory httpFactory, ClaimsPrincipal user,
+        WebsitePublisher website, IOptionsMonitor<TwilioOptions> twilio, IHttpClientFactory httpFactory, MicrosoftMailbox mailbox,
+        ClaimsPrincipal user,
         AuditLog audit, CancellationToken ct)
     {
         string message;
@@ -327,6 +356,9 @@ public static partial class MarketingEndpoints
                 break;
             case "twilio":
                 (ok, message) = await TestTwilioAsync(twilio.CurrentValue, httpFactory, ct);
+                break;
+            case "support-mailbox":
+                (ok, message) = await mailbox.TestAsync(MailboxSettings.From(config), ct);
                 break;
             default:
                 return NotFound("settings group");

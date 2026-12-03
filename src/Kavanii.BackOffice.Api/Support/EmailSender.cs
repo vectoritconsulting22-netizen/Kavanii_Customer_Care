@@ -68,7 +68,8 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
 }
 
 /// <summary>Sends through the SMTP server in <c>Email:Smtp:*</c>. Used only outside Development and Testing.</summary>
-public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor<EmailOptions> options) : IEmailSender
+public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor<EmailOptions> options,
+    IConfiguration configuration) : IEmailSender
 {
     public bool SendsRealEmail => true;
 
@@ -83,6 +84,10 @@ public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor
             IsBodyHtml = false,
         };
         message.To.Add(new MailAddress(email.To, email.ToName));
+        // Replies go to the support mailbox the desk reads (when it's a different address), so they thread onto the ticket.
+        var mailbox = MailboxSettings.From(configuration).Address;
+        if (mailbox is not null && !mailbox.Equals(o.From, StringComparison.OrdinalIgnoreCase))
+            message.ReplyToList.Add(new MailAddress(mailbox, o.FromName));
         foreach (var cc in email.Cc ?? []) message.CC.Add(new MailAddress(cc));
         message.Headers.Add("Message-ID", email.MessageId);
         if (!string.IsNullOrEmpty(email.InReplyTo))
@@ -104,6 +109,8 @@ public static class EmailSetup
         IHostEnvironment environment)
     {
         services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.Section);
+        services.AddHttpClient(MicrosoftMailbox.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
+        services.AddSingleton<MicrosoftMailbox>();
         var smtpHost = configuration["Email:Smtp:Host"];
         var real = !string.IsNullOrWhiteSpace(smtpHost) && !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
         if (real) services.AddSingleton<IEmailSender, SmtpEmailSender>();

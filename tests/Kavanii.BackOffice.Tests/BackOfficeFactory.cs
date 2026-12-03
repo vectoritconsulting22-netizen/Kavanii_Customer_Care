@@ -51,6 +51,9 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
     /// <summary>When set, the website publisher's GitHub calls come here instead of the network.</summary>
     public HttpMessageHandler? GitHubHandler { get; set; }
 
+    /// <summary>When set, Microsoft sign-in and Graph calls (the support mailbox) come here instead of the network.</summary>
+    public HttpMessageHandler? GraphHandler { get; set; }
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "kbo-tests-" + Guid.NewGuid().ToString("N"));
 
     public Dictionary<string, string?> Settings { get; } = new();
@@ -104,6 +107,9 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
             if (!UseRealStripeGateway) services.AddSingleton<IStripeGateway>(Stripe);
             if (KavaniiHandler is { } handler)
                 services.AddHttpClient<KavaniiServiceClient>().ConfigurePrimaryHttpMessageHandler(() => new NonDisposing(handler));
+            if (GraphHandler is { } graph)
+                services.AddHttpClient(Kavanii.BackOffice.Api.Support.MicrosoftMailbox.HttpClientName)
+                    .ConfigurePrimaryHttpMessageHandler(() => new NonDisposing(graph));
             if (GitHubHandler is { } github)
                 services.AddHttpClient(Kavanii.BackOffice.Api.Marketing.WebsitePublisher.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => new NonDisposing(github));

@@ -4594,6 +4594,39 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("SupportCallbackRequest", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Support.MailboxCursor", b =>
+                {
+                    b.Property<string>("Mailbox")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("LastRunUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastSuccessUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RepliesAdded")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TicketsCreated")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("WatermarkUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Mailbox");
+
+                    b.ToTable("SupportMailboxCursor", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Support.SlaPolicy", b =>
                 {
                     b.Property<Guid>("Id")

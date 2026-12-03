@@ -102,6 +102,7 @@ builder.Services.AddContactCentre(builder.Configuration);
 builder.Services.AddMarketing(builder.Configuration);
 builder.Services.AddInsights(builder.Configuration);
 if (!isCli) builder.Services.AddHostedService<SupportBackgroundService>();
+if (!isCli) builder.Services.AddHostedService<SupportMailboxService>();
 if (!isCli) builder.Services.AddHostedService<NightlyJobsService>();
 
 // Only proxies in ForwardedHeaders:KnownNetworks / KnownProxies (plus loopback) may set the caller's IP.

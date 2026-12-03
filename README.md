@@ -169,6 +169,7 @@ put real values in `appsettings*.json`.
 | `Support:BackgroundJobs` | `false` turns the support outbox loop off (tests do this). Default `true` |
 | `Email:From` / `Email:FromName` | The desk's address and name on replies. Default `support@kavanii.com.au`, `Kavanii Support` |
 | `Email:InboundKey` | Shared key the email provider sends in `X-Email-Key` to `POST /webhooks/email`. Empty = email in is off (503) |
+| `Email:Mailbox:Address`, `:TenantId`, `:ClientId`, `:ClientSecret`, `:PollSeconds` | The Microsoft 365 support mailbox read through Microsoft Graph (see *Support mailbox* below). All four of the first settings are needed; checks every 60 seconds by default (at least 30). Can be saved on Growth settings |
 | `Email:Smtp:Host`, `:Port`, `:Username`, `:Password`, `:EnableSsl` | SMTP for replies. Port 587 and SSL by default. Without a host (and always in Development and Testing) replies are only logged, never sent. No host outside Development and Testing = a startup warning |
 
 The app won't start if either signing key is missing, shorter than 32 bytes, the same as the other one, or (outside
@@ -344,6 +345,24 @@ gets a new ticket. Unknown senders still get a ticket. A new ticket is linked to
 when the adapter sends `"authenticated": true` (the provider's SPF/DKIM/DMARC result for the sender); otherwise an
 agent links it. Only the first 200 KB of an HTML-only email is read. Only PNG, JPG and PDF attachments up to 10 MB are kept.
 Replies go out through SMTP (`Email:Smtp:*`); without it, or in Development and tests, they are only logged.
+
+**Support mailbox (Microsoft 365).** Email to the support address (for example `contactsupport@kavanii.com.au`)
+becomes a ticket without any other service: the Back Office reads the mailbox through Microsoft Graph every minute and
+puts each new message through the same path as `/webhooks/email` (threading, Message-ID repeats, attachments, the 
+practice link only when Microsoft 365 reports `dmarc=pass` for the sender's domain). Set it up once:
+
+1. Microsoft Entra admin centre, App registrations, New registration (single tenant, no redirect URI).
+2. API permissions: Microsoft Graph, *Application* permission `Mail.Read`; Grant admin consent.
+3. Certificates & secrets: New client secret; copy the *Value*. Diary its expiry.
+4. Limit the app to the support mailbox only (Exchange Online `New-ApplicationAccessPolicy -AccessRight
+   RestrictAccess` with a mail-enabled security group holding the mailbox, or RBAC for Applications).
+5. Growth settings, *Support mailbox (Microsoft 365)*: the mailbox address, tenant ID, client ID and secret, then *Test
+   connection*.
+
+Only mail that arrives after the first check becomes tickets (older mail stays in the inbox). Auto-replies
+(`Auto-Submitted`), bounces, bulk or list mail and the desk's own mail are skipped. Mail is left in the inbox untouched
+(the app only reads it). Support replies carry `Reply-To: <mailbox>` so customers' answers come back to it. The card on
+Growth settings shows when it last checked, the counts, or why it's failing (each new failure is audited once).
 
 **Zoho Desk import.** Support desk, Import from Zoho Desk (Admin): upload Zoho Desk's ticket export (CSV). **Check the
 file** shows what would happen (rows, columns used, skipped rows, the first 25 tickets) without saving. **Import**
