@@ -46,7 +46,8 @@ public sealed record PaymentMethodInfo(string Type, string Label);
 
 /// <summary>
 /// A verified Stripe webhook event, reduced to what the Back Office acts on. Subscription is filled for
-/// customer.subscription.* (and checkout.session.completed once the gateway has looked it up).
+/// customer.subscription.* (and checkout.session.completed once the gateway has looked it up). Created is when Stripe
+/// made the event (UTC), used to skip events that arrive after a newer one.
 /// </summary>
 public sealed record StripeWebhookEvent(
     string Id,
@@ -55,7 +56,8 @@ public sealed record StripeWebhookEvent(
     string? SubscriptionId,
     Guid? PracticeId,
     StripeSubscriptionInfo? Subscription,
-    string? PaymentMethodId = null);
+    string? PaymentMethodId = null,
+    DateTime? Created = null);
 
 public sealed record StripeProductResult(string ProductId);
 
@@ -87,6 +89,9 @@ public interface IStripeGateway
     StripeWebhookEvent ParseWebhook(string body, string? signatureHeader);
 
     Task<string> CreateCustomerAsync(Guid practiceId, string practiceName, CancellationToken ct);
+
+    /// <summary>The one Stripe customer with this email (for practices moved from Zoho), or null when there's none or several.</summary>
+    Task<string?> FindCustomerIdByEmailAsync(string email, CancellationToken ct);
 
     /// <summary>Returns the Checkout page URL.</summary>
     Task<string> CreateCheckoutSessionAsync(CheckoutSessionRequest request, CancellationToken ct);

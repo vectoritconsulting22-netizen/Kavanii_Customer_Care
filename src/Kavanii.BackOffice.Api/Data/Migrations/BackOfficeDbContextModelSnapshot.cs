@@ -78,11 +78,23 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Abn")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
                     b.Property<Guid?>("AccountManagerId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("ActivitySyncedUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("BillingAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("BillingEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<bool>("CancelAtPeriodEnd")
                         .HasColumnType("boolean");
@@ -99,6 +111,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<DateTime?>("FirstPaidUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("GraceEndsUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Interval")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -108,6 +123,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("LastKavaniiSyncUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastStripeEventUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("LegacyAmountOffCents")
@@ -126,6 +144,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<int?>("Locations")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("MovedFromZohoUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("OnboardingPercent")
                         .HasColumnType("integer");
@@ -169,8 +190,11 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("StatusChangedUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("StripeCustomerId")
                         .HasMaxLength(100)
@@ -189,6 +213,17 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<DateTime>("UpdatedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("ZohoAmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ZohoCustomerId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ZohoSubscriptionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountManagerId");
@@ -206,6 +241,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("StripeCustomerId");
 
                     b.HasIndex("StripeSubscriptionId");
+
+                    b.HasIndex("ZohoCustomerId");
+
+                    b.HasIndex("ZohoSubscriptionId");
 
                     b.ToTable("BillingAccount", (string)null);
                 });
@@ -226,6 +265,105 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("BillingSetting", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedInvoice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("BalanceCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ImportedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("invoice");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("TotalIncGstCents")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Source", "Kind", "Number")
+                        .IsUnique();
+
+                    b.ToTable("ImportedInvoice", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedPayment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ImportedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InvoiceNumbers")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Mode")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Source", "Number")
+                        .IsUnique();
+
+                    b.ToTable("ImportedPayment", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.KavaniiOutbox", b =>
@@ -420,6 +558,166 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("ReceivedUtc");
 
                     b.ToTable("StripeEvent", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.StripeMismatch", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BackOfficeValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("FoundUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastSeenUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ResolvedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("ResolvedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StripeValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResolvedUtc");
+
+                    b.HasIndex("AccountId", "Field", "ResolvedUtc");
+
+                    b.ToTable("StripeMismatch", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.SubscriptionChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ChangedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("ChangedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "ChangedUtc");
+
+                    b.ToTable("SubscriptionChange", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.TrialCreditGrant", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Balance")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Credits")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("PracticeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("StaffId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("StaffName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "CreatedUtc");
+
+                    b.ToTable("TrialCreditGrant", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.ContactCentre.CallAiTurn", b =>
@@ -7861,6 +8159,51 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DataProtectionKeys");
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedInvoice", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedPayment", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.StripeMismatch", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.SubscriptionChange", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.TrialCreditGrant", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.ContactCentre.CallAiTurn", b =>

@@ -60,6 +60,15 @@ public sealed class FakeStripeGateway : IStripeGateway
         }
     }
 
+    /// <summary>Stripe customers by email, for the Zoho move.</summary>
+    public Dictionary<string, string> CustomersByEmail { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task<string?> FindCustomerIdByEmailAsync(string email, CancellationToken ct)
+    {
+        Calls.Enqueue("FindCustomerByEmail");
+        return Task.FromResult(CustomersByEmail.TryGetValue(email.Trim(), out var id) ? id : null);
+    }
+
     public Task<string> CreateCustomerAsync(Guid practiceId, string practiceName, CancellationToken ct)
     {
         Calls.Enqueue("CreateCustomer");

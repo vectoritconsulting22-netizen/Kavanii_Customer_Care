@@ -8,6 +8,7 @@ import {
   formatMoney,
   gstOf,
   intervalLabel,
+  isTrialStatus,
   parseDollars,
   type AccountDetail,
   type BillingInterval,
@@ -18,6 +19,7 @@ import {
 } from '../api';
 import { canActOnBilling, StatusBadge } from './Billing';
 import { GiveDiscountCard } from './pricingDiscount';
+import { BillingDetailsAction, HistoryCard, TrialCreditsAction } from './billingLifecycle';
 import { EmptyState, Skeleton, SkeletonRows, useInlineConfirm } from './coreUi';
 
 export function AccountView({ me, id }: { me: Me; id: string }) {
@@ -112,6 +114,9 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
               </div>
             )}
             <div className="core-span">
+              <HistoryCard account={account} />
+            </div>
+            <div className="core-span">
               <GiveDiscountCard me={me} account={account} />
             </div>
           </div>
@@ -137,6 +142,17 @@ function SubscriptionCard({ account: a }: { account: AccountDetail }) {
         <dd>{a.places}</dd>
         <dt>MRR</dt>
         <dd>{formatMoney(a.mrrCents)} ex GST</dd>
+        <dt>Status</dt>
+        <dd>
+          {a.statusLabel ?? a.status}
+          {a.statusChangedUtc && <span className="muted small"> since {formatDay(a.statusChangedUtc)}</span>}
+        </dd>
+        {a.status === 'grace_period' && (
+          <>
+            <dt>Last day to pay</dt>
+            <dd>{formatDay(a.graceEndsUtc ?? null, 'Not set')}. Suspended after that if still unpaid.</dd>
+          </>
+        )}
         <dt>Trial ends</dt>
         <dd>{formatDay(a.trialEndsUtc)}</dd>
         <dt>Current period ends</dt>
@@ -154,6 +170,38 @@ function SubscriptionCard({ account: a }: { account: AccountDetail }) {
         <dd>{a.paymentMethodLabel ?? 'Not set up yet'}</dd>
         <dt>Legacy price</dt>
         <dd>{legacy || 'None'}</dd>
+        {a.zohoSubscriptionId && (
+          <>
+            <dt>Moved from Zoho</dt>
+            <dd>
+              Subscription <code>{a.zohoSubscriptionId}</code>
+              {a.zohoAmountCents != null && <> · Zoho charged {formatMoney(a.zohoAmountCents)} inc GST</>}
+              {!a.hasLiveSubscription && <> · not on Stripe yet</>}
+            </dd>
+            {(a.zohoOwedCents ?? 0) > 0 && (
+              <>
+                <dt>Owed to Zoho</dt>
+                <dd>{formatMoney(a.zohoOwedCents ?? 0)} inc GST, unpaid when Zoho was exported. Collect it before or at cut-over.</dd>
+              </>
+            )}
+            {(a.zohoUnusedCreditCents ?? 0) > 0 && (
+              <>
+                <dt>Unused Zoho credit</dt>
+                <dd>{formatMoney(a.zohoUnusedCreditCents ?? 0)} inc GST. Apply it to their first Stripe invoice or refund it.</dd>
+              </>
+            )}
+          </>
+        )}
+        <dt>ABN</dt>
+        <dd>{a.abn ? a.abn.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4') : 'Not recorded'}</dd>
+        <dt>Billing address</dt>
+        <dd className="pre-line">{a.billingAddress ?? 'Not recorded'}</dd>
+        {a.billingEmail && (
+          <>
+            <dt>Billing email</dt>
+            <dd>{a.billingEmail}</dd>
+          </>
+        )}
         <dt>Stripe customer</dt>
         <dd>
           <code>{a.stripeCustomerId ?? 'None yet'}</code>
@@ -212,24 +260,24 @@ function InvoicesCard({ account }: { account: AccountDetail }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!account.hasStripeCustomer) return;
+    if (!account.hasStripeCustomer && !account.zohoSubscriptionId) return;
     setInvoices(null);
     setError(null);
     api<{ items: Invoice[] }>(`/api/billing/accounts/${account.id}/invoices`)
       .then((r) => setInvoices(r.items))
       .catch((e) => setError(errorMessage(e)));
-  }, [account.id, account.hasStripeCustomer]);
+  }, [account.id, account.hasStripeCustomer, account.zohoSubscriptionId]);
 
   return (
     <section className="card" aria-labelledby="invoices-heading">
       <h3 id="invoices-heading">Invoices</h3>
-      {!account.hasStripeCustomer && <p>No invoices yet. The practice hasn't started paying through Stripe.</p>}
+      {!account.hasStripeCustomer && !account.zohoSubscriptionId && <p>No invoices yet. The practice hasn't started paying through Stripe.</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {account.hasStripeCustomer && !invoices && !error && (
+      {(account.hasStripeCustomer || !!account.zohoSubscriptionId) && !invoices && !error && (
         <table className="responsive core-table billing-invoices" aria-label="Loading invoices">
           <SkeletonRows columns={4} rows={3} />
         </table>
@@ -263,6 +311,7 @@ function InvoicesCard({ account }: { account: AccountDetail }) {
                   ) : (
                     (i.number ?? i.id)
                   )}
+                  {i.source === 'zoho' && <span className="muted small"> · from Zoho</span>}
                 </td>
                 <td data-label="Date">{formatDay(i.date)}</td>
                 <td data-label="Total (inc GST)" className="num">
@@ -298,6 +347,8 @@ function Actions({ account, onDone }: { account: AccountDetail; onDone: DoneHand
         </p>
       )}
       <ExtendTrial account={account} onDone={onDone} />
+      <TrialCreditsAction account={account} />
+      <BillingDetailsAction account={account} onDone={onDone} />
       <CheckoutLink account={account} />
       <LegacyPrice account={account} onDone={onDone} />
       <CancelOrResume account={account} onDone={onDone} />
@@ -324,7 +375,7 @@ function ExtendTrial({ account: a, onDone }: { account: AccountDetail; onDone: D
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const allowed = (a.status === 'trial' || a.status === 'trial_expired') && !a.hasLiveSubscription;
+  const allowed = (isTrialStatus(a.status) || a.status === 'trial_expired') && !a.hasLiveSubscription;
   const [ask, confirmUi] = useInlineConfirm();
 
   async function submit(event: FormEvent) {

@@ -23,9 +23,9 @@ public sealed record Likelihood(int Score, IReadOnlyList<LikelihoodReason> Reaso
 /// </summary>
 public static class TrialRules
 {
-    /// <summary>The pricing module owns this setting; trials only read it. Whole days, default 30.</summary>
+    /// <summary>The pricing module owns this setting; trials only read it. Whole days, default 14 (decision D2).</summary>
     public const string TrialDaysSetting = "Policy:TrialDays";
-    public const int DefaultTrialDays = 30;
+    public const int DefaultTrialDays = 14;
 
     /// <summary>The system makes a "likely to convert" task at or above this score.</summary>
     public const int LikelyThreshold = 70;

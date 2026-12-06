@@ -52,7 +52,7 @@ public static class HealthRules
     {
         var reasons = new List<HealthReason>();
         var actions = new List<string>();
-        var trial = s.Status == BillingStatuses.Trial;
+        var trial = BillingStatuses.TrialStatuses.Contains(s.Status);
 
         if (s.CancelAtPeriodEnd)
         {
@@ -60,7 +60,7 @@ public static class HealthRules
             reasons.Add(new($"Cancellation scheduled{when}", CancellationPoints));
             actions.Add($"Call the owner{(s.CurrentPeriodEndUtc is { } e2 ? $" before {Date(e2)}" : "")} to understand why and see if anything would change their mind.");
         }
-        if (s.Status == BillingStatuses.PastDue)
+        if (BillingStatuses.OverdueStatuses.Contains(s.Status))
         {
             reasons.Add(new("A payment failed (past due)", PastDuePoints));
             actions.Add("Ask Billing to chase the failed payment and check the card or direct debit details.");
@@ -127,7 +127,7 @@ public sealed record CustomerHealthDto(Guid AccountId, string OrgNumber, string 
 /// <summary>Loads the signals for every active customer (trial, active, past due) and scores them.</summary>
 public sealed class CustomerHealthService(BackOfficeDbContext db)
 {
-    public static readonly string[] ActiveStatuses = [BillingStatuses.Trial, BillingStatuses.Active, BillingStatuses.PastDue];
+    public static readonly string[] ActiveStatuses = [.. BillingStatuses.TrialStatuses, .. BillingStatuses.PayingStatuses];
 
     public async Task<List<CustomerHealthDto>> ScoreAllAsync(DateTime now, CancellationToken ct, Guid? onlyAccount = null)
     {
@@ -161,7 +161,7 @@ public sealed class CustomerHealthService(BackOfficeDbContext db)
             var signals = new HealthSignals(a.Status, a.CancelAtPeriodEnd, a.CurrentPeriodEndUtc, mine.Count,
                 mine.Count(t => t.Severity is TicketSeverities.S1 or TicketSeverities.S2),
                 ratings.Count > 0 ? ratings.Average() : null, ratings.Count, a.OnboardingPercent, a.LastActiveUtc,
-                a.Status == BillingStatuses.Trial ? TrialRules.EndsUtc(a, trialDays) : a.TrialEndsUtc,
+                BillingStatuses.TrialStatuses.Contains(a.Status) ? TrialRules.EndsUtc(a, trialDays) : a.TrialEndsUtc,
                 a.LegacyPriceUntilUtc);
             var score = HealthRules.Score(signals, now);
             int? change = snapshots.TryGetValue(a.Id, out var snap) ? score.Score - snap.Score : null;

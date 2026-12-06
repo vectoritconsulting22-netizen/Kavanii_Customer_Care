@@ -72,8 +72,13 @@ builder.Services.AddSingleton<IStripeGateway, StripeGateway>();
 builder.Services.AddScoped<BillingService>();
 builder.Services.AddScoped<PlanSyncService>();
 builder.Services.AddScoped<KavaniiPracticeSync>();
+builder.Services.AddScoped<ZohoMove>();
 builder.Services.AddScoped<global::Kavanii.BackOffice.Api.Trials.TrialActivitySync>();
 builder.Services.AddScoped<KavaniiOutboxSender>();
+builder.Services.AddScoped<SubscriptionLifecycleJob>();
+builder.Services.AddScoped<StripeReconciliation>();
+builder.Services.AddScoped<SubscriptionPolicyService>();
+builder.Services.AddScoped<TrialCreditService>();
 if (!isCli) builder.Services.AddHostedService<BillingBackgroundService>();
 
 // Support desk and live chat (contract 6). Emails go through IEmailSender: Microsoft Graph or SMTP, else logged only.
@@ -189,6 +194,7 @@ app.MapConnectionEndpoints();
 app.MapServiceApiEndpoints();
 app.MapBillingServiceEndpoints();
 app.MapBillingStaffEndpoints();
+app.MapLifecycleStaffEndpoints();
 app.MapSupportServiceEndpoints();
 app.MapSupportStaffEndpoints();
 app.MapSupportTicketToolsEndpoints();

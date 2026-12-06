@@ -189,7 +189,7 @@ public static class EngageJobs
         {
             // Practices in the trial state; their contacts are the leads linked to the account, with email consent.
             var trials = (await db.BillingAccounts.AsNoTracking()
-                    .Where(a => a.Status == Billing.BillingStatuses.Trial || a.Status == Billing.BillingStatuses.TrialExpired)
+                    .Where(a => Billing.BillingStatuses.TrialStatuses.Contains(a.Status) || a.Status == Billing.BillingStatuses.TrialExpired)
                     .ToListAsync(ct))
                 .Where(a => Trials.TrialStates.InState(a, trialState, now)).Select(a => a.Id).ToList();
             var leads = await db.Set<Lead>().Where(l => l.LinkedAccountId != null && trials.Contains(l.LinkedAccountId.Value) &&

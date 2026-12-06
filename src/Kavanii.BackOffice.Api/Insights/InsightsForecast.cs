@@ -115,23 +115,23 @@ public sealed class ForecastService(BackOfficeDbContext db)
         Plan? PlanOf(BillingAccount a) => a.PlanCode is not null && plans.TryGetValue(a.PlanCode, out var p) ? p : null;
         decimal Mrr(BillingAccount a, DateTime at) => BillingMath.MrrCents(a, PlanOf(a), at);
 
-        var paying = accounts.Where(a => a.Status is BillingStatuses.Active or BillingStatuses.PastDue).ToList();
+        var paying = accounts.Where(a => BillingStatuses.PayingStatuses.Contains(a.Status)).ToList();
         var current = paying.Sum(a => Mrr(a, now));
 
         // Observed rates, worked out the same way as the dashboard.
         var monthAgo = now.AddDays(-30);
         var cancelled = accounts.Count(a => a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthAgo);
         var activeAtStart = accounts.Count(a => a.CreatedUtc <= monthAgo &&
-            (a.Status is BillingStatuses.Active or BillingStatuses.PastDue ||
+            (BillingStatuses.PayingStatuses.Contains(a.Status) ||
              (a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthAgo)));
         decimal? observedChurn = activeAtStart == 0 ? null : Math.Round(cancelled * 100m / activeAtStart, 2);
 
         var quarterAgo = now.AddDays(-90);
-        var left = accounts.Where(a => a.Status != BillingStatuses.Trial && a.TrialEndsUtc != null &&
+        var left = accounts.Where(a => !BillingStatuses.TrialStatuses.Contains(a.Status) && a.TrialEndsUtc != null &&
                                        a.TrialEndsUtc >= quarterAgo &&
-                                       (a.TrialEndsUtc <= now || a.Status is BillingStatuses.Active or BillingStatuses.PastDue))
+                                       (a.TrialEndsUtc <= now || BillingStatuses.PayingStatuses.Contains(a.Status)))
             .ToList();
-        var converted = left.Count(a => a.Status is BillingStatuses.Active or BillingStatuses.PastDue);
+        var converted = left.Count(a => BillingStatuses.PayingStatuses.Contains(a.Status));
         decimal? observedConversion = left.Count == 0 ? null : Math.Round(converted * 100m / left.Count, 2);
 
         var newTrials = accounts.Count(a => (a.TrialStartedUtc ?? a.CreatedUtc) >= quarterAgo);
@@ -171,7 +171,7 @@ public sealed class ForecastService(BackOfficeDbContext db)
             .Where(e => e.MrrCents > 0).ToList();
         var trialDays = await TrialRules.TrialDaysAsync(db, ct);
         var average = Value("averageNewMrrCents");
-        var trials = accounts.Where(a => a.Status == BillingStatuses.Trial)
+        var trials = accounts.Where(a => BillingStatuses.TrialStatuses.Contains(a.Status))
             .Select(a =>
             {
                 var plan = PlanOf(a);

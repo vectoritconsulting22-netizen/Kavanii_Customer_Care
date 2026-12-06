@@ -51,20 +51,21 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
     /// <summary>Pure mapping from a Stripe.net event to what the Back Office acts on (no network).</summary>
     public static StripeWebhookEvent Normalise(Event e)
     {
+        DateTime? created = e.Created == default ? null : DateTime.SpecifyKind(e.Created, DateTimeKind.Utc);
         switch (e.Data?.Object)
         {
             case Subscription s:
                 var info = Map(s);
                 return new StripeWebhookEvent(e.Id, e.Type, s.CustomerId, s.Id, info.PracticeId, info,
-                    s.DefaultPaymentMethodId);
+                    s.DefaultPaymentMethodId, created);
             case Session session:
                 return new StripeWebhookEvent(e.Id, e.Type, session.CustomerId, session.SubscriptionId,
-                    PracticeFrom(session.Metadata) ?? PracticeFrom(session.ClientReferenceId), null);
+                    PracticeFrom(session.Metadata) ?? PracticeFrom(session.ClientReferenceId), null, Created: created);
             case Invoice invoice:
                 return new StripeWebhookEvent(e.Id, e.Type, invoice.CustomerId, invoice.SubscriptionId,
-                    PracticeFrom(invoice.SubscriptionDetails?.Metadata), null);
+                    PracticeFrom(invoice.SubscriptionDetails?.Metadata), null, Created: created);
             default:
-                return new StripeWebhookEvent(e.Id, e.Type, null, null, null, null);
+                return new StripeWebhookEvent(e.Id, e.Type, null, null, null, null, Created: created);
         }
     }
 
@@ -98,6 +99,12 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
         var customer = await Call(() => new CustomerService(Client()).CreateAsync(CustomerOptions(practiceId, practiceName),
             Idempotent($"customer-{practiceId}"), ct));
         return customer.Id;
+    }
+
+    public async Task<string?> FindCustomerIdByEmailAsync(string email, CancellationToken ct)
+    {
+        var found = await Call(() => new CustomerService(Client()).ListAsync(new CustomerListOptions { Email = email.Trim(), Limit = 2 }, null, ct));
+        return found.Data.Count == 1 ? found.Data[0].Id : null;
     }
 
     public static CustomerCreateOptions CustomerOptions(Guid practiceId, string practiceName) => new()

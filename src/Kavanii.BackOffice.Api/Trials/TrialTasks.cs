@@ -20,7 +20,7 @@ public static class TrialTasks
         var now = clock.GetUtcNow().UtcDateTime;
         var trialDays = await TrialRules.TrialDaysAsync(db, ct);
         var trials = await db.BillingAccounts.AsNoTracking()
-            .Where(a => a.Status == BillingStatuses.Trial).ToListAsync(ct);
+            .Where(a => BillingStatuses.TrialStatuses.Contains(a.Status)).ToListAsync(ct);
         return await EnsureAsync(db, trials.Select(a => (a, TrialRules.Score(a, now, trialDays).Score)).ToList(), now, ct);
     }
 
@@ -29,7 +29,7 @@ public static class TrialTasks
         DateTime now, CancellationToken ct)
     {
         // A trial already subscribed through Checkout (a Stripe subscription in its trial) needs no call.
-        var likely = scored.Where(x => x.Account.Status == BillingStatuses.Trial && x.Account.StripeSubscriptionId == null &&
+        var likely = scored.Where(x => BillingStatuses.TrialStatuses.Contains(x.Account.Status) && x.Account.StripeSubscriptionId == null &&
                                        x.Score >= TrialRules.LikelyThreshold)
             .ToList();
         if (likely.Count == 0) return 0;

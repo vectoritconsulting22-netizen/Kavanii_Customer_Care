@@ -111,7 +111,7 @@ public static class TrialEndpoints
     {
         var ends = TrialRules.EndsUtc(a, trialDays);
         var length = TrialRules.LengthDays(a, trialDays);
-        var lane = a.Status == BillingStatuses.Trial ? TrialRules.LaneFor(a, now, trialDays)
+        var lane = BillingStatuses.TrialStatuses.Contains(a.Status) ? TrialRules.LaneFor(a, now, trialDays)
             : a.Status == BillingStatuses.TrialExpired ? TrialLanes.Expired
             : "";
         var score = TrialRules.Score(a, now, trialDays);
@@ -148,7 +148,7 @@ public static class TrialEndpoints
         var since = now.AddDays(-TrialRules.RecentlyExpiredDays);
 
         var trials = await db.BillingAccounts.AsNoTracking()
-            .Where(a => a.Status == BillingStatuses.Trial).ToListAsync(ct);
+            .Where(a => BillingStatuses.TrialStatuses.Contains(a.Status)).ToListAsync(ct);
         var expired = (await db.BillingAccounts.AsNoTracking()
                 .Where(a => a.Status == BillingStatuses.TrialExpired &&
                             (a.TrialEndsUtc >= since || (a.TrialEndsUtc == null && a.UpdatedUtc >= since)))
@@ -264,7 +264,7 @@ public static class TrialEndpoints
     {
         var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == accountId, ct);
         if (a is null) return AccountNotFound();
-        if (a.Status is not (BillingStatuses.Trial or BillingStatuses.TrialExpired))
+        if (!BillingStatuses.IsTrial(a.Status) && a.Status != BillingStatuses.TrialExpired)
             return Problem(StatusCodes.Status409Conflict, "Only a practice on a trial, or whose trial has ended, can be extended.");
         if (HasLiveSubscription(a))
             return Problem(StatusCodes.Status409Conflict,
@@ -285,7 +285,8 @@ public static class TrialEndpoints
         var reactivated = a.Status == BillingStatuses.TrialExpired;
 
         a.TrialEndsUtc = newEnd;
-        billing.SetStatus(a, BillingStatuses.Trial);
+        db.ChangeActor = SubscriptionChangeActor.Staff(user, $"Trial {(reactivated ? "reactivated" : "extended")} by {days} days. {Cut(reason, 200)}");
+        billing.SetStatus(a, BillingStatuses.TrialExtended);
         a.UpdatedUtc = now;
         db.Set<TrialExtension>().Add(new TrialExtension
         {

@@ -250,7 +250,7 @@ public sealed class GrowthTargetService(BackOfficeDbContext db)
         var accounts = await db.BillingAccounts.AsNoTracking()
             .Select(a => new { a.Status, a.CreatedUtc, a.TrialStartedUtc, a.FirstPaidUtc, a.CancelledUtc })
             .ToListAsync(ct);
-        var active = accounts.Count(a => a.Status is BillingStatuses.Active or BillingStatuses.PastDue);
+        var active = accounts.Count(a => BillingStatuses.PayingStatuses.Contains(a.Status));
 
         var monthsLeft = GrowthTargetRules.MonthsLeft(now, target.TargetDate);
         var churn = R("monthlyChurnPercent");
@@ -281,8 +281,8 @@ public sealed class GrowthTargetService(BackOfficeDbContext db)
             var end = m.AddMonths(1);
             bool In(DateTime? d) => d >= m && d < end;
             var activeAtEnd = m == thisMonth ? active : accounts.Count(a =>
-                (a.FirstPaidUtc < end || (a.FirstPaidUtc is null && a.Status is BillingStatuses.Active or BillingStatuses.PastDue
-                    or BillingStatuses.Cancelled && a.CreatedUtc < end)) &&
+                (a.FirstPaidUtc < end || (a.FirstPaidUtc is null && (BillingStatuses.PayingStatuses.Contains(a.Status)
+                    || a.Status == BillingStatuses.Cancelled) && a.CreatedUtc < end)) &&
                 !(a.Status == BillingStatuses.Cancelled && a.CancelledUtc < end));
             months.Add(new GrowthMonth(GrowthTargetRules.Key(m), GrowthTargetRules.Label(m), m == thisMonth,
                 monthLeads.Count(d => In(d)), monthMqls.Count(d => In(d)), monthDemos.Count(d => In(d)),

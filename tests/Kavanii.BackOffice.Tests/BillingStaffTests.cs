@@ -98,7 +98,7 @@ public sealed class BillingStaffTests(BackOfficeFactory factory) : IClassFixture
         Assert.Equal(newEnd, (await factory.Account(account.PracticeId)).TrialEndsUtc);
 
         var push = await factory.WithDb(db => db.KavaniiOutbox.SingleAsync(o => o.PracticeId == account.PracticeId));
-        Assert.Contains("\"status\":\"trial\"", push.PayloadJson);
+        Assert.Contains("\"status\":\"trial_extended\"", push.PayloadJson);
         Assert.Contains($"\"trialEndsAt\":\"{newEnd:yyyy-MM-dd}T00:00:00Z\"", push.PayloadJson);
 
         var audit = await factory.WithDb(db => db.AuditEvents.SingleAsync(e =>

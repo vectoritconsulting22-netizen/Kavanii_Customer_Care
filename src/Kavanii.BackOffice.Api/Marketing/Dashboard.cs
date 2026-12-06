@@ -100,7 +100,7 @@ public sealed class MarketingDashboardService(BackOfficeDbContext db)
     }
 
     private static long Mrr(Data d, BillingAccount a, DateTime now) =>
-        a.Status is BillingStatuses.Active or BillingStatuses.PastDue
+        BillingStatuses.PayingStatuses.Contains(a.Status)
             ? BillingMath.RoundCents(BillingMath.MrrCents(a, a.PlanCode is { } c && d.Plans.TryGetValue(c, out var p) ? p : null, now))
             : 0;
 

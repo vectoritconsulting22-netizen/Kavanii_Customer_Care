@@ -1,4 +1,4 @@
-# Kavanii ↔ Back Office API contract (v3)
+# Kavanii ↔ Back Office API contract (v4)
 
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
@@ -7,6 +7,7 @@ Neither app reads the other's database.
 - v1: authentication, health and a read-only practice summary (sections 1 to 4).
 - v2: billing (section 5).
 - v3: the support desk and live chat (section 6).
+- v4: the subscription lifecycle, settings and trial credits (section 7; Platform Owner decisions D1, D2, D9, D13, 6 Dec 2026).
 
 ## 1. Authentication (both directions, same rules)
 
@@ -412,4 +413,76 @@ minute) → `429`.
   the ticket notes how many were left out.
 
 Agent replies go out by email to the requester's address with the subject `[<reference>] <subject>`, through the outbox.
+
+## 7. Subscription lifecycle, settings and trial credits (v4)
+
+Decisions: D1 (11 statuses, kept apart from app access), D2 (14-day trial, about $20 of AI credits, set in the Back Office),
+D9 (one Stripe customer per practice, owned by the Back Office), D13 (unused trials kept 30 days, never erased automatically).
+
+### 7.1 Statuses
+
+The Back Office decides the status; Kavanii decides what the practice can do with it. Kavanii still accepts the v2 words.
+
+| Status | Meaning | Kavanii access |
+| --- | --- | --- |
+| `pending_activation` | Signed up, owner hasn't confirmed their email | Trial |
+| `trial` | Trial active | Trial (until `trialEndsAt`, then Suspended) |
+| `trial_extended` | Trial lengthened by staff | Trial (until `trialEndsAt`, then Suspended) |
+| `trial_expired` | Trial ended without a plan | Suspended |
+| `active` | Paid up | Active |
+| `past_due` | Payment overdue (Stripe is retrying) | Grace |
+| `grace_period` | Retries done; last days to pay | Grace (until `graceEndsAt`, then Suspended) |
+| `suspended` | Unpaid after grace | Suspended |
+| `cancellation_scheduled` | Ends at `currentPeriodEnd` | Active |
+| `cancelled` | Ended | Suspended |
+| `reactivated` | Paying again after suspension or cancellation (for 30 days) | Active |
+
+Kavanii access states: **Active**, **Trial** (no Medicare/DVA claims), **Grace** (everything works, banner), **Suspended**
+(the owner can sign in, see billing, pay and export records; other staff can read patient records but change nothing),
+**Blocked** (only for a practice closed by the Platform Owner or blocked for a security reason; nobody works).
+
+### 7.2 Set a practice's subscription (5.1, extended)
+
+`PUT {kavanii}/service/v1/practices/{practiceId}/subscription` adds:
+
+```json
+{ "status": "grace_period", "graceEndsAt": "2026-12-20T00:00:00Z", "stripeCustomerId": "cus_123" }
+```
+
+- Kavanii now stores `interval`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `graceEndsAt` and `stripeCustomerId` (the owner's
+  Subscription page shows the renewal date; Kavanii's credit purchases use the same Stripe customer).
+- `graceEndsAt` missing: Kavanii counts its own grace days from when it first saw `past_due`/`grace_period`.
+
+### 7.3 Kavanii: subscription settings (scope `subscriptions.write`)
+
+`PUT {kavanii}/service/v1/settings/subscription`
+
+```json
+{ "trialDays": 14, "graceDays": 7, "trialAiCredits": 1000, "unusedTrialRetentionDays": 30 }
+```
+
+200 with the stored values. Ranges: trialDays 1–90, graceDays 0–60, trialAiCredits 0–100000, unusedTrialRetentionDays 7–365.
+`GET` the same address returns them. The Back Office sends them whenever staff change a policy, and once a day.
+
+- `trialDays`: the trial a self-signed-up practice gets.
+- `graceDays`: used when `graceEndsAt` isn't sent.
+- `trialAiCredits`: AI credits added to a new practice's AI wallet once, at sign-up (1,000 credits ≈ $20 at the $10 for 500 pack price).
+- `unusedTrialRetentionDays`: how long a closed, unused trial is kept before the Platform Owner may approve its erasure.
+
+### 7.4 Kavanii: add trial credits (scope `subscriptions.write`)
+
+`POST {kavanii}/service/v1/practices/{practiceId}/credits/grant`
+
+```json
+{ "credits": 500, "reason": "Trial extension for onboarding", "reference": "bo-grant-7f3c…" }
+```
+
+200 `{ "practiceId": "guid", "credits": 500, "balance": 1500, "duplicate": false }`. Only while the practice is on a trial
+status (`pending_activation`, `trial`, `trial_extended`); otherwise 409 `not_on_trial`. 1–10000 credits. The same `reference`
+twice adds them once (`duplicate: true`). Recorded in the credit ledger as a promotional grant.
+
+### 7.5 Practice summary (4, extended)
+
+`GET {kavanii}/service/v1/practices/{id}/summary` adds `"ownerActivated": true` (the owner has confirmed their email) and
+`"everPaid": true` (the practice has ever been on a paid status).
 

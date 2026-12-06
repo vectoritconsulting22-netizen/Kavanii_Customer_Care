@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, P, can, errorMessage, formatDate, formatDay, formatMoney, intervalLabel, statusLabels, statusTone, type AccountPage, type AccountRow, type BillingStatus, type BillingSummary, type KavaniiSyncResult, type Me } from '../api';
+import { api, P, can, errorMessage, formatDate, formatDay, formatMoney, intervalLabel, isTrialStatus, statusLabels, statusTone, type AccountPage, type AccountRow, type BillingStatus, type BillingSummary, type KavaniiSyncResult, type Me, type ZohoMoveResult, type ZohoReconciliation } from '../api';
 import { AccountView } from './BillingAccount';
+import { StripeCheckPanel, SubscriptionPolicyCard } from './billingLifecycle';
 import { PlansView } from './BillingPlans';
 import { EmptyState, FilterChips, PageHeader, Pager, SearchBox, SkeletonRows, rowLink, useDebounced } from './coreUi';
 import './pricing.css';
@@ -136,7 +137,7 @@ function AccountsView({ me }: { me: Me }) {
   }
 
   const counts: Partial<Record<BillingStatus, number>> = summary
-    ? {
+    ? summary.byStatus ?? {
         active: summary.active,
         trial: summary.trial,
         past_due: summary.pastDue,
@@ -152,6 +153,9 @@ function AccountsView({ me }: { me: Me }) {
       {summary && <StatusTiles summary={summary} status={status} onPick={pickStatus} />}
       {summary && <ComingUp summary={summary} onShow={show} />}
       {summary && <Connections summary={summary} canAct={canActOnBilling(me)} onSynced={() => setReload((r) => r + 1)} />}
+      {summary && <StripeCheckPanel canAct={canActOnBilling(me)} />}
+      {summary && <SubscriptionPolicyCard canEdit={can(me, P.staffEdit)} />}
+      {summary && can(me, P.staffEdit) && <ZohoMovePanel kavaniiConnected={summary.kavaniiConnected} onDone={() => setReload((r) => r + 1)} />}
 
       <section className="card core-table-card" aria-labelledby="accounts-heading" aria-busy={loading}>
         <div className="core-card-pad bl-table-head">
@@ -323,7 +327,7 @@ function ago(days: number): string {
 
 /** "Renews 19 Dec · in 16 days", with a tone for how soon it is. */
 function nextStep(a: AccountRow): { text: string; when: string | null; tone: string } | null {
-  const trial = a.status === 'trial' || a.status === 'trial_expired';
+  const trial = isTrialStatus(a.status) || a.status === 'trial_expired';
   const date = trial ? a.trialEndsUtc : a.currentPeriodEndUtc;
   if (!date) return null;
   const days = Math.ceil((Date.parse(date) - Date.now()) / dayMs);
@@ -457,16 +461,20 @@ function StatusTiles({
   status: string;
   onPick: (status: string) => void;
 }) {
+  const by = s.byStatus ?? {};
+  const overdue = (by.past_due ?? s.pastDue) + (by.grace_period ?? 0);
   const tiles: { filter: BillingStatus; label: string; value: number; note: string }[] = [
-    { filter: 'active', label: 'Active', value: s.active, note: 'Paying now' },
-    { filter: 'trial', label: 'On trial', value: s.trial, note: 'Not charged yet' },
+    { filter: 'active', label: 'Paying', value: by.active ?? s.active, note: 'Paying now' },
+    { filter: 'trial', label: 'On trial', value: by.trial ?? s.trial, note: 'Not charged yet' },
     {
       filter: 'past_due',
-      label: 'Past due',
-      value: s.pastDue,
-      note: s.pastDue ? 'Payment failed: chase these' : 'Nothing overdue',
+      label: 'Payment overdue',
+      value: by.past_due ?? s.pastDue,
+      note: overdue ? 'Payment failed: chase these' : 'Nothing overdue',
     },
-    { filter: 'trial_expired', label: 'Trial ended', value: s.trialExpired ?? 0, note: 'Didn’t subscribe' },
+    { filter: 'grace_period', label: 'Last days to pay', value: by.grace_period ?? s.gracePeriod ?? 0, note: 'Suspended if not paid' },
+    { filter: 'suspended', label: 'Suspended', value: by.suspended ?? s.suspended ?? 0, note: 'Unpaid after grace' },
+    { filter: 'trial_expired', label: 'Trial ended', value: by.trial_expired ?? s.trialExpired ?? 0, note: 'Didn’t subscribe' },
     { filter: 'cancelled', label: 'Cancelled', value: s.cancelledThisMonth, note: 'This month' },
   ];
   return (
@@ -475,7 +483,7 @@ function StatusTiles({
         <button
           key={t.filter}
           type="button"
-          className={`bl-tile bl-tone-${t.filter}${t.filter === 'past_due' && t.value > 0 ? ' alarm' : ''}`}
+          className={`bl-tile bl-tone-${t.filter}${(t.filter === 'past_due' || t.filter === 'grace_period') && t.value > 0 ? ' alarm' : ''}`}
           aria-pressed={status === t.filter}
           onClick={() => onPick(status === t.filter ? '' : t.filter)}
         >
@@ -582,5 +590,248 @@ function Connections({ summary, canAct, onSynced }: { summary: BillingSummary; c
         )}
       </section>
     </div>
+  );
+}
+
+type MoveStep = 'refresh' | 'subscriptions' | 'invoices' | 'customers' | 'credit-notes' | 'payments';
+
+const moveSteps: { key: MoveStep; title: string; help: string; path: string; file: boolean }[] = [
+  {
+    key: 'refresh',
+    title: '1. Refresh from Kavanii',
+    help: 'Copies each practice’s status, plan, places, trial end and old Zoho subscription number from Kavanii. Practices already paying through Stripe are left alone.',
+    path: '/api/billing/zoho-move/refresh-from-kavanii',
+    file: false,
+  },
+  {
+    key: 'subscriptions',
+    title: '2. Zoho subscriptions',
+    help: 'In Zoho Billing, open Subscriptions and export them as CSV. This adds when each practice has paid up to (Stripe’s first charge waits for that date), monthly or yearly, and the Stripe customer, so saved cards are reused.',
+    path: '/api/billing/zoho-move/subscriptions',
+    file: true,
+  },
+  {
+    key: 'invoices',
+    title: '3. Zoho invoices',
+    help: 'In Zoho Billing, open Invoices and export them as CSV, with the Subscription ID or Customer ID column and the Balance column. Past invoices are kept as history and shown to the owner as “From Zoho”. Nothing is charged. Import a fresh export again just before cut-over: balances are updated.',
+    path: '/api/billing/zoho-move/invoices',
+    file: true,
+  },
+  {
+    key: 'customers',
+    title: '4. Zoho customers',
+    help: 'In Zoho Billing, open Customers and export them as CSV. This adds each practice’s ABN, billing address and billing contact. Anything staff have already typed in is kept.',
+    path: '/api/billing/zoho-move/customers',
+    file: true,
+  },
+  {
+    key: 'credit-notes',
+    title: '5. Zoho credit notes',
+    help: 'In Zoho Billing, open Credit Notes and export them as CSV, with the Customer ID and Balance columns. Kept as history for finance; owners don’t see them.',
+    path: '/api/billing/zoho-move/credit-notes',
+    file: true,
+  },
+  {
+    key: 'payments',
+    title: '6. Zoho payments',
+    help: 'In Zoho Billing, open Payments Received and export them as CSV, with the Customer ID column. Kept as history for the money check below.',
+    path: '/api/billing/zoho-move/payments',
+    file: true,
+  },
+];
+
+/** The money check: each practice's Zoho invoices, payments, credit and balance must agree before the cut-over date is set. */
+function ZohoReconciliationPanel({ refresh }: { refresh: number }) {
+  const [report, setReport] = useState<ZohoReconciliation | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    api<ZohoReconciliation>('/api/billing/zoho-move/reconciliation')
+      .then((r) => live && setReport(r))
+      .catch((e) => live && setError(errorMessage(e)));
+    return () => {
+      live = false;
+    };
+  }, [refresh]);
+
+  if (error) return <p className="error small" role="alert">{error}</p>;
+  if (!report) return <p className="muted small">Checking the Zoho figures…</p>;
+  if (report.practices === 0) return <p className="muted small">No practices have Zoho details yet. Run the steps above first.</p>;
+  const rows = showAll ? report.rows : report.rows.filter((r) => r.issues.length > 0);
+  return (
+    <div className="zm-recon" data-test="zoho-reconciliation">
+      <h3>7. Check the money</h3>
+      <p className={`notice small${report.ready ? ' ok' : ''}`} role="status">
+        {report.ready
+          ? `All ${report.practices} practices agree with Zoho. Finance can now sign off and set the cut-over date.`
+          : `${report.blocking} of ${report.practices} practices need fixing before cut-over${report.mismatches ? ` (${report.mismatches} with amounts that don’t agree)` : ''}.`}
+      </p>
+      <dl className="zm-totals">
+        <div><dt>Invoiced</dt><dd>{formatMoney(report.invoicedCents)}</dd></div>
+        <div><dt>Paid</dt><dd>{formatMoney(report.paidCents)}</dd></div>
+        <div><dt>Credited</dt><dd>{formatMoney(report.creditedCents)}</dd></div>
+        <div><dt>Unused credit</dt><dd>{formatMoney(report.unusedCreditCents)}</dd></div>
+        <div><dt>Still owed</dt><dd>{formatMoney(report.owedCents)}</dd></div>
+      </dl>
+      <div className="zm-actions">
+        <a className="button secondary" href="/api/billing/zoho-move/reconciliation.csv" download>
+          Download for finance (CSV)
+        </a>
+        <label className="small">
+          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show every practice
+        </label>
+      </div>
+      {rows.length === 0 ? (
+        <p className="muted small">Nothing to check.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="zm-table">
+            <caption className="sr-only">Zoho figures by practice</caption>
+            <thead>
+              <tr>
+                <th scope="col">Practice</th>
+                <th scope="col">Paid to</th>
+                <th scope="col" className="num">Invoiced</th>
+                <th scope="col" className="num">Paid</th>
+                <th scope="col" className="num">Credit used</th>
+                <th scope="col" className="num">Owed</th>
+                <th scope="col" className="num">Difference</th>
+                <th scope="col">To check</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.accountId}>
+                  <th scope="row"><a href={`#/billing/accounts/${r.accountId}`}>{r.practiceName}</a></th>
+                  <td>{r.paidToUtc ? formatDay(r.paidToUtc) : '—'}</td>
+                  <td className="num">{formatMoney(r.invoicedCents)}</td>
+                  <td className="num">{formatMoney(r.paidCents)}</td>
+                  <td className="num">{formatMoney(r.creditedCents - r.unusedCreditCents)}</td>
+                  <td className="num">{formatMoney(r.owedCents)}</td>
+                  <td className={`num${r.differenceCents ? ' error' : ''}`}>{formatMoney(r.differenceCents)}</td>
+                  <td>{r.issues.length ? r.issues.join(', ') : 'Ready'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Moving practices off Zoho Billing: six import steps, each previewed before anything is saved, then the money check. Admin only. */
+function ZohoMovePanel({ kavaniiConnected, onDone }: { kavaniiConnected: boolean; onDone: () => void }) {
+  const [saved, setSaved] = useState(0);
+  const [files, setFiles] = useState<Record<string, { name: string; text: string } | undefined>>({});
+  const [results, setResults] = useState<Record<string, ZohoMoveResult | undefined>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [busy, setBusy] = useState<MoveStep | null>(null);
+
+  async function pick(step: MoveStep, list: FileList | null) {
+    const file = list?.[0];
+    setResults((r) => ({ ...r, [step]: undefined }));
+    setErrors((e) => ({ ...e, [step]: undefined }));
+    if (!file) return setFiles((f) => ({ ...f, [step]: undefined }));
+    if (file.size > 20 * 1024 * 1024) {
+      setErrors((e) => ({ ...e, [step]: 'That file is over 20 MB. Split it and import each part.' }));
+      return;
+    }
+    setFiles((f) => ({ ...f, [step]: { name: file.name, text: '' } }));
+    const text = await file.text();
+    setFiles((f) => ({ ...f, [step]: { name: file.name, text } }));
+  }
+
+  async function run(step: (typeof moveSteps)[number], preview: boolean) {
+    setBusy(step.key);
+    setErrors((e) => ({ ...e, [step.key]: undefined }));
+    try {
+      const result = await api<ZohoMoveResult>(step.path, {
+        method: 'POST',
+        body: { preview, csv: step.file ? files[step.key]?.text ?? '' : undefined },
+      });
+      setResults((r) => ({ ...r, [step.key]: result }));
+      if (!preview) {
+        setSaved((n) => n + 1);
+        onDone();
+      }
+    } catch (e) {
+      setErrors((x) => ({ ...x, [step.key]: errorMessage(e) }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="card core-card-pad zm" aria-labelledby="zoho-move-heading" data-test="zoho-move">
+      <h2 id="zoho-move-heading">Move practices from Zoho</h2>
+      <p className="muted small">
+        Do these in order. Each one shows what it would change first; nothing is saved until you choose Save. Running a step again
+        is safe: it only fills in what’s new.
+      </p>
+      <ol className="zm-steps">
+        {moveSteps.map((step) => {
+          const result = results[step.key];
+          const file = files[step.key];
+          const needsFile = step.file && !file?.text;
+          const disabled = busy !== null || needsFile || (step.key === 'refresh' && !kavaniiConnected);
+          return (
+            <li key={step.key} className="zm-step">
+              <h3>{step.title}</h3>
+              <p className="muted small">{step.help}</p>
+              {step.key === 'refresh' && !kavaniiConnected && (
+                <p className="notice small">The Kavanii connection isn’t set up on this server, so this step can’t run.</p>
+              )}
+              {step.file && (
+                <label className="zm-file">
+                  <span>CSV file from Zoho</span>
+                  <input type="file" accept=".csv,text/csv" onChange={(e) => pick(step.key, e.target.files)} />
+                  {file && <span className="muted small">{file.text ? file.name : `Reading ${file.name}…`}</span>}
+                </label>
+              )}
+              <div className="zm-actions">
+                <button type="button" className="secondary" disabled={disabled} onClick={() => run(step, true)}>
+                  {busy === step.key ? 'Checking…' : 'Preview'}
+                </button>
+                <button type="button" disabled={disabled || !result?.preview} onClick={() => run(step, false)}
+                  title={result?.preview ? '' : 'Preview first'}>
+                  {busy === step.key ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+              <div role="status">
+                {result && (
+                  <p className={`notice small${result.preview ? '' : ' ok'}`}>
+                    {result.preview ? 'Preview: ' : 'Saved: '}
+                    {result.rows} {step.file ? 'rows' : 'practices'}, {result.matched} matched,{' '}
+                    {result.updated} {result.preview ? 'would change' : 'changed'}, {result.skipped} skipped.
+                  </p>
+                )}
+              </div>
+              {errors[step.key] && (
+                <p className="error small" role="alert">
+                  {errors[step.key]}
+                </p>
+              )}
+              {result && result.problems.length > 0 && (
+                <details className="zm-problems">
+                  <summary>
+                    {result.problems.length} {result.problems.length === 1 ? 'thing' : 'things'} to check
+                  </summary>
+                  <ul>
+                    {result.problems.map((p, i) => (
+                      <li key={i}>{p}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <ZohoReconciliationPanel refresh={saved} />
+    </section>
   );
 }

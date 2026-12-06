@@ -23,7 +23,7 @@ public sealed class MarketingAudience(BackOfficeDbContext db)
     public const int PreviewLimit = 200;
 
     private static readonly string[] CurrentCustomer =
-        [BillingStatuses.Trial, BillingStatuses.Active, BillingStatuses.PastDue];
+        [.. BillingStatuses.TrialStatuses, .. BillingStatuses.PayingStatuses];
 
     public async Task<AudiencePreview> ResolveAsync(MarketingCampaign c, CancellationToken ct)
     {

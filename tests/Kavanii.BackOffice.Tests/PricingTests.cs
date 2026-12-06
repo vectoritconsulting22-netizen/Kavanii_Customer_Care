@@ -225,7 +225,7 @@ public sealed class PricingTests
         var owner = await factory.SignedInClient(StaffRole.PlatformOwner);
 
         var defaults = await Json(await owner.GetAsync("/api/pricing/policies"));
-        Assert.Equal(30, defaults.GetProperty("trialDays").GetInt32());
+        Assert.Equal(14, defaults.GetProperty("trialDays").GetInt32());
         Assert.Equal(7, defaults.GetProperty("graceDays").GetInt32());
         Assert.True(defaults.GetProperty("cancelAtPeriodEnd").GetBoolean());
         Assert.Equal(1, defaults.GetProperty("includedLocations").GetInt32());

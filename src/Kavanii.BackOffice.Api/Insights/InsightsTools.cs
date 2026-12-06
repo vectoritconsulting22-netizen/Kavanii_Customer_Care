@@ -260,12 +260,12 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
         var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
         decimal Mrr(BillingAccount a) =>
             BillingMath.MrrCents(a, a.PlanCode is not null && plans.TryGetValue(a.PlanCode, out var p) ? p : null, now);
-        var paying = accounts.Where(a => a.Status is BillingStatuses.Active or BillingStatuses.PastDue).ToList();
+        var paying = accounts.Where(a => BillingStatuses.PayingStatuses.Contains(a.Status)).ToList();
         var mrr = paying.Sum(Mrr);
-        var pastDue = paying.Where(a => a.Status == BillingStatuses.PastDue).ToList();
+        var pastDue = paying.Where(a => BillingStatuses.OverdueStatuses.Contains(a.Status)).ToList();
         var monthAgo = now.AddDays(-30);
         var cancelled = accounts.Count(a => a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthAgo);
-        var trials = accounts.Count(a => a.Status == BillingStatuses.Trial);
+        var trials = accounts.Count(a => BillingStatuses.TrialStatuses.Contains(a.Status));
         var scheduled = paying.Where(a => a.CancelAtPeriodEnd).ToList();
 
         Figure(tool, "MRR (ex GST)", Money(mrr));
@@ -292,7 +292,7 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
         var lane = OneOf(call, "lane", "starting", "engaged", "at-risk", "ending", "all");
         var limit = Limit(call, 20);
         var trialDays = await TrialRules.TrialDaysAsync(db, ct);
-        var trials = (await db.BillingAccounts.AsNoTracking().Where(a => a.Status == BillingStatuses.Trial).ToListAsync(ct))
+        var trials = (await db.BillingAccounts.AsNoTracking().Where(a => BillingStatuses.TrialStatuses.Contains(a.Status)).ToListAsync(ct))
             .Select(a => new { a, lane = TrialRules.LaneFor(a, now, trialDays), score = TrialRules.Score(a, now, trialDays) })
             .Where(x => lane is null or "all" || x.lane == lane)
             .OrderBy(x => TrialRules.EndsUtc(x.a, trialDays)).ToList();
@@ -332,7 +332,7 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
             customer = org, practice = a.PracticeName, status = a.Status, specialty = a.Specialty,
             plan = plan is null ? a.PlanCode : $"{plan.Code} ({plan.Name})", interval = a.Interval, places = a.Places,
             mrr, // null for roles that don't see money
-            trialEnds = a.Status == BillingStatuses.Trial ? a.TrialEndsUtc?.ToString("yyyy-MM-dd") : null,
+            trialEnds = BillingStatuses.TrialStatuses.Contains(a.Status) ? a.TrialEndsUtc?.ToString("yyyy-MM-dd") : null,
             onboardingPercent = a.OnboardingPercent, lastActive = a.LastActiveUtc?.ToString("yyyy-MM-dd"),
             cancellationScheduled = a.CancelAtPeriodEnd, periodEnds = a.CurrentPeriodEndUtc?.ToString("yyyy-MM-dd"),
             legacyPriceUntil = a.LegacyPriceUntilUtc?.ToString("yyyy-MM-dd"), openTickets = open,
@@ -402,7 +402,7 @@ public sealed class InsightsToolbox(BackOfficeDbContext db, DateTime now, bool s
     private async Task<object> FailedPaymentsAsync(string tool, CancellationToken ct)
     {
         var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
-        var rows = (await db.BillingAccounts.AsNoTracking().Where(a => a.Status == BillingStatuses.PastDue).ToListAsync(ct))
+        var rows = (await db.BillingAccounts.AsNoTracking().Where(a => BillingStatuses.OverdueStatuses.Contains(a.Status)).ToListAsync(ct))
             .Select(a => new
             {
                 a, mrr = BillingMath.MrrCents(a, a.PlanCode is not null && plans.TryGetValue(a.PlanCode, out var p) ? p : null, now),

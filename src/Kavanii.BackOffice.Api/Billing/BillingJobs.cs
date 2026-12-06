@@ -132,15 +132,22 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                     var plan = summary?.Subscription?.PlanCode is { } code
                         ? await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code, ct)
                         : null;
+                    var status = BillingStatuses.FromKavanii(summary?.Subscription?.Status ?? practice.SubscriptionStatus);
+                    // A new sign-up whose owner hasn't confirmed their email yet (contract 7.5).
+                    if (status == BillingStatuses.Trial && summary?.OwnerActivated == false) status = BillingStatuses.PendingActivation;
+                    db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii, null, "New practice found in Kavanii.");
                     db.BillingAccounts.Add(new BillingAccount
                     {
                         PracticeId = practice.PracticeId,
                         PracticeName = name.Length > 0 ? name : "Unnamed practice",
-                        Status = BillingStatuses.FromKavanii(summary?.Subscription?.Status ?? practice.SubscriptionStatus),
+                        Status = status,
                         PlanCode = plan?.Code,
                         Places = summary?.Subscription?.Places is > 0 and var places ? places : plan?.Practitioners ?? 1,
                         Interval = BillingIntervals.Month,
                         TrialEndsUtc = summary?.Subscription?.TrialEndsAt is { } t ? AsUtc(t) : null,
+                        // A practice that was on Zoho Billing: kept for the Zoho imports and the owner's "add your card" note.
+                        ZohoSubscriptionId = ZohoMove.ZohoId(summary?.Subscription?.Id),
+                        MovedFromZohoUtc = ZohoMove.ZohoId(summary?.Subscription?.Id) is null ? null : now,
                         LastKavaniiSyncUtc = now,
                         CreatedUtc = now,
                         UpdatedUtc = now,
@@ -194,6 +201,9 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
             configuration.GetValue(BillingJobSettings.OutboxSeconds, BillingJobSettings.DefaultOutboxSeconds)));
         var nextSync = clock.GetUtcNow();
         var nextActivity = clock.GetUtcNow() + TimeSpan.FromMinutes(2);
+        var nextLifecycle = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        var nextPolicy = clock.GetUtcNow() + TimeSpan.FromMinutes(3);
+        var nextReconcile = clock.GetUtcNow() + TimeSpan.FromMinutes(10);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -218,6 +228,41 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
                 nextActivity = clock.GetUtcNow() + TimeSpan.FromHours(1);
                 await RunSafely(stoppingToken, sp =>
                     sp.GetRequiredService<global::Kavanii.BackOffice.Api.Trials.TrialActivitySync>().RunAsync(stoppingToken));
+            }
+
+            // Status changes that only time makes (trial ended, grace over ...): hourly.
+            if (clock.GetUtcNow() >= nextLifecycle)
+            {
+                nextLifecycle = clock.GetUtcNow() + TimeSpan.FromHours(1);
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    var result = await sp.GetRequiredService<SubscriptionLifecycleJob>().RunAsync(stoppingToken);
+                    if (result.Changes.Count > 0)
+                        await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-lifecycle",
+                            "Status check", BillingAuditActions.Lifecycle, "Billing accounts", AuditStatus.Success,
+                            $"Checked {result.Checked} accounts: {result.Changes.Count} changed status.");
+                });
+            }
+
+            // The policy goes to Kavanii when it changed (retried every 15 minutes) and once a day.
+            if (clock.GetUtcNow() >= nextPolicy)
+            {
+                nextPolicy = clock.GetUtcNow() + TimeSpan.FromMinutes(5);
+                await RunSafely(stoppingToken, sp => sp.GetRequiredService<SubscriptionPolicyService>().PushIfDueAsync(stoppingToken));
+            }
+
+            // Daily check against Stripe. Records differences only.
+            if (clock.GetUtcNow() >= nextReconcile)
+            {
+                nextReconcile = clock.GetUtcNow() + TimeSpan.FromHours(24);
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    if (!sp.GetRequiredService<IStripeGateway>().IsConfigured) return;
+                    var result = await sp.GetRequiredService<StripeReconciliation>().RunAsync(stoppingToken);
+                    await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-reconcile",
+                        "Stripe check", BillingAuditActions.Reconcile, "Stripe", AuditStatus.Success,
+                        $"Checked {result.Checked} accounts: {result.Mismatches} differences ({result.New} new, {result.Closed} cleared, {result.Failed} not read).");
+                });
             }
 
             await RunSafely(stoppingToken, sp => sp.GetRequiredService<KavaniiOutboxSender>().SendDueAsync(stoppingToken));
@@ -259,4 +304,12 @@ public static class BillingAuditActions
     public const string CheckoutLink = "billing.checkout-link";
     public const string PlanUpdate = "billing.plan-update";
     public const string PlanSync = "billing.plan-sync";
+    public const string ZohoMove = "billing.zoho-move";
+    public const string Policy = "billing.policy";
+    public const string PolicyPush = "billing.policy-push";
+    public const string TrialCredits = "billing.trial-credits";
+    public const string BillingDetails = "billing.details";
+    public const string Reconcile = "billing.reconcile";
+    public const string MismatchResolve = "billing.mismatch-resolve";
+    public const string Lifecycle = "billing.lifecycle";
 }

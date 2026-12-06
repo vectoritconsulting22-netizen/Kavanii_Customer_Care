@@ -624,3 +624,23 @@ a.badge {
     display: none;
   }
 }
+
+/* Move practices from Zoho (Billing, Admin only) */
+.zm h2 { margin: 0 0 4px; }
+.zm-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.zm-step { border: 1px solid var(--border, #d9dce3); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.zm-step h3 { margin: 0; font-size: 1rem; }
+.zm-step p { margin: 0; }
+.zm-file { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.zm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.zm-problems ul { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; font-size: .9rem; }
+.zm-recon { margin-top: 16px; border-top: 1px solid var(--border, #d9dce3); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.zm-recon h3 { margin: 0; font-size: 1rem; }
+.zm-totals { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.zm-totals div { display: flex; flex-direction: column; }
+.zm-totals dt { font-size: .85rem; color: var(--muted, #5b6170); }
+.zm-totals dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.zm-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.zm-table th, .zm-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, #d9dce3); vertical-align: top; }
+.zm-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pre-line { white-space: pre-line; }

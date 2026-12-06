@@ -202,7 +202,7 @@ public sealed class CommandCentre(BackOfficeDbContext db)
 
         // Trials at risk: ending within a week with little onboarding, or not seen for days.
         var trialDays = await TrialRules.TrialDaysAsync(db, ct);
-        var trials = await db.BillingAccounts.AsNoTracking().Where(a => a.Status == BillingStatuses.Trial).ToListAsync(ct);
+        var trials = await db.BillingAccounts.AsNoTracking().Where(a => BillingStatuses.TrialStatuses.Contains(a.Status)).ToListAsync(ct);
         foreach (var a in trials)
         {
             var ends = TrialRules.EndsUtc(a, trialDays);

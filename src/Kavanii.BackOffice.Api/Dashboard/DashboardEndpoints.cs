@@ -70,8 +70,8 @@ public static class DashboardEndpoints
 
         // ---------- Customers ----------
         var weekAhead = now.AddDays(7);
-        var activeTrials = await db.BillingAccounts.CountAsync(a => a.Status == BillingStatuses.Trial, ct);
-        var endingSoon = await db.BillingAccounts.CountAsync(a => a.Status == BillingStatuses.Trial &&
+        var activeTrials = await db.BillingAccounts.CountAsync(a => BillingStatuses.TrialStatuses.Contains(a.Status), ct);
+        var endingSoon = await db.BillingAccounts.CountAsync(a => BillingStatuses.TrialStatuses.Contains(a.Status) &&
             a.TrialEndsUtc != null && a.TrialEndsUtc >= now && a.TrialEndsUtc <= weekAhead, ct);
 
         // ---------- Support ----------
@@ -101,28 +101,28 @@ public static class DashboardEndpoints
             decimal Mrr(BillingAccount a) => BillingMath.MrrCents(a, PlanOf(a), now);
 
             var paying = accounts
-                .Where(a => a.Status is BillingStatuses.Active or BillingStatuses.PastDue)
+                .Where(a => BillingStatuses.PayingStatuses.Contains(a.Status))
                 .ToList();
             var mrr = BillingMath.RoundCents(paying.Sum(Mrr));
 
-            var pastDue = paying.Where(a => a.Status == BillingStatuses.PastDue).ToList();
+            var pastDue = paying.Where(a => BillingStatuses.OverdueStatuses.Contains(a.Status)).ToList();
             var failed = new FailedPaymentsDto(pastDue.Count, BillingMath.RoundCents(pastDue.Sum(Mrr)));
 
             // Churn, last 30 days.
             var monthAgo = now.AddDays(-30);
             var cancelled = accounts.Count(a => a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthAgo);
             var activeAtStart = accounts.Count(a => a.CreatedUtc <= monthAgo &&
-                (a.Status is BillingStatuses.Active or BillingStatuses.PastDue ||
+                (BillingStatuses.PayingStatuses.Contains(a.Status) ||
                  (a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthAgo)));
             var churn = new ChurnDto(cancelled, activeAtStart, Percent(cancelled, activeAtStart), ChurnNote);
 
             // Trial conversion, last 90 days.
             var quarterAgo = now.AddDays(-90);
             var left = accounts
-                .Where(a => a.Status != BillingStatuses.Trial && a.TrialEndsUtc != null && a.TrialEndsUtc >= quarterAgo &&
-                            (a.TrialEndsUtc <= now || a.Status is BillingStatuses.Active or BillingStatuses.PastDue))
+                .Where(a => !BillingStatuses.TrialStatuses.Contains(a.Status) && a.TrialEndsUtc != null && a.TrialEndsUtc >= quarterAgo &&
+                            (a.TrialEndsUtc <= now || BillingStatuses.PayingStatuses.Contains(a.Status)))
                 .ToList();
-            var converted = left.Count(a => a.Status is BillingStatuses.Active or BillingStatuses.PastDue);
+            var converted = left.Count(a => BillingStatuses.PayingStatuses.Contains(a.Status));
             var conversion = new TrialConversionDto(converted, left.Count, Percent(converted, left.Count),
                 ConversionNote);
 

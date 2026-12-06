@@ -133,6 +133,7 @@ public static partial class MarketingEndpoints
         MapBrandEndpoints(view, manage);
         MapTargetEndpoints(view, manage);
         MapPipelineEndpoints(view);
+        MapZohoLeadImport(manage);
         MapDashboardEndpoints(view);
         MapAutomationEndpoints(view, manage);
         MapCommandEndpoints(view, manage);

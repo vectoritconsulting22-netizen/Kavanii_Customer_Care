@@ -1,7 +1,7 @@
 // Market research (Google Places) and the leads pipeline, shortlist and lead detail.
 import { CallButton } from './contactCentreCall';
 import { useState, type FormEvent } from 'react';
-import { errorMessage, formatDate, formatDay, type Me } from '../api';
+import { api, errorMessage, formatDate, formatDay, type Me } from '../api';
 import { Markdown } from './knowledgeMarkdown';
 import { LostReasonPrompt, PipelineCard } from './marketingPipeline';
 import { LeadQualificationPanel, StageBadge } from './marketingQualification';
@@ -34,6 +34,7 @@ import {
   type LeadInput,
   type LeadStatus,
   type MarketPlace,
+  canManageMarketing,
 } from './marketingApi';
 import {
   blank,
@@ -264,7 +265,7 @@ export function ResearchTab({ conn }: { conn: Connections }) {
 
 export function LeadsTab({ me, conn, id }: { me: Me; conn: Connections; id?: string }) {
   if (id) return <LeadDetailView me={me} conn={conn} id={id} />;
-  return <LeadsList />;
+  return <LeadsList me={me} />;
 }
 
 function leadTone(s: LeadStatus): string {
@@ -299,7 +300,8 @@ function ConsentChip({ kind, given }: { kind: 'email' | 'call'; given: boolean }
   );
 }
 
-function LeadsList() {
+function LeadsList({ me }: { me: Me }) {
+  const [importing, setImporting] = useState(false);
   const [view, setView] = useState<'pipeline' | 'shortlist'>('pipeline');
   const [status, setStatus] = useState<LeadStatus | ''>('');
   const [q, setQ] = useState('');
@@ -338,6 +340,11 @@ function LeadsList() {
           <button type="button" className="secondary" onClick={link}>
             Link won leads to new customers
           </button>
+          {canManageMarketing(me) && (
+            <button type="button" className="secondary" aria-expanded={importing} onClick={() => setImporting((v) => !v)}>
+              {importing ? 'Close import' : 'Import from Zoho CRM'}
+            </button>
+          )}
           <button type="button" className="primary" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
             {adding ? 'Close' : 'New lead'}
           </button>
@@ -348,6 +355,7 @@ function LeadsList() {
           {message}
         </p>
       )}
+      {importing && <ZohoLeadImport onSaved={() => leads.reload()} />}
       {adding && (
         <LeadForm
           onSaved={(lead) => {
@@ -921,6 +929,90 @@ function ConsentCard({ lead, busy, act }: { lead: LeadDetail; busy: boolean; act
             Record
           </button>
         </form>
+      )}
+    </div>
+  );
+}
+
+interface ZohoLeadImportResult {
+  preview: boolean;
+  rows: number;
+  added: number;
+  merged: number;
+  customers: number;
+  skipped: number;
+  problems: string[];
+}
+
+/** Zoho CRM is being retired: bring its leads in from a CSV export. Preview first; nothing is saved until Save. */
+function ZohoLeadImport({ onSaved }: { onSaved: () => void }) {
+  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  const [result, setResult] = useState<ZohoLeadImportResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function pick(list: FileList | null) {
+    setResult(null);
+    setError(null);
+    const f = list?.[0];
+    if (!f) return setFile(null);
+    if (f.size > 20 * 1024 * 1024) return setError('That file is over 20 MB. Split it and import each part.');
+    setFile({ name: f.name, text: await f.text() });
+  }
+
+  async function run(preview: boolean) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<ZohoLeadImportResult>('/api/marketing/leads/import-zoho', { method: 'POST', body: { csv: file.text, preview } });
+      setResult(r);
+      if (!preview) onSaved();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card core-card-pad" data-test="zoho-lead-import">
+      <h3>Import leads from Zoho CRM</h3>
+      <p className="muted small">
+        In Zoho CRM, open Leads and export them as CSV. Leads already here (same email or phone) are updated, not doubled, and
+        practices that are already customers are skipped. Email consent from Zoho isn’t copied: ask again before sending
+        marketing email. Anyone who opted out in Zoho is marked Do not contact.
+      </p>
+      <label className="zm-file">
+        <span>CSV file from Zoho CRM</span>
+        <input type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files)} />
+      </label>
+      <div className="row">
+        <button type="button" className="secondary" disabled={!file || busy} onClick={() => run(true)}>
+          {busy ? 'Checking…' : 'Preview'}
+        </button>
+        <button type="button" className="primary" disabled={!file || busy || !result?.preview} onClick={() => run(false)}
+          title={result?.preview ? '' : 'Preview first'}>
+          Save
+        </button>
+      </div>
+      <div role="status">
+        {result && (
+          <p className={`notice small${result.preview ? '' : ' ok'}`}>
+            {result.preview ? 'Preview: ' : 'Saved: '}
+            {result.rows} rows, {result.added} new, {result.merged} {result.preview ? 'would update' : 'updated'} existing leads,{' '}
+            {result.customers} already customers, {result.skipped} skipped.
+          </p>
+        )}
+      </div>
+      {error && <p className="error small" role="alert">{error}</p>}
+      {result && result.problems.length > 0 && (
+        <details>
+          <summary>{result.problems.length} {result.problems.length === 1 ? 'thing' : 'things'} to check</summary>
+          <ul className="small">
+            {result.problems.map((p, i) => <li key={i}>{p}</li>)}
+          </ul>
+        </details>
       )}
     </div>
   );

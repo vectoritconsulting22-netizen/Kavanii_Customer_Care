@@ -78,8 +78,13 @@ public static class PricingVersions
     }
 }
 
+/// <summary>
+/// Subscription policies. TrialDays, GraceDays, TrialAiCredits and UnusedTrialRetentionDays are also Kavanii's
+/// (contract 7.3) and are sent to it when they change and once a day.
+/// </summary>
 public sealed record PricingPolicyValues(int TrialDays, int GraceDays, bool CancelAtPeriodEnd, int IncludedLocations,
-    long ExtraLocationCents);
+    long ExtraLocationCents, int TrialAiCredits = PricingPolicies.DefaultTrialAiCredits,
+    int UnusedTrialRetentionDays = PricingPolicies.DefaultUnusedTrialRetentionDays);
 
 /// <summary>Subscription policies, kept in BillingSetting. The trials module reads <see cref="TrialDays"/>.</summary>
 public static class PricingPolicies
@@ -89,12 +94,20 @@ public static class PricingPolicies
     public const string CancelAtPeriodEnd = "Policy:CancelAtPeriodEnd";
     public const string IncludedLocations = "Policy:IncludedLocations";
     public const string ExtraLocationCents = "Policy:ExtraLocationCents";
+    public const string TrialAiCredits = "Policy:TrialAiCredits";
+    public const string UnusedTrialRetentionDays = "Policy:UnusedTrialRetentionDays";
 
-    public static readonly PricingPolicyValues Defaults = new(30, 7, true, 1, 0);
+    public const int DefaultTrialAiCredits = 1000;
+    public const int DefaultUnusedTrialRetentionDays = 30;
+
+    /// <summary>Decisions D2 and D13: a 14-day trial, 7 days' grace, 1,000 AI credits (about $20), unused trials kept 30 days.</summary>
+    public static readonly PricingPolicyValues Defaults = new(14, 7, true, 1, 0, DefaultTrialAiCredits,
+        DefaultUnusedTrialRetentionDays);
 
     public static async Task<PricingPolicyValues> ReadAsync(BackOfficeDbContext db, CancellationToken ct)
     {
-        string[] keys = [TrialDays, GraceDays, CancelAtPeriodEnd, IncludedLocations, ExtraLocationCents];
+        string[] keys = [TrialDays, GraceDays, CancelAtPeriodEnd, IncludedLocations, ExtraLocationCents, TrialAiCredits,
+            UnusedTrialRetentionDays];
         var rows = await db.BillingSettings.AsNoTracking().Where(s => keys.Contains(s.Key))
             .ToDictionaryAsync(s => s.Key, s => s.Value, ct);
         var d = Defaults;
@@ -104,7 +117,9 @@ public static class PricingPolicies
             rows.TryGetValue(CancelAtPeriodEnd, out var c) && bool.TryParse(c, out var cb) ? cb : d.CancelAtPeriodEnd,
             Int(rows, IncludedLocations) ?? d.IncludedLocations,
             rows.TryGetValue(ExtraLocationCents, out var e) && long.TryParse(e, NumberStyles.Integer,
-                CultureInfo.InvariantCulture, out var el) ? el : d.ExtraLocationCents);
+                CultureInfo.InvariantCulture, out var el) ? el : d.ExtraLocationCents,
+            Int(rows, TrialAiCredits) ?? d.TrialAiCredits,
+            Int(rows, UnusedTrialRetentionDays) ?? d.UnusedTrialRetentionDays);
     }
 
     private static int? Int(Dictionary<string, string?> rows, string key) =>
@@ -123,6 +138,8 @@ public static class PricingPolicies
             [CancelAtPeriodEnd] = values.CancelAtPeriodEnd ? "true" : "false",
             [IncludedLocations] = values.IncludedLocations.ToString(CultureInfo.InvariantCulture),
             [ExtraLocationCents] = values.ExtraLocationCents.ToString(CultureInfo.InvariantCulture),
+            [TrialAiCredits] = values.TrialAiCredits.ToString(CultureInfo.InvariantCulture),
+            [UnusedTrialRetentionDays] = values.UnusedTrialRetentionDays.ToString(CultureInfo.InvariantCulture),
         };
         var keys = wanted.Keys.ToArray();
         var rows = await db.BillingSettings.Where(s => keys.Contains(s.Key)).ToDictionaryAsync(s => s.Key, ct);

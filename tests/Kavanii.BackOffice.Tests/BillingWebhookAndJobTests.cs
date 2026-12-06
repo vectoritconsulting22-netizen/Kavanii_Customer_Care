@@ -46,7 +46,7 @@ public sealed class StripeWebhookTests(BackOfficeFactory factory) : IClassFixtur
     [InlineData("trialing", "trial")]
     [InlineData("active", "active")]
     [InlineData("past_due", "past_due")]
-    [InlineData("unpaid", "past_due")]
+    [InlineData("unpaid", "grace_period")]
     [InlineData("canceled", "cancelled")]
     public async Task Each_subscription_status_maps_to_the_account(string stripeStatus, string expected)
     {

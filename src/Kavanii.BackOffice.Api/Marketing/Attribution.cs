@@ -147,10 +147,10 @@ public static partial class MarketingEndpoints
 
         // A customer in the period: became paying in it (or, before that was recorded, a won lead's sign-up in it).
         DateTime? CustomerSince(BillingAccount a) =>
-            a.FirstPaidUtc ?? (a.Status is BillingStatuses.Active or BillingStatuses.PastDue && leadByAccount.TryGetValue(a.Id, out var l)
+            a.FirstPaidUtc ?? (BillingStatuses.PayingStatuses.Contains(a.Status) && leadByAccount.TryGetValue(a.Id, out var l)
                 ? l.WonUtc ?? a.TrialEndsUtc ?? a.CreatedUtc : null);
         var customers = accounts.Where(a => CustomerSince(a) is { } d && d >= startUtc && d < endUtc).ToList();
-        long Mrr(BillingAccount a) => a.Status is BillingStatuses.Active or BillingStatuses.PastDue
+        long Mrr(BillingAccount a) => BillingStatuses.PayingStatuses.Contains(a.Status)
             ? BillingMath.RoundCents(BillingMath.MrrCents(a, a.PlanCode is { } c && plans.TryGetValue(c, out var p) ? p : null, now))
             : 0;
         var trials = accounts.Where(a => a.TrialStartedUtc >= startUtc && a.TrialStartedUtc < endUtc).Select(a => a.Id).ToHashSet();

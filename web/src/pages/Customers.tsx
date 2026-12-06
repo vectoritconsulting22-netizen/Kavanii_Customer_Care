@@ -37,7 +37,19 @@ const sortLabels: Record<SortKey, string> = {
   tickets: 'Most open tickets',
 };
 
-const statusOrder: BillingStatus[] = ['active', 'trial', 'past_due', 'trial_expired', 'cancelled'];
+const statusOrder: BillingStatus[] = [
+  'active',
+  'reactivated',
+  'cancellation_scheduled',
+  'pending_activation',
+  'trial',
+  'trial_extended',
+  'past_due',
+  'grace_period',
+  'suspended',
+  'trial_expired',
+  'cancelled',
+];
 
 interface ListFilters {
   search: string;

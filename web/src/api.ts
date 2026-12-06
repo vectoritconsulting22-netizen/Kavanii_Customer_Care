@@ -226,7 +226,25 @@ export interface KavaniiConnection {
 
 // ---------- Billing ----------
 
-export type BillingStatus = 'trial' | 'active' | 'past_due' | 'cancelled' | 'trial_expired';
+/** The 11 subscription statuses (contract 7.1). */
+export type BillingStatus =
+  | 'pending_activation'
+  | 'trial'
+  | 'trial_extended'
+  | 'trial_expired'
+  | 'active'
+  | 'past_due'
+  | 'grace_period'
+  | 'suspended'
+  | 'cancellation_scheduled'
+  | 'cancelled'
+  | 'reactivated';
+
+export const trialStatuses: BillingStatus[] = ['pending_activation', 'trial', 'trial_extended'];
+
+export function isTrialStatus(status: string): boolean {
+  return (trialStatuses as string[]).includes(status);
+}
 export type BillingInterval = 'month' | 'year';
 
 export interface BillingSummary {
@@ -245,6 +263,12 @@ export interface BillingSummary {
   cancellingAtPeriodEnd?: number;
   /** Monthly revenue (ex GST) by plan, largest first. */
   mrrByPlan?: { planCode: string | null; name: string; mrrCents: number; accounts: number }[];
+  gracePeriod?: number;
+  suspended?: number;
+  /** Differences with Stripe waiting for review. */
+  openMismatches?: number;
+  /** Accounts in each status. */
+  byStatus?: Partial<Record<BillingStatus, number>>;
 }
 
 export interface AccountRow {
@@ -303,6 +327,81 @@ export interface AccountDetail extends AccountRow {
   updatedUtc: string;
   kavaniiPush: KavaniiPush;
   stripeConnected: boolean;
+  /** Moved from Zoho Billing: the old Zoho subscription number, when it moved, and what Zoho charged (cents inc GST). */
+  zohoSubscriptionId?: string | null;
+  movedFromZohoUtc?: string | null;
+  zohoAmountCents?: number | null;
+  zohoCustomerId?: string | null;
+  /** What Zoho says is still owed, and credit not yet used, in cents including GST. */
+  zohoOwedCents?: number;
+  zohoUnusedCreditCents?: number;
+  abn?: string | null;
+  billingAddress?: string | null;
+  billingEmail?: string | null;
+  statusLabel?: string | null;
+  /** The last day to pay, while in grace_period. */
+  graceEndsUtc?: string | null;
+  statusChangedUtc?: string | null;
+  onTrial?: boolean;
+}
+
+/** One change to an account's status or plan. */
+export interface SubscriptionChange {
+  id: number;
+  field: 'status' | 'plan';
+  oldValue: string | null;
+  newValue: string | null;
+  oldLabel: string | null;
+  newLabel: string | null;
+  changedBy: string;
+  changedByName: string;
+  reason: string | null;
+  changedUtc: string;
+}
+
+export interface TrialCreditGrant {
+  id: number;
+  credits: number;
+  reason: string;
+  reference: string;
+  outcome: 'sending' | 'granted' | 'duplicate' | 'not-on-trial' | 'failed';
+  balance: number | null;
+  staffName: string | null;
+  createdUtc: string;
+}
+
+export interface SubscriptionPolicy {
+  trialDays: number;
+  graceDays: number;
+  trialAiCredits: number;
+  unusedTrialRetentionDays: number;
+  pushPending: boolean;
+  lastSentUtc: string | null;
+  lastError: string | null;
+  kavaniiConnected: boolean;
+  message?: string | null;
+}
+
+export interface StripeMismatch {
+  id: number;
+  accountId: string;
+  practiceName: string;
+  field: string;
+  fieldLabel: string;
+  backOfficeValue: string | null;
+  stripeValue: string | null;
+  foundUtc: string;
+  lastSeenUtc: string;
+  resolvedUtc: string | null;
+  resolvedBy: string | null;
+  resolutionNote: string | null;
+}
+
+export interface StripeMismatchList {
+  open: StripeMismatch[];
+  recentlyResolved: StripeMismatch[];
+  lastRunUtc: string | null;
+  stripeConnected: boolean;
 }
 
 export interface Invoice {
@@ -310,8 +409,10 @@ export interface Invoice {
   number: string | null;
   date: string;
   totalIncGst: number;
-  status: 'paid' | 'open' | 'void' | 'uncollectible';
+  status: 'paid' | 'open' | 'void' | 'uncollectible' | 'overdue';
   pdfUrl: string | null;
+  /** "zoho" for history imported from Zoho Billing. */
+  source?: 'stripe' | 'zoho';
 }
 
 export interface StaffPlan {
@@ -335,6 +436,50 @@ export interface PlanList {
 export interface PlanSyncResult {
   plans: { code: string; name: string; result: string }[];
   taxRate: string;
+}
+
+/** One step of moving practices off Zoho Billing (preview reports what would change and saves nothing). */
+export interface ZohoMoveResult {
+  preview: boolean;
+  rows: number;
+  matched: number;
+  updated: number;
+  skipped: number;
+  problems: string[];
+}
+
+export interface ZohoReconciliationRow {
+  accountId: string;
+  practiceName: string;
+  status: string;
+  zohoSubscriptionId: string | null;
+  zohoCustomerId: string | null;
+  paidToUtc: string | null;
+  hasStripeCustomer: boolean;
+  onStripe: boolean;
+  invoiceCount: number;
+  invoicedCents: number;
+  paidCents: number;
+  creditedCents: number;
+  unusedCreditCents: number;
+  owedCents: number;
+  differenceCents: number;
+  issues: string[];
+}
+
+/** Zoho money check before cut-over: invoiced − paid − credit used must equal what is owed, for every practice. */
+export interface ZohoReconciliation {
+  generatedUtc: string;
+  practices: number;
+  invoicedCents: number;
+  paidCents: number;
+  creditedCents: number;
+  unusedCreditCents: number;
+  owedCents: number;
+  mismatches: number;
+  blocking: number;
+  ready: boolean;
+  rows: ZohoReconciliationRow[];
 }
 
 export interface KavaniiSyncResult {
@@ -711,20 +856,33 @@ export function parseDollars(text: string): number | null {
   return Math.round(parseFloat(cleaned) * 100);
 }
 
+/** Plain names for staff (the same words the server uses). */
 export const statusLabels: Record<BillingStatus, string> = {
-  trial: 'Trial',
-  active: 'Active',
-  past_due: 'Past due',
-  cancelled: 'Cancelled',
+  pending_activation: 'Waiting for email confirmation',
+  trial: 'On trial',
+  trial_extended: 'Trial extended',
   trial_expired: 'Trial ended',
+  active: 'Paying',
+  past_due: 'Payment overdue',
+  grace_period: 'Last days to pay',
+  suspended: 'Suspended for non-payment',
+  cancellation_scheduled: 'Cancelling at period end',
+  cancelled: 'Cancelled',
+  reactivated: 'Paying again',
 };
 
 export const statusTone: Record<BillingStatus, 'ok' | 'warn' | 'bad' | 'neutral'> = {
+  pending_activation: 'neutral',
   trial: 'neutral',
+  trial_extended: 'neutral',
+  trial_expired: 'bad',
   active: 'ok',
   past_due: 'warn',
+  grace_period: 'warn',
+  suspended: 'bad',
+  cancellation_scheduled: 'warn',
   cancelled: 'bad',
-  trial_expired: 'bad',
+  reactivated: 'ok',
 };
 
 export function intervalLabel(interval: BillingInterval): string {

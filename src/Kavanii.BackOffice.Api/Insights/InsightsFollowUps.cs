@@ -45,7 +45,7 @@ public sealed class FollowUpService(BackOfficeDbContext db, IAiClient ai, IAiFea
         Guid? DraftFor(string kind, Guid? account, Guid? lead) =>
             drafts.FirstOrDefault(d => d.Kind == kind && d.AccountId == account && d.LeadId == lead)?.Id;
 
-        foreach (var a in await db.BillingAccounts.AsNoTracking().Where(a => a.Status == BillingStatuses.Trial).ToListAsync(ct))
+        foreach (var a in await db.BillingAccounts.AsNoTracking().Where(a => BillingStatuses.TrialStatuses.Contains(a.Status)).ToListAsync(ct))
         {
             if (TrialSuggestion(a, now, trialDays) is not { } s) continue;
             suggestions.Add(new FollowUpSuggestionDto($"trial:{a.Id}", FollowUpKinds.Trial, a.Id, null,
@@ -54,7 +54,7 @@ public sealed class FollowUpService(BackOfficeDbContext db, IAiClient ai, IAiFea
         }
 
         foreach (var h in (await new CustomerHealthService(db).ScoreAllAsync(now, ct))
-                 .Where(h => h.Band == HealthBands.AtRisk && h.Status != BillingStatuses.Trial))
+                 .Where(h => h.Band == HealthBands.AtRisk && !BillingStatuses.TrialStatuses.Contains(h.Status)))
         {
             suggestions.Add(new FollowUpSuggestionDto($"at-risk:{h.AccountId}", FollowUpKinds.AtRisk, h.AccountId, null,
                 h.OrgNumber, h.PracticeName, $"Health {h.Score}/100: {string.Join("; ", h.Reasons.Take(2).Select(r => r.Label))}",

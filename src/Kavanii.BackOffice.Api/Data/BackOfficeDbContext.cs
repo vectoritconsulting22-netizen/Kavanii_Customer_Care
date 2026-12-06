@@ -25,8 +25,22 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
     public DbSet<StripeEvent> StripeEvents => Set<StripeEvent>();
 
     public DbSet<KavaniiOutbox> KavaniiOutbox => Set<KavaniiOutbox>();
+    public DbSet<ImportedInvoice> ImportedInvoices => Set<ImportedInvoice>();
+    public DbSet<ImportedPayment> ImportedPayments => Set<ImportedPayment>();
 
     public DbSet<BillingSetting> BillingSettings => Set<BillingSetting>();
+
+    public DbSet<SubscriptionChange> SubscriptionChanges => Set<SubscriptionChange>();
+
+    public DbSet<StripeMismatch> StripeMismatches => Set<StripeMismatch>();
+
+    public DbSet<TrialCreditGrant> TrialCreditGrants => Set<TrialCreditGrant>();
+
+    /// <summary>
+    /// Who is changing billing accounts in this unit of work, for the subscription history. Set by the webhook, the jobs
+    /// and staff actions; anything else is recorded as "system".
+    /// </summary>
+    public SubscriptionChangeActor ChangeActor { get; set; } = SubscriptionChangeActor.System;
 
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
 
@@ -114,7 +128,7 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.PracticeId).IsUnique();
             e.Property(x => x.PracticeName).HasMaxLength(300).IsRequired();
-            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(30).IsRequired();
             e.Property(x => x.PlanCode).HasMaxLength(20);
             e.Property(x => x.OnboardingSteps).HasMaxLength(200);
             e.Property(x => x.Interval).HasMaxLength(10).IsRequired();
@@ -131,6 +145,37 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.Specialty).HasMaxLength(60);
             e.HasIndex(x => x.AccountManagerId);
             e.HasIndex(x => x.SalesRepId);
+            e.Property(x => x.ZohoSubscriptionId).HasMaxLength(100);
+            e.HasIndex(x => x.ZohoSubscriptionId);
+            e.Property(x => x.ZohoCustomerId).HasMaxLength(100);
+            e.HasIndex(x => x.ZohoCustomerId);
+            e.Property(x => x.Abn).HasMaxLength(11);
+            e.Property(x => x.BillingAddress).HasMaxLength(500);
+            e.Property(x => x.BillingEmail).HasMaxLength(254);
+        });
+
+        modelBuilder.Entity<ImportedInvoice>(e =>
+        {
+            e.ToTable("ImportedInvoice");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Source).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Number).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(20).IsRequired().HasDefaultValue(ImportedDocumentKinds.Invoice);
+            e.HasIndex(x => new { x.AccountId, x.Source, x.Kind, x.Number }).IsUnique();
+            e.HasOne<BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ImportedPayment>(e =>
+        {
+            e.ToTable("ImportedPayment");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Source).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Number).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Mode).HasMaxLength(60);
+            e.Property(x => x.InvoiceNumbers).HasMaxLength(500);
+            e.HasIndex(x => new { x.AccountId, x.Source, x.Number }).IsUnique();
+            e.HasOne<BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<StripeEvent>(e =>
@@ -152,6 +197,49 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.LastError).HasMaxLength(500);
             e.HasIndex(x => new { x.SentUtc, x.NextAttemptUtc });
             e.HasIndex(x => x.PracticeId);
+        });
+
+        modelBuilder.Entity<SubscriptionChange>(e =>
+        {
+            e.ToTable("SubscriptionChange");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Field).HasMaxLength(20).IsRequired();
+            e.Property(x => x.OldValue).HasMaxLength(60);
+            e.Property(x => x.NewValue).HasMaxLength(60);
+            e.Property(x => x.ChangedBy).HasMaxLength(64).IsRequired();
+            e.Property(x => x.ChangedByName).HasMaxLength(200);
+            e.Property(x => x.Reason).HasMaxLength(500);
+            e.HasIndex(x => new { x.AccountId, x.ChangedUtc });
+            e.HasOne<BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<StripeMismatch>(e =>
+        {
+            e.ToTable("StripeMismatch");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Field).HasMaxLength(20).IsRequired();
+            e.Property(x => x.BackOfficeValue).HasMaxLength(100);
+            e.Property(x => x.StripeValue).HasMaxLength(100);
+            e.Property(x => x.ResolvedBy).HasMaxLength(200);
+            e.Property(x => x.ResolutionNote).HasMaxLength(500);
+            e.HasIndex(x => new { x.AccountId, x.Field, x.ResolvedUtc });
+            e.HasIndex(x => x.ResolvedUtc);
+            e.HasOne<BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TrialCreditGrant>(e =>
+        {
+            e.ToTable("TrialCreditGrant");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Reference).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => x.Reference).IsUnique();
+            e.Property(x => x.Outcome).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Error).HasMaxLength(500);
+            e.Property(x => x.StaffId).HasMaxLength(64);
+            e.Property(x => x.StaffName).HasMaxLength(200);
+            e.HasIndex(x => new { x.AccountId, x.CreatedUtc });
+            e.HasOne<BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<BillingSetting>(e =>
@@ -180,6 +268,7 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
     {
         SyncStaffAccess();
         StampFirstPaid();
+        RecordSubscriptionChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -187,6 +276,7 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
     {
         SyncStaffAccess();
         StampFirstPaid();
+        RecordSubscriptionChanges();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -197,11 +287,56 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
         {
             if (entry.State != EntityState.Modified || entry.Entity.FirstPaidUtc is not null) continue;
             var status = entry.Property(x => x.Status);
-            if (status.IsModified && status.OriginalValue == BillingStatuses.Trial &&
-                entry.Entity.Status is BillingStatuses.Active or BillingStatuses.PastDue)
+            if (status.IsModified && BillingStatuses.IsTrial(status.OriginalValue) &&
+                BillingStatuses.IsPaying(entry.Entity.Status))
                 entry.Entity.FirstPaidUtc = DateTime.UtcNow;
         }
     }
+
+    /// <summary>
+    /// Writes a <see cref="SubscriptionChange"/> for every account whose status or plan changes (or that is created), and
+    /// stamps <see cref="BillingAccount.StatusChangedUtc"/> when the caller didn't. Covers every path: Stripe, jobs, staff,
+    /// imports.
+    /// </summary>
+    private void RecordSubscriptionChanges()
+    {
+        foreach (var entry in ChangeTracker.Entries<BillingAccount>().ToList())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified)) continue;
+            var a = entry.Entity;
+            var added = entry.State == EntityState.Added;
+            var status = entry.Property(x => x.Status);
+            var plan = entry.Property(x => x.PlanCode);
+            var statusChanged = added || (status.IsModified && status.OriginalValue != a.Status);
+            var planChanged = !added && plan.IsModified && plan.OriginalValue != a.PlanCode;
+            if (!statusChanged && !planChanged) continue;
+
+            var changedAt = entry.Property(x => x.StatusChangedUtc);
+            if (statusChanged && (added ? a.StatusChangedUtc is null : !changedAt.IsModified || a.StatusChangedUtc is null))
+                a.StatusChangedUtc = added ? (a.CreatedUtc == default ? DateTime.UtcNow : a.CreatedUtc) : DateTime.UtcNow;
+            var when = statusChanged && a.StatusChangedUtc is { } at ? at : DateTime.UtcNow;
+            var actor = ChangeActor;
+            var reason = Cut(a.ChangeReason ?? actor.Reason ?? (added ? "Account created." : null), 500);
+
+            if (statusChanged)
+                SubscriptionChanges.Add(new SubscriptionChange
+                {
+                    AccountId = a.Id, Field = SubscriptionChangeFields.Status,
+                    OldValue = added ? null : Cut(status.OriginalValue, 60), NewValue = Cut(a.Status, 60),
+                    ChangedBy = Cut(actor.By, 64)!, ChangedByName = Cut(actor.Name, 200), Reason = reason, ChangedUtc = when,
+                });
+            if (planChanged)
+                SubscriptionChanges.Add(new SubscriptionChange
+                {
+                    AccountId = a.Id, Field = SubscriptionChangeFields.Plan,
+                    OldValue = Cut(plan.OriginalValue, 60), NewValue = Cut(a.PlanCode, 60),
+                    ChangedBy = Cut(actor.By, 64)!, ChangedByName = Cut(actor.Name, 200), Reason = reason, ChangedUtc = when,
+                });
+            a.ChangeReason = null;
+        }
+    }
+
+    private static string? Cut(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 
     /// <summary>
     /// Keeps a staff member's role link, permissions, responsibilities and main role in step. Giving someone a role

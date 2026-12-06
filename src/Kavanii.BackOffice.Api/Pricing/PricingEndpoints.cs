@@ -23,7 +23,7 @@ public sealed record PriceVersionDto(Guid Id, string PlanCode, int Version, long
     bool InStripe, DateTime CreatedUtc, string CreatedBy, bool IsCurrent);
 
 public sealed record PolicyRequest(int? TrialDays, int? GraceDays, bool? CancelAtPeriodEnd, int? IncludedLocations,
-    long? ExtraLocationCents);
+    long? ExtraLocationCents, int? TrialAiCredits = null, int? UnusedTrialRetentionDays = null);
 
 public sealed record AddOnDto(Guid Id, string Code, string Name, string Kind, int? Quantity, long PriceExGstCents,
     bool Recurring, bool Active, bool NeedsSync, bool InStripe, DateTime CreatedUtc, DateTime UpdatedUtc);
@@ -252,13 +252,13 @@ public static partial class PricingEndpoints
         Results.Ok(await PricingPolicies.ReadAsync(db, ct));
 
     private static async Task<IResult> PutPolicies(PolicyRequest? request, ClaimsPrincipal user, BackOfficeDbContext db,
-        AuditLog audit, TimeProvider clock, CancellationToken ct)
+        SubscriptionPolicyService policy, CancellationToken ct)
     {
         if (request is null) return Problem(StatusCodes.Status400BadRequest, "Nothing to change.");
-        if (request.TrialDays is < 1 or > 365)
-            return Problem(StatusCodes.Status400BadRequest, "Trial length must be between 1 and 365 days.");
-        if (request.GraceDays is < 0 or > 60)
-            return Problem(StatusCodes.Status400BadRequest, "Payment grace must be between 0 and 60 days.");
+        // Trial, grace, trial credits and retention are Kavanii's too: the contract 7.3 ranges apply.
+        var error = SubscriptionPolicyService.Check(request.TrialDays, request.GraceDays, request.TrialAiCredits,
+            request.UnusedTrialRetentionDays);
+        if (error is not null) return Problem(StatusCodes.Status400BadRequest, error);
         if (request.IncludedLocations is < 1 or > 100)
             return Problem(StatusCodes.Status400BadRequest, "Included locations must be between 1 and 100.");
         if (request.ExtraLocationCents is < 0 or > MaxPriceCents)
@@ -270,24 +270,11 @@ public static partial class PricingEndpoints
             request.GraceDays ?? before.GraceDays,
             request.CancelAtPeriodEnd ?? before.CancelAtPeriodEnd,
             request.IncludedLocations ?? before.IncludedLocations,
-            request.ExtraLocationCents ?? before.ExtraLocationCents);
-        if (after == before) return Results.Ok(after);
-
-        await PricingPolicies.WriteAsync(db, after, clock.GetUtcNow().UtcDateTime, ct);
-        await db.SaveChangesAsync(ct);
-
-        var changes = new List<string>();
-        if (after.TrialDays != before.TrialDays) changes.Add($"trial {before.TrialDays} to {after.TrialDays} days");
-        if (after.GraceDays != before.GraceDays) changes.Add($"payment grace {before.GraceDays} to {after.GraceDays} days");
-        if (after.CancelAtPeriodEnd != before.CancelAtPeriodEnd)
-            changes.Add(after.CancelAtPeriodEnd ? "cancel at period end on" : "cancel at period end off");
-        if (after.IncludedLocations != before.IncludedLocations)
-            changes.Add($"included locations {before.IncludedLocations} to {after.IncludedLocations}");
-        if (after.ExtraLocationCents != before.ExtraLocationCents)
-            changes.Add($"extra location {Money(before.ExtraLocationCents)} to {Money(after.ExtraLocationCents)} ex GST");
-        await audit.WriteStaffAsync(user, PricingAuditActions.Policies, "Subscription policies", AuditStatus.Success,
-            "Changed " + string.Join("; ", changes) + ".");
-        return Results.Ok(after);
+            request.ExtraLocationCents ?? before.ExtraLocationCents,
+            request.TrialAiCredits ?? before.TrialAiCredits,
+            request.UnusedTrialRetentionDays ?? before.UnusedTrialRetentionDays);
+        var result = await policy.SaveAsync(user, PricingAuditActions.Policies, before, after, ct);
+        return Results.Ok(result.Values);
     }
 
     // ---------- Add-ons and credit packs ----------

@@ -46,8 +46,8 @@ public sealed record TrialActivityResult(int Checked, int Updated, int Failed);
 /// Pulls onboarding progress and last-active for trials (and recently expired trials) from Kavanii. Runs hourly from
 /// the billing background service, and on demand from a trial. Replaces staff-typed values only with Kavanii's.
 /// </summary>
-public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClient kavanii, TimeProvider clock,
-    ILogger<TrialActivitySync> logger)
+public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClient kavanii, BillingService billing,
+    TimeProvider clock, ILogger<TrialActivitySync> logger)
 {
     public const int MaxPerRun = 200;
 
@@ -57,7 +57,7 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
         var now = clock.GetUtcNow().UtcDateTime;
         var recent = now.AddDays(-30);
         var accounts = await db.BillingAccounts
-            .Where(a => a.Status == BillingStatuses.Trial ||
+            .Where(a => BillingStatuses.TrialStatuses.Contains(a.Status) ||
                         (a.Status == BillingStatuses.TrialExpired && a.TrialEndsUtc != null && a.TrialEndsUtc >= recent))
             .OrderBy(a => a.ActivitySyncedUtc ?? DateTime.MinValue).Take(MaxPerRun).ToListAsync(ct);
         int updated = 0, failed = 0;
@@ -97,6 +97,14 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
         a.OnboardingSteps = done;
         if (last is not null && (a.LastActiveUtc is null || last > a.LastActiveUtc)) a.LastActiveUtc = last;
         a.ActivitySyncedUtc = now;
+        // The owner has confirmed their email (contract 7.5): the trial proper starts.
+        if (a.Status == BillingStatuses.PendingActivation && summary.OwnerActivated == true)
+        {
+            db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii);
+            billing.SetStatus(a, BillingStatuses.Trial, "The owner confirmed their email.");
+            await billing.EnqueuePushAsync(a, ct);
+            changed = true;
+        }
         if (changed) a.UpdatedUtc = now;
         return changed;
     }
@@ -138,10 +146,10 @@ public static class TrialStates
         var started = a.TrialStartedUtc ?? a.CreatedUtc;
         return state switch
         {
-            Started => a.Status == BillingStatuses.Trial && started >= now.AddDays(-WelcomeDays),
-            LowSetup => a.Status == BillingStatuses.Trial && started <= now.AddDays(-LowSetupAfterDays) &&
+            Started => BillingStatuses.TrialStatuses.Contains(a.Status) && started >= now.AddDays(-WelcomeDays),
+            LowSetup => BillingStatuses.TrialStatuses.Contains(a.Status) && started <= now.AddDays(-LowSetupAfterDays) &&
                         (a.OnboardingPercent ?? 0) < 50,
-            Ending => a.Status == BillingStatuses.Trial && a.TrialEndsUtc is { } end && end > now && end <= now.AddDays(EndingDays),
+            Ending => BillingStatuses.TrialStatuses.Contains(a.Status) && a.TrialEndsUtc is { } end && end > now && end <= now.AddDays(EndingDays),
             Expired => a.Status == BillingStatuses.TrialExpired && a.TrialEndsUtc is { } ended && ended >= now.AddDays(-ExpiredDays),
             _ => false,
         };
@@ -151,13 +159,13 @@ public static class TrialStates
     public static string? StopReason(BillingAccount? a, string state, DateTime now)
     {
         if (a is null) return "Trial account not found";
-        if (a.Status is BillingStatuses.Active or BillingStatuses.PastDue) return "Converted";
+        if (BillingStatuses.PayingStatuses.Contains(a.Status)) return "Converted";
         if (a.Status == BillingStatuses.Cancelled) return "Account cancelled";
         return state switch
         {
             // Welcome and education run their course during the trial; the others stop once the moment has passed.
-            Started or LowSetup => a.Status == BillingStatuses.Trial ? null : "Trial ended",
-            Ending => a.Status == BillingStatuses.Trial ? null : "Trial ended",
+            Started or LowSetup => BillingStatuses.TrialStatuses.Contains(a.Status) ? null : "Trial ended",
+            Ending => BillingStatuses.TrialStatuses.Contains(a.Status) ? null : "Trial ended",
             Expired => a.Status == BillingStatuses.TrialExpired ? null : "Trial restarted",
             _ => null,
         };

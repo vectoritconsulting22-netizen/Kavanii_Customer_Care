@@ -9,7 +9,7 @@ namespace Kavanii.BackOffice.Tests;
 public sealed class StubKavanii : HttpMessageHandler
 {
     public sealed record Practice(Guid PracticeId, string Name, string? SubscriptionStatus, DateTime? TrialEndsAt = null,
-        string? PlanCode = null, int? Places = null);
+        string? PlanCode = null, int? Places = null, string? SubscriptionId = null);
 
     public List<Practice> Practices { get; } = [];
 
@@ -50,6 +50,28 @@ public sealed class StubKavanii : HttpMessageHandler
 
     public ConcurrentQueue<HttpStatusCode> ResetResults { get; } = new();
 
+    // ---- Contract 7 (v4) ----
+
+    /// <summary>Whether the owner has confirmed their email, by practice id (summary ownerActivated; missing = not sent).</summary>
+    public ConcurrentDictionary<Guid, bool> OwnerActivated { get; } = new();
+
+    /// <summary>PUT /service/v1/settings/subscription bodies, and statuses for the next ones in order (empty = 200).</summary>
+    public ConcurrentQueue<JsonElement> SettingsPuts { get; } = new();
+
+    public ConcurrentQueue<HttpStatusCode> SettingsResults { get; } = new();
+
+    /// <summary>POST .../credits/grant calls received (path, body).</summary>
+    public ConcurrentQueue<(string Path, JsonElement Body)> Grants { get; } = new();
+
+    /// <summary>Practices Kavanii says aren't on a trial (credits/grant answers 409 not_on_trial).</summary>
+    public ConcurrentDictionary<Guid, bool> NotOnTrial { get; } = new();
+
+    /// <summary>Statuses for the next grant calls in order (empty = normal handling).</summary>
+    public ConcurrentQueue<HttpStatusCode> GrantResults { get; } = new();
+
+    private readonly ConcurrentDictionary<string, int> _grantedReferences = new();
+    private readonly ConcurrentDictionary<Guid, int> _balances = new();
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -63,7 +85,7 @@ public sealed class StubKavanii : HttpMessageHandler
             var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
             var page = int.Parse(query["page"] ?? "1");
             var items = Practices.Skip((page - 1) * PageSize).Take(PageSize).Select((p, i) => (p, i))
-                .Select(x => new { practiceId = x.p.PracticeId, name = x.p.Name, subscriptionId = (string?)null,
+                .Select(x => new { practiceId = x.p.PracticeId, name = x.p.Name, subscriptionId = x.p.SubscriptionId,
                     subscriptionStatus = x.p.SubscriptionStatus,
                     // Older practices in Kavanii have no created date.
                     createdUtc = x.i % 2 == 0 ? "2026-01-01T00:00:00Z" : null });
@@ -80,7 +102,8 @@ public sealed class StubKavanii : HttpMessageHandler
                 practiceId = p.PracticeId, name = p.Name, abn = Abns.TryGetValue(p.PracticeId, out var abn) ? abn : null, owners = Array.Empty<object>(),
                 activePractitioners = Activity.TryGetValue(p.PracticeId, out var act) ? act.Practitioners : 1,
                 activeStaff = act?.Staff ?? 2, locations = act?.Locations ?? 1, smsSentLast30Days = act?.Sms ?? 0,
-                subscription = new { id = (string?)null, status = p.SubscriptionStatus, planCode = p.PlanCode, places = p.Places, trialEndsAt = p.TrialEndsAt },
+                subscription = new { id = p.SubscriptionId, status = p.SubscriptionStatus, planCode = p.PlanCode, places = p.Places, trialEndsAt = p.TrialEndsAt },
+                ownerActivated = OwnerActivated.TryGetValue(p.PracticeId, out var activated) ? activated : (bool?)null,
             });
         }
 
@@ -117,6 +140,33 @@ public sealed class StubKavanii : HttpMessageHandler
             var body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
             ResetRevokes.Enqueue((path, body));
             return Json(new { revoked = true });
+        }
+
+        if (request.Method == HttpMethod.Put && path == "/service/v1/settings/subscription")
+        {
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            SettingsPuts.Enqueue(body);
+            var status = SettingsResults.TryDequeue(out var s) ? s : HttpStatusCode.OK;
+            if (status != HttpStatusCode.OK) return new HttpResponseMessage(status) { Content = JsonContent.Create(new { error = "unavailable" }) };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.GetRawText(), System.Text.Encoding.UTF8, "application/json") };
+        }
+
+        if (request.Method == HttpMethod.Post && path.StartsWith("/service/v1/practices/") && path.EndsWith("/credits/grant"))
+        {
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            Grants.Enqueue((path, body));
+            var id = Guid.Parse(path.Split('/')[4]);
+            if (GrantResults.TryDequeue(out var forced)) return new HttpResponseMessage(forced) { Content = JsonContent.Create(new { error = "unavailable" }) };
+            if (NotOnTrial.ContainsKey(id))
+                return new HttpResponseMessage(HttpStatusCode.Conflict)
+                {
+                    Content = JsonContent.Create(new { error = "not_on_trial", message = "The practice isn't on a trial." }),
+                };
+            var credits = body.GetProperty("credits").GetInt32();
+            var reference = body.GetProperty("reference").GetString()!;
+            var duplicate = !_grantedReferences.TryAdd(reference, credits);
+            var balance = duplicate ? _balances.GetValueOrDefault(id) : _balances.AddOrUpdate(id, 1000 + credits, (_, b) => b + credits);
+            return Json(new { practiceId = id, credits, balance, duplicate });
         }
 
         if (request.Method == HttpMethod.Put && path.EndsWith("/subscription"))

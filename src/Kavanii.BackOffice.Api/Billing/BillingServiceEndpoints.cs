@@ -24,13 +24,17 @@ public sealed record SubscriptionDto(
     NextPayment? NextPayment,
     PaymentMethodDto PaymentMethod,
     DateTime? LegacyPriceUntil,
-    IReadOnlyList<PlanDto> Plans);
+    IReadOnlyList<PlanDto> Plans,
+    // Moved from Zoho and not on Stripe yet: Kavanii asks the owner to add a card or direct debit before CurrentPeriodEnd.
+    bool MovedFromZoho = false);
 
 public sealed record CheckoutRequest(string? PlanCode, string? Interval, string? ReturnUrl);
 
 public sealed record PortalRequest(string? ReturnUrl);
 
-public sealed record InvoiceDto(string Id, string? Number, DateTime Date, long TotalIncGst, string Status, string? PdfUrl);
+/// <summary>Source is "stripe", or "zoho" for history imported from Zoho Billing (no PDF; never charged again).</summary>
+public sealed record InvoiceDto(string Id, string? Number, DateTime Date, long TotalIncGst, string Status, string? PdfUrl,
+    string Source = "stripe");
 
 public sealed record InvoiceList(IReadOnlyList<InvoiceDto> Items);
 
@@ -87,7 +91,7 @@ public static class BillingServiceEndpoints
             account.Status, account.PlanCode, plan?.Name, account.Interval, account.Places, account.TrialEndsUtc,
             account.CurrentPeriodEndUtc, account.CancelAtPeriodEnd, BillingMath.Next(account, plan),
             new PaymentMethodDto(account.PaymentMethodType, account.PaymentMethodLabel), account.LegacyPriceUntilUtc,
-            await ActivePlans(db, ct)));
+            await ActivePlans(db, ct), account.MovedFromZohoUtc is not null && account.StripeSubscriptionId is null));
     }
 
     private static async Task<IResult> Checkout(Guid practiceId, CheckoutRequest? request, BackOfficeDbContext db,
@@ -149,18 +153,28 @@ public static class BillingServiceEndpoints
     {
         var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
         if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
-        if (account.StripeCustomerId is null) return Results.Ok(new InvoiceList([]));
-        if (!stripe.IsConfigured) return NotConnected();
+        var imported = await ImportedFor(db, account.Id, ct);
+        if (account.StripeCustomerId is null) return Results.Ok(new InvoiceList(imported));
+        if (!stripe.IsConfigured) return imported.Count > 0 ? Results.Ok(new InvoiceList(imported)) : NotConnected();
 
         try
         {
-            return Results.Ok(new InvoiceList(await InvoicesFor(stripe, account.StripeCustomerId, ct)));
+            var all = (await InvoicesFor(stripe, account.StripeCustomerId, ct)).Concat(imported)
+                .OrderByDescending(i => i.Date).Take(MaxInvoices * 2).ToList();
+            return Results.Ok(new InvoiceList(all));
         }
         catch (StripeGatewayException e)
         {
             return Error(StatusCodes.Status502BadGateway, "stripe_error", e.Message);
         }
     }
+
+    /// <summary>Invoices imported from Zoho Billing for the account, newest first, up to 24.</summary>
+    internal static async Task<IReadOnlyList<InvoiceDto>> ImportedFor(BackOfficeDbContext db, Guid accountId, CancellationToken ct) =>
+        (await db.ImportedInvoices.AsNoTracking().Where(i => i.AccountId == accountId && i.Kind == ImportedDocumentKinds.Invoice)
+            .OrderByDescending(i => i.Date).Take(MaxInvoices).ToListAsync(ct))
+        .Select(i => new InvoiceDto("zoho-" + i.Id, i.Number, i.Date, i.TotalIncGstCents, i.Status, null, i.Source))
+        .ToList();
 
     /// <summary>Only that customer's issued invoices (no drafts), newest first, up to 24.</summary>
     internal static async Task<IReadOnlyList<InvoiceDto>> InvoicesFor(IStripeGateway stripe, string customerId,

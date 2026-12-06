@@ -76,9 +76,13 @@ public sealed class BillingService(
 
     // ---------- Push to Kavanii ----------
 
+    /// <summary>
+    /// The contract 5.1 / 7.2 body. graceEndsAt only in grace_period; the Stripe customer id is mastered here (D9) so
+    /// Kavanii's credit purchases use the same customer.
+    /// </summary>
     public static KavaniiSubscriptionUpdate PayloadFor(BillingAccount a) => new(
         a.Status, a.PlanCode, a.Interval, Math.Max(1, a.Places), a.TrialEndsUtc, a.CurrentPeriodEndUtc,
-        a.CancelAtPeriodEnd);
+        a.CancelAtPeriodEnd, a.Status == BillingStatuses.GracePeriod ? a.GraceEndsUtc : null, a.StripeCustomerId);
 
     /// <summary>
     /// Queues the account's current status for Kavanii (not saved; the caller saves). An undelivered row for the same
@@ -121,6 +125,7 @@ public sealed class BillingService(
 
         if (account.StripeSubscriptionId is not null && account.Status != BillingStatuses.Cancelled)
         {
+            db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii, null, "Plan changed from Kavanii's Subscription page.");
             var updated = await stripe.ChangeSubscriptionPriceAsync(account.StripeSubscriptionId, priceId, taxRateId, ct);
             var before = PayloadFor(account);
             await ApplySubscriptionAsync(account, updated with { PlanCode = updated.PlanCode ?? plan.Code,
@@ -137,10 +142,13 @@ public sealed class BillingService(
             await db.SaveChangesAsync(ct);
         }
 
-        DateTime? trialEnd = account.Status == BillingStatuses.Trial && account.TrialEndsUtc is { } ends &&
+        DateTime? trialEnd = BillingStatuses.IsTrial(account.Status) && account.TrialEndsUtc is { } ends &&
                              ends - Now >= MinimumCheckoutTrial
             ? ends
-            : null;
+            // Moved from Zoho: Zoho has already been paid to the end of this period, so Stripe's first charge waits for it.
+            : account.MovedFromZohoUtc is not null && account.CurrentPeriodEndUtc is { } paidTo && paidTo - Now >= MinimumCheckoutTrial
+                ? paidTo
+                : null;
         var coupon = account.LegacyCouponId is not null && account.LegacyPriceUntilUtc > Now
             ? account.LegacyCouponId
             // A one-off discount given before the practice subscribed goes on its first Checkout.
@@ -159,8 +167,10 @@ public sealed class BillingService(
         account.StripeSubscriptionId = s.Id;
         if (!string.IsNullOrEmpty(s.CustomerId)) account.StripeCustomerId ??= s.CustomerId;
 
-        var status = BillingStatuses.FromStripe(s.Status);
-        if (status is not null) SetStatus(account, status);
+        var status = BillingStatuses.FromStripe(s.Status, account.Status, s.CancelAtPeriodEnd);
+        if (status is not null)
+            SetStatus(account, status, $"Stripe says the subscription is {s.Status}{(s.CancelAtPeriodEnd ? ", ending at the period end" : "")}.",
+                status == BillingStatuses.GracePeriod ? await GraceDaysAsync(ct) : null);
 
         var plans = await db.Plans.AsNoTracking().ToListAsync(ct);
         var plan = plans.FirstOrDefault(p => p.Code == s.PlanCode)
@@ -184,11 +194,36 @@ public sealed class BillingService(
         account.UpdatedUtc = Now;
     }
 
-    public void SetStatus(BillingAccount account, string status)
+    /// <summary>
+    /// Changes the status (not saved). Records when it changed and why (for the history), stamps the cancelled date, starts
+    /// the grace period's end date on entering grace_period and clears it on leaving.
+    /// </summary>
+    public void SetStatus(BillingAccount account, string status, string? reason = null, int? graceDays = null)
     {
-        if (status == BillingStatuses.Cancelled && account.Status != BillingStatuses.Cancelled)
-            account.CancelledUtc = Now;
+        if (account.Status == status) return;
+        if (status == BillingStatuses.Cancelled) account.CancelledUtc = Now;
+        if (status == BillingStatuses.GracePeriod)
+            account.GraceEndsUtc ??= Now.AddDays(Math.Max(0, graceDays ?? Pricing.PricingPolicies.Defaults.GraceDays));
+        else if (status != BillingStatuses.Suspended)
+            account.GraceEndsUtc = null;
         account.Status = status;
+        account.StatusChangedUtc = Now;
+        if (reason is not null) account.ChangeReason = reason;
+    }
+
+    /// <summary>The policy's grace days (contract 7.3).</summary>
+    public async Task<int> GraceDaysAsync(CancellationToken ct) => (await Pricing.PricingPolicies.ReadAsync(db, ct)).GraceDays;
+
+    /// <summary>
+    /// Keeps the status in step with "cancel at period end" after a staff change: a paying account set to cancel becomes
+    /// cancellation_scheduled; withdrawing the cancellation makes it active again.
+    /// </summary>
+    public void MatchCancellation(BillingAccount account, string reason)
+    {
+        if (account.CancelAtPeriodEnd && account.Status is BillingStatuses.Active or BillingStatuses.Reactivated)
+            SetStatus(account, BillingStatuses.CancellationScheduled, reason);
+        else if (!account.CancelAtPeriodEnd && account.Status == BillingStatuses.CancellationScheduled)
+            SetStatus(account, BillingStatuses.Active, reason);
     }
 
     // ---------- Webhook ----------
@@ -214,6 +249,7 @@ public sealed class BillingService(
             }
         }
 
+        db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Stripe, null, Cut($"Stripe {e.Type} ({e.Id}).", 500));
         var (outcome, queued) = await HandleAsync(e, ct);
         row.ProcessedUtc = Now;
         row.Outcome = Cut(outcome, 500);
@@ -242,6 +278,11 @@ public sealed class BillingService(
             return ("Ignored: no Back Office account matches this Stripe customer.", false);
         }
 
+        // Stripe doesn't promise order. An event older than the newest one applied would roll the account back, so it's skipped.
+        if (e.Created is { } created && account.LastStripeEventUtc is { } last && created < last)
+            return ($"Ignored: this event ({created:yyyy-MM-dd HH:mm:ss}) is older than the last one applied ({last:yyyy-MM-dd HH:mm:ss}).", false);
+        if (e.Created is { } newest) account.LastStripeEventUtc = newest;
+
         var before = PayloadFor(account);
         if (e.CustomerId is not null) account.StripeCustomerId ??= e.CustomerId;
 
@@ -257,17 +298,21 @@ public sealed class BillingService(
             case "customer.subscription.deleted":
                 if (subscription is not null) await ApplySubscriptionAsync(account, subscription, ct);
                 else if (e.SubscriptionId is not null) account.StripeSubscriptionId = e.SubscriptionId;
-                if (e.Type == "customer.subscription.deleted") SetStatus(account, BillingStatuses.Cancelled);
+                if (e.Type == "customer.subscription.deleted")
+                    SetStatus(account, BillingStatuses.Cancelled, "Stripe ended the subscription.");
                 break;
 
             case "invoice.paid":
                 // The $0 invoice Stripe raises when a subscription starts with a trial doesn't end the trial.
-                var stillInTrial = account.Status == BillingStatuses.Trial && account.TrialEndsUtc > Now;
-                if (account.Status != BillingStatuses.Cancelled && !stillInTrial) SetStatus(account, BillingStatuses.Active);
+                var stillInTrial = BillingStatuses.IsTrial(account.Status) && account.TrialEndsUtc > Now;
+                if (account.Status != BillingStatuses.Cancelled && !stillInTrial)
+                    SetStatus(account, PaidStatus(account), "An invoice was paid.");
                 break;
 
             case "invoice.payment_failed":
-                if (account.Status != BillingStatuses.Cancelled) SetStatus(account, BillingStatuses.PastDue);
+                // Already in grace or suspended: a further failed retry doesn't move it back to past_due.
+                if (account.Status is not (BillingStatuses.Cancelled or BillingStatuses.GracePeriod or BillingStatuses.Suspended))
+                    SetStatus(account, BillingStatuses.PastDue, "A payment failed. Stripe will try again.");
                 break;
         }
 
@@ -291,6 +336,15 @@ public sealed class BillingService(
                       (changed ? ". Kavanii update queued." : ". No change for Kavanii.");
         return (summary, changed);
     }
+
+    /// <summary>What a paid invoice makes the account: paying again after suspension, otherwise paying (or still cancelling).</summary>
+    public static string PaidStatus(BillingAccount a) => a.Status switch
+    {
+        BillingStatuses.Suspended or BillingStatuses.Reactivated => BillingStatuses.Reactivated,
+        BillingStatuses.CancellationScheduled when a.CancelAtPeriodEnd => BillingStatuses.CancellationScheduled,
+        _ when a.CancelAtPeriodEnd => BillingStatuses.CancellationScheduled,
+        _ => BillingStatuses.Active,
+    };
 
     private async Task<BillingAccount?> FindAccountAsync(StripeWebhookEvent e, CancellationToken ct)
     {

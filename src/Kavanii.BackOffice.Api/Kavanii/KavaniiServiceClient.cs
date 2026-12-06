@@ -34,9 +34,18 @@ public sealed record KavaniiOwner(string Name, string Email);
 
 public sealed record KavaniiSubscription(string? Id, string? Status, string? PlanCode, int? Places, DateTime? TrialEndsAt);
 
-/// <summary>Body of PUT /service/v1/practices/{id}/subscription (contract 5.1).</summary>
+/// <summary>Body of PUT /service/v1/practices/{id}/subscription (contract 5.1, extended by 7.2).</summary>
 public sealed record KavaniiSubscriptionUpdate(string Status, string? PlanCode, string Interval, int Places,
-    DateTime? TrialEndsAt, DateTime? CurrentPeriodEnd, bool CancelAtPeriodEnd);
+    DateTime? TrialEndsAt, DateTime? CurrentPeriodEnd, bool CancelAtPeriodEnd, DateTime? GraceEndsAt = null,
+    string? StripeCustomerId = null);
+
+/// <summary>Body and answer of PUT /service/v1/settings/subscription (contract 7.3).</summary>
+public sealed record KavaniiSubscriptionSettings(int TrialDays, int GraceDays, int TrialAiCredits, int UnusedTrialRetentionDays);
+
+/// <summary>Body of POST /service/v1/practices/{id}/credits/grant (contract 7.4).</summary>
+public sealed record KavaniiCreditGrantRequest(int Credits, string Reason, string Reference);
+
+public sealed record KavaniiCreditGrantResult(Guid PracticeId, int Credits, int Balance, bool Duplicate);
 
 public sealed record KavaniiSubscriptionResult(Guid PracticeId, string? Status, int? Places, string? Provider);
 
@@ -44,7 +53,8 @@ public sealed record KavaniiSubscriptionResult(Guid PracticeId, string? Status, 
 public sealed record TicketEventResult(bool Received, bool Duplicate);
 
 public sealed record KavaniiPracticeSummary(Guid PracticeId, string Name, string? Abn, IReadOnlyList<KavaniiOwner> Owners,
-    int ActivePractitioners, int ActiveStaff, int Locations, int SmsSentLast30Days, KavaniiSubscription? Subscription);
+    int ActivePractitioners, int ActiveStaff, int Locations, int SmsSentLast30Days, KavaniiSubscription? Subscription,
+    bool? OwnerActivated = null, bool? EverPaid = null);
 
 // ---- Practice access (docs/contract-practice-access.md, scope access.reset) ----
 
@@ -67,10 +77,13 @@ public sealed record KavaniiPasswordResetResult(DateTime LinkExpiresUtc, bool Du
 public sealed record KavaniiPasswordResetRevokeResult(bool Revoked);
 
 /// <summary>A failure talking to Kavanii, with a plain message safe to show staff.</summary>
-public sealed class KavaniiServiceException(string message, HttpStatusCode? status = null, Exception? inner = null)
-    : Exception(message, inner)
+public sealed class KavaniiServiceException(string message, HttpStatusCode? status = null, Exception? inner = null,
+    string? errorCode = null) : Exception(message, inner)
 {
     public HttpStatusCode? Status { get; } = status;
+
+    /// <summary>The "error" from Kavanii's { error, message } answer, for example not_on_trial.</summary>
+    public string? ErrorCode { get; } = errorCode;
 }
 
 /// <summary>Holds Kavanii's access token between calls (typed clients are short-lived; this is a singleton).</summary>
@@ -131,6 +144,21 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
             update, ct);
 
     /// <summary>
+    /// Sends the subscription policy (contract 7.3, scope <c>subscriptions.write</c>). Kavanii answers with what it stored.
+    /// </summary>
+    public Task<KavaniiSubscriptionSettings> PutSubscriptionSettingsAsync(KavaniiSubscriptionSettings settings,
+        CancellationToken ct = default) =>
+        SendAsync<KavaniiSubscriptionSettings>(HttpMethod.Put, "service/v1/settings/subscription", settings, ct);
+
+    /// <summary>
+    /// Adds trial AI credits (contract 7.4, scope <c>subscriptions.write</c>). The same reference twice adds them once.
+    /// A practice not on a trial gives a <see cref="KavaniiServiceException"/> with status 409 and code not_on_trial.
+    /// </summary>
+    public Task<KavaniiCreditGrantResult> GrantCreditsAsync(Guid practiceId, KavaniiCreditGrantRequest request,
+        CancellationToken ct = default) =>
+        SendAsync<KavaniiCreditGrantResult>(HttpMethod.Post, $"service/v1/practices/{practiceId}/credits/grant", request, ct);
+
+    /// <summary>
     /// Tells Kavanii a ticket or chat changed (contract 6.4, scope <c>tickets.notify</c>). Kavanii handles each event id
     /// once, so a retry after a lost answer is safe. The body is the queued payload as it was saved.
     /// </summary>
@@ -188,15 +216,15 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
 
             if (!response.IsSuccessStatusCode)
             {
-                var detail = await ErrorMessage(response, ct);
+                var (code, detail) = await ErrorMessage(response, ct);
                 throw new KavaniiServiceException(response.StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Kavanii didn't accept the Back Office's access token.",
                     HttpStatusCode.Forbidden => "Kavanii says the Back Office isn't allowed to do this (missing scope).",
                     HttpStatusCode.NotFound => "Kavanii couldn't find that.",
-                    HttpStatusCode.BadRequest when detail is not null => $"Kavanii refused it: {detail}",
+                    HttpStatusCode.BadRequest or HttpStatusCode.Conflict when detail is not null => $"Kavanii refused it: {detail}",
                     _ => $"Kavanii answered with an error ({(int)response.StatusCode}).",
-                }, response.StatusCode);
+                }, response.StatusCode, errorCode: code);
             }
 
             return await response.Content.ReadFromJsonAsync<T>(ct)
@@ -204,18 +232,19 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
         }
     }
 
-    /// <summary>The "message" from Kavanii's { error, message } answer, if there is one (cut short).</summary>
-    private static async Task<string?> ErrorMessage(HttpResponseMessage response, CancellationToken ct)
+    /// <summary>The "error" code and "message" from Kavanii's { error, message } answer, if there is one (cut short).</summary>
+    private static async Task<(string? Code, string? Message)> ErrorMessage(HttpResponseMessage response, CancellationToken ct)
     {
         try
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorBody>(ct);
             var text = error?.message ?? error?.error;
-            return string.IsNullOrWhiteSpace(text) ? null : text.Length > 200 ? text[..200] : text;
+            var code = string.IsNullOrWhiteSpace(error?.error) ? null : error.error.Length > 64 ? error.error[..64] : error.error;
+            return (code, string.IsNullOrWhiteSpace(text) ? null : text.Length > 200 ? text[..200] : text);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
-            return null;
+            return (null, null);
         }
     }
 

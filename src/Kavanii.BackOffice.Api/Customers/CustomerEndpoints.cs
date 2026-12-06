@@ -214,7 +214,7 @@ public static class CustomerEndpoints
             a.CurrentPeriodEndUtc, a.CancelAtPeriodEnd, a.PaymentMethodLabel, a.StripeSubscriptionId is not null,
             $"#/billing/accounts/{a.Id}");
 
-        var onTrial = a.Status == BillingStatuses.Trial;
+        var onTrial = BillingStatuses.TrialStatuses.Contains(a.Status);
         int? daysLeft = onTrial && a.TrialEndsUtc is { } ends ? Math.Max(0, (int)Math.Ceiling((ends - now).TotalDays)) : null;
         var trial = new TrialSummaryDto(a.Status, onTrial, a.TrialStartedUtc ?? (onTrial ? a.CreatedUtc : null),
             a.TrialEndsUtc, daysLeft, Ref(a.SalesRepId), a.OnboardingPercent, a.LastActiveUtc);

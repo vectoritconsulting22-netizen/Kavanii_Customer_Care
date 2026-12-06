@@ -99,7 +99,7 @@ public sealed class BillingMathTests
     [InlineData("trialing", "trial")]
     [InlineData("active", "active")]
     [InlineData("past_due", "past_due")]
-    [InlineData("unpaid", "past_due")]
+    [InlineData("unpaid", "grace_period")]
     [InlineData("canceled", "cancelled")]
     [InlineData("incomplete", null)]
     [InlineData("incomplete_expired", null)]

@@ -10,7 +10,8 @@ namespace Kavanii.BackOffice.Api.Billing;
 public sealed record BillingSummaryDto(long MrrCents, int Active, int Trial, int PastDue, int CancelledThisMonth,
     int Total, bool StripeConnected, bool KavaniiConnected, DateTime? LastKavaniiSyncUtc,
     int TrialExpired = 0, int RenewingIn30Days = 0, int TrialsEndingIn7Days = 0, int CancellingAtPeriodEnd = 0,
-    IReadOnlyList<PlanMrrDto>? MrrByPlan = null);
+    IReadOnlyList<PlanMrrDto>? MrrByPlan = null, int GracePeriod = 0, int Suspended = 0, int OpenMismatches = 0,
+    IReadOnlyDictionary<string, int>? ByStatus = null);
 
 /// <summary>Monthly revenue (ex GST) from one plan, and how many accounts pay it.</summary>
 public sealed record PlanMrrDto(string? PlanCode, string Name, long MrrCents, int Accounts);
@@ -31,7 +32,10 @@ public sealed record AccountDetailDto(
     string? StripeCustomerId, string? StripeSubscriptionId, bool HasStripeCustomer, bool HasLiveSubscription,
     long? LegacyAmountOffCents, decimal? LegacyPercentOff, DateTime? LegacyPriceUntilUtc, bool HasLegacyCoupon,
     DateTime? LastKavaniiSyncUtc, DateTime CreatedUtc, DateTime UpdatedUtc, KavaniiPushDto KavaniiPush,
-    bool StripeConnected);
+    bool StripeConnected, string? ZohoSubscriptionId = null, DateTime? MovedFromZohoUtc = null, long? ZohoAmountCents = null,
+    string? ZohoCustomerId = null, long ZohoOwedCents = 0, long ZohoUnusedCreditCents = 0, string? Abn = null,
+    string? BillingAddress = null, string? BillingEmail = null, string? StatusLabel = null, DateTime? GraceEndsUtc = null,
+    DateTime? StatusChangedUtc = null, bool OnTrial = false);
 
 public sealed record ExtendTrialRequest(DateTime? TrialEndsUtc);
 
@@ -77,6 +81,59 @@ public static class BillingStaffEndpoints
         // Prices are Platform Owner only (also through /api/pricing, which records versions).
         act.MapPut("/plans/{code}", UpdatePlan).RequireAuthorization(Policies.Pricing);
         act.MapPost("/plans/sync", SyncPlans);
+
+        // Moving practices off Zoho Billing (Admin only): preview first, then save. The CSV comes as text in a JSON body.
+        var move = app.MapGroup("/api/billing/zoho-move").WithTags("Billing").RequireAuthorization(Policies.Admin);
+        move.MapPost("/refresh-from-kavanii", (ZohoMoveRequest? request, ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+            RunMove(user, audit, "Refresh from Kavanii", request?.Preview ?? true, () => zoho.RefreshFromKavaniiAsync(request?.Preview ?? true, ct)));
+        move.MapPost("/subscriptions", (ZohoMoveRequest? request, ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+            RunMove(user, audit, "Zoho subscriptions import", request?.Preview ?? true, () => zoho.ImportSubscriptionsAsync(request?.Csv ?? "", request?.Preview ?? true, ct)))
+            .WithMetadata(new RequestSizeLimitMetadata(ZohoMoveBodyLimit));
+        move.MapPost("/invoices", (ZohoMoveRequest? request, ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+            RunMove(user, audit, "Zoho invoices import", request?.Preview ?? true, () => zoho.ImportInvoicesAsync(request?.Csv ?? "", request?.Preview ?? true, ct)))
+            .WithMetadata(new RequestSizeLimitMetadata(ZohoMoveBodyLimit));
+        move.MapPost("/customers", (ZohoMoveRequest? request, ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+            RunMove(user, audit, "Zoho customers import", request?.Preview ?? true, () => zoho.ImportCustomersAsync(request?.Csv ?? "", request?.Preview ?? true, ct)))
+            .WithMetadata(new RequestSizeLimitMetadata(ZohoMoveBodyLimit));
+        move.MapPost("/credit-notes", (ZohoMoveRequest? request, ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+            RunMove(user, audit, "Zoho credit notes import", request?.Preview ?? true, () => zoho.ImportCreditNotesAsync(request?.Csv ?? "", request?.Preview ?? true, ct)))
+            .WithMetadata(new RequestSizeLimitMetadata(ZohoMoveBodyLimit));
+        move.MapPost("/payments", (ZohoMoveRequest? request, ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+            RunMove(user, audit, "Zoho payments import", request?.Preview ?? true, () => zoho.ImportPaymentsAsync(request?.Csv ?? "", request?.Preview ?? true, ct)))
+            .WithMetadata(new RequestSizeLimitMetadata(ZohoMoveBodyLimit));
+        move.MapGet("/reconciliation", async (ZohoMove zoho, CancellationToken ct) => Results.Ok(await zoho.ReconcileAsync(ct)));
+        move.MapGet("/reconciliation.csv", async (ClaimsPrincipal user, ZohoMove zoho, AuditLog audit, CancellationToken ct) =>
+        {
+            var report = await zoho.ReconcileAsync(ct);
+            await audit.WriteStaffAsync(user, BillingAuditActions.ZohoMove, "Reconciliation export", AuditStatus.Success,
+                $"Downloaded the Zoho reconciliation ({report.Practices} practices).");
+            return Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(ZohoMove.ReconciliationCsv(report))).ToArray(),
+                "text/csv", $"zoho-reconciliation-{report.GeneratedUtc:yyyyMMdd-HHmm}.csv");
+        });
+    }
+
+    public const int ZohoMoveBodyLimit = 20 * 1024 * 1024;
+
+    public sealed record ZohoMoveRequest(string? Csv, bool Preview = true);
+
+    private static async Task<IResult> RunMove(ClaimsPrincipal user, AuditLog audit, string step, bool preview, Func<Task<ZohoMoveResult>> run)
+    {
+        try
+        {
+            var result = await run();
+            if (!preview)
+                await audit.WriteStaffAsync(user, BillingAuditActions.ZohoMove, step, AuditStatus.Success,
+                    $"{step}: {result.Rows} rows, {result.Matched} matched, {result.Updated} changed, {result.Skipped} skipped.");
+            return Results.Ok(result);
+        }
+        catch (ZohoImportException e)
+        {
+            return Problem(StatusCodes.Status400BadRequest, e.Message);
+        }
+        catch (KavaniiServiceException e)
+        {
+            return Problem(StatusCodes.Status503ServiceUnavailable, e.Message);
+        }
     }
 
     private static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);
@@ -117,12 +174,13 @@ public static class BillingStaffEndpoints
             .Select(g => new PlanMrrDto(g.Key, g.Key is { } code && plans.TryGetValue(code, out var p) ? p.Name : "No plan",
                 BillingMath.RoundCents(g.Sum(x => x.cents)), g.Count()))
             .OrderByDescending(x => x.MrrCents).ToList();
-        var paying = new[] { BillingStatuses.Active, BillingStatuses.PastDue };
+        var paying = BillingStatuses.PayingStatuses;
+        var openMismatches = await db.StripeMismatches.CountAsync(m => m.ResolvedUtc == null, ct);
         return Results.Ok(new BillingSummaryDto(
             BillingMath.RoundCents(mrr),
-            accounts.Count(a => a.Status == BillingStatuses.Active),
-            accounts.Count(a => a.Status == BillingStatuses.Trial),
-            accounts.Count(a => a.Status == BillingStatuses.PastDue),
+            accounts.Count(a => BillingStatuses.IsPaying(a.Status) && !BillingStatuses.IsOverdue(a.Status)),
+            accounts.Count(a => BillingStatuses.IsTrial(a.Status)),
+            accounts.Count(a => BillingStatuses.IsOverdue(a.Status)),
             accounts.Count(a => a.Status == BillingStatuses.Cancelled && a.CancelledUtc >= monthStart),
             accounts.Count,
             stripe.IsConfigured,
@@ -131,14 +189,20 @@ public static class BillingStaffEndpoints
             accounts.Count(a => a.Status == BillingStatuses.TrialExpired),
             accounts.Count(a => paying.Contains(a.Status) && !a.CancelAtPeriodEnd &&
                                 a.CurrentPeriodEndUtc >= now && a.CurrentPeriodEndUtc < now.AddDays(30)),
-            accounts.Count(a => a.Status == BillingStatuses.Trial && a.TrialEndsUtc >= now && a.TrialEndsUtc < now.AddDays(7)),
+            accounts.Count(a => BillingStatuses.IsTrial(a.Status) && a.TrialEndsUtc >= now && a.TrialEndsUtc < now.AddDays(7)),
             accounts.Count(a => paying.Contains(a.Status) && a.CancelAtPeriodEnd),
-            byPlan));
+            byPlan,
+            accounts.Count(a => a.Status == BillingStatuses.GracePeriod),
+            accounts.Count(a => a.Status == BillingStatuses.Suspended),
+            openMismatches,
+            BillingStatuses.All.ToDictionary(x => x, x => accounts.Count(a => a.Status == x))));
     }
 
     /// <summary>What happens next: the trial ending, or the subscription renewing or ending.</summary>
     private static DateTime? NextDate(BillingAccount a) =>
-        a.Status is BillingStatuses.Trial or BillingStatuses.TrialExpired ? a.TrialEndsUtc : a.CurrentPeriodEndUtc;
+        BillingStatuses.IsTrial(a.Status) || a.Status == BillingStatuses.TrialExpired ? a.TrialEndsUtc
+        : a.Status == BillingStatuses.GracePeriod ? a.GraceEndsUtc ?? a.CurrentPeriodEndUtc
+        : a.CurrentPeriodEndUtc;
 
     private static Plan? PlanOf(BillingAccount a, IReadOnlyDictionary<string, Plan> plans) =>
         a.PlanCode is not null && plans.TryGetValue(a.PlanCode, out var plan) ? plan : null;
@@ -155,7 +219,7 @@ public static class BillingStaffEndpoints
             var wanted = status.Trim().ToLowerInvariant();
             if (!BillingStatuses.All.Contains(wanted))
                 return Problem(StatusCodes.Status400BadRequest,
-                    "Status must be trial, active, past_due, cancelled or trial_expired.");
+                    "Status must be one of: " + string.Join(", ", BillingStatuses.All) + ".");
             query = query.Where(a => a.Status == wanted);
         }
 
@@ -233,19 +297,31 @@ public static class BillingStaffEndpoints
             a.CancelAtPeriodEnd, a.CancelledUtc, BillingMath.Next(a, plan), a.PaymentMethodType, a.PaymentMethodLabel,
             Mask(a.StripeCustomerId), Mask(a.StripeSubscriptionId), a.StripeCustomerId is not null, HasLiveSubscription(a),
             a.LegacyAmountOffCents, a.LegacyPercentOff, a.LegacyPriceUntilUtc, a.LegacyCouponId is not null,
-            a.LastKavaniiSyncUtc, a.CreatedUtc, a.UpdatedUtc, push, stripe.IsConfigured);
+            a.LastKavaniiSyncUtc, a.CreatedUtc, a.UpdatedUtc, push, stripe.IsConfigured, a.ZohoSubscriptionId, a.MovedFromZohoUtc,
+            a.ZohoAmountCents, a.ZohoCustomerId,
+            await db.ImportedInvoices.Where(i => i.AccountId == a.Id && i.Kind == ImportedDocumentKinds.Invoice && i.Status != "void").SumAsync(i => i.BalanceCents, ct),
+            await db.ImportedInvoices.Where(i => i.AccountId == a.Id && i.Kind == ImportedDocumentKinds.CreditNote && i.Status != "void").SumAsync(i => i.BalanceCents, ct),
+            a.Abn, a.BillingAddress, a.BillingEmail, BillingStatuses.Label(a.Status), a.GraceEndsUtc, a.StatusChangedUtc,
+            BillingStatuses.IsTrial(a.Status));
     }
+
+    /// <summary>For the lifecycle endpoints (same shape as the account page).</summary>
+    internal static Task<AccountDetailDto> DetailFor(BillingAccount a, BackOfficeDbContext db, IStripeGateway stripe,
+        TimeProvider clock, CancellationToken ct) => Detail(a, db, stripe, clock, ct);
 
     private static async Task<IResult> AccountInvoices(Guid id, BackOfficeDbContext db, IStripeGateway stripe,
         CancellationToken ct)
     {
         var a = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
-        if (a.StripeCustomerId is null) return Results.Ok(new InvoiceList([]));
-        if (!stripe.IsConfigured) return NotConnected();
+        var imported = await BillingServiceEndpoints.ImportedFor(db, a.Id, ct);
+        if (a.StripeCustomerId is null) return Results.Ok(new InvoiceList(imported));
+        if (!stripe.IsConfigured) return imported.Count > 0 ? Results.Ok(new InvoiceList(imported)) : NotConnected();
         try
         {
-            return Results.Ok(new InvoiceList(await BillingServiceEndpoints.InvoicesFor(stripe, a.StripeCustomerId, ct)));
+            var all = (await BillingServiceEndpoints.InvoicesFor(stripe, a.StripeCustomerId, ct)).Concat(imported)
+                .OrderByDescending(i => i.Date).ToList();
+            return Results.Ok(new InvoiceList(all));
         }
         catch (StripeGatewayException e)
         {
@@ -291,7 +367,7 @@ public static class BillingStaffEndpoints
     {
         var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
-        if (a.Status is not (BillingStatuses.Trial or BillingStatuses.TrialExpired))
+        if (!BillingStatuses.IsTrial(a.Status) && a.Status != BillingStatuses.TrialExpired)
             return Problem(StatusCodes.Status409Conflict, "Only a practice on a trial (or whose trial ended) can have its trial extended.");
         if (HasLiveSubscription(a))
             return Problem(StatusCodes.Status409Conflict,
@@ -307,7 +383,8 @@ public static class BillingStaffEndpoints
 
         var previous = a.TrialEndsUtc;
         a.TrialEndsUtc = ends;
-        billing.SetStatus(a, BillingStatuses.Trial);
+        db.ChangeActor = SubscriptionChangeActor.Staff(user, $"Trial extended to {Date(ends)}.");
+        billing.SetStatus(a, BillingStatuses.TrialExtended);
         a.UpdatedUtc = now;
         await billing.EnqueuePushAsync(a, ct);
         await db.SaveChangesAsync(ct);
@@ -384,8 +461,11 @@ public static class BillingStaffEndpoints
         {
             var info = await stripe.SetCancelAtPeriodEndAsync(a.StripeSubscriptionId!, cancel, ct);
             var before = BillingService.PayloadFor(a);
+            db.ChangeActor = SubscriptionChangeActor.Staff(user,
+                cancel ? "Set to cancel at the end of the period." : "Cancellation withdrawn.");
             await billing.ApplySubscriptionAsync(a, info, ct);
             a.CancelAtPeriodEnd = cancel;
+            billing.MatchCancellation(a, cancel ? "Set to cancel at the end of the period." : "Cancellation withdrawn.");
             if (BillingService.PayloadFor(a) != before) await billing.EnqueuePushAsync(a, ct);
             await db.SaveChangesAsync(ct);
 

@@ -30,7 +30,7 @@ public static class BillingMath
     /// </summary>
     public static decimal MrrCents(BillingAccount account, Plan? plan, DateTime now)
     {
-        if (plan is null || account.Status is not (BillingStatuses.Active or BillingStatuses.PastDue)) return 0;
+        if (plan is null || !BillingStatuses.IsPaying(account.Status)) return 0;
         var charge = ChargeExGst(account, plan, now);
         return account.Interval == BillingIntervals.Year ? charge / 12m : charge;
     }
@@ -44,9 +44,9 @@ public static class BillingMath
     public static NextPayment? Next(BillingAccount account, Plan? plan)
     {
         if (plan is null || account.CancelAtPeriodEnd) return null;
-        if (account.Status is BillingStatuses.Cancelled or BillingStatuses.TrialExpired) return null;
+        if (account.Status is BillingStatuses.Cancelled or BillingStatuses.TrialExpired or BillingStatuses.Suspended) return null;
 
-        DateTime? due = account.Status == BillingStatuses.Trial
+        DateTime? due = BillingStatuses.TrialStatuses.Contains(account.Status)
             ? account.TrialEndsUtc
             : account.CurrentPeriodEndUtc;
         if (due is null) return null;

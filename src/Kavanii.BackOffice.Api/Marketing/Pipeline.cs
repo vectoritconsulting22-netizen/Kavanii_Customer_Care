@@ -69,9 +69,9 @@ public static class PipelineRules
     /// </summary>
     public static string? StageFromAccount(BillingAccount a, DateTime trialEndsUtc, DateTime now) => a.Status switch
     {
-        BillingStatuses.Active or BillingStatuses.PastDue => LeadStatuses.Won,
-        BillingStatuses.Trial when trialEndsUtc > now => LeadStatuses.Trial,
-        BillingStatuses.Trial or BillingStatuses.Cancelled => LeadStatuses.TrialExpired,
+        var s when BillingStatuses.IsPaying(s) => LeadStatuses.Won,
+        var s when BillingStatuses.IsTrial(s) && trialEndsUtc > now => LeadStatuses.Trial,
+        var s when BillingStatuses.IsTrial(s) || s == BillingStatuses.Cancelled => LeadStatuses.TrialExpired,
         _ => null,
     };
 

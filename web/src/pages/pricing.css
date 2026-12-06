@@ -274,6 +274,12 @@ p.billing-sync-status {
 .bl-tone-past_due { --tone: var(--warn-text); --tone-bg: var(--warn-bg); }
 .bl-tone-trial_expired { --tone: var(--neutral-text); --tone-bg: var(--neutral-bg); }
 .bl-tone-cancelled { --tone: var(--bad-text); --tone-bg: var(--bad-bg); }
+.bl-tone-pending_activation,
+.bl-tone-trial_extended { --tone: var(--info-text); --tone-bg: var(--info-bg); }
+.bl-tone-reactivated { --tone: var(--ok-text); --tone-bg: var(--ok-bg); }
+.bl-tone-cancellation_scheduled,
+.bl-tone-grace_period { --tone: var(--warn-text); --tone-bg: var(--warn-bg); }
+.bl-tone-suspended { --tone: var(--bad-text); --tone-bg: var(--bad-bg); }
 
 .bl-eyebrow {
   display: block;
@@ -381,7 +387,7 @@ p.billing-sync-status {
 
 .bl-tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.6rem;
   margin: 0 0 0.85rem;
 }
@@ -618,7 +624,8 @@ button.bl-sort.on span {
   background: var(--accent-soft);
 }
 
-.bl-row.bl-tone-past_due td:first-child {
+.bl-row.bl-tone-past_due td:first-child,
+.bl-row.bl-tone-grace_period td:first-child {
   box-shadow: inset 3px 0 0 var(--warn-text);
 }
 
@@ -697,4 +704,11 @@ button.bl-sort.on span {
   .bl-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.bl-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.5rem 0;
 }

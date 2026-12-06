@@ -70,7 +70,7 @@ public sealed class TrialsTests(BackOfficeFactory factory) : IClassFixture<BackO
         var card = Find(board, starting.Id)!.Value.Card;
         Assert.Equal(3, card.GetProperty("day").GetInt32());
         Assert.Equal(30, card.GetProperty("lengthDays").GetInt32());
-        Assert.Equal(30, board.GetProperty("defaultTrialDays").GetInt32());
+        Assert.Equal(14, board.GetProperty("defaultTrialDays").GetInt32()); // D2
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class TrialsTests(BackOfficeFactory factory) : IClassFixture<BackO
 
         var saved = await factory.Account(trial.PracticeId);
         Assert.Equal(oldEnd.AddDays(7), saved.TrialEndsUtc!.Value, TimeSpan.FromSeconds(1));
-        Assert.Equal(BillingStatuses.Trial, saved.Status);
+        Assert.Equal(BillingStatuses.TrialExtended, saved.Status);
 
         var extension = await factory.WithDb(db => db.Set<TrialExtension>().SingleAsync(x => x.AccountId == trial.Id));
         Assert.Equal(7, extension.Days);
@@ -162,7 +162,7 @@ public sealed class TrialsTests(BackOfficeFactory factory) : IClassFixture<BackO
 
         var push = await factory.WithDb(db => db.KavaniiOutbox.SingleAsync(o => o.PracticeId == trial.PracticeId));
         Assert.Null(push.SentUtc);
-        Assert.Contains("\"status\":\"trial\"", push.PayloadJson);
+        Assert.Contains("\"status\":\"trial_extended\"", push.PayloadJson);
         Assert.Contains($"\"trialEndsAt\":\"{saved.TrialEndsUtc:yyyy-MM-dd}", push.PayloadJson);
 
         var audit = await factory.WithDb(db => db.AuditEvents.SingleAsync(e =>
@@ -180,15 +180,15 @@ public sealed class TrialsTests(BackOfficeFactory factory) : IClassFixture<BackO
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var saved = await factory.Account(trial.PracticeId);
-        Assert.Equal(BillingStatuses.Trial, saved.Status);
+        Assert.Equal(BillingStatuses.TrialExtended, saved.Status);
         Assert.Equal(Now.AddDays(14), saved.TrialEndsUtc!.Value, TimeSpan.FromMinutes(1));
         var push = await factory.WithDb(db => db.KavaniiOutbox.SingleAsync(o => o.PracticeId == trial.PracticeId));
-        Assert.Contains("\"status\":\"trial\"", push.PayloadJson);
+        Assert.Contains("\"status\":\"trial_extended\"", push.PayloadJson);
         Assert.True(await factory.WithDb(db => db.AuditEvents.AnyAsync(e =>
             e.Action == TrialAuditActions.Reactivate && e.Target!.Contains(trial.Id.ToString()))));
 
         var detail = await Json(await admin.GetAsync($"/api/trials/{trial.Id}"));
-        Assert.Equal("trial", detail.GetProperty("trial").GetProperty("status").GetString());
+        Assert.Equal("trial_extended", detail.GetProperty("trial").GetProperty("status").GetString());
         Assert.Contains(detail.GetProperty("history").EnumerateArray(),
             h => h.GetProperty("action").GetString() == TrialAuditActions.Reactivate);
     }
