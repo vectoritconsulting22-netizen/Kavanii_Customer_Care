@@ -360,6 +360,8 @@ export interface AccountDetail extends AccountRow {
   /** Billing notices held back for this practice (test and QA practices). */
   noticesHeld?: boolean;
   noticesHeldReason?: string | null;
+  /** Active practitioners Kavanii last reported; null until read. */
+  kavaniiPractitioners?: number | null;
 }
 
 /** One change to an account's status or plan. */

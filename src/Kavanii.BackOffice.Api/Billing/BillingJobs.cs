@@ -160,9 +160,6 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                     }
 
                     var summary = await SummaryAsync(practice.PracticeId, ct);
-                    var plan = summary?.Subscription?.PlanCode is { } code
-                        ? await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code, ct)
-                        : null;
                     var status = BillingStatuses.FromKavanii(summary?.Subscription?.Status ?? practice.SubscriptionStatus);
                     // A new sign-up whose owner hasn't confirmed their email yet (contract 7.5).
                     if (status == BillingStatuses.Trial && summary?.OwnerActivated == false) status = BillingStatuses.PendingActivation;
@@ -172,8 +169,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         PracticeId = practice.PracticeId,
                         PracticeName = name.Length > 0 ? name : "Unnamed practice",
                         Status = status,
-                        PlanCode = plan?.Code,
-                        Places = summary?.Subscription?.Places is > 0 and var places ? places : plan?.Practitioners ?? 1,
+                        Places = 1,
                         Interval = BillingIntervals.Month,
                         TrialEndsUtc = summary?.Subscription?.TrialEndsAt is { } t ? AsUtc(t) : null,
                         // A practice that was on Zoho Billing: kept for the Zoho imports and the owner's "add your card" note.
@@ -184,6 +180,8 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         CreatedUtc = now,
                         UpdatedUtc = now,
                     };
+                    // The plan Kavanii reports, or for a trial the plan that covers its practitioners.
+                    await PlanAlignment.AlignAsync(db, added, summary, ct);
                     if (BillingStatuses.IsTrial(added.Status))
                     {
                         added.TrialEndsUtc = FilledTrialEnd(added, summary?.Subscription?.TrialEndsAt, trialDays, now);
@@ -430,6 +428,7 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
 public static class BillingAuditActions
 {
     public const string KavaniiSync = "billing.kavanii-sync";
+    public const string KavaniiRefresh = "billing.kavanii-refresh";
     public const string Webhook = "billing.stripe-webhook";
     public const string ExtendTrial = "billing.extend-trial";
     public const string LegacyPrice = "billing.legacy-price";

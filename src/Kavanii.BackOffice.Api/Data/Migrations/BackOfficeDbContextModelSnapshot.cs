@@ -276,6 +276,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<int?>("KavaniiPractitioners")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("LastActiveUtc")
                         .HasColumnType("timestamp with time zone");
 

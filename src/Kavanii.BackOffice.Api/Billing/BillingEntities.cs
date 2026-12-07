@@ -207,6 +207,9 @@ public sealed class BillingAccount
     /// <summary>When the practice registered in Kavanii (its createdUtc). Null until the sync has read it.</summary>
     public DateTime? RegisteredUtc { get; set; }
 
+    /// <summary>Active practitioners Kavanii last reported; a plan without a Stripe subscription is matched to it.</summary>
+    public int? KavaniiPractitioners { get; set; }
+
     // ---------- Lifecycle (contract 7) ----------
 
     /// <summary>When the current status began. The lifecycle job counts payment retries and the reactivated window from it.</summary>

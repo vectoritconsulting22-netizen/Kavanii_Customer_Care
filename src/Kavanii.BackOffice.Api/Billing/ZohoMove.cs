@@ -38,7 +38,6 @@ public sealed class ZohoMove(BackOfficeDbContext db, KavaniiServiceClient kavani
     {
         if (!kavanii.IsConfigured) throw new KavaniiServiceException("The Kavanii connection isn't set up on this server.");
         var accounts = await db.BillingAccounts.Where(a => a.StripeSubscriptionId == null).OrderBy(a => a.CreatedUtc).ToListAsync(ct);
-        var plans = await db.Plans.AsNoTracking().Select(p => p.Code).ToListAsync(ct);
         var problems = new List<string>();
         int matched = 0, updated = 0, skipped = 0;
         foreach (var account in accounts)
@@ -64,9 +63,7 @@ public sealed class ZohoMove(BackOfficeDbContext db, KavaniiServiceClient kavani
             matched++;
             var before = Snapshot(account);
             account.Status = BillingStatuses.FromKavanii(sub.Status);
-            if (sub.PlanCode is { } code && plans.Contains(code.Trim().ToUpperInvariant()))
-                account.PlanCode = code.Trim().ToUpperInvariant();
-            if (sub.Places is > 0 and var places) account.Places = places;
+            await PlanAlignment.AlignAsync(db, account, summary, ct);
             if (sub.TrialEndsAt is { } t && t.Year > 2000) account.TrialEndsUtc = AsUtc(t);
             if (ZohoId(sub.Id) is { } zohoId)
             {

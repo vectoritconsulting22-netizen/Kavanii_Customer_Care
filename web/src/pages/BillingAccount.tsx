@@ -108,7 +108,7 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
           <div className="core-grid billing-grid">
             <SubscriptionCard account={account} />
             <div className="billing-side">
-              <KavaniiCard account={account} />
+              <KavaniiCard me={me} account={account} onDone={done} />
               <InvoicesCard account={account} />
             </div>
             {canActOnBilling(me) && (
@@ -150,6 +150,19 @@ function SubscriptionCard({ account: a }: { account: AccountDetail }) {
         <dd>{intervalLabel(a.interval)}</dd>
         <dt>Places</dt>
         <dd>{a.places}</dd>
+        <dt>Practitioners in Kavanii</dt>
+        <dd>
+          {a.kavaniiPractitioners == null ? (
+            'Not read yet'
+          ) : (
+            <>
+              {a.kavaniiPractitioners}
+              {!a.stripeSubscriptionId && a.onTrial && a.planCode && (
+                <span className="muted small"> (the trial's plan covers this many)</span>
+              )}
+            </>
+          )}
+        </dd>
         <dt>MRR</dt>
         <dd>{formatMoney(a.mrrCents)} ex GST</dd>
         <dt>Status</dt>
@@ -229,8 +242,30 @@ function SubscriptionCard({ account: a }: { account: AccountDetail }) {
   );
 }
 
-function KavaniiCard({ account: a }: { account: AccountDetail }) {
+function KavaniiCard({ me, account: a, onDone }: { me: Me; account: AccountDetail; onDone: DoneHandler }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const push = a.kavaniiPush;
+
+  async function refresh() {
+    setError(null);
+    setBusy(true);
+    try {
+      const updated = await api<AccountDetail>(`/api/billing/accounts/${a.id}/refresh-from-kavanii`, { method: 'POST' });
+      const n = updated.kavaniiPractitioners ?? 0;
+      const practitioners = `${n} practitioner${n === 1 ? '' : 's'} in Kavanii`;
+      const plan =
+        updated.planCode === a.planCode && updated.places === a.places
+          ? `plan unchanged${updated.planName ? ` (${updated.planName})` : ''}`
+          : `plan now ${updated.planName ?? updated.planCode}, ${updated.places} places. Kavanii will be told within a minute`;
+      onDone(updated, `Refreshed from Kavanii: ${practitioners}, ${plan}.`);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   let text: string;
   let tone: 'ok' | 'warn' | 'bad' | 'neutral';
   switch (push.state) {
@@ -261,6 +296,26 @@ function KavaniiCard({ account: a }: { account: AccountDetail }) {
         <p className="muted small">Last successful update: {formatDate(push.sentUtc)}.</p>
       )}
       <p className="muted small">Last seen in Kavanii's practice list: {formatDate(a.lastKavaniiSyncUtc)}.</p>
+      {canActOnBilling(me) && (
+        <>
+          <p>
+            <button type="button" className="secondary" onClick={refresh} disabled={busy} aria-busy={busy}>
+              {busy ? 'Refreshing…' : 'Refresh from Kavanii'}
+            </button>
+          </p>
+          <p className="muted small">
+            Reads the practitioners set up in Kavanii.{' '}
+            {a.stripeSubscriptionId
+              ? 'This practice pays through Stripe, so its plan is changed in Stripe, not here.'
+              : 'Until the practice subscribes, its plan is the one that covers that many practitioners.'}
+          </p>
+        </>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

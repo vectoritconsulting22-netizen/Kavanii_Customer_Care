@@ -35,7 +35,8 @@ public sealed record AccountDetailDto(
     bool StripeConnected, string? ZohoSubscriptionId = null, DateTime? MovedFromZohoUtc = null, long? ZohoAmountCents = null,
     string? ZohoCustomerId = null, long ZohoOwedCents = 0, long ZohoUnusedCreditCents = 0, string? Abn = null,
     string? BillingAddress = null, string? BillingEmail = null, string? StatusLabel = null, DateTime? GraceEndsUtc = null,
-    DateTime? StatusChangedUtc = null, bool OnTrial = false, bool NoticesHeld = false, string? NoticesHeldReason = null);
+    DateTime? StatusChangedUtc = null, bool OnTrial = false, bool NoticesHeld = false, string? NoticesHeldReason = null,
+    int? KavaniiPractitioners = null);
 
 public sealed record ExtendTrialRequest(DateTime? TrialEndsUtc);
 
@@ -70,6 +71,7 @@ public static class BillingStaffEndpoints
         var act = app.MapGroup("/api/billing").WithTags("Billing").RequireAuthorization(Policies.Billing);
         act.MapPost("/sync-kavanii", SyncKavanii);
         act.MapPost("/accounts/{id:guid}/extend-trial", ExtendTrial);
+        act.MapPost("/accounts/{id:guid}/refresh-from-kavanii", RefreshFromKavanii);
         act.MapPost("/accounts/{id:guid}/legacy-price", LegacyPrice);
         act.MapPost("/accounts/{id:guid}/cancel-at-period-end", (Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
             BillingService billing, IStripeGateway stripe, AuditLog audit, CancellationToken ct) =>
@@ -322,7 +324,7 @@ public static class BillingStaffEndpoints
             await db.ImportedInvoices.Where(i => i.AccountId == a.Id && i.Kind == ImportedDocumentKinds.Invoice && i.Status != "void").SumAsync(i => i.BalanceCents, ct),
             await db.ImportedInvoices.Where(i => i.AccountId == a.Id && i.Kind == ImportedDocumentKinds.CreditNote && i.Status != "void").SumAsync(i => i.BalanceCents, ct),
             a.Abn, a.BillingAddress, a.BillingEmail, BillingStatuses.Label(a.Status), a.GraceEndsUtc, a.StatusChangedUtc,
-            BillingStatuses.IsTrial(a.Status), a.NoticesHeld, a.NoticesHeldReason);
+            BillingStatuses.IsTrial(a.Status), a.NoticesHeld, a.NoticesHeldReason, a.KavaniiPractitioners);
     }
 
     /// <summary>For the lifecycle endpoints (same shape as the account page).</summary>
@@ -412,6 +414,32 @@ public static class BillingStaffEndpoints
         await audit.WriteStaffAsync(user, BillingAuditActions.ExtendTrial, $"{a.PracticeName} ({a.PracticeId})",
             AuditStatus.Success,
             $"Trial end moved from {Date(previous)} to {Date(ends)}. Kavanii only; nothing changed in Stripe.");
+        return Results.Ok(await Detail(a, db, billing.Stripe, clock, ct));
+    }
+
+    /// <summary>
+    /// Reads the practice from Kavanii now: its practitioners (and so its plan, when it isn't on Stripe yet), onboarding,
+    /// activation and registered owners. The same as the hourly sync, for one practice.
+    /// </summary>
+    private static async Task<IResult> RefreshFromKavanii(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
+        global::Kavanii.BackOffice.Api.Trials.TrialActivitySync sync, KavaniiServiceClient kavanii, BillingService billing,
+        AuditLog audit, TimeProvider clock, CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
+        if (!kavanii.IsConfigured) return Problem(StatusCodes.Status503ServiceUnavailable, "The Kavanii connection isn't set up on this server.");
+
+        var planBefore = a.PlanCode;
+        var placesBefore = a.Places;
+        if (await sync.SyncAsync(a, clock.GetUtcNow().UtcDateTime, ct) is null)
+            return Problem(StatusCodes.Status502BadGateway, "Kavanii didn't answer. Try again shortly.");
+        await db.SaveChangesAsync(ct);
+
+        var plan = a.PlanCode == planBefore && a.Places == placesBefore
+            ? $"plan unchanged ({a.PlanCode ?? "none"})"
+            : $"plan {planBefore ?? "none"} ({placesBefore} places) to {a.PlanCode} ({a.Places} places)";
+        await audit.WriteStaffAsync(user, BillingAuditActions.KavaniiRefresh, $"{a.PracticeName} ({a.PracticeId})",
+            AuditStatus.Success, $"Refreshed from Kavanii: {a.KavaniiPractitioners} practitioners, {plan}.");
         return Results.Ok(await Detail(a, db, billing.Stripe, clock, ct));
     }
 

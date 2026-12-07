@@ -109,6 +109,60 @@ public sealed class BillingStaffTests(BackOfficeFactory factory) : IClassFixture
         Assert.Null(accounts.Single(a => a.PracticeId == fresh).RegisteredUtc);
     }
 
+    [Theory]
+    [InlineData(0, "KAV101")]
+    [InlineData(1, "KAV101")]
+    [InlineData(2, "KAV102")]
+    [InlineData(5, "KAV102")]
+    [InlineData(6, "KAV105")]
+    [InlineData(15, "KAV107")]
+    [InlineData(40, "KAV107")]
+    public void A_plan_is_matched_to_the_smallest_tier_that_covers_the_practitioners(int practitioners, string expected)
+    {
+        var plans = Plan.Seed;
+        Assert.Equal(expected, PlanAlignment.ForPractitioners(plans, practitioners)!.Code);
+    }
+
+    [Fact]
+    public async Task Refresh_from_Kavanii_sets_a_trial_plan_from_its_practitioners_and_leaves_Stripe_plans_alone()
+    {
+        var kavanii = new StubKavanii();
+        using var factory = new BackOfficeFactory { KavaniiHandler = kavanii };
+        factory.Settings["Kavanii:BaseUrl"] = "https://kavanii.test/";
+        factory.Settings["Kavanii:ClientId"] = "backoffice";
+        factory.Settings["Kavanii:ClientSecret"] = "test-only-backoffice-secret";
+        var trial = await factory.SeedAccount(a => { a.PlanCode = null; a.Places = 1; });
+        var paying = await factory.SeedAccount(a =>
+        {
+            a.Status = BillingStatuses.Active;
+            a.StripeSubscriptionId = "sub_live";
+        });
+        foreach (var a in new[] { trial, paying })
+        {
+            kavanii.Practices.Add(new StubKavanii.Practice(a.PracticeId, a.PracticeName, a.Status, PlanCode: "KAV101", Places: 1));
+            kavanii.Activity[a.PracticeId] = new StubKavanii.Usage(7, 2, 1, 0);
+        }
+        var staff = await factory.SignedInClient(StaffRole.Admin);
+
+        var response = await staff.PostAsync($"/api/billing/accounts/{trial.Id}/refresh-from-kavanii", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var detail = await response.Content.ReadFromJsonAsync<AccountDetailDto>();
+        Assert.Equal("KAV105", detail!.PlanCode);
+        Assert.Equal(8, detail.Places);
+        Assert.Equal(7, detail.KavaniiPractitioners);
+        Assert.Equal("pending", detail.KavaniiPush.State); // Kavanii is told the new plan
+
+        response = await staff.PostAsync($"/api/billing/accounts/{paying.Id}/refresh-from-kavanii", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stored = await factory.Account(paying.PracticeId);
+        Assert.Equal("KAV102", stored.PlanCode); // Stripe owns a paying practice's plan
+        Assert.Equal(5, stored.Places);
+        Assert.Equal(7, stored.KavaniiPractitioners);
+
+        var support = await factory.SignedInClient(StaffRole.Support);
+        Assert.Equal(HttpStatusCode.Forbidden, (await support.PostAsync($"/api/billing/accounts/{trial.Id}/refresh-from-kavanii", null)).StatusCode);
+    }
+
     [Fact]
     public async Task Support_can_view_billing_but_not_act()
     {

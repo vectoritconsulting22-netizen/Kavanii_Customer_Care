@@ -105,6 +105,14 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
             await billing.EnqueuePushAsync(a, ct);
             changed = true;
         }
+        // The plan follows the practitioners set up in Kavanii; Kavanii is told the new plan and places.
+        if (await Billing.PlanAlignment.AlignAsync(db, a, summary, ct))
+        {
+            db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii, null,
+                $"Plan matched to {a.KavaniiPractitioners} practitioner{(a.KavaniiPractitioners == 1 ? "" : "s")} in Kavanii.");
+            await billing.EnqueuePushAsync(a, ct);
+            changed = true;
+        }
         if (changed) a.UpdatedUtc = now;
         // Trials found before owners were copied across get their registered owners as contacts.
         await Customers.RegisteredContacts.AddOwnersAsync(db, a, summary.Owners, now, ct);
