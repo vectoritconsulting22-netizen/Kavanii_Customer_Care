@@ -84,6 +84,14 @@ public static class StartupWarnings
     public static List<string> For(IConfiguration configuration, IHostEnvironment env)
     {
         var warnings = new List<string>();
+        // D15: say so when the AI region list names regions outside Australia (they're ignored) or Bedrock is set to one.
+        var ai = new Ai.AiOptions(configuration);
+        if (ai.IgnoredRegions.Count > 0)
+            warnings.Add($"{Ai.AiOptions.AllowedRegionsKey} lists {string.Join(", ", ai.IgnoredRegions)}, which is outside " +
+                         "Australia, so it is ignored. Customer, financial and support data only goes to Australian regions.");
+        if (ai.BedrockEnabled && !ai.RegionAllowed(ai.BedrockRegion))
+            warnings.Add($"Ai:Bedrock:Region is {ai.BedrockRegion}, which isn't an allowed Australian region, so features " +
+                         "that use customer, financial or support information won't use AI.");
         if (env.IsDevelopment()) return warnings;
 
         if (string.IsNullOrWhiteSpace(configuration[ConfigKeys.ForwardedKnownNetworks]) &&

@@ -257,6 +257,9 @@ public sealed class RealStripeGatewayTests
         Assert.Equal(new PaymentMethodInfo("card", "Visa ending 4242"), StripeGateway.Describe(card));
         var becs = new Stripe.PaymentMethod { Type = "au_becs_debit", AuBecsDebit = new Stripe.PaymentMethodAuBecsDebit { Last4 = "3456" } };
         Assert.Equal(new PaymentMethodInfo("au_becs_debit", "Direct debit, account ending 3456"), StripeGateway.Describe(becs));
+        // Phase 4: the card's expiry is kept for the "card expiring" notice (end of the expiry month).
+        var dated = new Stripe.PaymentMethod { Type = "card", Card = new Stripe.PaymentMethodCard { Brand = "visa", Last4 = "4242", ExpMonth = 2, ExpYear = 2027 } };
+        Assert.Equal(new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc), StripeGateway.Describe(dated).ExpiresUtc);
     }
 }
 

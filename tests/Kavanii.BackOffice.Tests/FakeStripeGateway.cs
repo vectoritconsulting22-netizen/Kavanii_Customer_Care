@@ -106,9 +106,10 @@ public sealed class FakeStripeGateway : IStripeGateway
     }
 
     public Task<StripeSubscriptionInfo> SetCancelAtPeriodEndAsync(string subscriptionId, bool cancelAtPeriodEnd,
-        CancellationToken ct)
+        CancellationToken ct, string? idempotencyKey = null)
     {
         Calls.Enqueue(cancelAtPeriodEnd ? "CancelAtPeriodEnd" : "Resume");
+        if (idempotencyKey is not null) IdempotencyKeys.Enqueue("kbo-" + idempotencyKey);
         var current = Subscriptions.TryGetValue(subscriptionId, out var s)
             ? s
             : new StripeSubscriptionInfo(subscriptionId, "cus_unknown", "active", null, null, null,
@@ -226,5 +227,175 @@ public sealed class FakeStripeGateway : IStripeGateway
         var id = Id("price");
         AddOnPrices.Enqueue((productId, addOnCode, amountExGstCents, recurring, id));
         return Task.FromResult(id);
+    }
+    // ---------- Money operations (Phase 2) ----------
+
+    /// <summary>Every idempotency key a money call used, with the "kbo-" prefix the real gateway adds.</summary>
+    public ConcurrentQueue<string> IdempotencyKeys { get; } = new();
+
+    /// <summary>What the plan change preview returns (Phase 4). Null: a $10.00 + GST charge now, $110.00 at renewal.</summary>
+    public StripeChangePreview? Preview { get; set; }
+
+    public ConcurrentQueue<(string SubscriptionId, string PriceId, string? TaxRateId)> Previews { get; } = new();
+
+    public Task<StripeChangePreview> PreviewPlanChangeAsync(string subscriptionId, string priceId, string? taxRateId, CancellationToken ct)
+    {
+        Calls.Enqueue("PreviewPlanChange");
+        if (FailNext.TryDequeue(out var fail)) throw new StripeGatewayException("Stripe refused the request: " + fail);
+        Previews.Enqueue((subscriptionId, priceId, taxRateId));
+        return Task.FromResult(Preview ?? new StripeChangePreview(1000, 100, 1100, 11000, new DateTime(2027, 1, 14, 0, 0, 0, DateTimeKind.Utc)));
+    }
+
+    /// <summary>Messages for the next money calls to fail with (a StripeGatewayException), in order.</summary>
+    public ConcurrentQueue<string> FailNext { get; } = new();
+
+    /// <summary>Messages for the next one-off charges to be refused with (the invoice stays open).</summary>
+    public ConcurrentQueue<string> RefuseNextCharge { get; } = new();
+
+    public ConcurrentQueue<StripeRefundRequest> RefundRequests { get; } = new();
+
+    public ConcurrentQueue<StripeCreditNoteRequest> CreditNoteRequests { get; } = new();
+
+    public ConcurrentQueue<StripeOneOffChargeRequest> OneOffCharges { get; } = new();
+
+    /// <summary>Invoices GetInvoiceAsync knows, by id (one-off charges are added here too).</summary>
+    public ConcurrentDictionary<string, StripeInvoiceInfo> InvoicesById { get; } = new();
+
+    public ConcurrentDictionary<string, StripeDisputeInfo> Disputes { get; } = new();
+
+    private readonly ConcurrentDictionary<string, object> _byKey = new();
+
+    private void Key(string key)
+    {
+        IdempotencyKeys.Enqueue("kbo-" + key);
+        if (FailNext.TryDequeue(out var message)) throw new StripeGatewayException("Stripe refused the request: " + message);
+    }
+
+    public Task<StripeRefundInfo> CreateRefundAsync(StripeRefundRequest request, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateRefund");
+        Key(request.IdempotencyKey);
+        var refund = (StripeRefundInfo)_byKey.GetOrAdd("refund:" + request.IdempotencyKey, _ =>
+        {
+            RefundRequests.Enqueue(request);
+            request.Metadata.TryGetValue("money_request_id", out var requestId);
+            return new StripeRefundInfo(Id("re"), request.ChargeId ?? "ch_from_" + request.PaymentIntentId,
+                request.PaymentIntentId, request.AmountCents, "succeeded", "requested_by_customer", DateTime.UtcNow, requestId);
+        });
+        return Task.FromResult(refund);
+    }
+
+    public Task<StripeCreditNoteInfo> CreateCreditNoteAsync(StripeCreditNoteRequest request, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateCreditNote");
+        Key(request.IdempotencyKey);
+        var note = (StripeCreditNoteInfo)_byKey.GetOrAdd("cn:" + request.IdempotencyKey, _ =>
+        {
+            CreditNoteRequests.Enqueue(request);
+            request.Metadata.TryGetValue("money_request_id", out var requestId);
+            var id = Id("cn");
+            return new StripeCreditNoteInfo(id, "CN-" + id[^4..], request.InvoiceId, null, request.AmountCents, "issued",
+                request.Mode, request.Memo, request.Mode == "refund" ? Id("re") : null, DateTime.UtcNow, requestId);
+        });
+        return Task.FromResult(note);
+    }
+
+    public Task<StripeOneOffChargeResult> CreateOneOffChargeAsync(StripeOneOffChargeRequest request, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateOneOffCharge");
+        Key(request.IdempotencyKey);
+        var result = (StripeOneOffChargeResult)_byKey.GetOrAdd("oneoff:" + request.IdempotencyKey, _ =>
+        {
+            OneOffCharges.Enqueue(request);
+            var gst = request.TaxRateId is null ? 0 : BillingMath.Gst(request.AmountExGstCents);
+            var total = request.AmountExGstCents + gst;
+            var refused = request.ChargeNow && RefuseNextCharge.TryDequeue(out var why) ? why : null;
+            var paid = request.ChargeNow && refused is null;
+            var id = Id("in");
+            var now = DateTime.UtcNow;
+            var invoice = new StripeInvoiceInfo(id, "ONE-" + id[^4..], now, total, paid ? "paid" : "open", null,
+                $"https://invoice.stripe.test/{id}", request.CustomerId, request.AmountExGstCents, gst, paid ? total : 0,
+                paid ? 0 : total, request.ChargeNow ? null : now.AddDays(request.DaysUntilDue), paid ? now : null,
+                request.ChargeNow ? 1 : 0, null, paid ? Id("ch") : null, paid ? Id("pi") : null, null, "one-off", "manual",
+                request.Description);
+            InvoicesById[id] = invoice;
+            return new StripeOneOffChargeResult(invoice, refused);
+        });
+        return Task.FromResult(result);
+    }
+
+    public Task<StripeInvoiceInfo?> GetInvoiceAsync(string invoiceId, CancellationToken ct)
+    {
+        Calls.Enqueue("GetInvoice");
+        if (InvoicesById.TryGetValue(invoiceId, out var invoice)) return Task.FromResult<StripeInvoiceInfo?>(invoice);
+        return Task.FromResult(Invoices.FirstOrDefault(i => i.Id == invoiceId));
+    }
+
+    public Task<StripeDisputeInfo?> GetDisputeAsync(string disputeId, CancellationToken ct)
+    {
+        Calls.Enqueue("GetDispute");
+        return Task.FromResult(Disputes.TryGetValue(disputeId, out var d) ? d : null);
+    }
+
+    public Task<string> CreateDiscountCouponAsync(StripeCouponRequest request, string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateCoupon");
+        Key(idempotencyKey);
+        var id = (string)_byKey.GetOrAdd("coupon:" + idempotencyKey, _ =>
+        {
+            Coupons.Enqueue(request);
+            return Id("coupon");
+        });
+        return Task.FromResult(id);
+    }
+
+    public Task ApplyDiscountCouponAsync(string subscriptionId, string couponId, string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue("ApplyCoupon");
+        Key(idempotencyKey);
+        _byKey.GetOrAdd("apply:" + idempotencyKey, _ =>
+        {
+            AppliedCoupons.Enqueue((subscriptionId, couponId));
+            return couponId;
+        });
+        return Task.CompletedTask;
+    }
+
+    // ---------- Pricing and features (Phase 3) ----------
+
+    public ConcurrentQueue<(string Id, StripeKeyedPriceRequest Request)> KeyedPrices { get; } = new();
+
+    public ConcurrentQueue<(string SubscriptionId, string PriceId, string IdempotencyKey)> RenewalPriceChanges { get; } = new();
+
+    public Task<string> CreateKeyedPriceAsync(StripeKeyedPriceRequest request, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateKeyedPrice");
+        Key(request.IdempotencyKey);
+        var id = (string)_byKey.GetOrAdd("price:" + request.IdempotencyKey, _ =>
+        {
+            var made = Id("price");
+            KeyedPrices.Enqueue((made, request));
+            return made;
+        });
+        return Task.FromResult(id);
+    }
+
+    public Task<StripeSubscriptionInfo> ChangePriceAtRenewalAsync(string subscriptionId, string priceId, string? taxRateId,
+        string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue("ChangePriceAtRenewal");
+        Key(idempotencyKey);
+        var updated = (StripeSubscriptionInfo)_byKey.GetOrAdd("renewal:" + idempotencyKey, _ =>
+        {
+            RenewalPriceChanges.Enqueue((subscriptionId, priceId, idempotencyKey));
+            var current = Subscriptions.TryGetValue(subscriptionId, out var s)
+                ? s
+                : new StripeSubscriptionInfo(subscriptionId, "cus_unknown", "active", null, null, null,
+                    DateTime.UtcNow.AddDays(30), null, false, null, null);
+            var next = current with { PriceId = priceId };
+            Subscriptions[subscriptionId] = next;
+            return next;
+        });
+        return Task.FromResult(updated);
     }
 }

@@ -35,6 +35,24 @@ public static class BillingMath
         return account.Interval == BillingIntervals.Year ? charge / 12m : charge;
     }
 
+    // ---------- Units and locations (Phase 3) ----------
+
+    /// <summary>Annual is 10 times monthly (2 months free, decision D3).</summary>
+    public const int AnnualMonths = 10;
+
+    public static long AnnualFromMonthly(long monthlyCents) => monthlyCents * AnnualMonths;
+
+    /// <summary>
+    /// A price by units, whatever the unit is (practitioners today, residents later): the base price plus each unit over
+    /// the included number at the extra price. Never below the base price.
+    /// </summary>
+    public static long UnitChargeExGst(long baseCents, int includedUnits, long extraUnitCents, int units) =>
+        baseCents + Math.Max(0, units - Math.Max(0, includedUnits)) * Math.Max(0, extraUnitCents);
+
+    /// <summary>What a price difference for one interval is worth a month (a year's difference / 12).</summary>
+    public static decimal MonthlyEffectCents(long differenceCents, string interval) =>
+        interval == BillingIntervals.Year ? differenceCents / 12m : differenceCents;
+
     public static long RoundCents(decimal cents) => (long)Math.Round(cents, MidpointRounding.AwayFromZero);
 
     /// <summary>

@@ -1,4 +1,6 @@
 using Kavanii.BackOffice.Api.Ai;
+using Kavanii.BackOffice.Api.Analytics;
+using Kavanii.BackOffice.Api.Retention;
 using Kavanii.BackOffice.Api.ContactCentre;
 using Kavanii.BackOffice.Api.Marketing;
 using Kavanii.BackOffice.Api.Insights;
@@ -79,6 +81,16 @@ builder.Services.AddScoped<SubscriptionLifecycleJob>();
 builder.Services.AddScoped<StripeReconciliation>();
 builder.Services.AddScoped<SubscriptionPolicyService>();
 builder.Services.AddScoped<TrialCreditService>();
+builder.Services.AddScoped<MoneyMirror>();
+builder.Services.AddScoped<MoneyOperations>();
+builder.Services.AddScoped<BillingReminderService>();
+builder.Services.AddScoped<PriceMoveJob>();
+// Billing notices (Phase 4): rules, templates, the engine and the one sender.
+builder.Services.AddScoped<global::Kavanii.BackOffice.Api.Notices.NoticeService>();
+builder.Services.AddScoped<global::Kavanii.BackOffice.Api.Notices.NoticeEngine>();
+builder.Services.AddScoped<global::Kavanii.BackOffice.Api.Audit.AuditChain>();
+builder.Services.AddScoped<UsagePullService>();
+builder.Services.AddScoped<CreditNoticeJob>();
 if (!isCli) builder.Services.AddHostedService<BillingBackgroundService>();
 
 // Support desk and live chat (contract 6). Emails go through IEmailSender: Microsoft Graph or SMTP, else logged only.
@@ -106,6 +118,7 @@ builder.Services.AddBackOfficeAi(builder.Configuration);
 builder.Services.AddContactCentre(builder.Configuration);
 builder.Services.AddMarketing(builder.Configuration);
 builder.Services.AddInsights(builder.Configuration);
+builder.Services.AddAnalyticsAndRetention();
 if (!isCli) builder.Services.AddHostedService<SupportBackgroundService>();
 if (!isCli) builder.Services.AddHostedService<SupportMailboxService>();
 if (!isCli) builder.Services.AddHostedService<NightlyJobsService>();
@@ -195,6 +208,11 @@ app.MapServiceApiEndpoints();
 app.MapBillingServiceEndpoints();
 app.MapBillingStaffEndpoints();
 app.MapLifecycleStaffEndpoints();
+app.MapMoneyEndpoints();
+global::Kavanii.BackOffice.Api.Notices.NoticeEndpoints.MapNoticeEndpoints(app);
+global::Kavanii.BackOffice.Api.Billing.PracticePortalEndpoints.MapPracticePortalEndpoints(app);
+global::Kavanii.BackOffice.Api.Billing.BillingHistory.MapBillingHistory(app);
+app.MapUsageStaffEndpoints();
 app.MapSupportServiceEndpoints();
 app.MapSupportStaffEndpoints();
 app.MapSupportTicketToolsEndpoints();
@@ -209,6 +227,8 @@ app.MapAiEndpoints();
 app.MapContactCentreEndpoints();
 app.MapMarketingEndpoints();
 app.MapInsightsEndpoints();
+app.MapRevenueEndpoints();
+app.MapRetentionEndpoints();
 app.MapEmailInbound();
 app.MapHub<SupportHub>(SupportHub.Path).RequireAuthorization(Policies.SupportView);
 

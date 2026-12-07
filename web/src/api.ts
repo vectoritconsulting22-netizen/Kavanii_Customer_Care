@@ -18,6 +18,8 @@ export const P = {
   customersEdit: 'customers.records:edit',
   dashboardView: 'customers.dashboard:view',
   revenueView: 'customers.revenue:view',
+  retentionView: 'customers.retention:view',
+  retentionEdit: 'customers.retention:edit',
   insightsView: 'customers.insights:view',
   trialsView: 'trials.trials:view',
   trialsEdit: 'trials.trials:edit',
@@ -25,6 +27,13 @@ export const P = {
   billingEdit: 'billing.accounts:edit',
   pricesEdit: 'billing.prices:edit',
   forecastEdit: 'billing.forecast:edit',
+  moneyEdit: 'billing.money:edit',
+  moneyApprove: 'billing.approve:edit',
+  outstandingView: 'billing.outstanding:view',
+  outstandingEdit: 'billing.outstanding:edit',
+  exportView: 'billing.export:view',
+  noticesView: 'billing.notices:view',
+  noticesEdit: 'billing.notices:edit',
   ticketsView: 'support.tickets:view',
   ticketsEdit: 'support.tickets:edit',
   deskSettings: 'support.settings:edit',
@@ -343,12 +352,15 @@ export interface AccountDetail extends AccountRow {
   graceEndsUtc?: string | null;
   statusChangedUtc?: string | null;
   onTrial?: boolean;
+  /** Billing notices held back for this practice (test and QA practices). */
+  noticesHeld?: boolean;
+  noticesHeldReason?: string | null;
 }
 
 /** One change to an account's status or plan. */
 export interface SubscriptionChange {
   id: number;
-  field: 'status' | 'plan';
+  field: 'status' | 'plan' | 'price';
   oldValue: string | null;
   newValue: string | null;
   oldLabel: string | null;

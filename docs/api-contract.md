@@ -1,4 +1,4 @@
-# Kavanii ↔ Back Office API contract (v4)
+# Kavanii ↔ Back Office API contract (v7)
 
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
@@ -8,6 +8,11 @@ Neither app reads the other's database.
 - v2: billing (section 5).
 - v3: the support desk and live chat (section 6).
 - v4: the subscription lifecycle, settings and trial credits (section 7; Platform Owner decisions D1, D2, D9, D13, 6 Dec 2026).
+- v5: money operations (5.3 mirror events, 7.6 credit adjustments).
+- v6: pricing and features: plan features and scheduled price changes (section 8; decisions D3, D7, D16).
+- v7: plan change preview, cancel and undo from Kavanii (5.5 to 5.7), invoice source (5.2), and billing notices
+  (section 9; decisions D8, D14, D17). The location charge from v6 is withdrawn: the price depends only on practitioners.
+- v8: usage and credits (section 10; decisions D4, D5, D17, Phase 5). Credit notices go out as billing notices (9.1).
 
 ## 1. Authentication (both directions, same rules)
 
@@ -117,7 +122,8 @@ All amounts are in cents, AUD. 404 `{ "error": "not_found" }` when the Back Offi
   "nextPayment": { "dueAt": "2026-12-14T00:00:00Z", "amountExGst": 8500, "gst": 850, "amountIncGst": 9350 },
   "paymentMethod": { "type": "card" | "au_becs_debit" | null, "label": "Visa ending 4242" },
   "legacyPriceUntil": "2027-12-01T00:00:00Z",
-  "plans": [ { "code": "KAV101", "name": "1 practitioner", "practitioners": 1, "monthlyExGst": 4000, "annualExGst": 40000 } ] }
+  "plans": [ { "code": "KAV101", "name": "1 practitioner", "practitioners": 1, "monthlyExGst": 4000, "annualExGst": 40000,
+               "features": [ "Appointments and calendar", "Online booking", "…" ] } ] }
 ```
 
 `POST {backoffice}/api/v1/practices/{practiceId}/checkout` (write) `{ "planCode": "KAV105", "interval": "year", "returnUrl": "https://…" }`
@@ -131,8 +137,9 @@ Portal>" }` to update the card or direct debit, see invoices, or cancel at the e
 before the practice has a Stripe customer.
 
 `GET {backoffice}/api/v1/practices/{practiceId}/invoices` (read) → `{ "items": [ { "id": "in_…", "number": "KAV-0012",
-"date": "…", "totalIncGst": 9350, "status": "paid" | "open" | "void" | "uncollectible", "pdfUrl": "<Stripe hosted PDF>" } ] }`
-— only that practice's invoices, newest first, up to 24.
+"date": "…", "totalIncGst": 9350, "status": "paid" | "open" | "void" | "uncollectible", "pdfUrl": "<Stripe hosted PDF>",
+"source": "stripe" | "zoho" } ] }` — only that practice's invoices, newest first, up to 24. `source` is "zoho" for history
+imported from Zoho Billing (no PDF, never charged again).
 
 ### 5.3 Stripe → Back Office
 
@@ -140,6 +147,13 @@ before the practice has a Stripe customer.
 once). Events: `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`,
 `invoice.payment_failed`. After each, the Back Office sends the practice's status to Kavanii (5.1); if Kavanii can't be
 reached, it retries from an outbox until it can.
+
+Since v5 (money operations) the Back Office also keeps its own copy of invoices, refunds, credit notes and disputes from
+these events: `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`,
+`invoice.marked_uncollectible`, `charge.refunded`, `credit_note.created`, `charge.dispute.created`,
+`charge.dispute.updated`, `charge.dispute.closed`. Each copy keeps the time of the last Stripe event applied to it, so an
+older event arriving late never undoes a newer one. Only invoices on a subscription change the practice's status; refund,
+credit note and dispute events never do, so nothing new is sent to Kavanii for them.
 
 ## 6. Support desk and live chat (v3)
 
@@ -486,3 +500,201 @@ twice adds them once (`duplicate: true`). Recorded in the credit ledger as a pro
 `GET {kavanii}/service/v1/practices/{id}/summary` adds `"ownerActivated": true` (the owner has confirmed their email) and
 `"everPaid": true` (the practice has ever been on a paid status).
 
+
+### 7.6 Kavanii: adjust credits (scope `subscriptions.write`, v5)
+
+`POST {kavanii}/service/v1/practices/{practiceId}/credits/adjust`
+
+```json
+{
+  "creditType": "ai",
+  "credits": -200,
+  "reason": "Gift given twice by mistake",
+  "reference": "bo-adj-42",
+  "requestedBy": "jo@kavanii.com.au",
+  "approvedBy": "sam@kavanii.com.au"
+}
+```
+
+- `creditType`: `ai` or `sms`. `credits`: a whole number, not 0; positive adds, negative takes away (any status, not only
+  trials).
+- `reference`: `bo-adj-<money request id>`. The same reference twice changes the balance once (`duplicate: true` and the
+  balance as it is).
+- `requestedBy`: the staff email who asked. `approvedBy`: the staff email who approved, or `null` when the amount was at or
+  under the Back Office approval limit and no second person was needed. 400 `invalid_request` when `approvedBy` equals
+  `requestedBy` (nobody approves their own).
+
+200 `{ "practiceId": "guid", "creditType": "ai", "credits": -200, "balance": 1300, "duplicate": false }`.
+409 `{ "error": "insufficient_balance", "balance": 150 }` when taking away more than the practice has (nothing changes).
+400 for a bad type, 0 credits or a missing reason or reference. Recorded in the credit ledger as a staff adjustment with the
+reason and both people.
+
+## 8. Pricing and features (v6, changed in v7)
+
+Decisions: D3 (keep the five practitioner tiers; annual = 10 × monthly), D7 (every existing feature stays in every plan;
+AI is paid with credits; practitioners are what the plans differ by; customers never lose a feature they have), D16 (a
+price rise needs a second person to approve it).
+
+**v7: there is no location charge.** The Platform Owner confirmed on 7 Dec 2026 that Kavanii's price depends only on the
+number of practitioners. The v6 location terms are withdrawn: the Back Office no longer sends `locationsIncluded` or
+`extraLocationPriceCents` in `PUT …/subscription`, no longer adds an "Extra location" item to Stripe subscriptions, and
+plan cards no longer carry `locationsIncluded` or `extraLocationMonthlyExGst`. Kavanii should ignore those fields if it
+stored them and must not show a per-location charge.
+
+### 8.3 Plan cards (5.2, extended)
+
+Each plan in `GET {backoffice}/api/v1/practices/{practiceId}/subscription` has `features`: the plain names of what the plan
+includes, in display order (for example "Online booking", "Medicare, DVA and health fund claiming", "AI features (paid
+with credits)"). Today every plan has the same list.
+
+### 8.4 Scheduled price changes
+
+A plan price can be changed from a future date (at least 30 days ahead by default). New sign-ups get the new price from
+that date: `plans[].monthlyExGst` / `annualExGst` change on the day. Practices already paying move at their first renewal
+on or after it, with no part-period charge; the next `PUT …/subscription` is unchanged (the plan code stays the same).
+Kavanii needs no change for this. Practices are told through a `price_change` notice (section 9) as soon as the change
+is scheduled, and always before its "tell customers by" date.
+
+## 5.5 to 5.7 Plan change preview, cancel and undo (v7)
+
+Same service auth as checkout and the portal (scope `subscriptions.write`). Errors the practice can see come back as
+`{ "message": "…" }` in plain words. 404 `{ "error": "not_found" }` for an unknown practice; 503 `billing_not_connected`
+when Stripe isn't set up; 502 `stripe_error` when Stripe fails.
+
+### 5.5 `POST {backoffice}/api/v1/practices/{practiceId}/preview`
+
+`{ "planCode": "KAV103", "interval": "month" | "year" }` → 200
+
+```json
+{ "dueNowExGst": 1000, "dueNowGst": 100, "dueNowIncGst": 1100, "renewalIncGst": 16500,
+  "renewalDate": "2027-01-14T00:00:00Z", "effective": "now" }
+```
+
+Cents. `dueNow*` is the part-period difference, from Stripe's upcoming invoice; below zero is a credit. It is added to
+the next invoice, the same as checkout's plan change. `renewalIncGst` is what the next full period costs on the new plan.
+`effective` is "now" today (plan changes apply straight away); "period_end" is reserved. 400 `{ message }` for an unknown or
+inactive plan or a bad interval; 409 `{ message }` when there is no subscription yet (use checkout).
+
+### 5.6 `POST {backoffice}/api/v1/practices/{practiceId}/cancel`
+
+`{ "reason": "too_expensive" | "missing_features" | "switching" | "closing" | "not_using" | "other", "feedback": "…" }`
+(`feedback` optional, up to 1000 characters) → 200 `{ "status": "cancellation_scheduled", "endsAt": "…" }`.
+
+The plan ends at the end of the paid period (Stripe `cancel_at_period_end`); there is no refund. The reason and feedback
+are kept. The new status is pushed to Kavanii (5.1) and a `cancellation_scheduled` notice is sent (section 9). Calling
+it again while already cancelling changes nothing and returns the same body. 400 `{ message }` for a missing or unknown
+reason; 409 `{ message }` when there's no paid plan or it has already ended.
+
+### 5.7 `POST {backoffice}/api/v1/practices/{practiceId}/reactivate`
+
+`{}` → 200 `{ "status": "active" | "reactivated", "renewsAt": "…" }`. Undoes a cancellation before the plan ends; the
+status is pushed to Kavanii and a `reactivated` notice is sent. When nothing is cancelling it returns the current status.
+409 `{ message }` when the plan has already ended (choose a plan through checkout instead).
+
+D14: these calls change billing, so Kavanii asks the owner for a step-up (MFA) check before calling them. The Back Office
+trusts the service token and does not check it again.
+
+## 9. Billing notices (v7)
+
+Decision D17: the Back Office owns the notice rules, timing, wording and triggers. Kavanii delivers each notice by bell
+and email to the practice's owners, and by SMS only when the notice is critical (payment, suspension or access).
+
+### 9.1 Kavanii: deliver a notice (scope `subscriptions.write`)
+
+`POST {kavanii}/service/v1/practices/{practiceId}/notices`
+
+```json
+{ "noticeId": "bo-payment_failed-6f1c…-20270114", "kind": "payment_failed", "severity": "info" | "warning" | "critical",
+  "title": "We couldn't take your payment", "message": "Your payment of $93.50 didn't go through. …",
+  "link": "/settings/subscription", "channels": [ "bell", "email", "sms" ] }
+```
+
+- `noticeId` up to 80 characters, `kind` up to 60, `title` up to 120, `message` up to 1000. `link` is a Kavanii path
+  starting with `/`.
+- 400 when `sms` is asked for and `severity` isn't `critical`.
+- Kavanii sends to the practice's owners and answers 200 with every delivery:
+
+```json
+{ "noticeId": "…", "deliveries": [ { "channel": "bell", "userId": "…", "status": "sent" | "failed" | "skipped",
+  "detail": null, "attempts": 1, "updatedUtc": "…" } ] }
+```
+
+- Posting the same `noticeId` again never sends twice: only deliveries that `failed` are tried again, and the full list
+  comes back. `skipped` with a detail mentioning "test" means a test or QA practice (the Back Office records it as held back).
+- 404 when Kavanii doesn't know the practice (the Back Office then emails the billing email directly).
+
+`GET {kavanii}/service/v1/practices/{practiceId}/notices/{noticeId}` → the same body, or 404.
+
+### 9.2 What the Back Office sends
+
+Notice ids are `bo-<trigger>-<accountId>-<period>`, so each notice is made once. Triggers: `trial_ending_7`,
+`trial_ending_3`, `trial_ending_1`, `trial_ending_0`, `trial_ended`, `payment_failed`, `payment_overdue`, `grace_ending`,
+`suspended`, `renewal_reminder`, `card_expiring`, `card_update_request`, `cancellation_scheduled`, `cancellation_confirmed`,
+`reactivated`, `price_change`. Only `grace_ending` and `suspended` are critical (with SMS) by default. Staff can change
+the wording, timing and channels.
+
+The Back Office only uses Kavanii when the practice summary (section 4) lists at least one owner. With no owner to reach
+it emails the practice's billing email itself. Money notices also go as a copy to the billing email when it isn't one of
+the owners' addresses. Failures are tried again (1 minute, doubling to 1 hour, for up to two days).
+
+The Back Office is the only sender of trial, payment and suspension notices (Platform Owner, 7 Dec 2026), and its trial
+reminders start switched on. When a server is connected to the Back Office (`BackOffice:BaseUrl` set), Kavanii's
+SubscriptionNoticeRunner still keeps statuses up to date (trial_expired, when a failed payment was first seen) but sends no
+owner notices, so practices aren't told twice.
+
+## 10. Usage and credits (v8)
+
+Kavanii reports usage; the Back Office stores it, works out costs and margin, and decides credit notices (D17). Dates are
+Sydney calendar dates (`yyyy-MM-dd`). No patient data. Phone and video minutes are paid with AI credits (D4) but reported
+on their own.
+
+A usage day (`UsageDay`):
+
+```json
+{
+  "date": "2026-12-07", "smsSent": 42, "phoneMinutes": 18.5, "videoMinutes": 60,
+  "sms": { "used": 45, "purchased": 0, "autoTopUp": 0, "promotion": 0, "adjustment": 0, "refunded": 0, "closingBalance": 955 },
+  "ai":  { "used": 310, "purchased": 1000, "autoTopUp": 0, "promotion": 0, "adjustment": 0, "refunded": 0, "closingBalance": 2690 },
+  "aiByFeature": { "notes": 120, "dictation": 40, "receptionist": 30, "telehealthVideo": 120, "copilot": 0, "other": 0 },
+  "money": { "purchases": 1, "subtotalCents": 5000, "gstCents": 500, "totalCents": 5500, "refundedCents": 0 }
+}
+```
+
+`money` is credit purchases paid that day (both credit types); `refundedCents` includes GST. `refunded` is credits taken
+back by refunds and disputes (net). Totals have the same shape without `date`; their `closingBalance` is the balance at the
+end of the range.
+
+### 10.1 Kavanii: one practice's usage (scope `practices.read`)
+
+`GET {kavanii}/service/v1/practices/{practiceId}/usage?from=2026-11-01&to=2026-12-07` (at most 400 days; 404 `not_found`)
+
+200 `{ "practiceId", "from", "to", "timeZone": "Australia/Sydney", "days": [UsageDay, ...every day], "totals": Totals,
+"balances": { "sms": 955, "ai": 2690, "asOfUtc": "..." } }`
+
+### 10.2 Kavanii: every practice's usage (scope `practices.read`)
+
+`GET {kavanii}/service/v1/usage?from=&to=&page=1&pageSize=100` (at most 31 days; `pageSize` 1–500)
+
+200 `{ "from", "to", "timeZone", "page", "pageSize", "total", "platform": { "days": [UsageDay], "totals": Totals },
+"practices": [ { "practiceId", "name", "days": [UsageDay, ...every day] } ] }`. Only practices with activity in the range
+are listed (and counted in `total`). The Back Office pulls the last few days daily and replaces what it held for those
+days, so a repeat pull is harmless.
+
+### 10.3 Kavanii: credit balances and cycles (scope `practices.read`)
+
+`GET {kavanii}/service/v1/credits/balances?page=1&pageSize=500`
+
+200 `{ "page", "pageSize", "total", "asOfUtc", "items": [ { "practiceId", "creditType": "sms" | "ai", "balance": 120,
+"cycleStartUtc": "...", "cycleStartBalance": 1000, "cycleReference": "purchase:7f3c..." } ] }`
+
+A cycle starts at the practice's last credit addition (purchase, automatic top-up, promotion or grant, positive adjustment,
+opening balance). `cycleStartBalance` is the balance right after it; `cycleReference` (up to 40 characters) names it. Only
+wallets that have had an addition are listed.
+
+### 10.4 Back Office: credit notices (uses 9.1)
+
+Every hour the Back Office reads 10.3 and, per practice, credit type and cycle, works out the share used:
+`(cycleStartBalance - balance) / cycleStartBalance`. At 50%, 75% and 90% it sends a notice by bell and email (90% is a
+warning); at 100% (the balance is 0 or less) a critical notice by bell, email and SMS. Only the highest threshold newly
+passed is sent; lower ones passed at the same time are not sent that cycle. The `noticeId` is fixed for practice, credit
+type, cycle and threshold, so a retry never sends twice. A new purchase or top-up starts a new cycle.

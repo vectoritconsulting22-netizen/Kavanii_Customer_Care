@@ -8,7 +8,11 @@ using Microsoft.Extensions.Options;
 
 namespace Kavanii.BackOffice.Api.Billing;
 
-public sealed record PlanDto(string Code, string Name, int Practitioners, long MonthlyExGst, long AnnualExGst);
+/// <summary>
+/// A plan card. Plans differ only by practitioners; Features are the plain names of what the plan includes (Phase 3).
+/// </summary>
+public sealed record PlanDto(string Code, string Name, int Practitioners, long MonthlyExGst, long AnnualExGst,
+    IReadOnlyList<string>? Features = null);
 
 public sealed record PaymentMethodDto(string? Type, string? Label);
 
@@ -64,11 +68,15 @@ public static class BillingServiceEndpoints
 
     // ---------- Shapes ----------
 
-    internal static PlanDto ToDto(Plan p) => new(p.Code, p.Name, p.Practitioners, p.MonthlyExGstCents, p.AnnualExGstCents);
+    internal static PlanDto ToDto(Plan p, IReadOnlyList<string>? features = null) =>
+        new(p.Code, p.Name, p.Practitioners, p.MonthlyExGstCents, p.AnnualExGstCents, features ?? []);
 
-    internal static async Task<IReadOnlyList<PlanDto>> ActivePlans(BackOfficeDbContext db, CancellationToken ct) =>
-        (await db.Plans.AsNoTracking().Where(p => p.Active).OrderBy(p => p.SortOrder).ToListAsync(ct))
-        .Select(ToDto).ToList();
+    internal static async Task<IReadOnlyList<PlanDto>> ActivePlans(BackOfficeDbContext db, CancellationToken ct)
+    {
+        var plans = await db.Plans.AsNoTracking().Where(p => p.Active).OrderBy(p => p.SortOrder).ToListAsync(ct);
+        var features = await Pricing.FeatureCatalogue.NamesByPlanAsync(db, ct);
+        return plans.Select(p => ToDto(p, features.GetValueOrDefault(p.Code))).ToList();
+    }
 
     internal static IResult Error(int status, string error, string? message = null) =>
         Results.Json(message is null

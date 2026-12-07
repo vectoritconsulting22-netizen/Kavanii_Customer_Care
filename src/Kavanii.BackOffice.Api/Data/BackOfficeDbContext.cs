@@ -36,6 +36,26 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
 
     public DbSet<TrialCreditGrant> TrialCreditGrants => Set<TrialCreditGrant>();
 
+    // Money operations (Phase 2): Stripe mirror, money requests and reminders. Configured in Billing/MoneyEntities.cs.
+    public DbSet<BillingInvoice> BillingInvoices => Set<BillingInvoice>();
+
+    public DbSet<BillingRefund> BillingRefunds => Set<BillingRefund>();
+
+    public DbSet<BillingCreditNote> BillingCreditNotes => Set<BillingCreditNote>();
+
+    public DbSet<BillingDispute> BillingDisputes => Set<BillingDispute>();
+
+    public DbSet<MoneyRequest> MoneyRequests => Set<MoneyRequest>();
+
+    public DbSet<BillingReminder> BillingReminders => Set<BillingReminder>();
+
+    // Usage and credits (Phase 5). Configured in Billing/UsageEntities.cs.
+    public DbSet<PracticeUsageDay> PracticeUsageDays => Set<PracticeUsageDay>();
+
+    public DbSet<UnitCost> UnitCosts => Set<UnitCost>();
+
+    public DbSet<CreditNotice> CreditNotices => Set<CreditNotice>();
+
     /// <summary>
     /// Who is changing billing accounts in this unit of work, for the subscription history. Set by the webhook, the jobs
     /// and staff actions; anything else is recorded as "system".
@@ -108,6 +128,12 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.Status).HasMaxLength(32).IsRequired();
             e.HasIndex(x => x.OccurredUtc);
             e.HasIndex(x => new { x.ActorType, x.OccurredUtc });
+            e.Property(x => x.PrevHash).HasMaxLength(64);
+            e.Property(x => x.Hash).HasMaxLength(64);
+            // One row per chain place, so two servers can't fork the chain.
+            e.HasIndex(x => x.ChainIndex).IsUnique();
+            // Finds the rows still to seal without reading the whole log.
+            e.HasIndex(x => x.Id).HasFilter("\"ChainIndex\" IS NULL").HasDatabaseName("IX_AuditEvent_Unsealed");
         });
 
         modelBuilder.Entity<Plan>(e =>
@@ -119,6 +145,8 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.StripeProductId).HasMaxLength(100);
             e.Property(x => x.StripeMonthlyPriceId).HasMaxLength(100);
             e.Property(x => x.StripeAnnualPriceId).HasMaxLength(100);
+            e.Property(x => x.PricingModel).HasMaxLength(30).IsRequired().HasDefaultValue(Pricing.PricingModels.PerPractitioner);
+            e.Property(x => x.UnitLabel).HasMaxLength(30).IsRequired().HasDefaultValue("practitioner");
             e.HasData(Plan.Seed);
         });
 
@@ -136,6 +164,7 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.HasIndex(x => x.StripeCustomerId);
             e.Property(x => x.StripeSubscriptionId).HasMaxLength(100);
             e.HasIndex(x => x.StripeSubscriptionId);
+            e.Property(x => x.StripePriceId).HasMaxLength(100);
             e.Property(x => x.PaymentMethodType).HasMaxLength(30);
             e.Property(x => x.PaymentMethodLabel).HasMaxLength(100);
             e.Property(x => x.LegacyCouponId).HasMaxLength(100);
@@ -240,6 +269,41 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.StaffName).HasMaxLength(200);
             e.HasIndex(x => new { x.AccountId, x.CreatedUtc });
             e.HasOne<BillingAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PracticeUsageDay>(e =>
+        {
+            e.ToTable("PracticeUsageDay");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.PracticeId, x.Date }).IsUnique();
+            e.HasIndex(x => x.Date);
+            e.Property(x => x.PhoneMinutes).HasPrecision(12, 2);
+            e.Property(x => x.VideoMinutes).HasPrecision(12, 2);
+        });
+
+        modelBuilder.Entity<UnitCost>(e =>
+        {
+            e.ToTable("UnitCost");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Key).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Value).HasPrecision(14, 6);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.Property(x => x.CreatedBy).HasMaxLength(200);
+            e.HasIndex(x => new { x.Key, x.EffectiveFrom }).IsUnique();
+        });
+
+        modelBuilder.Entity<CreditNotice>(e =>
+        {
+            e.ToTable("CreditNotice");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.CreditType).HasMaxLength(10).IsRequired();
+            e.Property(x => x.CycleReference).HasMaxLength(40).IsRequired();
+            e.Property(x => x.NoticeId).HasMaxLength(80).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.Property(x => x.DeliverySummary).HasMaxLength(300);
+            e.Property(x => x.LastError).HasMaxLength(500);
+            e.HasIndex(x => new { x.PracticeId, x.CreditType, x.CycleReference, x.Threshold }).IsUnique();
+            e.HasIndex(x => x.Status);
         });
 
         modelBuilder.Entity<BillingSetting>(e =>

@@ -24,7 +24,7 @@ public sealed record DiscountRequest(decimal? PercentOff, int? Months, string? R
 public sealed record CustomerDiscountDto(Guid Id, decimal PercentOff, int Months, string Reason,
     bool AppliedToSubscription, string CreatedBy, DateTime CreatedUtc);
 
-public sealed record DiscountResultDto(CustomerDiscountDto Discount, string Message);
+public sealed record DiscountResultDto(CustomerDiscountDto? Discount, string Message, bool Pending = false, long? RequestId = null);
 
 public static partial class PricingEndpoints
 {
@@ -435,7 +435,7 @@ public static partial class PricingEndpoints
         .OrderByDescending(d => d.CreatedUtc).FirstOrDefault()?.StripeCouponId;
 
     private static async Task<IResult> GiveDiscount(Guid accountId, DiscountRequest? request, ClaimsPrincipal user,
-        BackOfficeDbContext db, IStripeGateway stripe, AuditLog audit, TimeProvider clock, CancellationToken ct)
+        BackOfficeDbContext db, IStripeGateway stripe, MoneyOperations ops, CancellationToken ct)
     {
         var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.Id == accountId, ct);
         if (a is null) return Problem(StatusCodes.Status404NotFound, "That billing account wasn't found.");
@@ -454,40 +454,15 @@ public static partial class PricingEndpoints
                 $"Discounts over {BillingDiscountLimit:0}% need a Platform Owner. Ask one to give this discount.");
         if (!stripe.IsConfigured) return NotConnected();
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        var target = $"{a.PracticeName} ({a.PracticeId})";
-        var describe = $"{percent:0.##}% off for {months} month{(months == 1 ? "" : "s")} (before GST)";
-        try
-        {
-            var couponId = await stripe.CreateCouponAsync(
-                new StripeCouponRequest($"Discount {a.PracticeName}", null, percent, months), ct);
-            var appliedNow = a.StripeSubscriptionId is not null && a.Status != BillingStatuses.Cancelled;
-            if (appliedNow) await stripe.ApplyCouponAsync(a.StripeSubscriptionId!, couponId, ct);
-
-            var discount = new CustomerDiscount
-            {
-                BillingAccountId = a.Id,
-                PercentOff = percent,
-                Months = months,
-                Reason = reason,
-                StripeCouponId = couponId,
-                AppliedToSubscription = appliedNow,
-                CreatedBy = StaffName(user),
-                CreatedUtc = now,
-            };
-            db.Set<CustomerDiscount>().Add(discount);
-            a.UpdatedUtc = now;
-            await db.SaveChangesAsync(ct);
-
-            var where = appliedNow ? "Applied to the Stripe subscription." : "Will apply when they subscribe.";
-            await audit.WriteStaffAsync(user, PricingAuditActions.Discount, target, AuditStatus.Success,
-                $"Discount: {describe}. {where} Reason: {reason}");
-            return Results.Ok(new DiscountResultDto(ToDto(discount), $"Discount given: {describe}. {where}"));
-        }
-        catch (StripeGatewayException e)
-        {
-            await audit.WriteStaffAsync(user, PricingAuditActions.Discount, target, AuditStatus.Failure, e.Message);
-            return Problem(StatusCodes.Status502BadGateway, e.Message);
-        }
+        // Discounts are money requests (D16): over the approval limit they wait for a second person.
+        var outcome = await ops.CreateAsync(a, new MoneyRequestInput(MoneyRequestKinds.Discount, PercentOff: percent,
+            Months: months, Reason: reason), user, ct);
+        if (outcome.Request is null) return Problem(outcome.Status, outcome.Message);
+        if (outcome.Request.Status == MoneyRequestStatuses.PendingApproval)
+            return Results.Json(new DiscountResultDto(null, outcome.Message, true, outcome.Request.Id), statusCode: StatusCodes.Status202Accepted);
+        if (outcome.Request.Status != MoneyRequestStatuses.Done) return Problem(StatusCodes.Status502BadGateway, outcome.Message);
+        var discount = await db.Set<CustomerDiscount>().AsNoTracking()
+            .FirstAsync(d => d.StripeCouponId == outcome.Request.Reference, ct);
+        return Results.Ok(new DiscountResultDto(ToDto(discount), outcome.Message, false, outcome.Request.Id));
     }
 }

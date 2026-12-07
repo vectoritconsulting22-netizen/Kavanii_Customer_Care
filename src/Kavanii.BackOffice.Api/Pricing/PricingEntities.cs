@@ -27,8 +27,6 @@ public sealed class PlanPriceVersion
 
     public int IncludedLocations { get; set; } = 1;
 
-    public long ExtraLocationCents { get; set; }
-
     /// <summary>Filled by "Sync plans to Stripe" once Stripe has a Price for this version.</summary>
     public string? StripeMonthlyPriceId { get; set; }
 

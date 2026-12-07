@@ -18,8 +18,12 @@ public sealed record AiToolResultBlock(string ToolUseId, string Content, bool Is
 public sealed record AiProviderMessage(string Role, string? Text, object? Native = null,
     IReadOnlyList<AiToolResultBlock>? ToolResults = null);
 
+/// <param name="Sensitive">
+/// Customer, financial or support data (D15). A provider outside the allowed Australian regions refuses the request
+/// without sending anything. True unless the router has checked the feature may go offshore.
+/// </param>
 public sealed record AiProviderRequest(string System, IReadOnlyList<AiProviderMessage> Messages, int MaxTokens,
-    string Effort, IReadOnlyList<AiToolDefinition>? Tools = null, string? JsonSchema = null);
+    string Effort, IReadOnlyList<AiToolDefinition>? Tools = null, string? JsonSchema = null, bool Sensitive = true);
 
 /// <summary>
 /// What came back. <see cref="StopReason"/> is the API's (end_turn, tool_use, max_tokens, refusal...) and is always
@@ -30,6 +34,11 @@ public sealed record AiProviderTurn(bool Ok, string? Error, string StopReason, s
 {
     public static AiProviderTurn Failure(string error, string? model = null) =>
         new(false, error, "error", "", [], null, model, 0, 0);
+
+    /// <summary>D15: a sensitive request reached a provider outside the allowed Australian regions. Nothing was sent.</summary>
+    public const string OutsideAustralia =
+        "This request holds customer, financial or support information, which only goes to AI hosted in Australia. " +
+        "Nothing was sent.";
 }
 
 /// <summary>An approved AI service. The router decides which one a request may use.</summary>
@@ -106,7 +115,8 @@ public sealed class ClaudeProvider : IAiProvider
         var region = options.BedrockRegion;
         var model = options.Model.StartsWith("anthropic.", StringComparison.Ordinal) ? options.Model : "anthropic." + options.Model;
         return new ClaudeProvider(AiOptions.Bedrock, $"Amazon Bedrock, {region}",
-            australianHosted: AiOptions.AustralianRegions.Contains(region, StringComparer.OrdinalIgnoreCase),
+            // D15: only a region on the allow-list (Australian regions only) counts as Australian-hosted.
+            australianHosted: options.RegionAllowed(region),
             configured: options.BedrockEnabled, model,
             () =>
             {
@@ -131,6 +141,8 @@ public sealed class ClaudeProvider : IAiProvider
     public async Task<AiProviderTurn> SendAsync(AiProviderRequest request, CancellationToken ct)
     {
         if (!IsConfigured) return AiProviderTurn.Failure(AiResult.NotConnected.Error!);
+        // Defence in depth behind the router (D15): never send sensitive data outside the allowed regions.
+        if (request.Sensitive && !AustralianHosted) return AiProviderTurn.Failure(AiProviderTurn.OutsideAustralia, Model);
 
         BetaMessage message;
         try

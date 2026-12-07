@@ -35,7 +35,7 @@ public sealed record AccountDetailDto(
     bool StripeConnected, string? ZohoSubscriptionId = null, DateTime? MovedFromZohoUtc = null, long? ZohoAmountCents = null,
     string? ZohoCustomerId = null, long ZohoOwedCents = 0, long ZohoUnusedCreditCents = 0, string? Abn = null,
     string? BillingAddress = null, string? BillingEmail = null, string? StatusLabel = null, DateTime? GraceEndsUtc = null,
-    DateTime? StatusChangedUtc = null, bool OnTrial = false);
+    DateTime? StatusChangedUtc = null, bool OnTrial = false, bool NoticesHeld = false, string? NoticesHeldReason = null);
 
 public sealed record ExtendTrialRequest(DateTime? TrialEndsUtc);
 
@@ -302,7 +302,7 @@ public static class BillingStaffEndpoints
             await db.ImportedInvoices.Where(i => i.AccountId == a.Id && i.Kind == ImportedDocumentKinds.Invoice && i.Status != "void").SumAsync(i => i.BalanceCents, ct),
             await db.ImportedInvoices.Where(i => i.AccountId == a.Id && i.Kind == ImportedDocumentKinds.CreditNote && i.Status != "void").SumAsync(i => i.BalanceCents, ct),
             a.Abn, a.BillingAddress, a.BillingEmail, BillingStatuses.Label(a.Status), a.GraceEndsUtc, a.StatusChangedUtc,
-            BillingStatuses.IsTrial(a.Status));
+            BillingStatuses.IsTrial(a.Status), a.NoticesHeld, a.NoticesHeldReason);
     }
 
     /// <summary>For the lifecycle endpoints (same shape as the account page).</summary>
@@ -459,13 +459,14 @@ public static class BillingStaffEndpoints
 
         try
         {
-            var info = await stripe.SetCancelAtPeriodEndAsync(a.StripeSubscriptionId!, cancel, ct);
+            var info = await stripe.SetCancelAtPeriodEndAsync(a.StripeSubscriptionId!, cancel, ct, PracticePortalEndpoints.CancelKey(a, cancel));
             var before = BillingService.PayloadFor(a);
             db.ChangeActor = SubscriptionChangeActor.Staff(user,
                 cancel ? "Set to cancel at the end of the period." : "Cancellation withdrawn.");
             await billing.ApplySubscriptionAsync(a, info, ct);
             a.CancelAtPeriodEnd = cancel;
             billing.MatchCancellation(a, cancel ? "Set to cancel at the end of the period." : "Cancellation withdrawn.");
+            a.UpdatedUtc = billing.Clock.GetUtcNow().UtcDateTime;
             if (BillingService.PayloadFor(a) != before) await billing.EnqueuePushAsync(a, ct);
             await db.SaveChangesAsync(ct);
 

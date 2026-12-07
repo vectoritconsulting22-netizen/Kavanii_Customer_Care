@@ -89,7 +89,8 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
         A one-off percentage off for this practice, before GST.{' '}
         {isOwner
           ? 'As a Platform Owner you can give any amount.'
-          : `You can give up to ${billingDiscountLimit}%. More needs a Platform Owner.`}
+          : `You can give up to ${billingDiscountLimit}%. More needs a Platform Owner.`}{' '}
+        A discount worth more than the approval limit waits for a second person to approve.
       </p>
       <form onSubmit={submit} className="grid-form">
         <div className="field">

@@ -7,13 +7,108 @@ export interface PricingPlan {
   monthlyExGstCents: number;
   annualExGstCents: number;
   extraPractitionerCents: number;
+  /** Kept from before; not charged and not shown (price is by practitioners only). */
   includedLocations: number;
-  extraLocationCents: number;
   version: number;
   active: boolean;
   needsSync: boolean;
   hasStripePrices: boolean;
   sortOrder: number;
+  /** per_practitioner today; per_resident is kept for later and can't be chosen yet. */
+  pricingModel: PricingModel;
+  /** What one unit is called, for example "practitioner". */
+  unitLabel: string;
+}
+
+export type PricingModel = 'per_practitioner' | 'per_resident';
+
+export const pricingModelLabels: Record<PricingModel, string> = {
+  per_practitioner: 'Per practitioner',
+  per_resident: 'Per resident (coming later)',
+};
+
+export type FeatureKind = 'core' | 'add_on';
+
+export interface PlanFeature {
+  key: string;
+  name: string;
+  group: string;
+  kind: FeatureKind;
+  kindLabel: string;
+  description: string | null;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface MatrixPlan {
+  code: string;
+  name: string;
+  active: boolean;
+  customers: number;
+  featureKeys: string[];
+}
+
+export interface FeatureMatrix {
+  features: PlanFeature[];
+  plans: MatrixPlan[];
+  grandfathered: { featureKey: string; planCode: string; customers: number }[];
+}
+
+export type PriceMoveStatus = 'pending-approval' | 'scheduled' | 'started' | 'done' | 'cancelled' | 'rejected';
+
+export interface PriceMove {
+  id: string;
+  planCode: string;
+  planName: string;
+  interval: 'month' | 'year';
+  fromCents: number;
+  toCents: number;
+  isRise: boolean;
+  effectiveUtc: string;
+  notifyByUtc: string;
+  noticeDays: number;
+  status: PriceMoveStatus;
+  statusLabel: string;
+  note: string | null;
+  createdBy: string;
+  createdUtc: string;
+  approvedBy: string | null;
+  approvedUtc: string | null;
+  rejectedReason: string | null;
+  cancelledBy: string | null;
+  cancelledUtc: string | null;
+  affectedCustomers: number;
+  notOnStripe: number;
+  trialsOnPlan: number;
+  monthlyRevenueEffectCents: number;
+  moved: number;
+  failed: number;
+  canApprove: boolean;
+  canCancel: boolean;
+  lastError: string | null;
+  appliedVersion: number | null;
+}
+
+export interface PriceMoveList {
+  items: PriceMove[];
+  noticeDays: number;
+}
+
+export interface PriceMoveCustomer {
+  accountId: string;
+  orgNumber: string;
+  practiceName: string;
+  status: string;
+  billingEmail: string | null;
+  renewsUtc: string | null;
+  newPriceFromUtc: string | null;
+  onStripe: boolean;
+  moved: string | null;
+  error: string | null;
+  /** The price change notice for this practice (Phase 4): its status, plain label and when it was sent. */
+  notice?: string | null;
+  noticeLabel?: string | null;
+  toldUtc?: string | null;
 }
 
 export interface PricingPlanList {
@@ -30,7 +125,6 @@ export interface PriceVersion {
   includedPractitioners: number;
   extraPractitionerCents: number;
   includedLocations: number;
-  extraLocationCents: number;
   inStripe: boolean;
   createdUtc: string;
   createdBy: string;
@@ -42,7 +136,6 @@ export interface PricingPolicies {
   graceDays: number;
   cancelAtPeriodEnd: boolean;
   includedLocations: number;
-  extraLocationCents: number;
 }
 
 export type AddOnKind = 'ai-credits' | 'sms-credits' | 'phone-usage' | 'premium-module';
@@ -166,8 +259,11 @@ export interface CustomerDiscount {
 }
 
 export interface DiscountResult {
-  discount: CustomerDiscount;
+  /** Null while it waits for a second person to approve. */
+  discount: CustomerDiscount | null;
   message: string;
+  pending?: boolean;
+  requestId?: number | null;
 }
 
 /** Billing staff may give up to this percentage without a Platform Owner (the server enforces it). */

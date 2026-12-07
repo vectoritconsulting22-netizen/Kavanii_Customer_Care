@@ -52,7 +52,11 @@ export function HistoryCard({ account }: { account: AccountDetail }) {
               <tr key={c.id}>
                 <td data-label="When">{formatDate(c.changedUtc)}</td>
                 <td data-label="Change">
-                  {c.field === 'plan' ? 'Plan: ' : ''}
+                  {c.field === 'plan'
+                    ? 'Plan: '
+                    : c.field === 'price'
+                      ? 'Price: '
+                      : ''}
                   {c.oldLabel ? `${c.oldLabel} to ${c.newLabel ?? 'none'}` : `Started as ${c.newLabel ?? 'none'}`}
                 </td>
                 <td data-label="By">{c.changedByName}</td>

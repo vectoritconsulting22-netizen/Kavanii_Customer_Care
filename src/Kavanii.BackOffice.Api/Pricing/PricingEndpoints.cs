@@ -9,21 +9,22 @@ using Microsoft.EntityFrameworkCore;
 namespace Kavanii.BackOffice.Api.Pricing;
 
 public sealed record PricingPlanDto(string Code, string Name, int IncludedPractitioners, long MonthlyExGstCents,
-    long AnnualExGstCents, long ExtraPractitionerCents, int IncludedLocations, long ExtraLocationCents, int Version,
-    bool Active, bool NeedsSync, bool HasStripePrices, int SortOrder);
+    long AnnualExGstCents, long ExtraPractitionerCents, int IncludedLocations, int Version,
+    bool Active, bool NeedsSync, bool HasStripePrices, int SortOrder,
+    string PricingModel = PricingModels.PerPractitioner, string UnitLabel = "practitioner");
 
 public sealed record PricingPlanListDto(IReadOnlyList<PricingPlanDto> Plans, bool StripeConnected);
 
 public sealed record UpdatePricingPlanRequest(string? Name, long? MonthlyExGstCents, long? AnnualExGstCents,
-    int? IncludedPractitioners, long? ExtraPractitionerCents, int? IncludedLocations, long? ExtraLocationCents,
-    bool? Active);
+    int? IncludedPractitioners, long? ExtraPractitionerCents, int? IncludedLocations,
+    bool? Active, string? PricingModel = null, string? UnitLabel = null);
 
 public sealed record PriceVersionDto(Guid Id, string PlanCode, int Version, long MonthlyExGstCents, long AnnualExGstCents,
-    int IncludedPractitioners, long ExtraPractitionerCents, int IncludedLocations, long ExtraLocationCents,
+    int IncludedPractitioners, long ExtraPractitionerCents, int IncludedLocations,
     bool InStripe, DateTime CreatedUtc, string CreatedBy, bool IsCurrent);
 
 public sealed record PolicyRequest(int? TrialDays, int? GraceDays, bool? CancelAtPeriodEnd, int? IncludedLocations,
-    long? ExtraLocationCents, int? TrialAiCredits = null, int? UnusedTrialRetentionDays = null);
+    int? TrialAiCredits = null, int? UnusedTrialRetentionDays = null);
 
 public sealed record AddOnDto(Guid Id, string Code, string Name, string Kind, int? Quantity, long PriceExGstCents,
     bool Recurring, bool Active, bool NeedsSync, bool InStripe, DateTime CreatedUtc, DateTime UpdatedUtc);
@@ -48,6 +49,18 @@ public static class PricingAuditActions
     public const string PromotionReplace = "pricing.promotion-replace";
     public const string PromotionEnd = "pricing.promotion-end";
     public const string Discount = "pricing.discount";
+    public const string FeatureSave = "pricing.feature-save";
+    public const string PlanFeatureAdd = "pricing.plan-feature-add";
+    public const string PlanFeatureRemove = "pricing.plan-feature-remove";
+    public const string PriceMoveCreate = "pricing.price-move-create";
+    public const string PriceMoveApprove = "pricing.price-move-approve";
+    public const string PriceMoveReject = "pricing.price-move-reject";
+    public const string PriceMoveCancel = "pricing.price-move-cancel";
+    public const string PriceMoveStart = "pricing.price-move-start";
+    public const string PriceMoveCustomer = "pricing.price-move-customer";
+    public const string PriceMoveApplied = "pricing.price-move-applied";
+    public const string PriceMoveDone = "pricing.price-move-done";
+    public const string PriceMoveSettings = "pricing.price-move-settings";
 }
 
 /// <summary>
@@ -78,6 +91,8 @@ public static partial class PricingEndpoints
         owner.MapPost("/addons/sync", SyncAddOns);
         owner.MapPost("/promotions/{id:guid}/approve", ApprovePromotion);
         owner.MapPost("/promotions/{id:guid}/end", EndPromotion);
+
+        MapPhase3(view, owner);
 
         var billing = app.MapGroup("/api/pricing").WithTags("Pricing").RequireAuthorization(Policies.Billing);
         billing.MapPost("/promotions", CreatePromotion);
@@ -127,11 +142,11 @@ public static partial class PricingEndpoints
 
     private static PricingPlanDto ToDto(Plan p, PlanPriceVersion? v) => new(p.Code, p.Name, p.Practitioners,
         p.MonthlyExGstCents, p.AnnualExGstCents, v?.ExtraPractitionerCents ?? 0, v?.IncludedLocations ?? 1,
-        v?.ExtraLocationCents ?? 0, v?.Version ?? 1, p.Active, p.NeedsSync,
-        p.StripeMonthlyPriceId is not null && p.StripeAnnualPriceId is not null, p.SortOrder);
+        v?.Version ?? 1, p.Active, p.NeedsSync,
+        p.StripeMonthlyPriceId is not null && p.StripeAnnualPriceId is not null, p.SortOrder, p.PricingModel, p.UnitLabel);
 
     private static PriceVersionDto ToDto(PlanPriceVersion v) => new(v.Id, v.PlanCode, v.Version, v.MonthlyExGstCents,
-        v.AnnualExGstCents, v.IncludedPractitioners, v.ExtraPractitionerCents, v.IncludedLocations, v.ExtraLocationCents,
+        v.AnnualExGstCents, v.IncludedPractitioners, v.ExtraPractitionerCents, v.IncludedLocations,
         v.StripeMonthlyPriceId is not null && v.StripeAnnualPriceId is not null, v.CreatedUtc, v.CreatedBy, v.IsCurrent);
 
     private static async Task<IResult> PlanVersions(string code, BackOfficeDbContext db, TimeProvider clock,
@@ -156,7 +171,8 @@ public static partial class PricingEndpoints
     }
 
     private static async Task<IResult> UpdatePlan(string code, UpdatePricingPlanRequest? request, ClaimsPrincipal user,
-        BackOfficeDbContext db, IStripeGateway stripe, AuditLog audit, TimeProvider clock, CancellationToken ct)
+        BackOfficeDbContext db, IStripeGateway stripe, AuditLog audit, BillingService billing, TimeProvider clock,
+        CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var planCode = code.Trim().ToUpperInvariant();
@@ -174,9 +190,17 @@ public static partial class PricingEndpoints
             return Problem(StatusCodes.Status400BadRequest, "Included practitioners must be between 1 and 500.");
         if (request.IncludedLocations is < 1 or > 100)
             return Problem(StatusCodes.Status400BadRequest, "Included locations must be between 1 and 100.");
-        foreach (var amount in new[] { request.ExtraPractitionerCents, request.ExtraLocationCents })
+        foreach (var amount in new[] { request.ExtraPractitionerCents })
             if (amount is not null && amount is < 0 or > MaxPriceCents)
                 return Problem(StatusCodes.Status400BadRequest, "Extra prices must be $0 or more, up to $100,000.");
+        var model = request.PricingModel?.Trim().ToLowerInvariant();
+        if (model is not null && !PricingModels.IsKnown(model))
+            return Problem(StatusCodes.Status400BadRequest, "Pricing model must be per_practitioner.");
+        if (model is not null && !PricingModels.IsSelectable(model))
+            return Problem(StatusCodes.Status400BadRequest, "Per resident pricing is coming later. It can't be chosen yet.");
+        var unit = request.UnitLabel?.Trim();
+        if (unit is not null && unit.Length is 0 or > 30)
+            return Problem(StatusCodes.Status400BadRequest, "Enter what one unit is called (up to 30 characters), for example practitioner.");
 
         var policy = await PricingPolicies.ReadAsync(db, ct);
         await PricingVersions.EnsureAsync(db, policy, now, ct);
@@ -191,7 +215,6 @@ public static partial class PricingEndpoints
             IncludedPractitioners = request.IncludedPractitioners ?? current.IncludedPractitioners,
             ExtraPractitionerCents = request.ExtraPractitionerCents ?? current.ExtraPractitionerCents,
             IncludedLocations = request.IncludedLocations ?? current.IncludedLocations,
-            ExtraLocationCents = request.ExtraLocationCents ?? current.ExtraLocationCents,
         };
 
         var changes = new List<string>();
@@ -205,8 +228,6 @@ public static partial class PricingEndpoints
             changes.Add($"extra practitioner {Money(current.ExtraPractitionerCents)} to {Money(next.ExtraPractitionerCents)}");
         if (next.IncludedLocations != current.IncludedLocations)
             changes.Add($"locations {current.IncludedLocations} to {next.IncludedLocations}");
-        if (next.ExtraLocationCents != current.ExtraLocationCents)
-            changes.Add($"extra location {Money(current.ExtraLocationCents)} to {Money(next.ExtraLocationCents)}");
         var newVersion = changes.Count > 0;
         var stripeChange = next.MonthlyExGstCents != plan.MonthlyExGstCents || next.AnnualExGstCents != plan.AnnualExGstCents;
 
@@ -232,6 +253,16 @@ public static partial class PricingEndpoints
         {
             changes.Add(active ? "made active" : "made inactive");
             plan.Active = active;
+        }
+        if (model is not null && model != plan.PricingModel)
+        {
+            changes.Add($"pricing model {PricingModels.Label(plan.PricingModel).ToLowerInvariant()} to {PricingModels.Label(model).ToLowerInvariant()}");
+            plan.PricingModel = model;
+        }
+        if (unit is not null && unit != plan.UnitLabel)
+        {
+            changes.Add($"unit \"{plan.UnitLabel}\" to \"{unit}\"");
+            plan.UnitLabel = unit;
         }
 
         if (changes.Count == 0)
@@ -261,8 +292,6 @@ public static partial class PricingEndpoints
         if (error is not null) return Problem(StatusCodes.Status400BadRequest, error);
         if (request.IncludedLocations is < 1 or > 100)
             return Problem(StatusCodes.Status400BadRequest, "Included locations must be between 1 and 100.");
-        if (request.ExtraLocationCents is < 0 or > MaxPriceCents)
-            return Problem(StatusCodes.Status400BadRequest, "The extra location price must be $0 or more, up to $100,000.");
 
         var before = await PricingPolicies.ReadAsync(db, ct);
         var after = new PricingPolicyValues(
@@ -270,7 +299,6 @@ public static partial class PricingEndpoints
             request.GraceDays ?? before.GraceDays,
             request.CancelAtPeriodEnd ?? before.CancelAtPeriodEnd,
             request.IncludedLocations ?? before.IncludedLocations,
-            request.ExtraLocationCents ?? before.ExtraLocationCents,
             request.TrialAiCredits ?? before.TrialAiCredits,
             request.UnusedTrialRetentionDays ?? before.UnusedTrialRetentionDays);
         var result = await policy.SaveAsync(user, PricingAuditActions.Policies, before, after, ct);

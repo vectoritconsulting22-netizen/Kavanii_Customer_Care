@@ -72,6 +72,160 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("AiUsage", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Analytics.MrrMonth", b =>
+                {
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ChurnedCustomers")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ChurnedMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ClosingMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ComputedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("ContractionMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CustomersEnd")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CustomersStart")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ExpansionMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("NewCustomers")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("NewMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OpeningMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Provisional")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ReactivatedCustomers")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ReactivationMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Month");
+
+                    b.ToTable("MrrMonth", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Analytics.MrrSnapshot", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ComputedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Interval")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Movement")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("MovementCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("MrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PlanCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("PreviousMrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Month");
+
+                    b.HasIndex("Month", "AccountId")
+                        .IsUnique();
+
+                    b.ToTable("MrrSnapshot", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Audit.AuditChainState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BackfilledRows")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("BrokenEventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("BrokenReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("LastAlertUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastResult")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("LastVerifiedHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long?>("LastVerifiedIndex")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LastVerifiedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("StartEventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AuditChainState", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -100,6 +254,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("CancelledUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CardExpiresUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedUtc")
@@ -147,6 +304,12 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<DateTime?>("MovedFromZohoUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("NoticesHeld")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NoticesHeldReason")
+                        .HasColumnType("text");
 
                     b.Property<int?>("OnboardingPercent")
                         .HasColumnType("integer");
@@ -200,6 +363,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("StripePriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("StripeSubscriptionId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -249,6 +416,378 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("BillingAccount", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingCreditNote", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("BillingInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("MoneyRequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RefundId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StripeCreditNoteId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("StripeInvoiceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingInvoiceId");
+
+                    b.HasIndex("StripeCreditNoteId")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "CreatedUtc");
+
+                    b.ToTable("BillingCreditNote", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingDispute", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("BillingInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ChargeId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("ClosedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EvidenceDueUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastStripeEventUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PaymentIntentId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("StripeDisputeId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("StripeDisputeId")
+                        .IsUnique();
+
+                    b.ToTable("BillingDispute", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingInvoice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountExGstCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AmountPaidCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AmountRemainingCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ChargeId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("GstCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("HostedUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("InvoiceDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("LastReminderUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastStripeEventUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextPaymentAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("PaidUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PaymentIntentId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PdfUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StripeInvoiceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("StripeSubscriptionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("TotalIncGstCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChargeId");
+
+                    b.HasIndex("PaymentIntentId");
+
+                    b.HasIndex("StripeInvoiceId")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "InvoiceDate");
+
+                    b.HasIndex("Status", "AmountRemainingCents");
+
+                    b.ToTable("BillingInvoice", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingRefund", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("BillingInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ChargeId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("MoneyRequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PaymentIntentId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("StripeRefundId")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingInvoiceId");
+
+                    b.HasIndex("ChargeId");
+
+                    b.HasIndex("StripeRefundId")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "CreatedUtc");
+
+                    b.ToTable("BillingRefund", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingReminder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("BillingInvoiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DedupeKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SentById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SentByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SentTo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("SentUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Step")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingInvoiceId");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "SentUtc");
+
+                    b.ToTable("BillingReminder", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -265,6 +804,117 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("BillingSetting", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.CancellationRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("EndsAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("RequestedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime?>("WithdrawnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "RequestedUtc");
+
+                    b.ToTable("CancellationRecord", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.CreditNotice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Balance")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreditType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("CycleReference")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("CycleStartBalance")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DeliverySummary")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("NoticeId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("PracticeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SentUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("PracticeId", "CreditType", "CycleReference", "Threshold")
+                        .IsUnique();
+
+                    b.ToTable("CreditNotice", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedInvoice", b =>
@@ -410,6 +1060,135 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("KavaniiOutbox", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.MoneyRequest", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("AmountExGstCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("ChargeNow")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CreditNoteMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CreditType")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<long?>("Credits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DecidedByEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("DecidedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DecidedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("DoneUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("LastAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Months")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("NeedsApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal?>("PercentOff")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RequestedByEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("RequestedById")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("RequestedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("RequestedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("StripeInvoiceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "RequestedUtc");
+
+                    b.HasIndex("Status", "RequestedUtc");
+
+                    b.ToTable("MoneyRequest", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.Plan", b =>
                 {
                     b.Property<string>("Code")
@@ -436,6 +1215,13 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<int>("Practitioners")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PricingModel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("per_practitioner");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
@@ -460,6 +1246,13 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<DateTime?>("SyncedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("UnitLabel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("practitioner");
+
                     b.HasKey("Code");
 
                     b.ToTable("Plan", (string)null);
@@ -474,7 +1267,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "1 practitioner",
                             NeedsSync = true,
                             Practitioners = 1,
-                            SortOrder = 1
+                            PricingModel = "per_practitioner",
+                            SortOrder = 1,
+                            UnitLabel = "practitioner"
                         },
                         new
                         {
@@ -485,7 +1280,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "Up to 5 practitioners",
                             NeedsSync = true,
                             Practitioners = 5,
-                            SortOrder = 2
+                            PricingModel = "per_practitioner",
+                            SortOrder = 2,
+                            UnitLabel = "practitioner"
                         },
                         new
                         {
@@ -496,7 +1293,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "Up to 8 practitioners",
                             NeedsSync = true,
                             Practitioners = 8,
-                            SortOrder = 3
+                            PricingModel = "per_practitioner",
+                            SortOrder = 3,
+                            UnitLabel = "practitioner"
                         },
                         new
                         {
@@ -507,7 +1306,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "Up to 12 practitioners",
                             NeedsSync = true,
                             Practitioners = 12,
-                            SortOrder = 4
+                            PricingModel = "per_practitioner",
+                            SortOrder = 4,
+                            UnitLabel = "practitioner"
                         },
                         new
                         {
@@ -518,8 +1319,123 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "Up to 15 practitioners",
                             NeedsSync = true,
                             Practitioners = 15,
-                            SortOrder = 5
+                            PricingModel = "per_practitioner",
+                            SortOrder = 5,
+                            UnitLabel = "practitioner"
                         });
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.PracticeUsageDay", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AiAdjustment")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiAutoTopUp")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiClosingBalance")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiCopilot")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiDictation")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiNotes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiOther")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiPromotion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiPurchased")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiReceptionist")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiRefunded")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiTelehealthVideo")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AiUsed")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("PhoneMinutes")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("PracticeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("PulledUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("PurchaseGstCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PurchaseRefundedCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PurchaseSubtotalCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PurchaseTotalCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Purchases")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("SmsAdjustment")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SmsAutoTopUp")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SmsClosingBalance")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SmsPromotion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SmsPurchased")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SmsRefunded")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SmsSent")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("SmsUsed")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("VideoMinutes")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("PracticeId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("PracticeUsageDay", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.StripeEvent", b =>
@@ -718,6 +1634,45 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("AccountId", "CreatedUtc");
 
                     b.ToTable("TrialCreditGrant", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.UnitCost", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(14, 6)
+                        .HasColumnType("numeric(14,6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("UnitCost", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.ContactCentre.CallAiTurn", b =>
@@ -1423,9 +2378,16 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<long?>("ChainIndex")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Detail")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("Ip")
                         .HasMaxLength(64)
@@ -1433,6 +2395,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<DateTime>("OccurredUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PrevHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1444,6 +2410,13 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("character varying(512)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ChainIndex")
+                        .IsUnique();
+
+                    b.HasIndex("Id")
+                        .HasDatabaseName("IX_AuditEvent_Unsealed")
+                        .HasFilter("\"ChainIndex\" IS NULL");
 
                     b.HasIndex("OccurredUtc");
 
@@ -1503,7 +2476,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Runs the Back Office: adds staff, sets up roles and can work every area except prices.",
                             IsBuiltIn = true,
                             Name = "Admin",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -1514,7 +2487,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Everything an Admin can do, plus prices, plans and promotions.",
                             IsBuiltIn = true,
                             Name = "Platform owner",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.prices:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,admin.self-approve:edit,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.prices:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,admin.self-approve:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -1547,7 +2520,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Keeps subscriptions paid: invoices, refunds and failed payments.",
                             IsBuiltIn = true,
                             Name = "Billing team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,billing.accounts:view,billing.accounts:edit,billing.forecast:edit,support.tickets:view,knowledge.published:view,knowledge.articles:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,knowledge.published:view,knowledge.articles:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -1558,7 +2531,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Turns trials into customers: trials, follow-ups and sales calls.",
                             IsBuiltIn = true,
                             Name = "Sales team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -1580,7 +2553,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Runs marketing: approves campaigns and content, sets automation and spending caps, sees revenue.",
                             IsBuiltIn = true,
                             Name = "Marketing manager",
-                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,",
+                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -1613,7 +2586,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Leads the sales team: trials, the pipeline, assignments, sales calls and revenue.",
                             IsBuiltIn = true,
                             Name = "Sales manager",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,",
                             UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -1637,6 +2610,39 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Name = "Read-only",
                             Permissions = ",customers.records:view,customers.dashboard:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,",
                             UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-00000000000e"),
+                            Access = ",Billing,",
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Runs the money side: refunds, credits, one-off charges, unpaid invoices, approvals and the accounting export.",
+                            IsBuiltIn = true,
+                            Name = "Finance admin",
+                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,knowledge.published:view,admin.audit:view,",
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-00000000000f"),
+                            Access = ",Support,",
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Looks after paying practices: their billing, unpaid invoices and reminders, and support tickets. Can't move money.",
+                            IsBuiltIn = true,
+                            Name = "Customer success",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,billing.accounts:view,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,support.tickets:view,knowledge.published:view,knowledge.articles:view,",
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = new Guid("6b1c0f0e-0000-4000-8000-000000000010"),
+                            Access = ",Billing,",
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Sees billing, unpaid invoices, the accounting export and the audit log. Changes nothing.",
+                            IsBuiltIn = true,
+                            Name = "Read-only auditor",
+                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,billing.accounts:view,billing.outstanding:view,billing.notices:view,billing.export:view,knowledge.published:view,admin.audit:view,",
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });
 
@@ -6472,6 +7478,254 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("AiVisibilityPrompt", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Notices.NoticeDelivery", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<long>("SendId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SendId", "Channel");
+
+                    b.ToTable("NoticeDelivery", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Notices.NoticeRule", b =>
+                {
+                    b.Property<string>("Trigger")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Channels")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("Days")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("TemplateVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Trigger");
+
+                    b.ToTable("NoticeRule", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Notices.NoticeSend", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Channels")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EmailLink")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("LastAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("NextAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NoticeId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("PracticeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RelatedId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime?>("SentUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("TemplateVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NoticeId")
+                        .IsUnique();
+
+                    b.HasIndex("RelatedId");
+
+                    b.HasIndex("AccountId", "CreatedUtc");
+
+                    b.HasIndex("Status", "NextAttemptUtc");
+
+                    b.HasIndex("Trigger", "CreatedUtc");
+
+                    b.ToTable("NoticeSend", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Notices.NoticeTemplate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Trigger", "Version")
+                        .IsUnique();
+
+                    b.ToTable("NoticeTemplate", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.PracticeAccess.PasswordResetRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6653,6 +7907,765 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("CustomerDiscount", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.FeatureGrandfather", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FeatureKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeatureKey");
+
+                    b.HasIndex("AccountId", "FeatureKey")
+                        .IsUnique();
+
+                    b.ToTable("FeatureGrandfather", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PlanFeature", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("PlanFeature", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Key = "appointments",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Running the practice",
+                            Kind = "core",
+                            Name = "Appointments and calendar",
+                            SortOrder = 10,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "online-booking",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Running the practice",
+                            Kind = "core",
+                            Name = "Online booking",
+                            SortOrder = 20,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "patients",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Running the practice",
+                            Kind = "core",
+                            Name = "Patient records",
+                            SortOrder = 30,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "forms",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Running the practice",
+                            Kind = "core",
+                            Name = "Forms and consent",
+                            SortOrder = 40,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "staff-rostering",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Running the practice",
+                            Kind = "core",
+                            Name = "Staff and rostering",
+                            SortOrder = 50,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "classes",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Running the practice",
+                            Kind = "core",
+                            Name = "Classes and group sessions",
+                            SortOrder = 60,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "clinical-notes",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Clinical",
+                            Kind = "core",
+                            Name = "Clinical notes",
+                            SortOrder = 110,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "telehealth",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Clinical",
+                            Kind = "core",
+                            Name = "Telehealth video calls",
+                            SortOrder = 120,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "invoicing",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Money",
+                            Kind = "core",
+                            Name = "Invoicing and payments",
+                            SortOrder = 210,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "claiming",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Money",
+                            Kind = "core",
+                            Name = "Medicare, DVA and health fund claiming",
+                            SortOrder = 220,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "sms-reminders",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Staying in touch",
+                            Kind = "core",
+                            Name = "SMS reminders",
+                            SortOrder = 310,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "patient-portal",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Staying in touch",
+                            Kind = "core",
+                            Name = "Patient portal",
+                            SortOrder = 320,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "reports",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "Insight",
+                            Kind = "core",
+                            Name = "Reports",
+                            SortOrder = 410,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Key = "ai-features",
+                            Active = true,
+                            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Group = "AI",
+                            Kind = "core",
+                            Name = "AI features (paid with credits)",
+                            SortOrder = 510,
+                            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PlanFeatureLink", b =>
+                {
+                    b.Property<string>("PlanCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("FeatureKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("AddedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("PlanCode", "FeatureKey");
+
+                    b.HasIndex("FeatureKey");
+
+                    b.ToTable("PlanFeatureLink", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "appointments",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "online-booking",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "patients",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "forms",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "staff-rostering",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "classes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "clinical-notes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "telehealth",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "invoicing",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "claiming",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "sms-reminders",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "patient-portal",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "reports",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV101",
+                            FeatureKey = "ai-features",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "appointments",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "online-booking",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "patients",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "forms",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "staff-rostering",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "classes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "clinical-notes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "telehealth",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "invoicing",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "claiming",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "sms-reminders",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "patient-portal",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "reports",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV102",
+                            FeatureKey = "ai-features",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "appointments",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "online-booking",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "patients",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "forms",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "staff-rostering",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "classes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "clinical-notes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "telehealth",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "invoicing",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "claiming",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "sms-reminders",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "patient-portal",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "reports",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV105",
+                            FeatureKey = "ai-features",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "appointments",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "online-booking",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "patients",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "forms",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "staff-rostering",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "classes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "clinical-notes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "telehealth",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "invoicing",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "claiming",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "sms-reminders",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "patient-portal",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "reports",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV106",
+                            FeatureKey = "ai-features",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "appointments",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "online-booking",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "patients",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "forms",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "staff-rostering",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "classes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "clinical-notes",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "telehealth",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "invoicing",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "claiming",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "sms-reminders",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "patient-portal",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "reports",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            PlanCode = "KAV107",
+                            FeatureKey = "ai-features",
+                            AddedBy = "Starting set (decision D7)",
+                            AddedUtc = new DateTime(2026, 12, 7, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PlanPriceVersion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6669,9 +8682,6 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<long>("ExtraLocationCents")
-                        .HasColumnType("bigint");
 
                     b.Property<long>("ExtraPractitionerCents")
                         .HasColumnType("bigint");
@@ -6710,6 +8720,156 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PlanPriceVersion", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PriceMove", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AppliedToPlanUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AppliedVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ApprovedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ApprovedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CancelledBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("CancelledUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CompletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CreatedById")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EffectiveUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("FromCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Interval")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("NoticeDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("NotifyByUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("RejectedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StripePriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("ToCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanCode", "Interval");
+
+                    b.HasIndex("Status", "EffectiveUtc");
+
+                    b.ToTable("PriceMove", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PriceMoveAccount", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("MoveId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OldPriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("MoveId", "AccountId")
+                        .IsUnique();
+
+                    b.ToTable("PriceMoveAccount", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PricingAddOn", b =>
@@ -6872,6 +9032,216 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Promotion", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AppliedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovalReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ApproverPermission")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Credits")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DecidedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DecidedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("DecidedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("GraceDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("Months")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("OutcomeNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("OutcomeUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("PercentOff")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("RequestedById")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("RequestedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StripeCouponId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("ValueCents")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("AccountId", "CreatedUtc");
+
+                    b.ToTable("RetentionOffer", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionSignal", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actions")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int?>("ActiveStaff")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Band")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("ComputedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("MrrCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("PreviousActiveStaff")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PreviousScore")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PreviousSmsLast30Days")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PreviousUsageUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reasons")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SmsLast30Days")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SuggestedOffer")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("UsageUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("Score");
+
+                    b.ToTable("RetentionSignal", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionUsageReading", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ActiveStaff")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SmsLast30Days")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Utc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Utc");
+
+                    b.ToTable("RetentionUsageReading", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Settings.StoredSetting", b =>
@@ -8161,6 +10531,59 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("DataProtectionKeys");
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Analytics.MrrSnapshot", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingCreditNote", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingDispute", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingInvoice", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingRefund", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.BillingReminder", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedInvoice", b =>
                 {
                     b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
@@ -8171,6 +10594,15 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.ImportedPayment", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Billing.MoneyRequest", b =>
                 {
                     b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
                         .WithMany()
@@ -8295,6 +10727,96 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Notices.NoticeDelivery", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Notices.NoticeSend", null)
+                        .WithMany("Deliveries")
+                        .HasForeignKey("SendId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.FeatureGrandfather", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Kavanii.BackOffice.Api.Pricing.PlanFeature", null)
+                        .WithMany()
+                        .HasForeignKey("FeatureKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PlanFeatureLink", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Pricing.PlanFeature", null)
+                        .WithMany()
+                        .HasForeignKey("FeatureKey")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PriceMove", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Pricing.PriceMoveAccount", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Kavanii.BackOffice.Api.Pricing.PriceMove", null)
+                        .WithMany()
+                        .HasForeignKey("MoveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionOffer", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionSignal", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionUsageReading", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Support.AssignmentDecision", b =>
                 {
                     b.HasOne("Kavanii.BackOffice.Api.Support.SupportTicket", null)
@@ -8394,6 +10916,11 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.AbTest", b =>
                 {
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Notices.NoticeSend", b =>
+                {
+                    b.Navigation("Deliveries");
                 });
 #pragma warning restore 612, 618
         }

@@ -7,13 +7,16 @@ namespace Kavanii.BackOffice.Api.Ai;
 
 public sealed record AiProviderStatusDto(string Name, string Location, bool AustralianHosted, bool Configured, string Model);
 
+/// <param name="CustomerSensitive">True for every feature that must stay in Australia (D15).</param>
+/// <param name="DataClass"><see cref="AiDataClasses"/>: australia-only or public-marketing.</param>
 public sealed record AiFeatureStatusDto(string Purpose, bool On, bool CustomerSensitive, long MonthlyTokenBudget,
-    long UsedThisMonth);
+    long UsedThisMonth, string DataClass = AiDataClasses.AustraliaOnly, string? Sends = null);
 
 /// <param name="SensitiveProvider">Where customer-sensitive requests go; null = nowhere (those features are off).</param>
 public sealed record AiStatusDto(bool Configured, string Model, string? DefaultProvider, string? SensitiveProvider,
     string? DefaultRoute, IReadOnlyList<AiProviderStatusDto> Providers, IReadOnlyList<AiFeatureStatusDto> Features,
-    DateTime MonthStartUtc, string Note, string? GrowthRoute = null, string? GrowthProvider = null);
+    DateTime MonthStartUtc, string Note, string? GrowthRoute = null, string? GrowthProvider = null,
+    IReadOnlyList<string>? AllowedRegions = null, IReadOnlyList<string>? IgnoredRegions = null);
 
 public sealed record AiUsageRowDto(string Purpose, string Provider, int Calls, int Failed, long InputTokens,
     long OutputTokens);
@@ -24,7 +27,10 @@ public sealed record AiUsageDto(string Month, DateTime FromUtc, DateTime ToUtc, 
 /// <summary>AI settings and usage for Admins and Platform Owners. Settings are read-only here (they live in configuration).</summary>
 public static class AiEndpoints
 {
-    /// <summary>Features this server treats as customer-sensitive (Australian-hosted only).</summary>
+    /// <summary>
+    /// Features this server treats as customer-sensitive (Australian-hosted only). Since D15 that's every feature except
+    /// the ones marked as public marketing information; this list names the support and insights ones for older callers.
+    /// </summary>
     public static readonly HashSet<string> SensitivePurposes =
     [
         AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.TicketAnswer, AiPurposes.InsightsAsk,
@@ -47,21 +53,24 @@ public static class AiEndpoints
             .Select(g => new { g.Key, Tokens = g.Sum(u => (long)u.InputTokens + u.OutputTokens) })
             .ToDictionaryAsync(x => x.Key, x => x.Tokens, ct);
         var features = options.Features()
-            .Select(f => new AiFeatureStatusDto(f.Key, f.Value, SensitivePurposes.Contains(f.Key),
-                options.MonthlyTokenBudget(f.Key), used.GetValueOrDefault(f.Key)))
+            .Select(f => new AiFeatureStatusDto(f.Key, f.Value, router.MustStayInAustralia(false, f.Key),
+                options.MonthlyTokenBudget(f.Key), used.GetValueOrDefault(f.Key),
+                router.MustStayInAustralia(false, f.Key) ? AiDataClasses.AustraliaOnly : AiDataClasses.PublicMarketing,
+                AiPurposeCatalogue.Find(f.Key)?.Sends))
             .ToList();
         var sensitive = router.Choose(customerSensitive: true);
         var normal = router.Choose(customerSensitive: false);
         var growth = router.Choose(customerSensitive: false, AiPurposes.MarketingStudio);
         var note = sensitive is null
-            ? "Customer-sensitive features (triage, chat, knowledge drafts, Insights) stay off until Amazon Bedrock in " +
-              "Sydney is set up (Ai:Bedrock:*). They are never sent to a provider outside Australia."
-            : $"Customer-sensitive features use {sensitive.Location}. Everything sent is redacted first.";
+            ? "Features that use customer, financial or support information stay off until Amazon Bedrock in an " +
+              "allowed Australian region is set up (Ai:Bedrock:*, Ai:AllowedRegions). They are never sent outside Australia."
+            : $"Customer, financial and support information goes only to {sensitive.Location}. Only public marketing " +
+              "features may use AI outside Australia. Everything sent is redacted first.";
         return Results.Ok(new AiStatusDto(router.IsConfigured, options.Model, options.DefaultProvider, sensitive?.Name,
             normal?.Name,
             router.Providers.Select(p => new AiProviderStatusDto(p.Name, p.Location, p.AustralianHosted, p.IsConfigured,
                 p.Model)).ToList(),
-            features, from, note, growth?.Name, options.GrowthProvider));
+            features, from, note, growth?.Name, options.GrowthProvider, options.AllowedRegions, options.IgnoredRegions));
     }
 
     /// <summary>Token use by feature and provider for a month (<c>?month=2026-12</c>, Sydney months; default this month).</summary>

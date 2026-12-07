@@ -35,6 +35,15 @@ public sealed class Plan
 
     public int SortOrder { get; set; }
 
+    /// <summary>
+    /// How the plan is priced (<see cref="Pricing.PricingModels"/>): per_practitioner today; per_resident is kept for aged
+    /// care later and can't be chosen yet.
+    /// </summary>
+    public string PricingModel { get; set; } = Pricing.PricingModels.PerPractitioner;
+
+    /// <summary>What one unit is called on screens, for example "practitioner" (later "resident").</summary>
+    public string UnitLabel { get; set; } = Pricing.PricingModels.DefaultUnit(Pricing.PricingModels.PerPractitioner);
+
     public long PriceFor(string interval) =>
         interval == BillingIntervals.Year ? AnnualExGstCents : MonthlyExGstCents;
 
@@ -83,8 +92,11 @@ public sealed class BillingAccount
     /// <summary>For example Physiotherapy, Podiatry, Psychology.</summary>
     public string? Specialty { get; set; }
 
-    /// <summary>Number of practice locations, when known.</summary>
+    /// <summary>Number of practice locations, when known (active locations, from Kavanii's summary).</summary>
     public int? Locations { get; set; }
+
+    /// <summary>The Stripe price on the subscription's plan item, as last seen (scheduled price moves use it).</summary>
+    public string? StripePriceId { get; set; }
 
     /// <summary>The staff member who looks after this customer.</summary>
     public Guid? AccountManagerId { get; set; }
@@ -142,6 +154,17 @@ public sealed class BillingAccount
 
     /// <summary>For example "Visa ending 4242". Never a full number.</summary>
     public string? PaymentMethodLabel { get; set; }
+
+    /// <summary>The first moment the card on file no longer works (the start of the month after its expiry). Cards only.</summary>
+    public DateTime? CardExpiresUtc { get; set; }
+
+    /// <summary>
+    /// Billing notices are never sent for this practice (test and QA practices). Set by staff; the notice log shows them
+    /// as held back.
+    /// </summary>
+    public bool NoticesHeld { get; set; }
+
+    public string? NoticesHeldReason { get; set; }
 
     /// <summary>Stripe coupon holding an existing Zoho customer's price for 12 months after the cut-over.</summary>
     public string? LegacyCouponId { get; set; }
@@ -233,6 +256,10 @@ public static class SubscriptionChangeFields
 {
     public const string Status = "status";
     public const string Plan = "plan";
+
+
+    /// <summary>The plan price, moved by a scheduled price move (Phase 3).</summary>
+    public const string Price = "price";
 }
 
 public static class SubscriptionChangeActors

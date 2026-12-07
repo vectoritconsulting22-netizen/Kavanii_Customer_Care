@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, canEditPricing, errorMessage, formatDay, formatMoney, parseDollars, type Me } from '../api';
+import { api, canEditPricing, errorMessage, formatDay, formatMoney, type Me } from '../api';
 import type { PriceVersion, PricingPolicies } from './pricingApi';
 import { Skeleton } from './coreUi';
 
@@ -44,7 +44,6 @@ export function VersionsTab() {
                 </th>
                 <th scope="col">Practitioners</th>
                 <th scope="col">Extra each</th>
-                <th scope="col">Locations</th>
                 <th scope="col">Made</th>
                 <th scope="col">Status</th>
               </tr>
@@ -62,12 +61,6 @@ export function VersionsTab() {
                   <td data-label="Practitioners">{v.includedPractitioners}</td>
                   <td data-label="Extra each">
                     {v.extraPractitionerCents > 0 ? formatMoney(v.extraPractitionerCents) : 'None'}
-                  </td>
-                  <td data-label="Locations">
-                    {v.includedLocations}
-                    {v.extraLocationCents > 0 && (
-                      <span className="muted small"> + {formatMoney(v.extraLocationCents)} each</span>
-                    )}
                   </td>
                   <td data-label="Made">
                     {formatDay(v.createdUtc)}
@@ -98,8 +91,6 @@ export function PoliciesTab({ me }: { me: Me }) {
   const [trialDays, setTrialDays] = useState('');
   const [graceDays, setGraceDays] = useState('');
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(true);
-  const [includedLocations, setIncludedLocations] = useState('');
-  const [extraLocation, setExtraLocation] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -109,8 +100,6 @@ export function PoliciesTab({ me }: { me: Me }) {
     setTrialDays(String(p.trialDays));
     setGraceDays(String(p.graceDays));
     setCancelAtPeriodEnd(p.cancelAtPeriodEnd);
-    setIncludedLocations(String(p.includedLocations));
-    setExtraLocation((p.extraLocationCents / 100).toFixed(2));
   }
 
   useEffect(() => {
@@ -124,14 +113,8 @@ export function PoliciesTab({ me }: { me: Me }) {
     const whole = (t: string) => (/^\d+$/.test(t.trim()) ? parseInt(t.trim(), 10) : null);
     const trial = whole(trialDays);
     const grace = whole(graceDays);
-    const locations = whole(includedLocations);
-    const extra = parseDollars(extraLocation);
-    if (trial == null || grace == null || locations == null) {
-      setError('Enter whole numbers for days and locations.');
-      return;
-    }
-    if (extra == null) {
-      setError('Enter the extra location price in dollars, for example 25 or 25.00.');
+    if (trial == null || grace == null) {
+      setError('Enter whole numbers of days.');
       return;
     }
     setBusy(true);
@@ -145,8 +128,6 @@ export function PoliciesTab({ me }: { me: Me }) {
             trialDays: trial,
             graceDays: grace,
             cancelAtPeriodEnd,
-            includedLocations: locations,
-            extraLocationCents: extra,
           },
         }),
       );
@@ -194,26 +175,6 @@ export function PoliciesTab({ me }: { me: Me }) {
               <p id="policy-grace-help" className="muted small">
                 How long a practice keeps access after a failed payment.
               </p>
-            </div>
-            <div className="field">
-              <label htmlFor="policy-locations">Locations included in every plan</label>
-              <input
-                id="policy-locations"
-                inputMode="numeric"
-                required
-                value={includedLocations}
-                onChange={(e) => setIncludedLocations(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="policy-extra-location">Extra location, $ a month ex GST</label>
-              <input
-                id="policy-extra-location"
-                inputMode="decimal"
-                required
-                value={extraLocation}
-                onChange={(e) => setExtraLocation(e.target.value)}
-              />
             </div>
             <div className="field checkbox">
               <input

@@ -14,6 +14,8 @@ import { TechnicalPage } from './Technical';
 import { ContactCentrePage } from './ContactCentre';
 import { MarketingPage } from './Marketing';
 import { InsightsPage } from './Insights';
+import { RevenuePage } from './Revenue';
+import { RetentionPage } from './Retention';
 import { SettingsPage } from './Settings';
 import { marketingAreaHref, marketingAreaOf, marketingAreas, marketingTabLabel } from './marketingAreas';
 import { canEditKnowledge } from './knowledgeApi';
@@ -28,6 +30,8 @@ type PageId =
   | 'customers'
   | 'trials'
   | 'billing'
+  | 'revenue'
+  | 'retention'
   | 'support'
   | 'chats'
   | 'knowledge'
@@ -64,6 +68,8 @@ const pages: {
   { id: 'customers', label: 'Customers', icon: 'customers', group: 'customers', perm: [P.customersView] },
   { id: 'trials', label: 'Trials', icon: 'trials', group: 'customers', perm: [P.trialsView] },
   { id: 'billing', label: 'Subscriptions & billing', icon: 'billing', group: 'customers', perm: [P.billingView] },
+  { id: 'revenue', label: 'Revenue analytics', icon: 'chart', group: 'customers', perm: [P.revenueView] },
+  { id: 'retention', label: 'Retention', icon: 'people', group: 'customers', perm: [P.retentionView] },
   { id: 'support', label: 'Support desk', icon: 'support', group: 'support', perm: [P.ticketsView] },
   { id: 'chats', label: 'Chats', icon: 'chats', group: 'support', perm: [P.ticketsView] },
   { id: 'calls', label: 'Contact centre', icon: 'calls', group: 'support', perm: [P.calls] },
@@ -467,6 +473,8 @@ export function Shell({
           {page === 'customers' && <CustomersPage me={me} subPath={route.subPath} />}
           {page === 'trials' && <TrialsPage me={me} subPath={route.subPath} />}
           {page === 'billing' && <BillingPage me={me} subPath={route.subPath} />}
+          {page === 'revenue' && <RevenuePage me={me} />}
+          {page === 'retention' && <RetentionPage me={me} />}
           {page === 'support' && <SupportPage me={me} subPath={route.subPath} />}
           {page === 'chats' && <ChatsPage me={me} subPath={route.subPath} />}
           {page === 'knowledge' && <KnowledgePage me={me} subPath={route.subPath} />}

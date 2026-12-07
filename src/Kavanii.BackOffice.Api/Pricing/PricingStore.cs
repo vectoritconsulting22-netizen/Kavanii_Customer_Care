@@ -38,7 +38,6 @@ public static class PricingVersions
                 IncludedPractitioners = plan.Practitioners,
                 ExtraPractitionerCents = current?.ExtraPractitionerCents ?? 0,
                 IncludedLocations = current?.IncludedLocations ?? policy.IncludedLocations,
-                ExtraLocationCents = current?.ExtraLocationCents ?? policy.ExtraLocationCents,
                 StripeMonthlyPriceId = plan.StripeMonthlyCents == plan.MonthlyExGstCents ? plan.StripeMonthlyPriceId : null,
                 StripeAnnualPriceId = plan.StripeAnnualCents == plan.AnnualExGstCents ? plan.StripeAnnualPriceId : null,
                 CreatedUtc = now,
@@ -83,7 +82,7 @@ public static class PricingVersions
 /// (contract 7.3) and are sent to it when they change and once a day.
 /// </summary>
 public sealed record PricingPolicyValues(int TrialDays, int GraceDays, bool CancelAtPeriodEnd, int IncludedLocations,
-    long ExtraLocationCents, int TrialAiCredits = PricingPolicies.DefaultTrialAiCredits,
+    int TrialAiCredits = PricingPolicies.DefaultTrialAiCredits,
     int UnusedTrialRetentionDays = PricingPolicies.DefaultUnusedTrialRetentionDays);
 
 /// <summary>Subscription policies, kept in BillingSetting. The trials module reads <see cref="TrialDays"/>.</summary>
@@ -93,7 +92,6 @@ public static class PricingPolicies
     public const string GraceDays = "Policy:GraceDays";
     public const string CancelAtPeriodEnd = "Policy:CancelAtPeriodEnd";
     public const string IncludedLocations = "Policy:IncludedLocations";
-    public const string ExtraLocationCents = "Policy:ExtraLocationCents";
     public const string TrialAiCredits = "Policy:TrialAiCredits";
     public const string UnusedTrialRetentionDays = "Policy:UnusedTrialRetentionDays";
 
@@ -101,12 +99,12 @@ public static class PricingPolicies
     public const int DefaultUnusedTrialRetentionDays = 30;
 
     /// <summary>Decisions D2 and D13: a 14-day trial, 7 days' grace, 1,000 AI credits (about $20), unused trials kept 30 days.</summary>
-    public static readonly PricingPolicyValues Defaults = new(14, 7, true, 1, 0, DefaultTrialAiCredits,
+    public static readonly PricingPolicyValues Defaults = new(14, 7, true, 1, DefaultTrialAiCredits,
         DefaultUnusedTrialRetentionDays);
 
     public static async Task<PricingPolicyValues> ReadAsync(BackOfficeDbContext db, CancellationToken ct)
     {
-        string[] keys = [TrialDays, GraceDays, CancelAtPeriodEnd, IncludedLocations, ExtraLocationCents, TrialAiCredits,
+        string[] keys = [TrialDays, GraceDays, CancelAtPeriodEnd, IncludedLocations, TrialAiCredits,
             UnusedTrialRetentionDays];
         var rows = await db.BillingSettings.AsNoTracking().Where(s => keys.Contains(s.Key))
             .ToDictionaryAsync(s => s.Key, s => s.Value, ct);
@@ -116,8 +114,6 @@ public static class PricingPolicies
             Int(rows, GraceDays) ?? d.GraceDays,
             rows.TryGetValue(CancelAtPeriodEnd, out var c) && bool.TryParse(c, out var cb) ? cb : d.CancelAtPeriodEnd,
             Int(rows, IncludedLocations) ?? d.IncludedLocations,
-            rows.TryGetValue(ExtraLocationCents, out var e) && long.TryParse(e, NumberStyles.Integer,
-                CultureInfo.InvariantCulture, out var el) ? el : d.ExtraLocationCents,
             Int(rows, TrialAiCredits) ?? d.TrialAiCredits,
             Int(rows, UnusedTrialRetentionDays) ?? d.UnusedTrialRetentionDays);
     }
@@ -137,7 +133,6 @@ public static class PricingPolicies
             [GraceDays] = values.GraceDays.ToString(CultureInfo.InvariantCulture),
             [CancelAtPeriodEnd] = values.CancelAtPeriodEnd ? "true" : "false",
             [IncludedLocations] = values.IncludedLocations.ToString(CultureInfo.InvariantCulture),
-            [ExtraLocationCents] = values.ExtraLocationCents.ToString(CultureInfo.InvariantCulture),
             [TrialAiCredits] = values.TrialAiCredits.ToString(CultureInfo.InvariantCulture),
             [UnusedTrialRetentionDays] = values.UnusedTrialRetentionDays.ToString(CultureInfo.InvariantCulture),
         };

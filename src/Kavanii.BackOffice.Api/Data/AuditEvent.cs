@@ -24,6 +24,15 @@ public sealed class AuditEvent
     public string Status { get; set; } = "";
 
     public DateTime OccurredUtc { get; set; }
+
+    /// <summary>The row's place in the tamper-evident chain (1, 2, 3 ...). Null until sealed (straight after it's written).</summary>
+    public long? ChainIndex { get; set; }
+
+    /// <summary>The hash of the row before it in the chain (null for the first).</summary>
+    public string? PrevHash { get; set; }
+
+    /// <summary>SHA-256 (hex) over this row's fields, its chain place and <see cref="PrevHash"/>. See Audit.AuditChain.</summary>
+    public string? Hash { get; set; }
 }
 
 public static class AuditActorTypes

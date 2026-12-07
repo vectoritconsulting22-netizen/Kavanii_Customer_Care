@@ -83,4 +83,10 @@ public static class AiPurposes
         MarketingStudio, MarketingCampaign, MarketingImage, SeoRecommendations, SeoKeywords, "content-draft",
         "competitor-brief", "visibility-suggestions",
     };
+
+    /// <summary>
+    /// D15: the only features explicitly marked as public, non-sensitive business information, so the only ones that may
+    /// use AI hosted outside Australia (<see cref="AiOptions.OffshoreAllowed"/>). The same list as <see cref="Growth"/>.
+    /// </summary>
+    public static IReadOnlySet<string> PublicMarketing => Growth;
 }

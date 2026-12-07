@@ -32,6 +32,46 @@ public sealed class AiOptions(IConfiguration configuration)
     /// <summary>AWS regions in Australia: Sydney and Melbourne.</summary>
     public static readonly string[] AustralianRegions = ["ap-southeast-2", "ap-southeast-4"];
 
+    public const string AllowedRegionsKey = "Ai:AllowedRegions";
+    public const string OffshoreEnabledKey = "Ai:Offshore:Enabled";
+
+    /// <summary>
+    /// The regions customer, financial and support data may be sent to (D15): <c>Ai:AllowedRegions</c>, comma separated,
+    /// default Sydney and Melbourne. Only Australian regions are ever honoured: anything else in the list is ignored (and
+    /// named in a start-up warning), so the list can narrow the choice (Sydney only) but never widen it.
+    /// </summary>
+    public IReadOnlyList<string> AllowedRegions
+    {
+        get
+        {
+            var listed = ListedRegions();
+            if (listed.Count == 0) return AustralianRegions;
+            return listed.Where(r => AustralianRegions.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
+        }
+    }
+
+    /// <summary>Entries in <c>Ai:AllowedRegions</c> that are outside Australia, so were ignored.</summary>
+    public IReadOnlyList<string> IgnoredRegions =>
+        ListedRegions().Where(r => !AustralianRegions.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
+
+    public bool RegionAllowed(string? region) =>
+        region is not null && AllowedRegions.Contains(region.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True when a feature may use AI hosted outside Australia: only the features explicitly marked as working on public,
+    /// non-sensitive business information (<see cref="AiPurposes.PublicMarketing"/>), and only while
+    /// <c>Ai:Offshore:Enabled</c> and <c>Ai:Offshore:&lt;purpose&gt;</c> aren't false. Every other feature, and any new
+    /// one nobody has marked, stays in Australia.
+    /// </summary>
+    public bool OffshoreAllowed(string? purpose) =>
+        purpose is not null && AiPurposes.PublicMarketing.Contains(purpose) &&
+        configuration.GetValue(OffshoreEnabledKey, true) && configuration.GetValue($"Ai:Offshore:{purpose}", true);
+
+    private List<string> ListedRegions() =>
+        (configuration[AllowedRegionsKey] ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(r => r.ToLowerInvariant()).Distinct().ToList();
+
     public string Model => Value("Ai:Model") ?? DefaultModel;
 
     public string? AnthropicApiKey => Value("Ai:Anthropic:ApiKey");
@@ -92,6 +132,7 @@ public sealed class AiOptions(IConfiguration configuration)
             AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp, AiPurposes.MarketingStudio, AiPurposes.MarketingCampaign,
             AiPurposes.MarketingImage,
         };
+        foreach (var known in AiPurposeCatalogue.All) names.Add(known.Purpose);
         foreach (var child in configuration.GetSection("Ai:Features").GetChildren()) names.Add(child.Key);
         return names.ToDictionary(n => n, FeatureOn, StringComparer.OrdinalIgnoreCase);
     }

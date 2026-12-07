@@ -7,8 +7,10 @@ namespace Kavanii.BackOffice.Api.Ai;
 /// The approved-AI gate every module goes through (<see cref="IAiClient"/>, <see cref="IAiToolClient"/>):
 /// <list type="number">
 /// <item>the feature switch (<c>Ai:Features:&lt;purpose&gt;</c>) and the monthly token budget;</item>
-/// <item>routing: a customer-sensitive request goes only to an Australian-hosted provider (never anywhere else, even when
-/// that isn't set up); others go to <c>Ai:DefaultProvider</c>;</item>
+/// <item>routing (D15): a request goes only to an Australian-hosted provider (Bedrock in an allowed Australian region),
+/// never anywhere else even when that isn't set up, unless its feature is explicitly marked as public marketing
+/// information (<see cref="AiOptions.OffshoreAllowed"/>); those may go to <c>Ai:Growth:Provider</c> or
+/// <c>Ai:DefaultProvider</c>;</item>
 /// <item>redaction of everything sent (system prompt, messages, tool results);</item>
 /// <item>a usage row per call (tokens and outcome, never the text).</item>
 /// </list>
@@ -29,12 +31,19 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
         options.FeatureOn(purpose) && Choose(customerSensitive, purpose) is not null;
 
     /// <summary>
+    /// D15: whether a request must stay in Australia. True when the caller says so, and for every feature not explicitly
+    /// marked as public marketing information, whatever the caller says.
+    /// </summary>
+    public bool MustStayInAustralia(bool customerSensitive, string? purpose) =>
+        customerSensitive || !options.OffshoreAllowed(purpose);
+
+    /// <summary>
     /// The provider a request may use, or null (nothing may be sent). A feature pinned to a provider (Growth features go
     /// to OpenAI) uses it when it's set up; customer-sensitive requests ignore that and only ever go to Australia.
     /// </summary>
     public IAiProvider? Choose(bool customerSensitive, string? purpose = null)
     {
-        if (customerSensitive)
+        if (MustStayInAustralia(customerSensitive, purpose))
             return _providers.FirstOrDefault(p => p.AustralianHosted && p.IsConfigured);
 
         if (options.ProviderFor(purpose) is { } pinned &&
@@ -58,7 +67,8 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
         var messages = AiRedactor.Redact(request.Messages)
             .Select(m => new AiProviderMessage(m.Role == "assistant" ? "assistant" : "user", m.Text)).ToList();
         var turn = await provider.SendAsync(new AiProviderRequest(AiRedactor.Redact(request.System), messages,
-            Math.Clamp(request.MaxTokens, 16, 32000), options.Effort(request.Purpose), null, request.JsonSchema), ct);
+            Math.Clamp(request.MaxTokens, 16, 32000), options.Effort(request.Purpose), null, request.JsonSchema,
+            MustStayInAustralia(request.CustomerSensitive, request.Purpose)), ct);
         await usage.WriteAsync(request.Purpose, provider.Name, turn.Model ?? provider.Model, turn.InputTokens,
             turn.OutputTokens, turn.Ok, turn.Error, StaffId(), ct);
         return turn.Ok
@@ -90,7 +100,8 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
                 return new AiToolRunResult(false, "", OverBudget, calls, model, input, output);
 
             var turn = await provider.SendAsync(new AiProviderRequest(system, messages.ToList(), // a snapshot: the list grows
-                Math.Clamp(request.MaxTokens, 256, 32000), options.Effort(request.Purpose), request.Tools), ct);
+                Math.Clamp(request.MaxTokens, 256, 32000), options.Effort(request.Purpose), request.Tools,
+                Sensitive: MustStayInAustralia(request.CustomerSensitive, request.Purpose)), ct);
             input += turn.InputTokens;
             output += turn.OutputTokens;
             model = turn.Model ?? provider.Model;
@@ -135,7 +146,7 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
         IAiProvider? provider = null;
         if (!options.FeatureOn(purpose)) refusal = AiResult.Failed(SwitchedOff);
         else if ((provider = Choose(sensitive, purpose)) is null)
-            refusal = sensitive ? AiResult.NotConnectedInAustralia : AiResult.NotConnected;
+            refusal = MustStayInAustralia(sensitive, purpose) ? AiResult.NotConnectedInAustralia : AiResult.NotConnected;
         else if (await OverBudgetAsync(purpose, ct)) refusal = AiResult.Failed(OverBudget);
 
         if (refusal is null) return (provider, null);

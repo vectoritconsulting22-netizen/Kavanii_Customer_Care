@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Kavanii.BackOffice.Api.Data;
 using Kavanii.BackOffice.Api.Security;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kavanii.BackOffice.Api.Audit;
 
@@ -35,7 +36,7 @@ public static class AuditStatus
 /// Writes audit rows. Callers pass only safe values: never passwords, codes, secrets, tokens or bodies.
 /// Uses its own save so a row is written even if the caller has nothing else to save.
 /// </summary>
-public sealed class AuditLog(BackOfficeDbContext db, IHttpContextAccessor http, TimeProvider clock)
+public sealed class AuditLog(BackOfficeDbContext db, IHttpContextAccessor http, TimeProvider clock, ILogger<AuditLog> logger)
 {
     public async Task WriteAsync(string actorType, string? actorId, string? actorName, string action, string? target,
         string status, string? detail = null)
@@ -53,6 +54,15 @@ public sealed class AuditLog(BackOfficeDbContext db, IHttpContextAccessor http, 
             OccurredUtc = clock.GetUtcNow().UtcDateTime,
         });
         await db.SaveChangesAsync();
+        // Seal it into the tamper-evident chain straight away. Never fails the action: the background loop seals any missed.
+        try
+        {
+            await AuditChain.SealPendingAsync(db, clock.GetUtcNow().UtcDateTime, logger, CancellationToken.None);
+        }
+        catch (Exception e) when (e is DbUpdateException or InvalidOperationException)
+        {
+            logger.LogWarning("An audit row couldn't be sealed yet: {Error}", e.Message);
+        }
     }
 
     /// <summary>Audit an action taken by the signed-in staff member.</summary>

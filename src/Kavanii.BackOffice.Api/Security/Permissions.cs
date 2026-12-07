@@ -34,6 +34,8 @@ public static class Perms
     public const string DashboardView = "customers.dashboard:view";
     public const string RevenueView = "customers.revenue:view";
     public const string InsightsView = "customers.insights:view";
+    public const string RetentionView = "customers.retention:view";
+    public const string RetentionEdit = "customers.retention:edit";
 
     // Trials
     public const string TrialsView = "trials.trials:view";
@@ -44,6 +46,13 @@ public static class Perms
     public const string BillingEdit = "billing.accounts:edit";
     public const string PricesEdit = "billing.prices:edit";
     public const string ForecastEdit = "billing.forecast:edit";
+    public const string MoneyEdit = "billing.money:edit";
+    public const string MoneyApprove = "billing.approve:edit";
+    public const string OutstandingView = "billing.outstanding:view";
+    public const string OutstandingEdit = "billing.outstanding:edit";
+    public const string ExportView = "billing.export:view";
+    public const string NoticesView = "billing.notices:view";
+    public const string NoticesEdit = "billing.notices:edit";
 
     // Support desk
     public const string TicketsView = "support.tickets:view";
@@ -95,7 +104,11 @@ public static class Perms
                 [View, Edit]),
             new("customers.dashboard", "Home dashboard", "The Home page tiles and the needs-attention list.", [View]),
             new("customers.revenue", "Revenue figures",
-                "MRR, ARR, churn and money questions on the dashboard and in Ask.", [View]),
+                "MRR, ARR, churn and money questions on the dashboard and in Ask, and the Revenue analytics page with its exports.",
+                [View]),
+            new("customers.retention", "Retention",
+                "The Retention page: customers at risk of leaving, why, and what to do. Edit records retention offers and " +
+                "their outcomes (discounts over the limit still need a Platform Owner to approve).", [View, Edit]),
             new("customers.insights", "Ask & insights", "Customer health, the forecast and Ask Kavanii Back Office.", [View]),
         ]),
         new("trials", "Trials", "Practices on a free trial.", "trials",
@@ -106,7 +119,22 @@ public static class Perms
         new("billing", "Billing & pricing", "Subscriptions, invoices and what Kavanii charges.", "billing",
         [
             new("billing.accounts", "Subscriptions & invoices",
-                "Billing accounts, invoices and payments. Edit sends checkout links, refunds and cancels.", [View, Edit]),
+                "Billing accounts, invoices and payments. Edit sends checkout links, extends trials, sets legacy prices, " +
+                "gives small discounts and cancels. Refunds and credits are under Refunds, credits and charges.", [View, Edit]),
+            new("billing.money", "Refunds, credits and charges",
+                "Ask for refunds, credit notes, one-off charges and changes to a practice's AI or SMS credits. Amounts at or " +
+                "under the approval limit happen straight away; bigger ones wait for a second person.", [Edit]),
+            new("billing.approve", "Approve money requests",
+                "Approve or reject someone else's refund, credit, charge or discount that is over the approval limit. " +
+                "Nobody can approve their own request.", [Edit]),
+            new("billing.outstanding", "Unpaid invoices",
+                "The list of unpaid invoices, how overdue they are and the reminders sent. Edit sends reminders and asks " +
+                "practices for new card details.", [View, Edit]),
+            new("billing.notices", "Billing notices",
+                "The notices practices get about their plan and payments (trial ending, payment failed, price changes) and " +
+                "the log of what was sent. Edit changes the wording and timing, and sends failed ones again.", [View, Edit]),
+            new("billing.export", "Accounting export",
+                "Download invoices, payments, refunds and credit notes as CSV files, including the Xero import file.", [View]),
             new("billing.prices", "Prices & plans", "Plan prices, add-ons, discounts, promotions and pricing policies.", [Edit]),
             new("billing.forecast", "Forecast assumptions", "The growth and churn assumptions behind the revenue forecast.",
                 [Edit]),
@@ -169,7 +197,8 @@ public static class Perms
             new("admin.integrations", "Connection to Kavanii", "The status of the link to the Kavanii app.", [View]),
             new("admin.ai", "AI status and usage", "Which AI providers are connected and what they've been used for.", [View]),
             new("admin.self-approve", "Approve own work",
-                "Approve knowledge base articles they wrote themselves (normally someone else must).", [Edit]),
+                "Approve knowledge base articles they wrote themselves (normally someone else must). Never covers money: " +
+                "a refund, credit or charge always needs a different person.", [Edit]),
         ]),
     ];
 
@@ -184,8 +213,14 @@ public static class Perms
         [TrialsView] = [CustomersView],
         [BillingView] = [CustomersView],
         [PricesEdit] = [BillingView],
+        [MoneyEdit] = [BillingView],
+        [MoneyApprove] = [BillingView],
+        [OutstandingView] = [BillingView],
+        [ExportView] = [BillingView],
+        [NoticesView] = [BillingView],
         [ForecastEdit] = [InsightsView],
         [RevenueView] = [DashboardView],
+        [RetentionView] = [RevenueView, CustomersView],
         [DeskSettingsEdit] = [TicketsView],
         [DeskSupervise] = [TicketsEdit],
         [AccessResetsEdit] = [CustomersView],
@@ -257,11 +292,12 @@ public static class Perms
 
     private static readonly string[] AdminSet =
     [
-        CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, TrialsView, TrialsEdit, BillingView,
-        BillingEdit, ForecastEdit, TicketsView, TicketsEdit, DeskSettingsEdit, DeskSupervise, AccessResetsEdit,
+        CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView,
+        TrialsEdit, BillingView, BillingEdit, ForecastEdit, TicketsView, TicketsEdit, DeskSettingsEdit, DeskSupervise, AccessResetsEdit,
         AccessResetsApprove, CallsUse, OutboundAiUse, TechnicalUse, KnowledgePublishedView, KnowledgeDraftsView,
         KnowledgeEdit, KnowledgeOversight, MarketingView, MarketingEdit, MarketingOversight, StaffView, StaffCreate, StaffEdit, RolesView,
-        RolesCreate, RolesEdit, RolesDelete, AuditView, ConnectionsView, AiAdminView,
+        RolesCreate, RolesEdit, RolesDelete, AuditView, ConnectionsView, AiAdminView, MoneyEdit, MoneyApprove,
+        OutstandingEdit, ExportView, NoticesEdit,
     ];
 
     public static string[] Defaults(StaffRole role) => Closure(role switch
@@ -270,8 +306,9 @@ public static class Perms
         StaffRole.PlatformOwner => [.. AdminSet, PricesEdit, SelfApprove],
         StaffRole.Billing =>
         [
-            CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, TrialsView, BillingView, BillingEdit,
-            ForecastEdit, TicketsView, KnowledgePublishedView, KnowledgeDraftsView,
+            CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView, BillingView, BillingEdit,
+            ForecastEdit, TicketsView, KnowledgePublishedView, KnowledgeDraftsView, MoneyEdit, OutstandingEdit, ExportView,
+            NoticesEdit,
         ],
         StaffRole.Support =>
         [
@@ -280,7 +317,7 @@ public static class Perms
         ],
         StaffRole.Sales =>
         [
-            CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, TrialsView, TrialsEdit, BillingView,
+            CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, TrialsView, TrialsEdit, BillingView,
             CallsUse, OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView,
         ],
         StaffRole.Technical => [TechnicalUse, KnowledgePublishedView],
@@ -318,8 +355,8 @@ public static class Perms
     [
         (new("6b1c0f0e-0000-4000-8000-000000000008"), "Marketing manager",
             "Runs marketing: approves campaigns and content, sets automation and spending caps, sees revenue.", StaffRole.Marketing,
-            [CustomersView, DashboardView, RevenueView, InsightsView, TrialsView, KnowledgePublishedView, MarketingView,
-             MarketingEdit, MarketingOversight]),
+            [CustomersView, DashboardView, RevenueView, InsightsView, RetentionView, TrialsView, KnowledgePublishedView,
+             MarketingView, MarketingEdit, MarketingOversight]),
         (new("6b1c0f0e-0000-4000-8000-000000000009"), "SEO specialist",
             "Audits the website, approves SEO fixes and keeps the keyword register. Sees the rest of Marketing.",
             StaffRole.Marketing, [CustomersView, KnowledgePublishedView, MarketingView, MarketingSeoEdit]),
@@ -328,14 +365,35 @@ public static class Perms
             StaffRole.Marketing, [CustomersView, KnowledgePublishedView, KnowledgeDraftsView, MarketingView, MarketingContentEdit]),
         (new("6b1c0f0e-0000-4000-8000-00000000000b"), "Sales manager",
             "Leads the sales team: trials, the pipeline, assignments, sales calls and revenue.", StaffRole.Sales,
-            [CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, TrialsView, TrialsEdit, BillingView, CallsUse,
-             OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView]),
+            [CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView,
+             TrialsEdit, BillingView, CallsUse, OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView]),
         (new("6b1c0f0e-0000-4000-8000-00000000000c"), "Sales rep",
             "Works leads and trials: follow-ups, demos and sales calls. No revenue figures.", StaffRole.Sales,
             [CustomersView, DashboardView, TrialsView, TrialsEdit, CallsUse, OutboundAiUse, KnowledgePublishedView, MarketingView]),
         (new("6b1c0f0e-0000-4000-8000-00000000000d"), "Read-only",
             "Sees customers, trials, the dashboard, marketing and the knowledge base. Changes nothing.", StaffRole.Marketing,
             [CustomersView, DashboardView, TrialsView, KnowledgePublishedView, MarketingView]),
+    ];
+
+    /// <summary>
+    /// Starter finance roles (Phase 2, money operations). Seeded like <see cref="JobRoles"/>; Admins can change or copy them.
+    /// </summary>
+    public static readonly (Guid Id, string Name, string Description, StaffRole Responsibility, string[] Permissions)[] FinanceJobRoles =
+    [
+        (new("6b1c0f0e-0000-4000-8000-00000000000e"), "Finance admin",
+            "Runs the money side: refunds, credits, one-off charges, unpaid invoices, approvals and the accounting export.",
+            StaffRole.Billing,
+            [CustomersView, DashboardView, RevenueView, BillingView, BillingEdit, MoneyEdit, MoneyApprove, OutstandingEdit,
+             ExportView, NoticesEdit, AuditView, KnowledgePublishedView]),
+        (new("6b1c0f0e-0000-4000-8000-00000000000f"), "Customer success",
+            "Looks after paying practices: their billing, unpaid invoices and reminders, and support tickets. Can't move money.",
+            StaffRole.Support,
+            [CustomersView, CustomersEdit, DashboardView, InsightsView, TrialsView, BillingView, OutstandingEdit, NoticesView,
+             TicketsView, KnowledgePublishedView, KnowledgeDraftsView]),
+        (new("6b1c0f0e-0000-4000-8000-000000000010"), "Read-only auditor",
+            "Sees billing, unpaid invoices, the accounting export and the audit log. Changes nothing.", StaffRole.Billing,
+            [CustomersView, DashboardView, RevenueView, BillingView, OutstandingView, ExportView, NoticesView, AuditView,
+             KnowledgePublishedView]),
     ];
 
     // ---------- Checks ----------

@@ -43,5 +43,21 @@ public static class AuditEndpoints
             })
             .WithTags("Audit log")
             .RequireAuthorization(Perms.Policy(Perms.AuditView));
+
+        // The tamper check: the last result, and a fresh walk of the whole chain.
+        app.MapGet("/api/audit/chain", (AuditChain chain, CancellationToken ct) => chain.StateAsync(ct))
+            .WithTags("Audit log").RequireAuthorization(Perms.Policy(Perms.AuditView));
+        app.MapPost("/api/audit/chain/verify", async (AuditChain chain, AuditLog audit, System.Security.Claims.ClaimsPrincipal user,
+                CancellationToken ct) =>
+            {
+                var report = await chain.VerifyAsync(alert: true, ct);
+                await audit.WriteStaffAsync(user, AuditChain.ActionVerify, "Audit log",
+                    report.Intact ? AuditStatus.Success : AuditStatus.Failure,
+                    report.Intact
+                        ? $"Tamper check: chain intact ({report.CheckedRows} rows)."
+                        : $"Tamper check: broken at row {report.FirstBrokenEventId?.ToString() ?? "(end)"}. {report.FirstBrokenReason}");
+                return Results.Ok(report);
+            })
+            .WithTags("Audit log").RequireAuthorization(Perms.Policy(Perms.AuditView));
     }
 }

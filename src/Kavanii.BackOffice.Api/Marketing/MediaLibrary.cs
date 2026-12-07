@@ -297,12 +297,15 @@ public sealed class OpenAiImageGenerator(OpenAiProvider openAi, AiOptions option
         "Do not draw any words, letters, logos or brand marks. Do not show identifiable real people, patients, " +
         "medical procedures, injuries or health records. Subject: ";
 
-    public bool IsConfigured => openAi.IsConfigured && options.FeatureOn(AiPurposes.MarketingImage);
+    public bool IsConfigured => openAi.IsConfigured && options.FeatureOn(AiPurposes.MarketingImage) &&
+                                options.OffshoreAllowed(AiPurposes.MarketingImage);
     public IReadOnlyList<string> MissingSettings => openAi.IsConfigured ? [] : ["Ai:OpenAI:ApiKey"];
     public string Message => !openAi.IsConfigured
         ? "AI graphics use OpenAI, which isn't set up on this server. Add the Ai:OpenAI:ApiKey setting."
         : !options.FeatureOn(AiPurposes.MarketingImage)
             ? "AI graphics are switched off on this server (Ai:Features:marketing-image)."
+            : !options.OffshoreAllowed(AiPurposes.MarketingImage)
+            ? "AI graphics use OpenAI, outside Australia, which is switched off on this server (Ai:Offshore)."
             : $"AI graphics by OpenAI ({options.OpenAiImageModel}).";
 
     public async Task<GeneratedImage> GenerateAsync(string prompt, CancellationToken ct)

@@ -166,6 +166,7 @@ public sealed class BillingService(
     {
         account.StripeSubscriptionId = s.Id;
         if (!string.IsNullOrEmpty(s.CustomerId)) account.StripeCustomerId ??= s.CustomerId;
+        if (!string.IsNullOrEmpty(s.PriceId)) account.StripePriceId = s.PriceId;
 
         var status = BillingStatuses.FromStripe(s.Status, account.Status, s.CancelAtPeriodEnd);
         if (status is not null)
@@ -265,11 +266,40 @@ public sealed class BillingService(
         "customer.subscription.deleted",
         "invoice.paid",
         "invoice.payment_failed",
+        // Money operations (Phase 2): kept in the mirror tables only; they don't change the subscription status.
+        "invoice.finalized",
+        "invoice.voided",
+        "invoice.marked_uncollectible",
+        "charge.refunded",
+        "credit_note.created",
+        "charge.dispute.created",
+        "charge.dispute.updated",
+        "charge.dispute.closed",
+    ];
+
+    /// <summary>Events that only update the invoice, refund, credit note and dispute copies.</summary>
+    public static readonly string[] MirrorOnlyEvents =
+    [
+        "invoice.finalized", "invoice.voided", "invoice.marked_uncollectible", "charge.refunded", "credit_note.created",
+        "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed",
     ];
 
     private async Task<(string Outcome, bool Queued)> HandleAsync(StripeWebhookEvent e, CancellationToken ct)
     {
         if (!HandledEvents.Contains(e.Type)) return ($"Ignored: {e.Type} isn't an event the Back Office uses.", false);
+
+        var mirror = new MoneyMirror(db, clock);
+        if (e.Type.StartsWith("charge.dispute.", StringComparison.Ordinal))
+        {
+            if (e.Dispute is null) return ("Ignored: the event had no dispute in it.", false);
+            var dispute = await mirror.UpsertDisputeAsync(e.Dispute, e.Created, ct);
+            if (dispute is null) return ("Ignored: an older event for this dispute than the last one applied.", false);
+            var owner = dispute.AccountId is { } accountId
+                ? (await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId, ct))?.PracticeName
+                : null;
+            return ($"Dispute {e.Dispute.Id}: {DisputeStatuses.Label(dispute.Status).ToLowerInvariant()}, " +
+                    $"{MoneyMirror.Money(dispute.AmountCents)}" + (owner is null ? " (no practice matched yet)." : $", {owner}."), false);
+        }
 
         var account = await FindAccountAsync(e, ct);
         if (account is null)
@@ -277,6 +307,32 @@ public sealed class BillingService(
             logger.LogWarning("Stripe event {EventId} ({Type}) didn't match any billing account.", e.Id, e.Type);
             return ("Ignored: no Back Office account matches this Stripe customer.", false);
         }
+
+        // The mirror rows keep their own event order, separate from the account's.
+        var mirrored = "";
+        if (e.Invoice is { } invoiceInfo && (invoiceInfo.CustomerId == account.StripeCustomerId || account.StripeCustomerId is null))
+        {
+            var row = await mirror.UpsertInvoiceAsync(account.Id, invoiceInfo, e.Created, ct);
+            mirrored = row is null
+                ? " Invoice copy not changed (older event)."
+                : $" Invoice {row.Number ?? row.StripeInvoiceId} ({InvoiceKinds.Label(row.Kind).ToLowerInvariant()}) is {row.Status}.";
+        }
+        if (e.Charge is { } charge) mirrored += " " + await mirror.ApplyChargeAsync(account.Id, charge, ct) + ".";
+        if (e.CreditNote is { } note)
+        {
+            var row = await mirror.UpsertCreditNoteAsync(account.Id, note, null, ct);
+            mirrored += $" Credit note {row.Number ?? row.StripeCreditNoteId} for {MoneyMirror.Money(row.AmountCents)}.";
+        }
+
+        if (MirrorOnlyEvents.Contains(e.Type))
+        {
+            account.StripeCustomerId ??= e.CustomerId;
+            return ($"{account.PracticeName}:{(mirrored.Length > 0 ? mirrored : " nothing to record.")}", false);
+        }
+
+        // A credits or one-off invoice being paid (or failing) doesn't change the subscription.
+        if (e.Invoice is { } other && MoneyMirror.KindOf(other) != InvoiceKinds.Subscription)
+            return ($"{account.PracticeName}:{mirrored} The subscription status is unchanged.", false);
 
         // Stripe doesn't promise order. An event older than the newest one applied would roll the account back, so it's skipped.
         if (e.Created is { } created && account.LastStripeEventUtc is { } last && created < last)
@@ -324,6 +380,7 @@ public sealed class BillingService(
             {
                 account.PaymentMethodType = method.Type;
                 account.PaymentMethodLabel = Cut(method.Label, 100);
+                account.CardExpiresUtc = method.Type == "card" ? method.ExpiresUtc : null;
             }
         }
 
@@ -333,7 +390,7 @@ public sealed class BillingService(
 
         var summary = $"{account.PracticeName}: status {account.Status}" +
                       (account.PlanCode is null ? "" : $", plan {account.PlanCode} ({account.Interval})") +
-                      (changed ? ". Kavanii update queued." : ". No change for Kavanii.");
+                      (changed ? ". Kavanii update queued." : ". No change for Kavanii.") + mirrored;
         return (summary, changed);
     }
 

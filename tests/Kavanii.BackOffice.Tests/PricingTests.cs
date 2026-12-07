@@ -241,12 +241,13 @@ public sealed class PricingTests
         Assert.Equal("10", settings["Policy:GraceDays"]);
         Assert.Equal("false", settings["Policy:CancelAtPeriodEnd"]);
         Assert.Equal("2", settings["Policy:IncludedLocations"]);
-        Assert.Equal("2500", settings["Policy:ExtraLocationCents"]);
+        // Price is by practitioners only: an extra-location price is no longer kept.
+        Assert.False(settings.ContainsKey("Policy:ExtraLocationCents"));
 
         var back = await Json(await owner.GetAsync("/api/pricing/policies"));
         Assert.Equal(14, back.GetProperty("trialDays").GetInt32());
         Assert.False(back.GetProperty("cancelAtPeriodEnd").GetBoolean());
-        Assert.Equal(2500, back.GetProperty("extraLocationCents").GetInt64());
+        Assert.False(back.TryGetProperty("extraLocationCents", out _));
 
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync("/api/pricing/policies", new { trialDays = 0 })).StatusCode);
         Assert.Single(await factory.WithDb(db => db.AuditEvents.Where(e => e.Action == PricingAuditActions.Policies).ToListAsync()));

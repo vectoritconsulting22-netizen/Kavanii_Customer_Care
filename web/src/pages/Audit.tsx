@@ -66,6 +66,8 @@ export function AuditPage() {
         }
       />
 
+      <ChainCheck />
+
       <section className="card core-table-card" aria-labelledby="audit-heading" aria-busy={loading}>
         <h2 id="audit-heading" className="visually-hidden">
           Audit events
@@ -175,5 +177,92 @@ export function AuditPage() {
         <Pager page={page} pages={pages} onPage={setPage} disabled={loading} prevLabel="Newer" nextLabel="Older" />
       </section>
     </>
+  );
+}
+
+interface ChainState {
+  started: boolean;
+  startedUtc: string | null;
+  startEventId: number | null;
+  backfilledRows: number;
+  lastVerifiedUtc: string | null;
+  lastResult: string | null;
+  intact: boolean;
+  firstBrokenEventId: number | null;
+  firstBrokenReason: string | null;
+  sealedRows: number;
+  unsealedRows: number;
+}
+
+interface ChainReport {
+  intact: boolean;
+  checkedRows: number;
+  firstBrokenEventId: number | null;
+  firstBrokenReason: string | null;
+}
+
+/** The tamper check: each audit row holds the hash of the row before it, so a changed or removed row shows up here. */
+function ChainCheck() {
+  const [state, setState] = useState<ChainState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    try {
+      setState(await api<ChainState>('/api/audit/chain'));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function check() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api<ChainReport>('/api/audit/chain/verify', { method: 'POST' });
+      await load();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="chain-heading">
+      <h2 id="chain-heading">Tamper check</h2>
+      {state && !state.lastResult && <p>Not checked yet. It runs once a day, or press Check now.</p>}
+      {state && state.lastResult === 'intact' && (
+        <p>
+          <span className="badge ok">Chain intact</span> No audit row has been changed or removed. Last checked{' '}
+          {formatDate(state.lastVerifiedUtc)}.
+        </p>
+      )}
+      {state && state.lastResult === 'broken' && (
+        <p role="alert">
+          <span className="badge bad">Broken</span>{' '}
+          {state.firstBrokenEventId != null ? `The first broken row is number ${state.firstBrokenEventId}. ` : ''}
+          {state.firstBrokenReason} Admins were emailed. Last checked {formatDate(state.lastVerifiedUtc)}.
+        </p>
+      )}
+      {state && state.started && (
+        <p className="muted small">
+          Started {formatDate(state.startedUtc)} from row {state.startEventId} ({state.backfilledRows} earlier rows sealed as they
+          were). {state.sealedRows} rows in the chain{state.unsealedRows > 0 ? `, ${state.unsealedRows} waiting to be added` : ''}.
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="secondary" disabled={busy} onClick={check}>
+        {busy ? 'Checking…' : 'Check now'}
+      </button>
+    </section>
   );
 }

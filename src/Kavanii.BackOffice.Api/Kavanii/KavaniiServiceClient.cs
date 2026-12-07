@@ -47,6 +47,16 @@ public sealed record KavaniiCreditGrantRequest(int Credits, string Reason, strin
 
 public sealed record KavaniiCreditGrantResult(Guid PracticeId, int Credits, int Balance, bool Duplicate);
 
+/// <summary>
+/// Body of POST /service/v1/practices/{id}/credits/adjust (contract 7.6): add (positive) or take away (negative) AI or
+/// SMS credits. Reference is unique per adjustment (bo-adj-&lt;request id&gt;); approvedBy is null when no second person
+/// was needed, and never the same as requestedBy.
+/// </summary>
+public sealed record KavaniiCreditAdjustRequest(string CreditType, long Credits, string Reason, string Reference,
+    string RequestedBy, string? ApprovedBy);
+
+public sealed record KavaniiCreditAdjustResult(Guid PracticeId, string CreditType, long Credits, long Balance, bool Duplicate);
+
 public sealed record KavaniiSubscriptionResult(Guid PracticeId, string? Status, int? Places, string? Provider);
 
 /// <summary>Kavanii's answer to a ticket event (contract 6.4).</summary>
@@ -76,14 +86,72 @@ public sealed record KavaniiPasswordResetResult(DateTime LinkExpiresUtc, bool Du
 
 public sealed record KavaniiPasswordResetRevokeResult(bool Revoked);
 
+// ---- Usage and credits (contract 10, scope practices.read) ----
+
+/// <summary>One credit type on one day (contract 10.1). Refunded is the credits taken back by refunds and disputes, net.</summary>
+public sealed record KavaniiCreditDay(long Used, long Purchased, long AutoTopUp, long Promotion, long Adjustment, long Refunded,
+    long ClosingBalance);
+
+/// <summary>AI credits used by feature (contract 10.1).</summary>
+public sealed record KavaniiAiByFeature(long Notes, long Dictation, long Receptionist, long TelehealthVideo, long Copilot, long Other);
+
+/// <summary>Credit purchases paid that day, both credit types (contract 10.1). Cents; refunds include GST.</summary>
+public sealed record KavaniiUsageMoney(int Purchases, long SubtotalCents, long GstCents, long TotalCents, long RefundedCents);
+
+/// <summary>A practice's (or the platform's) usage on one Sydney calendar day (contract 10.1). Totals have no date.</summary>
+public sealed record KavaniiUsageDay(DateOnly? Date, int SmsSent, decimal PhoneMinutes, decimal VideoMinutes,
+    KavaniiCreditDay? Sms, KavaniiCreditDay? Ai, KavaniiAiByFeature? AiByFeature, KavaniiUsageMoney? Money);
+
+public sealed record KavaniiBalances(long Sms, long Ai, DateTime? AsOfUtc);
+
+/// <summary>GET /service/v1/practices/{id}/usage (contract 10.1).</summary>
+public sealed record KavaniiPracticeUsage(Guid PracticeId, DateOnly From, DateOnly To, string? TimeZone,
+    IReadOnlyList<KavaniiUsageDay> Days, KavaniiUsageDay? Totals, KavaniiBalances? Balances);
+
+public sealed record KavaniiUsagePlatform(IReadOnlyList<KavaniiUsageDay> Days, KavaniiUsageDay? Totals);
+
+public sealed record KavaniiUsagePractice(Guid PracticeId, string? Name, IReadOnlyList<KavaniiUsageDay> Days);
+
+/// <summary>GET /service/v1/usage (contract 10.2): every practice with activity in the range, paged, and the platform total.</summary>
+public sealed record KavaniiUsagePage(DateOnly From, DateOnly To, string? TimeZone, int Page, int PageSize, int Total,
+    KavaniiUsagePlatform? Platform, IReadOnlyList<KavaniiUsagePractice> Practices);
+
+/// <summary>
+/// One wallet's balance and its current cycle (contract 10.3): the cycle starts at the last credit addition, and
+/// <c>CycleStartBalance</c> is the balance right after it.
+/// </summary>
+public sealed record KavaniiCreditBalance(Guid PracticeId, string CreditType, long Balance, DateTime? CycleStartUtc,
+    long CycleStartBalance, string? CycleReference);
+
+public sealed record KavaniiCreditBalancePage(int Page, int PageSize, int Total, DateTime? AsOfUtc,
+    IReadOnlyList<KavaniiCreditBalance> Items);
+
+// ---- Billing notices (contract 9, scope subscriptions.write) ----
+
+/// <summary>
+/// Body of POST /service/v1/practices/{id}/notices. NoticeId (up to 80) is unique per notice: posting it again only retries
+/// failed deliveries. Severity info, warning or critical; SMS is refused unless critical. Link is a Kavanii path.
+/// </summary>
+public sealed record KavaniiNoticeRequest(string NoticeId, string Kind, string Severity, string Title, string Message,
+    string Link, IReadOnlyList<string> Channels);
+
+/// <summary>One delivery: channel bell, email or sms to one Kavanii user; status sent, failed or skipped.</summary>
+public sealed record KavaniiNoticeDelivery(string Channel, string? UserId, string Status, string? Detail, int Attempts,
+    DateTime? UpdatedUtc);
+
+public sealed record KavaniiNoticeResult(string NoticeId, IReadOnlyList<KavaniiNoticeDelivery>? Deliveries);
+
 /// <summary>A failure talking to Kavanii, with a plain message safe to show staff.</summary>
 public sealed class KavaniiServiceException(string message, HttpStatusCode? status = null, Exception? inner = null,
-    string? errorCode = null) : Exception(message, inner)
+    string? errorCode = null, long? balance = null) : Exception(message, inner)
 {
     public HttpStatusCode? Status { get; } = status;
 
     /// <summary>The "error" from Kavanii's { error, message } answer, for example not_on_trial.</summary>
     public string? ErrorCode { get; } = errorCode;
+
+    /// <summary>The "balance" Kavanii sends with insufficient_balance.</summary>
+    public long? Balance { get; } = balance;
 }
 
 /// <summary>Holds Kavanii's access token between calls (typed clients are short-lived; this is a singleton).</summary>
@@ -159,12 +227,42 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
         SendAsync<KavaniiCreditGrantResult>(HttpMethod.Post, $"service/v1/practices/{practiceId}/credits/grant", request, ct);
 
     /// <summary>
+    /// Adds or takes away AI or SMS credits (contract 7.6, scope <c>subscriptions.write</c>). The same reference twice
+    /// changes the balance once (duplicate: true). Taking away more than the balance gives a
+    /// <see cref="KavaniiServiceException"/> with status 409, code insufficient_balance and the balance.
+    /// </summary>
+    public Task<KavaniiCreditAdjustResult> AdjustCreditsAsync(Guid practiceId, KavaniiCreditAdjustRequest request,
+        CancellationToken ct = default) =>
+        SendAsync<KavaniiCreditAdjustResult>(HttpMethod.Post, $"service/v1/practices/{practiceId}/credits/adjust", request, ct);
+
+    /// <summary>
     /// Tells Kavanii a ticket or chat changed (contract 6.4, scope <c>tickets.notify</c>). Kavanii handles each event id
     /// once, so a retry after a lost answer is safe. The body is the queued payload as it was saved.
     /// </summary>
     public Task<TicketEventResult> PostTicketEventAsync(Guid practiceId, System.Text.Json.JsonElement payload,
         CancellationToken ct = default) =>
         SendAsync<TicketEventResult>(HttpMethod.Post, $"service/v1/practices/{practiceId}/ticket-events", payload, ct);
+
+    /// <summary>
+    /// Sends a billing notice for Kavanii to deliver by bell, email and (critical only) SMS (contract 9, scope
+    /// <c>subscriptions.write</c>). The same notice id again only retries failed deliveries, so a retry is safe.
+    /// </summary>
+    public Task<KavaniiNoticeResult> PostNoticeAsync(Guid practiceId, KavaniiNoticeRequest notice, CancellationToken ct = default) =>
+        SendAsync<KavaniiNoticeResult>(HttpMethod.Post, $"service/v1/practices/{practiceId}/notices", notice, ct);
+
+    /// <summary>A notice's deliveries as they are now. Null when Kavanii doesn't know it (404).</summary>
+    public async Task<KavaniiNoticeResult?> GetNoticeAsync(Guid practiceId, string noticeId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await GetAsync<KavaniiNoticeResult>(
+                $"service/v1/practices/{practiceId}/notices/{Uri.EscapeDataString(noticeId)}", ct);
+        }
+        catch (KavaniiServiceException e) when (e.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// The practice's owners with their sign-in state (contract-practice-access 1, scope <c>access.reset</c>). Null when
@@ -197,6 +295,34 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
         SendAsync<KavaniiPasswordResetRevokeResult>(HttpMethod.Post,
             $"service/v1/practices/{practiceId}/users/{userId}/password-reset/{requestId}/revoke", new { requestId }, ct);
 
+    /// <summary>
+    /// One practice's daily usage (contract 10.1, scope <c>practices.read</c>). Null when Kavanii says the practice doesn't
+    /// exist (404).
+    /// </summary>
+    public async Task<KavaniiPracticeUsage?> GetPracticeUsageAsync(Guid practiceId, DateOnly from, DateOnly to,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            return await GetAsync<KavaniiPracticeUsage>(
+                $"service/v1/practices/{practiceId}/usage?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}", ct);
+        }
+        catch (KavaniiServiceException e) when (e.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Every practice's daily usage with any activity, paged, plus the platform total (contract 10.2). At most 31 days.</summary>
+    public Task<KavaniiUsagePage> GetUsageAsync(DateOnly from, DateOnly to, int page = 1, int pageSize = 100,
+        CancellationToken ct = default) =>
+        GetAsync<KavaniiUsagePage>(
+            $"service/v1/usage?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&page={page}&pageSize={pageSize}", ct);
+
+    /// <summary>Every wallet's balance and current cycle (contract 10.3), paged.</summary>
+    public Task<KavaniiCreditBalancePage> GetCreditBalancesAsync(int page = 1, int pageSize = 500, CancellationToken ct = default) =>
+        GetAsync<KavaniiCreditBalancePage>($"service/v1/credits/balances?page={page}&pageSize={pageSize}", ct);
+
     private Task<T> GetAsync<T>(string relativePath, CancellationToken ct) =>
         SendAsync<T>(HttpMethod.Get, relativePath, null, ct);
 
@@ -216,7 +342,7 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
 
             if (!response.IsSuccessStatusCode)
             {
-                var (code, detail) = await ErrorMessage(response, ct);
+                var (code, detail, balance) = await ErrorMessage(response, ct);
                 throw new KavaniiServiceException(response.StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Kavanii didn't accept the Back Office's access token.",
@@ -224,7 +350,7 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
                     HttpStatusCode.NotFound => "Kavanii couldn't find that.",
                     HttpStatusCode.BadRequest or HttpStatusCode.Conflict when detail is not null => $"Kavanii refused it: {detail}",
                     _ => $"Kavanii answered with an error ({(int)response.StatusCode}).",
-                }, response.StatusCode, errorCode: code);
+                }, response.StatusCode, errorCode: code, balance: balance);
             }
 
             return await response.Content.ReadFromJsonAsync<T>(ct)
@@ -233,18 +359,19 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
     }
 
     /// <summary>The "error" code and "message" from Kavanii's { error, message } answer, if there is one (cut short).</summary>
-    private static async Task<(string? Code, string? Message)> ErrorMessage(HttpResponseMessage response, CancellationToken ct)
+    private static async Task<(string? Code, string? Message, long? Balance)> ErrorMessage(HttpResponseMessage response,
+        CancellationToken ct)
     {
         try
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorBody>(ct);
             var text = error?.message ?? error?.error;
             var code = string.IsNullOrWhiteSpace(error?.error) ? null : error.error.Length > 64 ? error.error[..64] : error.error;
-            return (code, string.IsNullOrWhiteSpace(text) ? null : text.Length > 200 ? text[..200] : text);
+            return (code, string.IsNullOrWhiteSpace(text) ? null : text.Length > 200 ? text[..200] : text, error?.balance);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
-            return (null, null);
+            return (null, null, null);
         }
     }
 
@@ -313,7 +440,7 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
     private Uri Url(string relativePath) => new(new Uri(Options.BaseUrl!.TrimEnd('/') + "/"), relativePath);
 
     // Matches the OAuth field names on the wire.
-    private sealed record ErrorBody(string? error, string? message);
+    private sealed record ErrorBody(string? error, string? message, long? balance = null);
 
     private sealed record TokenResponse(string? access_token, string? token_type, int expires_in, string? scope);
 }

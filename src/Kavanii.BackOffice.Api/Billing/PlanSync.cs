@@ -50,6 +50,7 @@ public sealed class PlanSyncService(BackOfficeDbContext db, IStripeGateway strip
             }
 
             await PricingVersions.RecordStripePricesAsync(db, plan, ct);
+
             plan.NeedsSync = false;
             plan.SyncedUtc = clock.GetUtcNow().UtcDateTime;
             // Save each plan as it's done, so a failure part-way keeps the ids already made.

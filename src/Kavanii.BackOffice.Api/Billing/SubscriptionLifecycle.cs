@@ -291,8 +291,6 @@ public sealed class SubscriptionPolicyService(BackOfficeDbContext db, KavaniiSer
             changes.Add(after.CancelAtPeriodEnd ? "cancel at period end on" : "cancel at period end off");
         if (after.IncludedLocations != before.IncludedLocations)
             changes.Add($"included locations {before.IncludedLocations} to {after.IncludedLocations}");
-        if (after.ExtraLocationCents != before.ExtraLocationCents)
-            changes.Add($"extra location {(before.ExtraLocationCents / 100m):$#,##0.00} to {(after.ExtraLocationCents / 100m):$#,##0.00} ex GST");
         return changes;
     }
 

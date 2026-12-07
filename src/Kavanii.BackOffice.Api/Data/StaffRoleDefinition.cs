@@ -64,6 +64,13 @@ public sealed class StaffRoleDefinition
             CreatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc),
             UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc),
         }),
+        .. Perms.FinanceJobRoles.Select(j => new StaffRoleDefinition
+        {
+            Id = j.Id, Name = j.Name, Description = j.Description, Access = StaffAccess.Encode([j.Responsibility]),
+            Permissions = Perms.Encode(Perms.Closure(j.Permissions)), IsBuiltIn = true,
+            CreatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc),
+            UpdatedUtc = new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc),
+        }),
     ];
 
     private static StaffRoleDefinition BuiltIn(StaffRole role, string name, string description) => new()

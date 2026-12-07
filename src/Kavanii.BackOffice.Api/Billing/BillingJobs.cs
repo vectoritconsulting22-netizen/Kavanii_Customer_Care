@@ -12,9 +12,15 @@ public static class BillingJobSettings
     public const string Enabled = "Billing:BackgroundJobs";
     public const string KavaniiSyncMinutes = "Billing:KavaniiSyncMinutes";
     public const string OutboxSeconds = "Billing:OutboxSeconds";
+    /// <summary>How often usage is pulled from Kavanii (recent days again each time). Default 24.</summary>
+    public const string UsagePullHours = "Billing:UsagePullHours";
+    /// <summary>How often credit balances are checked for 50/75/90/100% notices. Default 60.</summary>
+    public const string CreditNoticeMinutes = "Billing:CreditNoticeMinutes";
 
     public const int DefaultKavaniiSyncMinutes = 15;
     public const int DefaultOutboxSeconds = 30;
+    public const int DefaultUsagePullHours = 24;
+    public const int DefaultCreditNoticeMinutes = 60;
 }
 
 public sealed record OutboxRunResult(int Sent, int Failed);
@@ -204,6 +210,16 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
         var nextLifecycle = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
         var nextPolicy = clock.GetUtcNow() + TimeSpan.FromMinutes(3);
         var nextReconcile = clock.GetUtcNow() + TimeSpan.FromMinutes(10);
+        var nextReminders = clock.GetUtcNow() + TimeSpan.FromMinutes(20);
+        var nextPriceMoves = clock.GetUtcNow() + TimeSpan.FromMinutes(6);
+        var nextNotices = clock.GetUtcNow() + TimeSpan.FromMinutes(4);
+        var nextChainCheck = clock.GetUtcNow() + TimeSpan.FromMinutes(15);
+        var usageEvery = TimeSpan.FromHours(Math.Max(1,
+            configuration.GetValue(BillingJobSettings.UsagePullHours, BillingJobSettings.DefaultUsagePullHours)));
+        var noticesEvery = TimeSpan.FromMinutes(Math.Max(5,
+            configuration.GetValue(BillingJobSettings.CreditNoticeMinutes, BillingJobSettings.DefaultCreditNoticeMinutes)));
+        var nextUsage = clock.GetUtcNow() + TimeSpan.FromMinutes(4);
+        var nextCreditNotices = clock.GetUtcNow() + TimeSpan.FromMinutes(6);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -262,6 +278,73 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
                     await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-reconcile",
                         "Stripe check", BillingAuditActions.Reconcile, "Stripe", AuditStatus.Success,
                         $"Checked {result.Checked} accounts: {result.Mismatches} differences ({result.New} new, {result.Closed} cleared, {result.Failed} not read).");
+                });
+            }
+
+            // Daily reminders for unpaid invoices (D17). Each step is sent once per invoice.
+            if (clock.GetUtcNow() >= nextReminders)
+            {
+                nextReminders = clock.GetUtcNow() + TimeSpan.FromHours(24);
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    var result = await sp.GetRequiredService<BillingReminderService>().RunAsync(stoppingToken);
+                    if (result.Checked > 0)
+                        await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-reminders",
+                            BillingReminderService.JobName, MoneyAuditActions.Reminder, "Unpaid invoices", AuditStatus.Success,
+                            $"Checked {result.Checked} unpaid invoices: {result.Sent} reminders sent, {result.Failed} failed, {result.Skipped} skipped.");
+                });
+            }
+
+            // Scheduled price moves (D16): hourly.
+            if (clock.GetUtcNow() >= nextPriceMoves)
+            {
+                nextPriceMoves = clock.GetUtcNow() + TimeSpan.FromHours(1);
+                await RunSafely(stoppingToken, sp => sp.GetRequiredService<global::Kavanii.BackOffice.Api.Pricing.PriceMoveJob>().RunAsync(stoppingToken));
+            }
+
+            // Billing notices (D17): which are due, hourly; sending and retries, every tick.
+            if (clock.GetUtcNow() >= nextNotices)
+            {
+                nextNotices = clock.GetUtcNow() + TimeSpan.FromHours(1);
+                await RunSafely(stoppingToken, sp => sp.GetRequiredService<global::Kavanii.BackOffice.Api.Notices.NoticeEngine>().ScanAsync(stoppingToken));
+            }
+            await RunSafely(stoppingToken, sp => sp.GetRequiredService<global::Kavanii.BackOffice.Api.Notices.NoticeService>().DeliverDueAsync(stoppingToken));
+
+            // The audit log's tamper check: seal any rows missed, every tick; walk the whole chain daily (alerts admins if broken).
+            await RunSafely(stoppingToken, sp => AuditChain.SealPendingAsync(sp.GetRequiredService<BackOfficeDbContext>(),
+                clock.GetUtcNow().UtcDateTime, logger, stoppingToken));
+            if (clock.GetUtcNow() >= nextChainCheck)
+            {
+                nextChainCheck = clock.GetUtcNow() + TimeSpan.FromHours(24);
+                await RunSafely(stoppingToken, sp => sp.GetRequiredService<AuditChain>().VerifyAsync(alert: true, stoppingToken));
+            }
+
+            // Usage from Kavanii (the last few days again, as AI holds settle late): daily by default.
+            if (clock.GetUtcNow() >= nextUsage)
+            {
+                nextUsage = clock.GetUtcNow() + usageEvery;
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    if (!sp.GetRequiredService<KavaniiServiceClient>().IsConfigured) return;
+                    var result = await sp.GetRequiredService<UsagePullService>().PullRecentAsync(stoppingToken);
+                    await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-usage",
+                        "Usage pull", UsageStaffEndpoints.AuditPull, "GET /service/v1/usage", AuditStatus.Success,
+                        $"Pulled {result.Rows} days for {result.Practices} practices.");
+                });
+            }
+
+            // Credit notices at 50/75/90/100% (D17): hourly by default.
+            if (clock.GetUtcNow() >= nextCreditNotices)
+            {
+                nextCreditNotices = clock.GetUtcNow() + noticesEvery;
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    var result = await sp.GetRequiredService<CreditNoticeJob>().RunAsync(stoppingToken);
+                    if (result.Sent > 0 || result.Failed > 0)
+                        await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-credit-notices",
+                            "Credit notices", UsageStaffEndpoints.AuditNotices, "POST /service/v1/practices/{id}/notices",
+                            result.Failed > 0 ? AuditStatus.Failure : AuditStatus.Success,
+                            $"Checked {result.Checked} balances: {result.Sent} sent, {result.Failed} not sent.");
                 });
             }
 

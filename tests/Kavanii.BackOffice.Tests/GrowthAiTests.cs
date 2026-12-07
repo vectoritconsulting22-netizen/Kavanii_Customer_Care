@@ -33,8 +33,9 @@ public sealed class GrowthAiTests(BackOfficeFactory factory) : IClassFixture<Bac
         Assert.Equal("openai", router.Choose(false, AiPurposes.MarketingStudio)!.Name);
         Assert.Equal("openai", router.Choose(false, AiPurposes.MarketingCampaign)!.Name);
         Assert.Equal("openai", router.Choose(false, AiPurposes.SeoKeywords)!.Name);
-        Assert.Equal("anthropic", router.Choose(false, "lead-score")!.Name); // people's details: not a Growth feature
-        Assert.Equal("anthropic", router.Choose(false)!.Name);
+        // D15: people's details (lead scoring) and anything not marked as public stay in Australia.
+        Assert.Equal("bedrock", router.Choose(false, "lead-score")!.Name);
+        Assert.Equal("bedrock", router.Choose(false)!.Name);
         // Customer-sensitive requests stay in Australia whatever the feature asks for.
         Assert.Equal("bedrock", router.Choose(true, AiPurposes.MarketingStudio)!.Name);
         Assert.Equal("bedrock", router.Choose(true, AiPurposes.Triage)!.Name);
@@ -53,11 +54,15 @@ public sealed class GrowthAiTests(BackOfficeFactory factory) : IClassFixture<Bac
                {
                    s["Ai:Growth:Provider"] = "anthropic";
                    s["Ai:Providers:review-reply"] = "openai";
+                   s["Ai:Providers:content-draft"] = "anthropic";
                }, claude, openAi))
         {
             var router = host.Get<AiRouter>();
             Assert.Equal("anthropic", router.Choose(false, AiPurposes.MarketingStudio)!.Name);
-            Assert.Equal("openai", router.Choose(false, "review-reply")!.Name);
+            Assert.Equal("anthropic", router.Choose(false, "content-draft")!.Name);
+            // D15: a pin can't send review replies (people's names and words) outside Australia; with no Australian
+            // provider set up, there's nothing to use.
+            Assert.Null(router.Choose(false, "review-reply"));
         }
     }
 
@@ -249,7 +254,7 @@ public sealed class GrowthAiTests(BackOfficeFactory factory) : IClassFixture<Bac
         Assert.False(provider.AustralianHosted);
 
         var turn = await provider.SendAsync(new AiProviderRequest("Be brief.", [new AiProviderMessage("user", "Hello")], 500,
-            "medium", null, """{"type":"object"}"""), CancellationToken.None);
+            "medium", null, """{"type":"object"}""", Sensitive: false), CancellationToken.None);
         Assert.True(turn.Ok);
         Assert.Equal("{\"a\":1}", turn.Text);
         Assert.Equal((12, 7), (turn.InputTokens, turn.OutputTokens));
@@ -273,7 +278,7 @@ public sealed class GrowthAiTests(BackOfficeFactory factory) : IClassFixture<Bac
         var status = HttpStatusCode.Unauthorized;
         var http = new FakeHttp((_, _) => JsonResponse(new { error = new { message = "secret detail" } }, status));
         var provider = new OpenAiProvider(Options(new() { ["Ai:OpenAI:Model"] = "gpt-4.1" }), new HttpClient(http));
-        var request = new AiProviderRequest("s", [new AiProviderMessage("user", "x")], 100, "low");
+        var request = new AiProviderRequest("s", [new AiProviderMessage("user", "x")], 100, "low", Sensitive: false);
 
         var turn = await provider.SendAsync(request, CancellationToken.None);
         Assert.False(turn.Ok);

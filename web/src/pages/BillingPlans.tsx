@@ -11,16 +11,20 @@ import {
 } from '../api';
 import { canActOnBilling } from './Billing';
 import { AddOnsTab } from './pricingAddOns';
-import type { PricingPlan, PricingPlanList } from './pricingApi';
+import { pricingModelLabels, type PricingModel, type PricingPlan, type PricingPlanList } from './pricingApi';
+import { FeaturesTab } from './pricingFeatures';
+import { PriceMovesTab } from './pricingMoves';
 import { PoliciesTab, VersionsTab } from './pricingPolicies';
 import { PromotionsTab } from './pricingPromotions';
 import { SkeletonRows, useInlineConfirm } from './coreUi';
 import './pricing.css';
 
-type Tab = 'plans' | 'addons' | 'promotions' | 'versions' | 'policies';
+type Tab = 'plans' | 'features' | 'moves' | 'addons' | 'promotions' | 'versions' | 'policies';
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'plans', label: 'Plans' },
+  { id: 'features', label: 'Features' },
+  { id: 'moves', label: 'Price changes' },
   { id: 'addons', label: 'Add-ons & credits' },
   { id: 'promotions', label: 'Promotions & codes' },
   { id: 'versions', label: 'Price versions' },
@@ -86,6 +90,8 @@ export function PlansView({ me }: { me: Me }) {
       </p>
       <div role="tabpanel" id={`pricing-panel-${tab}`} aria-labelledby={`pricing-tab-${tab}`}>
         {tab === 'plans' && <PlansTab me={me} />}
+        {tab === 'features' && <FeaturesTab me={me} />}
+        {tab === 'moves' && <PriceMovesTab me={me} />}
         {tab === 'addons' && <AddOnsTab me={me} />}
         {tab === 'promotions' && <PromotionsTab me={me} />}
         {tab === 'versions' && <VersionsTab />}
@@ -186,7 +192,9 @@ function PlansTab({ me }: { me: Me }) {
                   <td data-label="Plan">
                     <strong>{p.name}</strong>
                     <br />
-                    <span className="muted small">{p.code}</span>
+                    <span className="muted small">
+                      {p.code} · {pricingModelLabels[p.pricingModel] ?? p.pricingModel}
+                    </span>
                   </td>
                   <td data-label="Month" className="num">
                     <Price cents={p.monthlyExGstCents} />
@@ -196,10 +204,6 @@ function PlansTab({ me }: { me: Me }) {
                   </td>
                   <td data-label="Practitioners" className="num">
                     {p.includedPractitioners}
-                    <br />
-                    <span className="muted small">
-                      {p.includedLocations} location{p.includedLocations === 1 ? '' : 's'}
-                    </span>
                   </td>
                   <td data-label="Extra each">
                     {p.extraPractitionerCents > 0 ? (
@@ -208,12 +212,6 @@ function PlansTab({ me }: { me: Me }) {
                       </>
                     ) : (
                       <span className="muted">None</span>
-                    )}
-                    {p.extraLocationCents > 0 && (
-                      <>
-                        <br />
-                        <span className="muted small">{formatMoney(p.extraLocationCents)} a location</span>
-                      </>
                     )}
                   </td>
                   <td data-label="Version">v{p.version}</td>
@@ -343,9 +341,9 @@ function EditPlan({
   const [annual, setAnnual] = useState((plan.annualExGstCents / 100).toFixed(2));
   const [practitioners, setPractitioners] = useState(String(plan.includedPractitioners));
   const [extraPractitioner, setExtraPractitioner] = useState((plan.extraPractitionerCents / 100).toFixed(2));
-  const [locations, setLocations] = useState(String(plan.includedLocations));
-  const [extraLocation, setExtraLocation] = useState((plan.extraLocationCents / 100).toFixed(2));
   const [active, setActive] = useState(plan.active);
+  const [pricingModel, setPricingModel] = useState<PricingModel>(plan.pricingModel ?? 'per_practitioner');
+  const [unitLabel, setUnitLabel] = useState(plan.unitLabel ?? 'practitioner');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -355,27 +353,23 @@ function EditPlan({
   const monthlyCents = parseDollars(monthly);
   const annualCents = parseDollars(annual);
   const extraPractitionerCents = parseDollars(extraPractitioner);
-  const extraLocationCents = parseDollars(extraLocation);
   const includedPractitioners = wholeNumber(practitioners);
-  const includedLocations = wholeNumber(locations);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (monthlyCents == null || annualCents == null || extraPractitionerCents == null || extraLocationCents == null) {
+    if (monthlyCents == null || annualCents == null || extraPractitionerCents == null) {
       setError('Enter prices in dollars, for example 85 or 85.00.');
       return;
     }
-    if (includedPractitioners == null || includedLocations == null) {
-      setError('Enter whole numbers for practitioners and locations.');
+    if (includedPractitioners == null) {
+      setError('Enter a whole number of practitioners.');
       return;
     }
     const versionChanged =
       monthlyCents !== plan.monthlyExGstCents ||
       annualCents !== plan.annualExGstCents ||
       includedPractitioners !== plan.includedPractitioners ||
-      extraPractitionerCents !== plan.extraPractitionerCents ||
-      includedLocations !== plan.includedLocations ||
-      extraLocationCents !== plan.extraLocationCents;
+      extraPractitionerCents !== plan.extraPractitionerCents;
     if (
       versionChanged &&
       !(await ask(
@@ -395,9 +389,9 @@ function EditPlan({
           annualExGstCents: annualCents,
           includedPractitioners,
           extraPractitionerCents,
-          includedLocations,
-          extraLocationCents,
           active,
+          pricingModel,
+          unitLabel,
         },
       });
       await onSaved(saved, versionChanged);
@@ -474,23 +468,26 @@ function EditPlan({
           </p>
         </div>
         <div className="field">
-          <label htmlFor="plan-locations">Locations included</label>
-          <input
-            id="plan-locations"
-            inputMode="numeric"
-            required
-            value={locations}
-            onChange={(e) => setLocations(e.target.value)}
-          />
+          <label htmlFor="plan-model">How it's priced</label>
+          <select
+            id="plan-model"
+            value={pricingModel}
+            onChange={(e) => setPricingModel(e.target.value as PricingModel)}
+          >
+            <option value="per_practitioner">{pricingModelLabels.per_practitioner}</option>
+            <option value="per_resident" disabled>
+              {pricingModelLabels.per_resident}
+            </option>
+          </select>
         </div>
         <div className="field">
-          <label htmlFor="plan-extra-location">Extra location, $ a month ex GST</label>
+          <label htmlFor="plan-unit">One unit is called</label>
           <input
-            id="plan-extra-location"
-            inputMode="decimal"
+            id="plan-unit"
             required
-            value={extraLocation}
-            onChange={(e) => setExtraLocation(e.target.value)}
+            maxLength={30}
+            value={unitLabel}
+            onChange={(e) => setUnitLabel(e.target.value)}
           />
         </div>
         <div className="field checkbox">

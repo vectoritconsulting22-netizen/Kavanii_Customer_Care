@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   api,
+  can,
   canSeeCustomers,
   errorMessage,
   formatDate,
@@ -9,18 +10,20 @@ import {
   gstOf,
   intervalLabel,
   isTrialStatus,
+  P,
   parseDollars,
   type AccountDetail,
   type BillingInterval,
-  type Invoice,
   type Me,
   type PlanList,
   type StaffPlan,
 } from '../api';
 import { canActOnBilling, StatusBadge } from './Billing';
 import { GiveDiscountCard } from './pricingDiscount';
+import { AccountMoneyCard } from './billingMoney';
 import { BillingDetailsAction, HistoryCard, TrialCreditsAction } from './billingLifecycle';
 import { EmptyState, Skeleton, SkeletonRows, useInlineConfirm } from './coreUi';
+import { UsageCard } from './billingUsage';
 
 export function AccountView({ me, id }: { me: Me; id: string }) {
   const [account, setAccount] = useState<AccountDetail | null>(null);
@@ -114,7 +117,14 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
               </div>
             )}
             <div className="core-span">
+              <AccountMoneyCard me={me} accountId={account.id} practiceName={account.practiceName} />
+              <UsageCard me={me} account={account} />
+            </div>
+            <div className="core-span">
               <HistoryCard account={account} />
+            </div>
+            <div className="core-span">
+              <NoticesHeldCard me={me} account={account} onDone={done} />
             </div>
             <div className="core-span">
               <GiveDiscountCard me={me} account={account} />
@@ -255,77 +265,158 @@ function KavaniiCard({ account: a }: { account: AccountDetail }) {
   );
 }
 
+interface HistoryItem {
+  id: string;
+  date: string;
+  kind: string;
+  kindLabel: string;
+  number: string | null;
+  description: string | null;
+  amountCents: number;
+  status: string;
+  link: string | null;
+  source: string;
+}
+
+/** One billing history (decision D8): invoices, credit purchases, refunds, credit notes and Zoho history. */
 function InvoicesCard({ account }: { account: AccountDetail }) {
-  const [invoices, setInvoices] = useState<Invoice[] | null>(null);
+  const [items, setItems] = useState<HistoryItem[] | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!account.hasStripeCustomer && !account.zohoSubscriptionId) return;
-    setInvoices(null);
+    setItems(null);
     setError(null);
-    api<{ items: Invoice[] }>(`/api/billing/accounts/${account.id}/invoices`)
-      .then((r) => setInvoices(r.items))
+    api<{ items: HistoryItem[]; warning: string | null }>(`/api/billing/accounts/${account.id}/billing-history`)
+      .then((r) => {
+        setItems(r.items);
+        setWarning(r.warning);
+      })
       .catch((e) => setError(errorMessage(e)));
-  }, [account.id, account.hasStripeCustomer, account.zohoSubscriptionId]);
+  }, [account.id]);
 
   return (
     <section className="card" aria-labelledby="invoices-heading">
-      <h3 id="invoices-heading">Invoices</h3>
-      {!account.hasStripeCustomer && !account.zohoSubscriptionId && <p>No invoices yet. The practice hasn't started paying through Stripe.</p>}
+      <h3 id="invoices-heading">Billing history</h3>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {(account.hasStripeCustomer || !!account.zohoSubscriptionId) && !invoices && !error && (
-        <table className="responsive core-table billing-invoices" aria-label="Loading invoices">
+      {warning && <p className="notice small">{warning}</p>}
+      {!items && !error && (
+        <table className="responsive core-table billing-invoices" aria-label="Loading billing history">
           <SkeletonRows columns={4} rows={3} />
         </table>
       )}
-      {invoices && invoices.length === 0 && (
-        <EmptyState icon="billing" title="No invoices yet">
-          <p>Stripe invoices show here once the practice is billed.</p>
+      {items && items.length === 0 && (
+        <EmptyState icon="billing" title="Nothing billed yet">
+          <p>Invoices, refunds and credit notes show here once the practice is billed.</p>
         </EmptyState>
       )}
-      {invoices && invoices.length > 0 && (
+      {items && items.length > 0 && (
         <table className="responsive core-table billing-invoices">
           <thead>
             <tr>
-              <th scope="col">Invoice</th>
+              <th scope="col">What</th>
               <th scope="col">Date</th>
               <th scope="col" className="num">
-                Total (inc GST)
+                Amount (inc GST)
               </th>
               <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>
-            {invoices.map((i) => (
+            {items.map((i) => (
               <tr key={i.id}>
-                <td data-label="Invoice">
-                  {i.pdfUrl ? (
-                    <a href={i.pdfUrl} target="_blank" rel="noreferrer noopener">
-                      {i.number ?? i.id}
+                <td data-label="What">
+                  {i.kindLabel}{' '}
+                  {i.link ? (
+                    <a href={i.link} target="_blank" rel="noreferrer noopener">
+                      {i.number ?? ''}
                       <span className="visually-hidden"> (opens Stripe in a new tab)</span>
                     </a>
                   ) : (
-                    (i.number ?? i.id)
+                    i.number
                   )}
-                  {i.source === 'zoho' && <span className="muted small"> · from Zoho</span>}
+                  {i.description && <div className="muted small">{i.description}</div>}
                 </td>
                 <td data-label="Date">{formatDay(i.date)}</td>
-                <td data-label="Total (inc GST)" className="num">
-                  {formatMoney(i.totalIncGst)}
+                <td data-label="Amount (inc GST)" className="num">
+                  {i.amountCents < 0 ? `−${formatMoney(-i.amountCents)}` : formatMoney(i.amountCents)}
                 </td>
                 <td data-label="Status">
-                  <span className={`badge ${i.status === 'paid' ? 'ok' : i.status === 'open' ? 'warn' : 'neutral'}`}>
-                    {i.status === 'uncollectible' ? 'Uncollectible' : i.status[0].toUpperCase() + i.status.slice(1)}
+                  <span className={`badge ${i.status === 'paid' || i.status === 'succeeded' ? 'ok' : i.status === 'open' ? 'warn' : 'neutral'}`}>
+                    {i.status ? i.status[0].toUpperCase() + i.status.slice(1).replace(/_/g, ' ') : ''}
                   </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+    </section>
+  );
+}
+
+/** Holds billing notices back for a test or QA practice (they're never sent while held). */
+function NoticesHeldCard({ me, account, onDone }: { me: Me; account: AccountDetail; onDone: DoneHandler }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canEdit = can(me, P.noticesEdit);
+  if (!can(me, P.noticesView)) return null;
+
+  async function save(held: boolean) {
+    setError(null);
+    if (held && !reason.trim()) {
+      setError('Say why, for example "QA test practice".');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(`/api/billing/accounts/${account.id}/notices-held`, { method: 'PUT', body: { held, reason: reason.trim() || null } });
+      const updated = await api<AccountDetail>(`/api/billing/accounts/${account.id}`);
+      onDone(updated, held ? 'Notices are held back for this practice.' : 'Notices are on again for this practice.');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="notices-held-heading">
+      <h3 id="notices-held-heading">Billing notices</h3>
+      {account.noticesHeld ? (
+        <p>
+          <span className="badge warn">Held back</span> This practice gets no billing notices{account.noticesHeldReason ? `: ${account.noticesHeldReason}` : ''}.
+        </p>
+      ) : (
+        <p>This practice gets billing notices as normal.</p>
+      )}
+      <p className="muted small">
+        <a href={`#/billing/notices`}>See what was sent</a>
+      </p>
+      {canEdit && !account.noticesHeld && (
+        <div className="row">
+          <label>
+            Why hold them back <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="QA test practice" />
+          </label>
+          <button type="button" className="secondary" disabled={busy} onClick={() => save(true)}>
+            Hold notices back
+          </button>
+        </div>
+      )}
+      {canEdit && account.noticesHeld && (
+        <button type="button" className="secondary" disabled={busy} onClick={() => save(false)}>
+          Turn notices back on
+        </button>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
       )}
     </section>
   );

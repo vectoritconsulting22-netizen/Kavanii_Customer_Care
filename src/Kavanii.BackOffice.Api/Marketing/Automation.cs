@@ -176,7 +176,9 @@ public static class JobNames
     public const string SeoAgent = "seo-agent";
     public const string CustomerHealth = "customer-health";
     public const string Engage = "engage";
-    public static readonly string[] All = [MarketingUpkeep, SeoAgent, CustomerHealth, Engage];
+    public const string RevenueSnapshot = "revenue-snapshot";
+    public const string RetentionSignals = "retention-signals";
+    public static readonly string[] All = [MarketingUpkeep, SeoAgent, CustomerHealth, Engage, RevenueSnapshot, RetentionSignals];
 
     public static string Label(string job) => job switch
     {
@@ -184,6 +186,8 @@ public static class JobNames
         SeoAgent => "SEO agent (scheduled)",
         CustomerHealth => "Customer health (nightly)",
         Engage => "Sequences, reviews and scheduled posts (every 15 minutes)",
+        RevenueSnapshot => "Revenue snapshots (nightly)",
+        RetentionSignals => "Retention risk scores (nightly)",
         _ => job,
     };
 }
@@ -328,6 +332,10 @@ public static class JobRunner
         JobNames.SeoAgent => async (_, ct) => Describe(await SeoJobs.RunScheduledAsync(root, ct)) ?? "Not due, paused or advisory.",
         JobNames.CustomerHealth => async (_, ct) => $"{await Insights.InsightsJobs.RunNightlyAsync(root, ct)} customers scored.",
         JobNames.Engage => async (_, ct) => Describe(await EngageJobs.RunAsync(root, ct)),
+        JobNames.RevenueSnapshot => async (sp, ct) =>
+            Describe(await sp.GetRequiredService<Analytics.RevenueSnapshotService>().RunAsync(false, ct)),
+        JobNames.RetentionSignals => async (sp, ct) =>
+            Describe(await sp.GetRequiredService<Retention.RetentionSignalService>().RunAsync(readUsage: true, ct)),
         _ => null,
     };
 

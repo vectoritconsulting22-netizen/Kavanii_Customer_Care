@@ -43,6 +43,8 @@ public sealed class OpenAiProvider : IAiProvider
     public async Task<AiProviderTurn> SendAsync(AiProviderRequest request, CancellationToken ct)
     {
         if (!IsConfigured) return AiProviderTurn.Failure(AiResult.NotConnected.Error!);
+        // Hosted outside Australia: never takes customer, financial or support data (D15).
+        if (request.Sensitive) return AiProviderTurn.Failure(AiProviderTurn.OutsideAustralia, Model);
         if (request.Tools is { Count: > 0 })
             return AiProviderTurn.Failure("This feature needs tools, which this server only runs on Claude.", Model);
 

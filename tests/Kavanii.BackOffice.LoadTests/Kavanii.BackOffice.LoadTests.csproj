@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A small load-test runner (no k6 or NBomber): runs the Back Office in-process with SQLite. See docs/load-test.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <GenerateProgramFile>false</GenerateProgramFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Reuses the test host (BackOfficeFactory), the Kavanii stub and the seed helpers. -->
+    <ProjectReference Include="..\Kavanii.BackOffice.Tests\Kavanii.BackOffice.Tests.csproj" />
+  </ItemGroup>
+
+</Project>

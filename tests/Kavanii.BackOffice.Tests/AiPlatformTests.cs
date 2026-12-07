@@ -33,8 +33,12 @@ public sealed class AiPlatformTests
         Assert.Empty(us.Requests); // nothing left the server
         Assert.Empty(au.Requests);
 
-        // The same request that isn't sensitive goes to the default provider.
-        Assert.True((await ai.CompleteAsync(Request(sensitive: false), CancellationToken.None)).Ok);
+        // D15: a feature that isn't marked as public business information stays in Australia even when not flagged.
+        Assert.False((await ai.CompleteAsync(Request(sensitive: false), CancellationToken.None)).Ok);
+        Assert.Empty(us.Requests);
+
+        // A public marketing feature that isn't sensitive goes to the default provider.
+        Assert.True((await ai.CompleteAsync(Request(sensitive: false, purpose: "content-draft"), CancellationToken.None)).Ok);
         Assert.Single(us.Requests);
     }
 
@@ -271,7 +275,7 @@ public sealed class AiPlatformTests
             new HttpClient(handler));
 
         var turn = await provider.SendAsync(new AiProviderRequest("Be brief.", [new AiProviderMessage("user", "Hi")], 500,
-            "low"), CancellationToken.None);
+            "low", Sensitive: false), CancellationToken.None);
 
         Assert.True(turn.Ok);
         Assert.Equal("Hello there", turn.Text);
@@ -293,11 +297,11 @@ public sealed class AiPlatformTests
     {
         var options = Options(new() { ["Ai:Anthropic:ApiKey"] = "test-not-a-real-key" });
         var refused = await ClaudeProvider.ForAnthropic(options, new HttpClient(new CapturingHandler(Message("refusal", "partial"))))
-            .SendAsync(new AiProviderRequest("s", [new AiProviderMessage("user", "Hi")], 500, "medium"), CancellationToken.None);
+            .SendAsync(new AiProviderRequest("s", [new AiProviderMessage("user", "Hi")], 500, "medium", Sensitive: false), CancellationToken.None);
         Assert.False(refused.Ok);
         Assert.Equal("", refused.Text);
         var cut = await ClaudeProvider.ForAnthropic(options, new HttpClient(new CapturingHandler(Message("max_tokens", "partial"))))
-            .SendAsync(new AiProviderRequest("s", [new AiProviderMessage("user", "Hi")], 500, "medium"), CancellationToken.None);
+            .SendAsync(new AiProviderRequest("s", [new AiProviderMessage("user", "Hi")], 500, "medium", Sensitive: false), CancellationToken.None);
         Assert.False(cut.Ok);
         Assert.Equal("", cut.Text);
     }
