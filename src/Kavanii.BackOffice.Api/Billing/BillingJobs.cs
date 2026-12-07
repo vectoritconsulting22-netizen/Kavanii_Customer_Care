@@ -84,16 +84,21 @@ public sealed class KavaniiOutboxSender(BackOfficeDbContext db, KavaniiServiceCl
     private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
 }
 
-public sealed record KavaniiSyncResult(int Seen, int Created, int Renamed);
+public sealed record KavaniiSyncResult(int Seen, int Created, int Renamed, int TrialsSent = 0);
 
 /// <summary>
 /// Picks up practices from Kavanii's list (contract 4). A practice the Back Office hasn't seen gets a billing account,
 /// with its status and trial end from Kavanii. Known practices only have their name refreshed: after that, Stripe and
 /// staff actions own the status. Never deletes.
+/// The Back Office owns the trial end: a trial without one gets Kavanii's date, or its start plus the trial length, and
+/// every trial is sent to Kavanii once so both show the same days left.
 /// </summary>
-public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceClient kavanii, TimeProvider clock,
-    ILogger<KavaniiPracticeSync> logger)
+public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceClient kavanii, BillingService billing,
+    TimeProvider clock, ILogger<KavaniiPracticeSync> logger)
 {
+    /// <summary>A trial end filled in now is never sooner than this, so nobody is locked out without the reminders.</summary>
+    public const int MinimumDaysWhenFilled = 7;
+
     public const int PageSize = 100;
     public const int MaxPages = 1000;
 
@@ -107,7 +112,8 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
         await Running.WaitAsync(ct);
         try
         {
-            int seen = 0, created = 0, renamed = 0;
+            int seen = 0, created = 0, renamed = 0, trialsSent = 0;
+            var trialDays = await Trials.TrialRules.TrialDaysAsync(db, ct);
             for (var page = 1; page <= MaxPages; page++)
             {
                 var result = await kavanii.GetPracticesAsync(page, PageSize, ct: ct);
@@ -116,6 +122,8 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                 var ids = result.Items.Select(p => p.PracticeId).ToList();
                 var known = await db.BillingAccounts.Where(a => ids.Contains(a.PracticeId))
                     .ToDictionaryAsync(a => a.PracticeId, ct);
+                var everSent = (await db.KavaniiOutbox.Where(o => ids.Contains(o.PracticeId)).Select(o => o.PracticeId)
+                    .Distinct().ToListAsync(ct)).ToHashSet();
                 var now = clock.GetUtcNow().UtcDateTime;
 
                 foreach (var practice in result.Items.DistinctBy(p => p.PracticeId))
@@ -133,6 +141,21 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         account.LastKavaniiSyncUtc = now;
                         if (practice.CreatedUtc is { } registered && account.RegisteredUtc != AsUtc(registered))
                             account.RegisteredUtc = AsUtc(registered);
+                        if (BillingStatuses.IsTrial(account.Status) && account.TrialEndsUtc is null)
+                        {
+                            var kavaniiSummary = await SummaryAsync(practice.PracticeId, ct);
+                            db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.System, null, "Trial end filled in for Kavanii.");
+                            account.TrialEndsUtc = FilledTrialEnd(account, kavaniiSummary?.Subscription?.TrialEndsAt, trialDays, now);
+                            account.UpdatedUtc = now;
+                            await billing.EnqueuePushAsync(account, ct);
+                            trialsSent++;
+                        }
+                        else if (BillingStatuses.IsTrial(account.Status) && !everSent.Contains(account.PracticeId))
+                        {
+                            // Kavanii has never had this trial from the Back Office: send it once.
+                            await billing.EnqueuePushAsync(account, ct);
+                            trialsSent++;
+                        }
                         continue;
                     }
 
@@ -161,6 +184,12 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         CreatedUtc = now,
                         UpdatedUtc = now,
                     };
+                    if (BillingStatuses.IsTrial(added.Status))
+                    {
+                        added.TrialEndsUtc = FilledTrialEnd(added, summary?.Subscription?.TrialEndsAt, trialDays, now);
+                        await billing.EnqueuePushAsync(added, ct);
+                        trialsSent++;
+                    }
                     db.BillingAccounts.Add(added);
                     // The owners the practice registered with become its first contacts.
                     await Customers.RegisteredContacts.AddOwnersAsync(db, added, summary?.Owners, now, ct);
@@ -171,7 +200,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                 if (page * result.PageSize >= result.Total || result.PageSize <= 0) break;
             }
 
-            return new KavaniiSyncResult(seen, created, renamed);
+            return new KavaniiSyncResult(seen, created, renamed, trialsSent);
         }
         finally
         {
@@ -191,6 +220,22 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
             logger.LogWarning("Couldn't read Kavanii's summary for practice {PracticeId}: {Error}", practiceId, e.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// The trial end for a trial without one: Kavanii's date when it has one; otherwise the day the practice registered (or
+    /// the account was made) plus the trial length. A date it works out is never sooner than <see cref="MinimumDaysWhenFilled"/>
+    /// days away, so an older trial isn't ended the moment it gets a date.
+    /// </summary>
+    public static DateTime FilledTrialEnd(BillingAccount account, DateTime? kavaniiTrialEnd, int trialDays, DateTime now)
+    {
+        if (account.TrialEndsUtc is { } existing) return existing;
+        if (kavaniiTrialEnd is { } k && k.Year > 2000) return AsUtc(k);
+        var start = account.TrialStartedUtc ?? account.RegisteredUtc ?? account.CreatedUtc;
+        if (start == default) start = now;
+        var ends = start.AddDays(trialDays);
+        var earliest = now.AddDays(MinimumDaysWhenFilled);
+        return ends < earliest ? earliest : ends;
     }
 
     private static DateTime AsUtc(DateTime t) =>
