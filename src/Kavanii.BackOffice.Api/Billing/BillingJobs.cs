@@ -142,7 +142,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                     // A new sign-up whose owner hasn't confirmed their email yet (contract 7.5).
                     if (status == BillingStatuses.Trial && summary?.OwnerActivated == false) status = BillingStatuses.PendingActivation;
                     db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii, null, "New practice found in Kavanii.");
-                    db.BillingAccounts.Add(new BillingAccount
+                    var added = new BillingAccount
                     {
                         PracticeId = practice.PracticeId,
                         PracticeName = name.Length > 0 ? name : "Unnamed practice",
@@ -157,7 +157,10 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         LastKavaniiSyncUtc = now,
                         CreatedUtc = now,
                         UpdatedUtc = now,
-                    });
+                    };
+                    db.BillingAccounts.Add(added);
+                    // The owners the practice registered with become its first contacts.
+                    await Customers.RegisteredContacts.AddOwnersAsync(db, added, summary?.Owners, now, ct);
                     created++;
                 }
 

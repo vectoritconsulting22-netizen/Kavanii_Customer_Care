@@ -106,6 +106,8 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
             changed = true;
         }
         if (changed) a.UpdatedUtc = now;
+        // Trials found before owners were copied across get their registered owners as contacts.
+        await Customers.RegisteredContacts.AddOwnersAsync(db, a, summary.Owners, now, ct);
         return changed;
     }
 }

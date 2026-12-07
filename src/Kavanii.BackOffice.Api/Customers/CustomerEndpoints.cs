@@ -347,9 +347,13 @@ public static class CustomerEndpoints
     private static ContactDto ContactDtoOf(CustomerContact c) => new(c.Id, c.Name, c.Email, c.Phone, c.Role,
         ContactRoles.Label(c.Role), c.IsPrimary, c.Notes, c.CreatedUtc, c.UpdatedUtc, c.IsArchived);
 
-    private static async Task<IResult> Contacts(Guid id, BackOfficeDbContext db, bool? archived, CancellationToken ct)
+    private static async Task<IResult> Contacts(Guid id, BackOfficeDbContext db, bool? archived,
+        global::Kavanii.BackOffice.Api.Kavanii.KavaniiServiceClient kavanii, TimeProvider clock, ILoggerFactory loggers, CancellationToken ct)
     {
         if (!await db.BillingAccounts.AnyAsync(a => a.Id == id, ct)) return NotFound();
+        // A customer with no contacts yet starts with the owners it registered with in Kavanii.
+        await RegisteredContacts.FillEmptyAsync(db, kavanii, id, clock.GetUtcNow().UtcDateTime,
+            loggers.CreateLogger("Customers"), ct);
         var query = db.Set<CustomerContact>().AsNoTracking().Where(c => c.AccountId == id);
         if (archived != true) query = query.Where(c => !c.IsArchived);
         var rows = await query.ToListAsync(ct);
