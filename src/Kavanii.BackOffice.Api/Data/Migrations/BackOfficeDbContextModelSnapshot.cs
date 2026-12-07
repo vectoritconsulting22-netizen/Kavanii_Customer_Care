@@ -344,6 +344,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<DateTime?>("RegisteredUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("SalesRepId")
                         .HasColumnType("uuid");
 

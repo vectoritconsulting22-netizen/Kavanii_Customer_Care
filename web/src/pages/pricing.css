@@ -681,6 +681,25 @@ button.bl-sort.on span {
   background: var(--accent);
 }
 
+.bl-registered {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.bl-registered-who {
+  font-weight: 600;
+}
+
+.bl-registered > .small:last-child {
+  white-space: nowrap;
+}
+
+.bl-registered-email {
+  overflow-wrap: anywhere;
+}
+
 .bl-next {
   display: inline-flex;
   flex-wrap: wrap;

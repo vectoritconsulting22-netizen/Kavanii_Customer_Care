@@ -131,6 +131,8 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                             renamed++;
                         }
                         account.LastKavaniiSyncUtc = now;
+                        if (practice.CreatedUtc is { } registered && account.RegisteredUtc != AsUtc(registered))
+                            account.RegisteredUtc = AsUtc(registered);
                         continue;
                     }
 
@@ -155,6 +157,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         ZohoSubscriptionId = ZohoMove.ZohoId(summary?.Subscription?.Id),
                         MovedFromZohoUtc = ZohoMove.ZohoId(summary?.Subscription?.Id) is null ? null : now,
                         LastKavaniiSyncUtc = now,
+                        RegisteredUtc = practice.CreatedUtc is { } signedUp ? AsUtc(signedUp) : null,
                         CreatedUtc = now,
                         UpdatedUtc = now,
                     };

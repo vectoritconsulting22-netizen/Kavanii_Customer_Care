@@ -52,6 +52,64 @@ public sealed class BillingStaffTests(BackOfficeFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Accounts_show_the_registered_owner_and_date_sort_by_registration_and_search_by_owner()
+    {
+        var tag = "Regtest" + Guid.NewGuid().ToString("N")[..6];
+        var older = await factory.SeedAccount(a => { a.PracticeName = tag + " Older"; a.RegisteredUtc = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc); });
+        var newer = await factory.SeedAccount(a => { a.PracticeName = tag + " Newer"; a.RegisteredUtc = new DateTime(2026, 12, 3, 0, 0, 0, DateTimeKind.Utc); });
+        var undated = await factory.SeedAccount(a => a.PracticeName = tag + " Undated");
+        var email = $"{tag.ToLowerInvariant()}@owner.test";
+        await factory.WithDb(async db =>
+        {
+            var now = DateTime.UtcNow;
+            db.Set<Kavanii.BackOffice.Api.Customers.CustomerContact>().AddRange(
+                new() { AccountId = newer.Id, Name = "Nina Newer", Email = email, Role = "owner", IsPrimary = true, CreatedUtc = now, UpdatedUtc = now },
+                new() { AccountId = older.Id, Name = "Pat Billing", Email = "pat@older.test", Role = "billing", IsPrimary = true, CreatedUtc = now, UpdatedUtc = now });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        var support = await factory.SignedInClient(StaffRole.Support);
+
+        static Guid[] Ids(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToArray();
+        var newest = await Json(await support.GetAsync($"/api/billing/accounts?search={tag}&sort=registered"));
+        Assert.Equal([newer.Id, older.Id, undated.Id], Ids(newest)); // undated last
+        Assert.Equal([older.Id, newer.Id, undated.Id], Ids(await Json(await support.GetAsync($"/api/billing/accounts?search={tag}&sort=-registered"))));
+
+        var rows = newest.GetProperty("items").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetGuid());
+        Assert.Equal("Nina Newer", rows[newer.Id].GetProperty("ownerName").GetString());
+        Assert.Equal(email, rows[newer.Id].GetProperty("ownerEmail").GetString());
+        Assert.StartsWith("2026-12-03", rows[newer.Id].GetProperty("registeredUtc").GetString());
+        Assert.Equal("Pat Billing", rows[older.Id].GetProperty("ownerName").GetString()); // no owner: the primary contact
+        Assert.Equal(JsonValueKind.Null, rows[undated.Id].GetProperty("ownerName").ValueKind);
+
+        // Found by the owner's email or name.
+        Assert.Equal([newer.Id], Ids(await Json(await support.GetAsync($"/api/billing/accounts?search={Uri.EscapeDataString(email.ToUpperInvariant())}"))));
+        Assert.Contains(newer.Id, Ids(await Json(await support.GetAsync("/api/billing/accounts?search=nina%20newer&pageSize=200"))));
+    }
+
+    [Fact]
+    public async Task The_practice_sync_records_when_each_practice_registered()
+    {
+        var kavanii = new StubKavanii();
+        using var factory = new BackOfficeFactory { KavaniiHandler = kavanii };
+        factory.Settings["Kavanii:BaseUrl"] = "https://kavanii.test/";
+        factory.Settings["Kavanii:ClientId"] = "backoffice";
+        factory.Settings["Kavanii:ClientSecret"] = "test-only-backoffice-secret";
+        var existing = await factory.SeedAccount();
+        kavanii.Practices.Add(new StubKavanii.Practice(existing.PracticeId, existing.PracticeName, existing.Status)); // dated
+        var fresh = Guid.NewGuid();
+        kavanii.Practices.Add(new StubKavanii.Practice(fresh, "Undated Practice", "trialing")); // no created date
+
+        var staff = await factory.SignedInClient(StaffRole.Admin);
+        Assert.Equal(HttpStatusCode.OK, (await staff.PostAsync("/api/billing/sync-kavanii", null)).StatusCode);
+
+        var accounts = await factory.WithDb(db => db.BillingAccounts.AsNoTracking()
+            .Where(a => a.PracticeId == existing.PracticeId || a.PracticeId == fresh).ToListAsync());
+        Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), accounts.Single(a => a.PracticeId == existing.PracticeId).RegisteredUtc);
+        Assert.Null(accounts.Single(a => a.PracticeId == fresh).RegisteredUtc);
+    }
+
+    [Fact]
     public async Task Support_can_view_billing_but_not_act()
     {
         var account = await factory.SeedAccount();

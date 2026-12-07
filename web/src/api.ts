@@ -293,6 +293,11 @@ export interface AccountRow {
   trialEndsUtc: string | null;
   currentPeriodEndUtc: string | null;
   cancelAtPeriodEnd: boolean;
+  /** When the practice registered in Kavanii; null until the sync has read it. */
+  registeredUtc?: string | null;
+  /** The registered owner (an Owner contact, else the primary contact). */
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }
 
 export interface AccountPage {

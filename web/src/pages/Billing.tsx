@@ -124,11 +124,13 @@ export function StatusBadge({ status }: { status: BillingStatus }) {
 
 const pageSize = 50;
 
-type SortKey = 'name' | '-name' | 'mrr' | 'next';
+type SortKey = 'name' | '-name' | 'registered' | '-registered' | 'mrr' | 'next';
 
 const sortLabels: Record<SortKey, string> = {
   name: 'Name A to Z',
   '-name': 'Name Z to A',
+  registered: 'Registered, newest first',
+  '-registered': 'Registered, oldest first',
   mrr: 'Highest MRR',
   next: 'Next date soonest',
 };
@@ -234,8 +236,8 @@ function AccountsView({ me }: { me: Me }) {
         <form className="core-toolbar bl-toolbar" onSubmit={submitSearch} role="search">
           <SearchBox
             id="account-search"
-            label="Search by practice name, practice id or Stripe customer id"
-            placeholder="Search practice name, id or Stripe customer"
+            label="Search by practice name, owner name or email, practice id or Stripe customer id"
+            placeholder="Search practice, owner or email"
             value={search}
             onChange={setSearch}
             busy={loading && !!data}
@@ -330,6 +332,19 @@ function AccountsView({ me }: { me: Me }) {
                     Practice <span aria-hidden="true">{sort === '-name' ? '↓' : sort === 'name' ? '↑' : '↕'}</span>
                   </button>
                 </th>
+                <th
+                  scope="col"
+                  aria-sort={sort === 'registered' ? 'descending' : sort === '-registered' ? 'ascending' : 'none'}
+                >
+                  <button
+                    type="button"
+                    className={`bl-sort${sort === 'registered' || sort === '-registered' ? ' on' : ''}`}
+                    onClick={() => (setPage(1), setSort(sort === 'registered' ? '-registered' : 'registered'))}
+                  >
+                    Registered{' '}
+                    <span aria-hidden="true">{sort === 'registered' ? '↓' : sort === '-registered' ? '↑' : '↕'}</span>
+                  </button>
+                </th>
                 <th scope="col">Status</th>
                 <th scope="col" className="num">
                   Places
@@ -350,7 +365,7 @@ function AccountsView({ me }: { me: Me }) {
               </tr>
             </thead>
             {!data ? (
-              <SkeletonRows columns={6} />
+              <SkeletonRows columns={7} />
             ) : (
               <tbody>
                 {data.items.map((a) => (
@@ -424,6 +439,19 @@ function AccountRowView({ account: a, maxMrr }: { account: AccountRow; maxMrr: n
             </span>
           </span>
         </div>
+      </td>
+      <td data-label="Registered">
+        <span className="bl-registered">
+          {a.ownerName || a.ownerEmail ? (
+            <span className="bl-registered-who">{a.ownerName || a.ownerEmail}</span>
+          ) : (
+            <span className="muted">Owner not known yet</span>
+          )}
+          {a.ownerEmail && a.ownerName && a.ownerName !== a.ownerEmail && (
+            <span className="muted small bl-registered-email">{a.ownerEmail}</span>
+          )}
+          <span className="muted small">{a.registeredUtc ? `Registered ${formatDay(a.registeredUtc)}` : 'Date not synced yet'}</span>
+        </span>
       </td>
       <td data-label="Status">
         <StatusBadge status={a.status} />

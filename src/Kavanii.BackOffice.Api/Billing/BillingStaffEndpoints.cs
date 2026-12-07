@@ -18,7 +18,7 @@ public sealed record PlanMrrDto(string? PlanCode, string Name, long MrrCents, in
 
 public sealed record AccountRowDto(Guid Id, Guid PracticeId, string PracticeName, string Status, string? PlanCode,
     string? PlanName, string Interval, int Places, long MrrCents, DateTime? TrialEndsUtc, DateTime? CurrentPeriodEndUtc,
-    bool CancelAtPeriodEnd);
+    bool CancelAtPeriodEnd, DateTime? RegisteredUtc = null, string? OwnerName = null, string? OwnerEmail = null);
 
 public sealed record AccountPageDto(int Page, int PageSize, int Total, IReadOnlyList<AccountRowDto> Items);
 
@@ -228,13 +228,16 @@ public static class BillingStaffEndpoints
             var term = search.Trim();
             var lower = term.ToLowerInvariant();
             Guid.TryParse(term, out var asGuid);
+            // Also the registered owner (or any active contact) by name or email.
+            var byContact = db.Set<Customers.CustomerContact>().Where(c => !c.IsArchived &&
+                (c.Name.ToLower().Contains(lower) || (c.Email != null && c.Email.Contains(lower)))).Select(c => c.AccountId);
             query = query.Where(a => a.PracticeName.ToLower().Contains(lower) || a.PracticeId == asGuid ||
-                                     a.StripeCustomerId == term);
+                                     a.StripeCustomerId == term || byContact.Contains(a.Id));
         }
 
         var sortKey = (sort ?? "name").Trim().ToLowerInvariant();
-        if (sortKey is not ("name" or "" or "-name" or "mrr" or "next"))
-            return Problem(StatusCodes.Status400BadRequest, "Sort must be name, -name, mrr or next.");
+        if (sortKey is not ("name" or "" or "-name" or "mrr" or "next" or "registered" or "-registered"))
+            return Problem(StatusCodes.Status400BadRequest, "Sort must be name, -name, mrr, next, registered or -registered.");
 
         var total = await query.CountAsync(ct);
         var plans = await db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code, ct);
@@ -251,16 +254,33 @@ public static class BillingStaffEndpoints
         }
         else
         {
-            var ordered = sortKey == "-name" ? query.OrderByDescending(a => a.PracticeName) : query.OrderBy(a => a.PracticeName);
+            var ordered = sortKey switch
+            {
+                "-name" => query.OrderByDescending(a => a.PracticeName),
+                // Newest registrations first; practices not yet dated by the sync last either way.
+                "registered" => query.OrderBy(a => a.RegisteredUtc == null).ThenByDescending(a => a.RegisteredUtc).ThenBy(a => a.PracticeName),
+                "-registered" => query.OrderBy(a => a.RegisteredUtc == null).ThenBy(a => a.RegisteredUtc).ThenBy(a => a.PracticeName),
+                _ => query.OrderBy(a => a.PracticeName),
+            };
             rows = await ordered.ThenBy(a => a.Id).Skip((current - 1) * size).Take(size).ToListAsync(ct);
         }
+
+        // The registered owner: an active Owner contact (primary first), else the primary contact.
+        var ids = rows.Select(a => a.Id).ToList();
+        var owners = (await db.Set<Customers.CustomerContact>().AsNoTracking()
+                .Where(c => ids.Contains(c.AccountId) && !c.IsArchived && (c.Role == Customers.ContactRoles.Owner || c.IsPrimary))
+                .Select(c => new { c.AccountId, c.Name, c.Email, c.Role, c.IsPrimary, c.CreatedUtc }).ToListAsync(ct))
+            .GroupBy(c => c.AccountId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Role == Customers.ContactRoles.Owner)
+                .ThenByDescending(c => c.IsPrimary).ThenBy(c => c.CreatedUtc).First());
 
         var items = rows.Select(a =>
         {
             var plan = PlanOf(a, plans);
+            var owner = owners.GetValueOrDefault(a.Id);
             return new AccountRowDto(a.Id, a.PracticeId, a.PracticeName, a.Status, a.PlanCode, plan?.Name, a.Interval,
                 a.Places, BillingMath.RoundCents(BillingMath.MrrCents(a, plan, now)), a.TrialEndsUtc,
-                a.CurrentPeriodEndUtc, a.CancelAtPeriodEnd);
+                a.CurrentPeriodEndUtc, a.CancelAtPeriodEnd, a.RegisteredUtc, owner?.Name, owner?.Email);
         }).ToList();
         return Results.Ok(new AccountPageDto(current, size, total, items));
     }
