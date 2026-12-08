@@ -38,33 +38,24 @@ export function HistoryCard({ account }: { account: AccountDetail }) {
       {!items && !error && <p className="muted small">Loading…</p>}
       {items && items.length === 0 && <p className="muted small">No changes recorded yet.</p>}
       {items && items.length > 0 && (
-        <table className="responsive core-table">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Change</th>
-              <th scope="col">By</th>
-              <th scope="col">Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((c) => (
-              <tr key={c.id}>
-                <td data-label="When">{formatDate(c.changedUtc)}</td>
-                <td data-label="Change">
-                  {c.field === 'plan'
-                    ? 'Plan: '
-                    : c.field === 'price'
-                      ? 'Price: '
-                      : ''}
+        <ol className="ba-timeline">
+          {items.map((c) => (
+            <li key={c.id}>
+              <span className="ba-timeline-dot" aria-hidden="true" />
+              <div className="ba-timeline-body">
+                <p className="ba-timeline-what">
+                  {c.field === 'plan' ? 'Plan: ' : c.field === 'price' ? 'Price: ' : ''}
                   {c.oldLabel ? `${c.oldLabel} to ${c.newLabel ?? 'none'}` : `Started as ${c.newLabel ?? 'none'}`}
-                </td>
-                <td data-label="By">{c.changedByName}</td>
-                <td data-label="Why">{c.reason ?? ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </p>
+                <p className="muted small">
+                  <time dateTime={c.changedUtc}>{formatDate(c.changedUtc)}</time>
+                  {c.changedByName && <> · by {c.changedByName}</>}
+                </p>
+                {c.reason && <p className="small ba-timeline-why">{c.reason}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );
@@ -109,7 +100,6 @@ export function BillingDetailsAction({
 
   return (
     <form className="action" onSubmit={submit} aria-labelledby="details-heading">
-      <h4 id="details-heading">Billing details</h4>
       <p className="muted small">Shown on invoices. Leave a box empty to clear it.</p>
       <div className="field">
         <label htmlFor="bd-abn">ABN</label>
@@ -189,7 +179,6 @@ export function TrialCreditsAction({ account: a }: { account: AccountDetail }) {
 
   return (
     <form className="action" onSubmit={submit} aria-labelledby="credits-heading">
-      <h4 id="credits-heading">Add trial credits</h4>
       <p className="muted small">Gives a practice on a trial more AI credits to try AI features. 1 to 10,000 credits.</p>
       <div className="field">
         <label htmlFor="tc-credits">Credits</label>
@@ -260,7 +249,13 @@ function outcomeText(outcome: TrialCreditGrant['outcome']): string {
 }
 
 /** The subscription policy Kavanii also uses. Everyone with billing access can see it; only Admins change it. */
-export function SubscriptionPolicyCard({ canEdit }: { canEdit: boolean }) {
+export function SubscriptionPolicyCard({
+  canEdit,
+  onLoaded,
+}: {
+  canEdit: boolean;
+  onLoaded?: (policy: SubscriptionPolicy) => void;
+}) {
   const [policy, setPolicy] = useState<SubscriptionPolicy | null>(null);
   const [form, setForm] = useState({ trialDays: '', graceDays: '', trialAiCredits: '', unusedTrialRetentionDays: '' });
   const [busy, setBusy] = useState(false);
@@ -269,6 +264,7 @@ export function SubscriptionPolicyCard({ canEdit }: { canEdit: boolean }) {
 
   function load(p: SubscriptionPolicy) {
     setPolicy(p);
+    onLoaded?.(p);
     setForm({
       trialDays: String(p.trialDays),
       graceDays: String(p.graceDays),
@@ -315,10 +311,7 @@ export function SubscriptionPolicyCard({ canEdit }: { canEdit: boolean }) {
   ];
 
   return (
-    <section className="card core-card-pad" aria-labelledby="policy-heading">
-      <h2 id="policy-heading" className="billing-table-title">
-        Subscription rules
-      </h2>
+    <div className="ba-panel" data-test="subscription-rules">
       <p className="muted small">Kavanii uses these too. Changes are sent to Kavanii straight away, and again every day.</p>
       {error && (
         <p className="error" role="alert">
@@ -363,12 +356,18 @@ export function SubscriptionPolicyCard({ canEdit }: { canEdit: boolean }) {
           )}
         </form>
       )}
-    </section>
+    </div>
   );
 }
 
 /** Differences the daily Stripe check found, for staff to look into. Nothing is changed automatically. */
-export function StripeCheckPanel({ canAct }: { canAct: boolean }) {
+export function StripeCheckPanel({
+  canAct,
+  onLoaded,
+}: {
+  canAct: boolean;
+  onLoaded?: (data: StripeMismatchList) => void;
+}) {
   const [data, setData] = useState<StripeMismatchList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -377,7 +376,10 @@ export function StripeCheckPanel({ canAct }: { canAct: boolean }) {
 
   useEffect(() => {
     api<StripeMismatchList>('/api/billing/reconciliation')
-      .then(setData)
+      .then((d) => {
+        setData(d);
+        onLoaded?.(d);
+      })
       .catch((e) => setError(errorMessage(e)));
   }, [reload]);
 
@@ -404,12 +406,9 @@ export function StripeCheckPanel({ canAct }: { canAct: boolean }) {
     }
   }
 
-  if (!data && !error) return null;
+  if (!data && !error) return <p className="muted small">Checking…</p>;
   return (
-    <section className="card core-card-pad" aria-labelledby="stripe-check-heading">
-      <h2 id="stripe-check-heading" className="billing-table-title">
-        Stripe check
-      </h2>
+    <div className="ba-panel" data-test="stripe-check">
       <p className="muted small">
         Each day the Back Office compares every account’s status, plan and paid-until date with Stripe. Differences are listed
         here to look into. Nothing is changed and no money moves.
@@ -453,6 +452,7 @@ export function StripeCheckPanel({ canAct }: { canAct: boolean }) {
                     <label className="visually-hidden" htmlFor={`mm-note-${m.id}`}>
                       What you found or did
                     </label>
+                    <span className="ba-review">
                     <input
                       id={`mm-note-${m.id}`}
                       placeholder="What you found or did"
@@ -463,6 +463,7 @@ export function StripeCheckPanel({ canAct }: { canAct: boolean }) {
                     <button type="button" className="secondary" disabled={!(notes[m.id] ?? '').trim()} onClick={() => resolve(m.id)}>
                       Mark reviewed
                     </button>
+                    </span>
                   </td>
                 )}
               </tr>
@@ -470,6 +471,6 @@ export function StripeCheckPanel({ canAct }: { canAct: boolean }) {
           </tbody>
         </table>
       )}
-    </section>
+    </div>
   );
 }
