@@ -1,59 +1,29 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import {
-  api,
-  canSeeCustomers,
-  canWorkTrials,
-  errorMessage,
-  formatDate,
-  formatDay,
-  formatMoney,
-  gstOf,
-  intervalLabel,
-  type BillingInterval,
-  type Me,
-  type PlanList,
-  type StaffPlan,
-} from '../api';
-import { StatusBadge } from './Billing';
-import {
-  assignRep,
-  extendTrial,
-  getBoard,
-  getMyTasks,
-  getReps,
-  getTrial,
-  historyLabels,
-  recordProgress,
-  syncTrialActivity,
-  subscribeLink,
-  taskDone,
-  type SalesTask,
-  type TrialBoard,
-  type TrialCard,
-  type TrialDetail,
-  type TrialRep,
-} from './trialsApi';
-import { EmptyState, FilterChips, PageHeader, SearchBox, Skeleton, rowLink } from './coreUi';
-import { initials } from './Support';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { canWorkTrials, errorMessage, type Me } from '../api';
+import { EmptyState, FilterChips, PageHeader, SearchBox, Skeleton, SortHeader, rowLink, type SortDir } from './coreUi';
+import { Icon } from './shellIcons';
+import { assignRep, getBoard, getMyTasks, getReps, type SalesTask, type TrialBoard, type TrialCard, type TrialRep } from './trialsApi';
+import { TrialDrawer, panels, type Panel } from './trialsDetail';
+import { EndsBadge, LikelyPill, RepChip, SetupBar, laneLabels, short, useTabState } from './trialsParts';
 import { NewSignups } from './trialsSignups';
+import { MyTasks } from './trialsTasks';
 import './trials.css';
 
-const shortDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' });
-
-function short(value: string | null): string {
-  return value ? shortDay.format(new Date(value)) : 'not known';
+type Show = 'all' | 'likely' | 'mine' | 'norep' | 'starting' | 'engaged' | 'at-risk' | 'ending';
+type View = 'board' | 'list';
+type Tab = 'trials' | 'tasks' | 'signups';
+type ColKey = 'name' | 'stage' | 'day' | 'setup' | 'ends' | 'rep' | 'active' | 'likely' | 'started';
+interface Sort {
+  key: ColKey;
+  dir: SortDir;
 }
 
-type Show = 'all' | 'likely' | 'mine' | 'norep' | 'starting' | 'engaged' | 'at-risk' | 'ending';
-type SortKey = 'ends' | 'likely' | 'newest' | 'name';
-type View = 'board' | 'list';
-
-const sortLabels: Record<SortKey, string> = {
-  ends: 'Ends soonest',
-  likely: 'Most likely to convert',
-  newest: 'Newest first',
-  name: 'Name A to Z',
-};
+const presets: { id: string; label: string; sort: Sort }[] = [
+  { id: 'ends', label: 'Ends soonest', sort: { key: 'ends', dir: 'asc' } },
+  { id: 'likely', label: 'Most likely to convert', sort: { key: 'likely', dir: 'desc' } },
+  { id: 'newest', label: 'Newest first', sort: { key: 'started', dir: 'desc' } },
+  { id: 'name', label: 'Name A to Z', sort: { key: 'name', dir: 'asc' } },
+];
 
 const laneHints: Record<string, string> = {
   starting: 'New this week. Help them set up.',
@@ -69,31 +39,66 @@ const laneEmpty: Record<string, string> = {
   ending: 'No trials end in the next 7 days.',
 };
 
+const laneOrder = ['starting', 'engaged', 'at-risk', 'ending', 'expired'];
+const quickShows = ['all', 'likely', 'mine', 'norep'];
+
 /** How many cards a lane shows before "Show more" (a lane can hold hundreds). */
 const laneStep = 25;
 
 const viewKey = 'kbo.trials.view';
 
-function sorter(sort: SortKey) {
-  return (a: TrialCard, b: TrialCard) => {
-    switch (sort) {
-      case 'likely':
-        return b.likelihood - a.likelihood || a.daysLeft - b.daysLeft;
-      case 'newest':
-        return Date.parse(b.startedUtc) - Date.parse(a.startedUtc);
+function compare(sort: Sort) {
+  const value = (c: TrialCard): number | string => {
+    switch (sort.key) {
       case 'name':
-        return a.practiceName.localeCompare(b.practiceName);
+        return c.practiceName.toLowerCase();
+      case 'stage':
+        return laneOrder.indexOf(c.lane);
+      case 'day':
+        return c.day / Math.max(1, c.lengthDays);
+      case 'setup':
+        return c.onboardingPercent ?? -1;
+      case 'rep':
+        return (c.repName ?? '￿').toLowerCase();
+      case 'active':
+        return c.lastActiveUtc ? Date.parse(c.lastActiveUtc) : 0;
+      case 'likely':
+        return c.likelihood;
+      case 'started':
+        return Date.parse(c.startedUtc);
       default:
-        return Date.parse(a.endsUtc) - Date.parse(b.endsUtc);
+        return Date.parse(c.endsUtc);
     }
+  };
+  const sign = sort.dir === 'asc' ? 1 : -1;
+  return (a: TrialCard, b: TrialCard) => {
+    const x = value(a);
+    const y = value(b);
+    const r = typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y) : (x as number) - (y as number);
+    return r * sign || Date.parse(a.endsUtc) - Date.parse(b.endsUtc);
   };
 }
 
+interface Filters {
+  search: string;
+  show: Show;
+  sort: Sort;
+}
+
+const emptyFilters: Filters = { search: '', show: 'all', sort: presets[0].sort };
+
 export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
-  const selectedId = subPath.split('/')[0] || null;
+  const [selectedId, action] = subPath.split('/');
+  const initialPanel = panels.includes(action as Panel) ? (action as Panel) : null;
   const [board, setBoard] = useState<TrialBoard | null>(null);
   const [tasks, setTasks] = useState<SalesTask[] | null>(null);
+  const [reps, setReps] = useState<TrialRep[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signupCounts, setSignupCounts] = useState<{ total: number; problems: number } | null>(null);
+  const [tab, setTab] = useTabState<Tab>('kbo.trials.tab', 'trials');
+  const [filters, setFilters] = useTabState<Filters>('kbo.trials.filters', emptyFilters);
+  const [boardNotice, setBoardNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ trials: null, tasks: null, signups: null });
 
   const load = useCallback(() => {
     getBoard()
@@ -108,10 +113,21 @@ export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
   }, []);
 
   useEffect(load, [load]);
+  useEffect(() => {
+    if (!canWorkTrials(me)) return;
+    getReps()
+      .then(setReps)
+      .catch(() => setReps([]));
+  }, [me]);
 
-  const [search, setSearch] = useState('');
-  const [show, setShow] = useState<Show>('all');
-  const [sort, setSort] = useState<SortKey>('ends');
+  const onSignupCounts = useCallback((total: number, problems: number) => setSignupCounts({ total, problems }), []);
+
+  const { search, show, sort } = { ...emptyFilters, ...filters };
+  const setSearch = (v: string) => setFilters({ ...filters, search: v });
+  const setShow = (v: Show) => setFilters({ ...filters, show: v });
+  const setSort = (v: Sort) => setFilters({ ...filters, sort: v });
+  const clearFilters = () => setFilters({ ...filters, search: '', show: 'all' });
+
   const [view, setViewState] = useState<View>(() => (localStorage.getItem(viewKey) === 'list' ? 'list' : 'board'));
   const [expiredOpen, setExpiredOpen] = useState(false);
   const setView = (v: View) => {
@@ -135,16 +151,42 @@ export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
       (show === 'norep' && !c.salesRepId) ||
       c.lane === show);
   const all = board ? board.lanes.flatMap((l) => l.items) : [];
-  const shown = all.filter(keep).sort(sorter(sort));
+  const shown = all.filter(keep).sort(compare(sort));
   const filtering = needle !== '' || show !== 'all';
   const openTasks = tasks?.length ?? 0;
   const laneCount = (id: string) => board?.lanes.find((l) => l.id === id)?.count ?? 0;
-  const expired = board ? board.recentlyExpired.items.filter(keep) : [];
+  const expired = board ? board.recentlyExpired.items.filter(keep).sort(compare(sort)) : [];
+  const canAssignMe = !!reps?.some((r) => r.id === me.id);
+  const preset = presets.find((p) => p.sort.key === sort.key && p.sort.dir === sort.dir);
 
-  function goToTasks() {
-    const el = document.getElementById('tasks-heading');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    el?.focus({ preventScroll: true });
+  async function assignToMe(c: TrialCard) {
+    setBoardNotice(null);
+    try {
+      await assignRep(c.accountId, me.id);
+      setBoardNotice({ text: `${c.practiceName} is now yours.`, ok: true });
+      load();
+    } catch (e) {
+      setBoardNotice({ text: `${c.practiceName}: ${errorMessage(e)}`, ok: false });
+    }
+  }
+
+  function goToTab(t: Tab) {
+    setTab(t);
+    tabRefs.current[t]?.focus();
+  }
+
+  const tabs: { id: Tab; label: string; count: number | null; alert?: number }[] = [
+    { id: 'trials', label: 'Trials', count: board ? all.length : null },
+    { id: 'tasks', label: 'My tasks', count: tasks ? openTasks : null },
+    { id: 'signups', label: 'Website sign-ups', count: signupCounts?.total ?? null, alert: signupCounts?.problems },
+  ];
+
+  function onTabKey(e: ReactKeyboardEvent) {
+    const i = tabs.findIndex((t) => t.id === tab);
+    const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+    if (next == null) return;
+    e.preventDefault();
+    goToTab(tabs[(next + tabs.length) % tabs.length].id);
   }
 
   const pick = (s: Show) => setShow(show === s ? 'all' : s);
@@ -164,166 +206,235 @@ export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
       ]
     : [];
 
+  const cardProps = { me, selectedId, canAct: canWorkTrials(me), canAssignMe, onAssignMe: assignToMe };
+
   return (
-    <>
+    <div className="tr-page">
       <PageHeader
         title="Trials"
-        sub="Practices try Kavanii without a card. Nobody is charged until they choose a plan in Stripe Checkout."
+        sub="Practices try Kavanii free, without a card. Nobody is charged until they subscribe in Stripe Checkout."
         actions={
-          <button type="button" className="primary" onClick={goToTasks}>
+          <button type="button" className="primary" onClick={() => goToTab('tasks')}>
             My tasks{tasks ? ` (${openTasks})` : ''}
           </button>
         }
       />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {!board && !error && (
-        <div className="trials-lanes" aria-busy="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="trials-lane">
-              <Skeleton lines={4} label={i === 0 ? 'Loading trials…' : ''} />
-            </div>
-          ))}
-        </div>
-      )}
-      {board && (
-        <>
-          <div className="tr-tiles" role="group" aria-label="Trials at a glance">
-            {tiles.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`tr-tile tone-${t.tone}`}
-                aria-pressed={show === t.id && (t.id !== 'all' || !needle)}
-                onClick={() => (t.id === 'all' ? (setShow('all'), setSearch('')) : pick(t.id))}
-              >
-                <span className="tr-tile-label">{t.label}</span>
-                <span className="tr-tile-value">{t.value}</span>
-                <span className="tr-tile-note">{t.note}</span>
-              </button>
+
+      <div className="tr-tabs" role="tablist" aria-label="Trials sections" onKeyDown={onTabKey}>
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              tabRefs.current[t.id] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`tr-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`tr-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            className="tr-tab"
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+            {t.count != null && <span className="tr-tab-count">{t.count}</span>}
+            {!!t.alert && (
+              <span className="badge bad tr-tab-alert">
+                {t.alert}
+                <span className="tr-tab-alert-word"> problem{t.alert === 1 ? '' : 's'}</span>
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id="tr-panel-trials" aria-labelledby="tr-tab-trials" hidden={tab !== 'trials'}>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {!board && !error && (
+          <div className="tr-lanes" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="tr-lane tr-lane-loading">
+                <Skeleton lines={5} label={i === 0 ? 'Loading trials…' : ''} />
+              </div>
             ))}
           </div>
-
-          <div className="core-toolbar trials-toolbar tr-toolbar" role="search" aria-label="Filter trials">
-            <SearchBox
-              id="trials-search"
-              label="Filter trials by practice, ORG number or rep"
-              placeholder="Filter by practice, ORG number or rep"
-              value={search}
-              onChange={setSearch}
-            />
-            <FilterChips
-              label="Show"
-              value={['all', 'likely', 'mine', 'norep'].includes(show) ? show : ''}
-              onChange={(v) => setShow(v as Show)}
-              options={[
-                { value: 'all', label: 'All', count: all.length },
-                { value: 'mine', label: 'My trials', count: all.filter((c) => c.salesRepId === me.id).length },
-                { value: 'likely', label: 'Likely to convert', count: all.filter((c) => c.likely).length },
-                { value: 'norep', label: 'No rep', count: all.filter((c) => !c.salesRepId).length },
-              ]}
-            />
-            <div className="core-select">
-              <label htmlFor="trials-sort">Sort</label>
-              <select id="trials-sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-                {(Object.keys(sortLabels) as SortKey[]).map((k) => (
-                  <option key={k} value={k}>
-                    {sortLabels[k]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="tr-view" role="group" aria-label="View">
-              <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>
-                Board
-              </button>
-              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-                List
-              </button>
-            </div>
-          </div>
-          {filtering && (
-            <p className="tr-showing" role="status">
-              Showing <strong>{shown.length}</strong> of {all.length} trials
-              {show !== 'all' && !['likely', 'mine', 'norep'].includes(show) && (
-                <> in “{board.lanes.find((l) => l.id === show)?.label}”</>
-              )}
-              .{' '}
-              <button type="button" className="link-button" onClick={() => (setShow('all'), setSearch(''))}>
-                Show everything
-              </button>
-            </p>
-          )}
-
-          {view === 'board' ? (
-            <div className="trials-lanes tr-lanes">
-              {board.lanes.map((lane) => (
-                <Lane
-                  key={lane.id}
-                  id={lane.id}
-                  label={lane.label}
-                  total={lane.count}
-                  items={shown.filter((c) => c.lane === lane.id)}
-                  filtering={filtering}
-                  dimmed={!['all', 'likely', 'mine', 'norep'].includes(show) && show !== lane.id}
-                  selectedId={selectedId}
-                  me={me}
-                  onFocusLane={() => pick(lane.id as Show)}
-                />
+        )}
+        {board && (
+          <>
+            <div className="tr-tiles" role="group" aria-label="Trials at a glance. Choose one to filter.">
+              {tiles.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`tr-tile tone-${t.tone}`}
+                  aria-pressed={show === t.id && (t.id !== 'all' || !needle)}
+                  onClick={() => (t.id === 'all' ? clearFilters() : pick(t.id))}
+                >
+                  <span className="tr-tile-label">{t.label}</span>
+                  <span className="tr-tile-value">{t.value}</span>
+                  <span className="tr-tile-note">{t.note}</span>
+                </button>
               ))}
             </div>
-          ) : (
-            <TrialTable cards={shown} selectedId={selectedId} me={me} />
-          )}
 
-          <section className="card tr-expired" aria-labelledby="expired-heading">
-            <button
-              type="button"
-              className="tr-expired-toggle"
-              aria-expanded={expiredOpen}
-              aria-controls="expired-list"
-              onClick={() => setExpiredOpen(!expiredOpen)}
-            >
-              <span>
-                <span id="expired-heading" className="tr-expired-title">
-                  Recently expired
-                </span>
-                <span className="trials-count">{board.recentlyExpired.count}</span>
-                <span className="muted small"> Trials that ended in the last 30 days without subscribing. Worth a win-back call.</span>
-              </span>
-              <span className="tr-chevron" aria-hidden="true">
-                ›
-              </span>
-            </button>
-            {expiredOpen && (
-              <div id="expired-list">
-                {expired.length === 0 ? (
-                  <p className="muted small">{filtering ? 'None match.' : 'None. Every recent trial subscribed or is still going.'}</p>
-                ) : (
-                  <ul className="trials-cards trials-expired">
-                    {expired.map((c) => (
-                      <li key={c.accountId}>
-                        <TrialCardLink card={c} selected={c.accountId === selectedId} me={me} />
-                      </li>
+            <div className="tr-toolbar" role="search" aria-label="Filter trials">
+              <SearchBox
+                id="trials-search"
+                label="Filter trials by practice, ORG number or rep"
+                placeholder="Practice, ORG or rep"
+                value={search}
+                onChange={setSearch}
+              />
+              <FilterChips
+                label="Show"
+                value={quickShows.includes(show) ? show : ''}
+                onChange={(v) => setShow(v as Show)}
+                options={[
+                  { value: 'all', label: 'All', count: all.length },
+                  { value: 'mine', label: 'My trials', count: all.filter((c) => c.salesRepId === me.id).length },
+                  { value: 'likely', label: 'Likely to convert', count: all.filter((c) => c.likely).length },
+                  { value: 'norep', label: 'No rep', count: all.filter((c) => !c.salesRepId).length },
+                ]}
+              />
+              <div className="tr-toolbar-end">
+                <div className="tr-select">
+                  <label htmlFor="trials-sort">Sort</label>
+                  <select
+                    id="trials-sort"
+                    value={preset?.id ?? 'custom'}
+                    onChange={(e) => {
+                      const p = presets.find((x) => x.id === e.target.value);
+                      if (p) setSort(p.sort);
+                    }}
+                  >
+                    {presets.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
                     ))}
-                  </ul>
-                )}
+                    {!preset && (
+                      <option value="custom" disabled>
+                        By column
+                      </option>
+                    )}
+                  </select>
+                </div>
+                <div className="tr-view" role="group" aria-label="View">
+                  <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>
+                    <Icon name="trials" size={15} /> Board
+                  </button>
+                  <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+                    <Icon name="menu" size={15} /> List
+                  </button>
+                </div>
               </div>
+            </div>
+
+            <div className="tr-showing" role="status">
+              {filtering && (
+                <>
+                  <span>
+                    Showing <strong>{shown.length}</strong> of {all.length} trials
+                    {!quickShows.includes(show) && <> in “{board.lanes.find((l) => l.id === show)?.label}”</>}
+                    {needle && <> matching “{search.trim()}”</>}.
+                  </span>
+                  <button type="button" className="secondary tr-clear" onClick={clearFilters}>
+                    <Icon name="close" size={14} /> Clear filters
+                  </button>
+                </>
+              )}
+              {boardNotice && <span className={`tr-board-notice${boardNotice.ok ? '' : ' bad'}`}>{boardNotice.text}</span>}
+            </div>
+
+            {view === 'board' ? (
+              <div
+                className="tr-lanes"
+                style={{
+                  ['--tr-cols' as string]: board.lanes
+                    .map((l) => (shown.some((c) => c.lane === l.id) ? 'minmax(0, 1fr)' : 'minmax(0, 0.72fr)'))
+                    .join(' '),
+                }}
+              >
+                {board.lanes.map((lane) => (
+                  <Lane
+                    key={lane.id}
+                    id={lane.id}
+                    label={lane.label}
+                    total={lane.count}
+                    items={shown.filter((c) => c.lane === lane.id)}
+                    filtering={filtering}
+                    focused={show === lane.id}
+                    dimmed={!quickShows.includes(show) && show !== lane.id}
+                    onFocusLane={() => pick(lane.id as Show)}
+                    cardProps={cardProps}
+                  />
+                ))}
+              </div>
+            ) : (
+              <TrialTable cards={shown} sort={sort} onSort={setSort} me={me} selectedId={selectedId} onClear={filtering ? clearFilters : null} />
             )}
-          </section>
-        </>
-      )}
 
-      <NewSignups me={me} />
+            <section className="card tr-expired" aria-labelledby="expired-heading">
+              <button
+                type="button"
+                className="tr-expired-toggle"
+                aria-expanded={expiredOpen}
+                aria-controls="expired-list"
+                onClick={() => setExpiredOpen(!expiredOpen)}
+              >
+                <span className="tr-chevron" aria-hidden="true">
+                  ›
+                </span>
+                <span className="tr-expired-text">
+                  <span id="expired-heading" className="tr-expired-title">
+                    Recently expired <span className="tr-count">{board.recentlyExpired.count}</span>
+                  </span>
+                  <span className="muted small tr-block">Trials that ended in the last 30 days without subscribing. Worth a win-back call.</span>
+                </span>
+              </button>
+              {expiredOpen && (
+                <div id="expired-list" className="tr-expired-body">
+                  {expired.length === 0 ? (
+                    <p className="muted small">{filtering ? 'None match the filters.' : 'None. Every recent trial subscribed or is still going.'}</p>
+                  ) : (
+                    <ul className="tr-cards tr-cards-grid">
+                      {expired.map((c) => (
+                        <li key={c.accountId}>
+                          <TrialCardItem card={c} {...cardProps} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
 
-      <MyTasks me={me} tasks={tasks} onChanged={load} />
+      <div role="tabpanel" id="tr-panel-tasks" aria-labelledby="tr-tab-tasks" hidden={tab !== 'tasks'}>
+        <MyTasks me={me} tasks={tasks} onChanged={load} />
+      </div>
 
-      {selectedId && <TrialDrawer me={me} id={selectedId} onChanged={load} />}
-    </>
+      <div role="tabpanel" id="tr-panel-signups" aria-labelledby="tr-tab-signups" hidden={tab !== 'signups'}>
+        <NewSignups me={me} onCounts={onSignupCounts} />
+      </div>
+
+      {selectedId && <TrialDrawer me={me} id={selectedId} initial={initialPanel} onChanged={load} />}
+    </div>
   );
+}
+
+interface CardProps {
+  me: Me;
+  selectedId: string | undefined;
+  canAct: boolean;
+  canAssignMe: boolean;
+  onAssignMe: (c: TrialCard) => Promise<void>;
 }
 
 function Lane({
@@ -332,42 +443,51 @@ function Lane({
   total,
   items,
   filtering,
+  focused,
   dimmed,
-  selectedId,
-  me,
   onFocusLane,
+  cardProps,
 }: {
   id: string;
   label: string;
   total: number;
   items: TrialCard[];
   filtering: boolean;
+  focused: boolean;
   dimmed: boolean;
-  selectedId: string | null;
-  me: Me;
   onFocusLane: () => void;
+  cardProps: CardProps;
 }) {
   const [limit, setLimit] = useState(laneStep);
   const visible = items.slice(0, limit);
   return (
-    <section className={`trials-lane trials-lane-${id}${dimmed ? ' tr-dimmed' : ''}`} aria-labelledby={`lane-${id}`}>
+    <section className={`tr-lane tr-lane-${id}${dimmed ? ' tr-dimmed' : ''}`} aria-labelledby={`lane-${id}`}>
       <div className="tr-lane-head">
-        <h2 id={`lane-${id}`} className="trials-lane-title">
-          <button type="button" className="tr-lane-name" onClick={onFocusLane} title="Show only this lane">
+        <h2 id={`lane-${id}`} className="tr-lane-title">
+          <button
+            type="button"
+            className="tr-lane-name"
+            onClick={onFocusLane}
+            aria-pressed={focused}
+            title={focused ? 'Show every lane' : 'Show only this lane'}
+          >
+            <span className="tr-lane-dot" aria-hidden="true" />
             {label}
           </button>
-          <span className="trials-count">{filtering ? `${items.length}/${total}` : total}</span>
+          <span className="tr-count" aria-label={filtering ? `${items.length} of ${total} shown` : `${total} trials`}>
+            {filtering ? `${items.length} of ${total}` : total}
+          </span>
         </h2>
         <p className="tr-lane-hint">{laneHints[id]}</p>
       </div>
       <div className="tr-lane-body">
         {items.length === 0 ? (
-          <p className="tr-lane-empty">{filtering ? 'None match.' : laneEmpty[id] ?? 'None right now.'}</p>
+          <p className="tr-lane-empty">{filtering ? 'None match the filters.' : laneEmpty[id] ?? 'None right now.'}</p>
         ) : (
-          <ul className="trials-cards">
+          <ul className="tr-cards">
             {visible.map((c) => (
               <li key={c.accountId}>
-                <TrialCardLink card={c} selected={c.accountId === selectedId} me={me} />
+                <TrialCardItem card={c} {...cardProps} />
               </li>
             ))}
           </ul>
@@ -383,102 +503,206 @@ function Lane({
   );
 }
 
-function endsText(c: TrialCard): string {
-  if (c.status === 'trial_expired') return `Ended ${short(c.endsUtc)}`;
-  if (c.daysLeft <= 0) return 'Ends today';
-  if (c.daysLeft === 1) return 'Ends tomorrow';
-  return `${c.daysLeft} days left`;
-}
-
-function endsTone(c: TrialCard): string {
-  if (c.status === 'trial_expired') return 'neutral';
-  if (c.daysLeft <= 2) return 'bad';
-  if (c.daysLeft <= 7) return 'warn';
-  return 'ok';
-}
-
-function RepChip({ c, me }: { c: TrialCard; me: Me }) {
-  if (!c.salesRepId) return <span className="tr-norep">No rep</span>;
-  return (
-    <span className="tr-rep" title={`Rep: ${c.repName ?? ''}`}>
-      <span className="dk-avatar sm support" aria-hidden="true">
-        {initials(c.repName)}
-      </span>
-      {c.salesRepId === me.id ? 'You' : c.repName}
-    </span>
-  );
-}
-
-function TrialCardLink({ card: c, selected, me }: { card: TrialCard; selected: boolean; me: Me }) {
+function TrialCardItem({ card: c, me, selectedId, canAct, canAssignMe, onAssignMe }: CardProps & { card: TrialCard }) {
   const expired = c.status === 'trial_expired';
+  const selected = c.accountId === selectedId;
   return (
-    <a
-      href={`#/trials/${c.accountId}`}
-      className={`trials-card tr-card${c.likely && !expired ? ' likely' : ''}${selected ? ' selected' : ''}`}
-      aria-current={selected ? 'true' : undefined}
-    >
-      <span className="tr-card-top">
-        <span className="trials-card-name">{c.practiceName}</span>
-        {c.hasSubscription ? (
-          <span className="badge ok">Subscribed</span>
-        ) : (
-          <span className={`badge ${endsTone(c)} tr-ends`}>{endsText(c)}</span>
-        )}
-      </span>
-      <span className="small muted">
+    <article className={`tr-card${c.likely && !expired ? ' likely' : ''}${selected ? ' selected' : ''}${expired ? ' expired' : ''}`}>
+      <div className="tr-card-head">
+        <a href={`#/trials/${c.accountId}`} className="tr-card-name" aria-current={selected ? 'true' : undefined}>
+          {c.practiceName}
+        </a>
+        {canAct && <CardMenu card={c} canAssignMe={canAssignMe && c.salesRepId !== me.id} onAssignMe={onAssignMe} />}
+      </div>
+      <p className="tr-card-meta">
         {c.orgNumber}
-        {!expired && ` · Day ${c.day} of ${c.lengthDays}`}
-        {c.onboardingPercent != null && ` · set-up ${c.onboardingPercent}%`}
-      </span>
-      {!expired && c.lengthDays > 0 && (
-        <span className="trials-day-track" aria-hidden="true">
-          <span style={{ width: `${Math.min(100, Math.max(4, (c.day / c.lengthDays) * 100))}%` }} />
-        </span>
-      )}
-      <span className="tr-card-foot">
+        {!expired && c.lengthDays > 0 && <> · Day {c.day} of {c.lengthDays}</>}
+      </p>
+      <div className="tr-card-badges">
+        <EndsBadge c={c} />
+        {!expired && <LikelyPill c={c} />}
+        {c.taskMade && !expired && <span className="tr-taskmade">Task made</span>}
+      </div>
+      <SetupBar percent={c.onboardingPercent} compact />
+      <div className="tr-card-foot">
         <RepChip c={c} me={me} />
-        {c.likely && !expired && (
-          <span className="trials-likely small" title={c.reasons.map((r) => r.label).join(', ')}>
-            ★ {c.likelihood}%{c.taskMade ? ' · task made' : ''}
-          </span>
-        )}
-        {!c.likely && c.lastActiveUtc && <span className="muted small">Active {short(c.lastActiveUtc)}</span>}
-      </span>
-    </a>
+        <span className="tr-card-active">{c.lastActiveUtc ? `Active ${short(c.lastActiveUtc)}` : 'No activity yet'}</span>
+      </div>
+    </article>
   );
 }
 
-const laneLabels: Record<string, string> = {
-  starting: 'Starting',
-  engaged: 'Engaged',
-  'at-risk': 'At risk',
-  ending: 'Ending in 7 days',
-  expired: 'Expired',
-};
+/** The "⋯" menu on a card: act on a trial without leaving the board. */
+function CardMenu({ card: c, canAssignMe, onAssignMe }: { card: TrialCard; canAssignMe: boolean; onAssignMe: (c: TrialCard) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const expired = c.status === 'trial_expired';
+  const base = `#/trials/${c.accountId}`;
 
-function TrialTable({ cards, selectedId, me }: { cards: TrialCard[]; selectedId: string | null; me: Me }) {
+  const items: { label: string; run: () => void }[] = [
+    { label: 'Open details', run: () => (window.location.hash = base) },
+    ...(canAssignMe
+      ? [
+          {
+            label: 'Assign to me',
+            run: () => {
+              setBusy(true);
+              void onAssignMe(c).finally(() => setBusy(false));
+            },
+          },
+        ]
+      : []),
+    { label: c.salesRepId ? 'Change rep…' : 'Assign rep…', run: () => (window.location.hash = `${base}/rep`) },
+    ...(!c.hasSubscription
+      ? [
+          { label: expired ? 'Reactivate…' : 'Extend trial…', run: () => (window.location.hash = `${base}/extend`) },
+          { label: 'Send subscribe link…', run: () => (window.location.hash = `${base}/link`) },
+        ]
+      : []),
+    { label: 'Record progress…', run: () => (window.location.hash = `${base}/progress`) },
+  ];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (menu.current?.contains(e.target as Node) || button.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const closeOnScroll = (e: Event) => {
+      if (menu.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    window.addEventListener('scroll', closeOnScroll, true);
+    window.addEventListener('resize', closeOnScroll);
+    menu.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('scroll', closeOnScroll, true);
+      window.removeEventListener('resize', closeOnScroll);
+    };
+  }, [open]);
+
+  function toggle() {
+    if (!open && button.current) {
+      const r = button.current.getBoundingClientRect();
+      const width = 220;
+      const height = items.length * 38 + 12;
+      const top = r.bottom + 4 + height > window.innerHeight ? Math.max(8, r.top - 4 - height) : r.bottom + 4;
+      setPos({ top, left: Math.max(8, Math.min(window.innerWidth - width - 8, r.right - width)) });
+    }
+    setOpen(!open);
+  }
+
+  function onMenuKey(e: ReactKeyboardEvent) {
+    const buttons = [...(menu.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      button.current?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="tr-card-menu-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={toggle}
+        title="Actions"
+      >
+        <span aria-hidden="true">{busy ? '…' : '⋯'}</span>
+        <span className="visually-hidden">Actions for {c.practiceName}</span>
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          className="tr-menu"
+          role="menu"
+          aria-label={`Actions for ${c.practiceName}`}
+          style={{ top: pos.top, left: pos.left }}
+          onKeyDown={onMenuKey}
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                item.run();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function TrialTable({
+  cards,
+  sort,
+  onSort,
+  me,
+  selectedId,
+  onClear,
+}: {
+  cards: TrialCard[];
+  sort: Sort;
+  onSort: (s: Sort) => void;
+  me: Me;
+  selectedId: string | undefined;
+  onClear: (() => void) | null;
+}) {
   const [limit, setLimit] = useState(100);
+  const toggle = (key: ColKey) =>
+    onSort(sort.key === key ? { key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'likely' || key === 'setup' || key === 'active' ? 'desc' : 'asc' });
   if (cards.length === 0)
     return (
       <div className="card">
         <EmptyState icon="trials" title="No trials match">
           <p>Try a shorter search or another filter.</p>
+          {onClear && (
+            <button type="button" className="secondary" onClick={onClear}>
+              Clear filters
+            </button>
+          )}
         </EmptyState>
       </div>
     );
+  const head = (label: string, key: ColKey, className?: string) => (
+    <SortHeader label={label} sortKey={key} sort={sort} onSort={toggle} className={className} />
+  );
   return (
     <section className="card core-table-card tr-table-card" aria-label="Trials">
-      <table className="responsive core-table">
+      <table className="responsive core-table tr-table">
         <thead>
           <tr>
-            <th scope="col">Practice</th>
-            <th scope="col">Stage</th>
-            <th scope="col">Progress</th>
-            <th scope="col">Ends</th>
-            <th scope="col">Rep</th>
-            <th scope="col" className="num">
-              Likely
-            </th>
+            {head('Practice', 'name', 'tr-col-name')}
+            {head('Stage', 'stage', 'tr-col-wide')}
+            {head('Trial', 'day', 'tr-col-wide')}
+            {head('Set-up', 'setup', 'tr-col-setup')}
+            {head('Ends', 'ends')}
+            {head('Rep', 'rep')}
+            {head('Last active', 'active', 'tr-col-active')}
+            {head('Likely', 'likely', 'num')}
           </tr>
         </thead>
         <tbody>
@@ -488,33 +712,36 @@ function TrialTable({ cards, selectedId, me }: { cards: TrialCard[]; selectedId:
               {...rowLink(`#/trials/${c.accountId}`)}
               className={`core-row-link${c.accountId === selectedId ? ' tr-row-selected' : ''}`}
             >
-              <td data-label="Practice">
+              <td data-label="Practice" className="tr-col-name">
                 <a href={`#/trials/${c.accountId}`}>
                   <strong>{c.practiceName}</strong>
                 </a>
                 <span className="core-sub">{c.orgNumber}</span>
-              </td>
-              <td data-label="Stage">
-                <span className={`tr-stage trials-lane-${c.lane}`}>{laneLabels[c.lane] ?? '—'}</span>
-              </td>
-              <td data-label="Progress">
-                <span className="tr-progress">
-                  <span className="trials-day-track" aria-hidden="true">
-                    <span style={{ width: `${Math.min(100, Math.max(4, (c.day / Math.max(1, c.lengthDays)) * 100))}%` }} />
-                  </span>
-                  <span className="small muted">
-                    Day {c.day} of {c.lengthDays}
-                  </span>
+                <span className="core-sub tr-narrow-only">
+                  {laneLabels[c.lane] ?? '—'} · Day {c.day} of {c.lengthDays}
+                  {c.onboardingPercent != null && ` · set-up ${c.onboardingPercent}%`}
                 </span>
               </td>
+              <td data-label="Stage" className="tr-col-wide">
+                <span className={`tr-stage tr-stage-${c.lane}`}>{laneLabels[c.lane] ?? '—'}</span>
+              </td>
+              <td data-label="Trial" className="tr-nowrap tr-col-wide">
+                Day {c.day} of {c.lengthDays}
+              </td>
+              <td data-label="Set-up" className="tr-col-setup">
+                {c.onboardingPercent == null ? <span className="muted small">not reported</span> : <SetupBar percent={c.onboardingPercent} compact />}
+              </td>
               <td data-label="Ends">
-                <span className={`badge ${endsTone(c)}`}>{endsText(c)}</span>
+                <EndsBadge c={c} />
               </td>
               <td data-label="Rep">
                 <RepChip c={c} me={me} />
               </td>
+              <td data-label="Last active" className="tr-nowrap tr-col-active">
+                {c.lastActiveUtc ? short(c.lastActiveUtc) : <span className="muted">—</span>}
+              </td>
               <td data-label="Likely" className="num">
-                <span className={c.likely ? 'trials-likely' : 'muted'}>{c.likelihood}%</span>
+                <LikelyPill c={c} />
               </td>
             </tr>
           ))}
@@ -529,620 +756,6 @@ function TrialTable({ cards, selectedId, me }: { cards: TrialCard[]; selectedId:
             Show more
           </button>
         </div>
-      )}
-    </section>
-  );
-}
-
-/** The trial, in a panel that slides over the board. Esc or the backdrop closes it. */
-function TrialDrawer({ me, id, onChanged }: { me: Me; id: string; onChanged: () => void }) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') window.location.hash = '#/trials';
-    }
-    window.addEventListener('keydown', onKey);
-    document.body.classList.add('tr-drawer-open');
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.classList.remove('tr-drawer-open');
-    };
-  }, []);
-  return (
-    <div className="tr-drawer-wrap">
-      <a href="#/trials" className="tr-backdrop" aria-label="Close the trial" tabIndex={-1} />
-      <div className="tr-drawer" role="dialog" aria-modal="true" aria-labelledby="trial-heading">
-        <DetailPanel me={me} id={id} onChanged={onChanged} />
-      </div>
-    </div>
-  );
-}
-
-// ---------- Detail ----------
-
-type Panel = 'extend' | 'link' | 'rep' | 'progress' | null;
-
-function DetailPanel({ me, id, onChanged }: { me: Me; id: string; onChanged: () => void }) {
-  const [detail, setDetail] = useState<TrialDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Panel>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    setDetail(null);
-    setError(null);
-    setMessage(null);
-    setPanel(null);
-    getTrial(id)
-      .then((d) => {
-        setDetail(d);
-        heading.current?.focus();
-      })
-      .catch((e) => setError(errorMessage(e)));
-  }, [id]);
-
-  function done(updated: TrialDetail, text: string) {
-    setDetail(updated);
-    setMessage(text);
-    setPanel(null);
-    onChanged();
-  }
-
-  if (error)
-    return (
-      <p className="error" role="alert">
-        {error}
-      </p>
-    );
-  if (!detail)
-    return (
-      <div className="card">
-        <Skeleton lines={4} label="Loading the trial…" />
-      </div>
-    );
-
-  const t = detail.trial;
-  const expired = t.status === 'trial_expired';
-  const canAct = canWorkTrials(me);
-  const isTrial = t.status === 'trial' || expired;
-
-  return (
-    <section className="card trials-detail" aria-labelledby="trial-heading">
-      <div className="trials-detail-head">
-        <h2 id="trial-heading" ref={heading} tabIndex={-1} className="core-band-h">
-          <span className="visually-hidden">Trial: </span>
-          {t.practiceName} <StatusBadge status={t.status} />
-        </h2>
-        <div className="row">
-          {canSeeCustomers(me) && (
-            <a href={`#/customers/${t.accountId}`} className="core-button">
-              Customer 360
-            </a>
-          )}
-          <a href="#/trials" className="core-button" aria-label="Close the trial">
-            Close
-          </a>
-        </div>
-      </div>
-      <dl className="core-facts">
-        {t.orgNumber && (
-          <div>
-            <dt>Org</dt>
-            <dd>{t.orgNumber}</dd>
-          </div>
-        )}
-        <div>
-          <dt>Started</dt>
-          <dd>{short(t.startedUtc)}</dd>
-        </div>
-        <div>
-          <dt>{expired ? 'Ended' : 'Ends'}</dt>
-          <dd>{short(t.endsUtc)}</dd>
-        </div>
-        <div>
-          <dt>Rep</dt>
-          <dd>{t.repName ?? 'none'}</dd>
-        </div>
-        <div>
-          <dt>Onboarding</dt>
-          <dd>{t.onboardingPercent == null ? 'not reported' : `${t.onboardingPercent}%`}</dd>
-        </div>
-        <div>
-          <dt>Last active</dt>
-          <dd>{t.lastActiveUtc ? formatDate(t.lastActiveUtc) : 'not reported'}</dd>
-        </div>
-      </dl>
-      <div role="status">{message && <p className="notice ok trials-saved">{message}</p>}</div>
-      <Onboarding detail={detail} canAct={canAct} onDone={done} />
-
-      <div className={`trials-score${t.likely ? ' likely' : ''}`}>
-        <p className="trials-score-head">
-          <span className="trials-meter" aria-hidden="true">
-            <span style={{ width: `${Math.min(100, t.likelihood)}%` }} />
-          </span>
-          <strong>Likely to convert: {t.likelihood}%</strong>
-          {t.taskMade && <span className="muted small"> · task made</span>}
-        </p>
-        <ul className="small">
-          {t.reasons.map((r) => (
-            <li key={r.label}>
-              {r.label}: <strong>+{r.points}</strong>
-            </li>
-          ))}
-        </ul>
-        <p className="muted small">A simple rule-based score, not a prediction. It updates as progress is recorded.</p>
-      </div>
-
-      {canAct && (
-        <>
-          <div className="row trials-actions">
-            {isTrial && !detail.hasLiveSubscription && (
-              <button type="button" className="secondary" aria-expanded={panel === 'extend'} onClick={() => setPanel(panel === 'extend' ? null : 'extend')}>
-                {expired ? 'Reactivate' : 'Extend trial'}
-              </button>
-            )}
-            {!detail.hasLiveSubscription && (
-              <button type="button" className="secondary" aria-expanded={panel === 'link'} onClick={() => setPanel(panel === 'link' ? null : 'link')}>
-                Send subscribe link
-              </button>
-            )}
-            <button type="button" className="secondary" aria-expanded={panel === 'rep'} onClick={() => setPanel(panel === 'rep' ? null : 'rep')}>
-              Assign rep
-            </button>
-            <button type="button" className="secondary" aria-expanded={panel === 'progress'} onClick={() => setPanel(panel === 'progress' ? null : 'progress')}>
-              Record progress
-            </button>
-          </div>
-          {detail.hasLiveSubscription && (
-            <p className="muted small">This practice has subscribed in Stripe, so its trial and plan are set there.</p>
-          )}
-          {panel === 'extend' && <ExtendForm detail={detail} onDone={done} />}
-          {panel === 'link' && <LinkForm detail={detail} />}
-          {panel === 'rep' && <RepForm detail={detail} onDone={done} />}
-          {panel === 'progress' && <ProgressForm detail={detail} onDone={done} />}
-        </>
-      )}
-
-      <div className="trials-detail-grid">
-        <div>
-          <h3>Extensions</h3>
-          {detail.extensions.length === 0 ? (
-            <p className="muted small">None.</p>
-          ) : (
-            <ul className="trials-history">
-              {detail.extensions.map((x) => (
-                <li key={x.id}>
-                  <strong>+{x.days} days</strong> to {formatDay(x.newEndUtc)} by {x.staffName}, {formatDate(x.createdUtc)}
-                  <br />
-                  <span className="small">{x.reason}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3>Tasks</h3>
-          {detail.tasks.length === 0 ? (
-            <p className="muted small">None.</p>
-          ) : (
-            <ul className="trials-history">
-              {detail.tasks.map((task) => (
-                <li key={task.id}>
-                  {task.title} <span className="muted small">({task.doneUtc ? `done ${formatDay(task.doneUtc)}` : `for ${task.assigneeName ?? 'anyone in Sales'}`})</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div>
-          <h3>History</h3>
-          {detail.history.length === 0 ? (
-            <p className="muted small">Nothing yet.</p>
-          ) : (
-            <ul className="trials-history">
-              {detail.history.map((h) => (
-                <li key={h.id}>
-                  <strong>{historyLabels[h.action] ?? h.action}</strong>
-                  {h.status !== 'success' && <span className="badge bad"> Failed</span>}{' '}
-                  <span className="muted small">
-                    {h.actorName ?? h.actorType}, {formatDate(h.occurredUtc)}
-                  </span>
-                  {h.detail && (
-                    <>
-                      <br />
-                      <span className="small">{h.detail}</span>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-type DoneHandler = (updated: TrialDetail, message: string) => void;
-
-/** The set-up steps Kavanii reports, and a button to read them again now. */
-function Onboarding({ detail, canAct, onDone }: { detail: TrialDetail; canAct: boolean; onDone: DoneHandler }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function sync() {
-    setBusy(true);
-    setError(null);
-    try {
-      onDone(await syncTrialActivity(detail.trial.accountId), 'Progress read from Kavanii.');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const steps = detail.onboarding;
-  return (
-    <div className="trials-onboarding">
-      <div className="trials-onboarding-head">
-        <h3>Set-up in Kavanii</h3>
-        {canAct && (
-          <button type="button" className="secondary" disabled={busy} onClick={sync}>
-            {busy ? 'Reading…' : 'Sync from Kavanii'}
-          </button>
-        )}
-      </div>
-      {steps ? (
-        <>
-          <ul className="trials-steps">
-            {steps.map((s) => (
-              <li key={s.key} className={s.done ? 'done' : ''}>
-                <span aria-hidden="true">{s.done ? '✓' : '○'}</span> {s.label}
-                <span className="visually-hidden">{s.done ? ' (done)' : ' (not yet)'}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="muted small">
-            Synced from Kavanii {formatDate(detail.activitySyncedUtc)}. Updated every hour while the trial runs.
-          </p>
-        </>
-      ) : (
-        <p className="muted small">
-          Not read from Kavanii yet. The hourly sync fills this in; until then progress can be recorded by hand.
-        </p>
-      )}
-      <FormError error={error} />
-    </div>
-  );
-}
-
-function FormError({ error }: { error: string | null }) {
-  return error ? (
-    <p className="error" role="alert">
-      {error}
-    </p>
-  ) : null;
-}
-
-function ExtendForm({ detail, onDone }: { detail: TrialDetail; onDone: DoneHandler }) {
-  const t = detail.trial;
-  const expired = t.status === 'trial_expired';
-  const [days, setDays] = useState(expired ? 14 : 7);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!reason.trim()) {
-      setError('Give a reason for the extension.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await extendTrial(t.accountId, days, reason.trim());
-      onDone(
-        updated,
-        `${expired ? 'Trial reactivated' : 'Trial extended'} to ${formatDay(updated.trial.endsUtc)}. Kavanii will be told within a minute.`,
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="action trials-form" onSubmit={submit} aria-labelledby="extend-heading">
-      <h3 id="extend-heading">{expired ? 'Reactivate trial' : 'Extend trial'}</h3>
-      <p className="muted small">
-        {expired
-          ? 'Puts the practice back on a trial from today. Nothing is charged.'
-          : 'Gives the practice longer to try Kavanii. Nothing is charged.'}
-      </p>
-      <div className="grid-form">
-        <div className="field">
-          <label htmlFor="extend-days">Days (1 to 30)</label>
-          <input id="extend-days" type="number" min={1} max={30} required value={days} onChange={(e) => setDays(Number(e.target.value))} />
-        </div>
-        <div className="field">
-          <label htmlFor="extend-reason">Reason (required)</label>
-          <textarea id="extend-reason" required maxLength={500} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </div>
-      </div>
-      <FormError error={error} />
-      <button type="submit" className="primary" disabled={busy || days < 1 || days > 30}>
-        {busy ? 'Saving…' : expired ? 'Reactivate' : 'Extend trial'}
-      </button>
-    </form>
-  );
-}
-
-function LinkForm({ detail }: { detail: TrialDetail }) {
-  const t = detail.trial;
-  const [plans, setPlans] = useState<StaffPlan[]>([]);
-  const [planCode, setPlanCode] = useState(detail.planCode ?? 'KAV101');
-  const [interval, setBillingInterval] = useState<BillingInterval>(detail.interval);
-  const [url, setUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api<PlanList>('/api/billing/plans')
-      .then((r) => setPlans(r.plans.filter((p) => p.active)))
-      .catch(() => setPlans([]));
-  }, []);
-
-  const plan = plans.find((p) => p.code === planCode);
-  const price = plan ? (interval === 'year' ? plan.annualExGstCents : plan.monthlyExGstCents) : 0;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!plan) return;
-    setBusy(true);
-    setError(null);
-    setUrl(null);
-    setCopied(null);
-    try {
-      setUrl((await subscribeLink(t.accountId, planCode, interval)).url);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function copy() {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied('Copied. Send it to the practice.');
-    } catch {
-      setCopied("Couldn't copy. Select the link and copy it yourself.");
-    }
-  }
-
-  return (
-    <form className="action trials-form" onSubmit={submit} aria-labelledby="link-heading">
-      <h3 id="link-heading">Send subscribe link</h3>
-      <p className="small">
-        A Stripe Checkout page where the practice chooses to subscribe and adds their card or direct debit. No card is
-        charged until they subscribe, and if their trial still has days left, the first charge is when it ends.
-      </p>
-      {!detail.stripeConnected && <p className="notice">Billing isn't connected to Stripe on this server.</p>}
-      <div className="grid-form">
-        <div className="field">
-          <label htmlFor="link-plan">Plan</label>
-          <select id="link-plan" value={planCode} onChange={(e) => setPlanCode(e.target.value)}>
-            {plans.map((p) => (
-              <option key={p.code} value={p.code}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <fieldset className="field">
-          <legend>Billing</legend>
-          <div className="row">
-            {(['month', 'year'] as BillingInterval[]).map((i) => (
-              <label key={i} className="choice">
-                <input type="radio" name="link-interval" checked={interval === i} onChange={() => setBillingInterval(i)} />
-                {intervalLabel(i)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </div>
-      {plan && (
-        <p className="small">
-          {formatMoney(price)} ex GST, {formatMoney(price + gstOf(price))} inc GST, each {interval === 'year' ? 'year' : 'month'}.
-        </p>
-      )}
-      <FormError error={error} />
-      <button type="submit" className="primary" disabled={busy || !plan || !detail.stripeConnected}>
-        {busy ? 'Making the link…' : 'Make the link'}
-      </button>
-      {url && (
-        <div className="link-result">
-          <p className="secret break">
-            <code>{url}</code>
-          </p>
-          <div className="row">
-            <button type="button" className="secondary" onClick={copy}>
-              Copy link
-            </button>
-            <a href={url} target="_blank" rel="noreferrer noopener">
-              Open Stripe Checkout<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-          </div>
-          <p className="muted small" role="status">
-            {copied ?? 'Stripe links stop working after 24 hours.'}
-          </p>
-        </div>
-      )}
-    </form>
-  );
-}
-
-function RepForm({ detail, onDone }: { detail: TrialDetail; onDone: DoneHandler }) {
-  const t = detail.trial;
-  const [reps, setReps] = useState<TrialRep[] | null>(null);
-  const [staffId, setStaffId] = useState(t.salesRepId ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getReps()
-      .then(setReps)
-      .catch((e) => setError(errorMessage(e)));
-  }, []);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await assignRep(t.accountId, staffId || null);
-      onDone(updated, updated.trial.repName ? `${updated.trial.repName} is now the rep.` : 'No rep now.');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="action trials-form" onSubmit={submit} aria-labelledby="rep-heading">
-      <h3 id="rep-heading">Assign rep</h3>
-      <div className="field">
-        <label htmlFor="rep-select">Sales rep</label>
-        <select id="rep-select" value={staffId} onChange={(e) => setStaffId(e.target.value)} disabled={!reps}>
-          <option value="">No rep</option>
-          {reps?.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name} ({r.role === 'PlatformOwner' ? 'Platform Owner' : r.role})
-            </option>
-          ))}
-        </select>
-      </div>
-      <FormError error={error} />
-      <button type="submit" className="primary" disabled={busy || !reps}>
-        {busy ? 'Saving…' : 'Save'}
-      </button>
-    </form>
-  );
-}
-
-function ProgressForm({ detail, onDone }: { detail: TrialDetail; onDone: DoneHandler }) {
-  const t = detail.trial;
-  const [percent, setPercent] = useState(t.onboardingPercent == null ? '' : String(t.onboardingPercent));
-  const [lastActive, setLastActive] = useState(t.lastActiveUtc ? t.lastActiveUtc.slice(0, 10) : '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const pct = percent.trim() === '' ? null : Number(percent);
-    if (pct != null && (!Number.isInteger(pct) || pct < 0 || pct > 100)) {
-      setError('Onboarding progress must be a whole number from 0 to 100.');
-      return;
-    }
-    const seen = lastActive ? new Date(`${lastActive}T12:00:00`).toISOString() : null;
-    if (pct == null && !seen) {
-      setError('Enter the onboarding progress or when the practice was last active.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      onDone(await recordProgress(t.accountId, pct, seen), 'Progress recorded.');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="action trials-form" onSubmit={submit} aria-labelledby="progress-heading">
-      <h3 id="progress-heading">Record progress</h3>
-      <p className="muted small">Until Kavanii reports these itself, record what the practice tells you.</p>
-      <div className="grid-form">
-        <div className="field">
-          <label htmlFor="progress-percent">Onboarding done (%)</label>
-          <input id="progress-percent" type="number" min={0} max={100} value={percent} onChange={(e) => setPercent(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="progress-active">Last active</label>
-          <input
-            id="progress-active"
-            type="date"
-            max={new Date().toISOString().slice(0, 10)}
-            value={lastActive}
-            onChange={(e) => setLastActive(e.target.value)}
-          />
-        </div>
-      </div>
-      <FormError error={error} />
-      <button type="submit" className="primary" disabled={busy}>
-        {busy ? 'Saving…' : 'Save'}
-      </button>
-    </form>
-  );
-}
-
-// ---------- My tasks ----------
-
-function MyTasks({ me, tasks, onChanged }: { me: Me; tasks: SalesTask[] | null; onChanged: () => void }) {
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function markDone(task: SalesTask) {
-    setBusyId(task.id);
-    setError(null);
-    try {
-      await taskDone(task.id);
-      onChanged();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  return (
-    <section className="card" aria-labelledby="tasks-heading">
-      <h2 id="tasks-heading" tabIndex={-1}>
-        My tasks
-      </h2>
-      <FormError error={error} />
-      {!tasks && <Skeleton lines={2} label="Loading your tasks…" />}
-      {tasks && tasks.length === 0 && (
-        <EmptyState icon="trials" title="No open tasks for you">
-          <p>Tasks are made when a trial looks likely to convert. They show here when assigned to you.</p>
-        </EmptyState>
-      )}
-      {tasks && tasks.length > 0 && (
-        <ul className="trials-tasks">
-          {tasks.map((task) => (
-            <li key={task.id}>
-              <div>
-                <a href={`#/trials/${task.accountId}`}>{task.title}</a>
-                <br />
-                <span className="muted small">
-                  {task.dueUtc ? `Due ${formatDay(task.dueUtc)}` : 'No due date'} · made by {task.createdBy === 'system' ? 'the system' : task.createdBy}
-                </span>
-              </div>
-              {canWorkTrials(me) && (
-                <button type="button" className="secondary" disabled={busyId === task.id} onClick={() => markDone(task)}>
-                  {busyId === task.id ? 'Saving…' : 'Done'}
-                  <span className="visually-hidden">: {task.title}</span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   );
