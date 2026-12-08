@@ -355,7 +355,7 @@ function SubscriptionCard({ customer: c, full = false }: { customer: CustomerDet
         <dd>{s.planName ? `${s.planName} (${s.planCode})` : 'No plan yet'}</dd>
         <dt>Billing</dt>
         <dd>{intervalLabel(s.interval)}</dd>
-        <dt>Places</dt>
+        <dt>Practitioner count</dt>
         <dd>{s.places}</dd>
         {s.planCode && (
           <>

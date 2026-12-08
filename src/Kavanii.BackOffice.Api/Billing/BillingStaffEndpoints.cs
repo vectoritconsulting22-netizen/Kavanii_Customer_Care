@@ -437,7 +437,7 @@ public static class BillingStaffEndpoints
 
         var plan = a.PlanCode == planBefore && a.Places == placesBefore
             ? $"plan unchanged ({a.PlanCode ?? "none"})"
-            : $"plan {planBefore ?? "none"} ({placesBefore} places) to {a.PlanCode} ({a.Places} places)";
+            : $"plan {planBefore ?? "none"} ({placesBefore} practitioners) to {a.PlanCode} ({a.Places} practitioners)";
         await audit.WriteStaffAsync(user, BillingAuditActions.KavaniiRefresh, $"{a.PracticeName} ({a.PracticeId})",
             AuditStatus.Success, $"Refreshed from Kavanii: {a.KavaniiPractitioners} practitioners, {plan}.");
         return Results.Ok(await Detail(a, db, billing.Stripe, clock, ct));

@@ -347,7 +347,7 @@ function AccountsView({ me }: { me: Me }) {
                 </th>
                 <th scope="col">Status</th>
                 <th scope="col" className="num">
-                  Places
+                  Practitioners
                 </th>
                 <th scope="col" className="num" aria-sort={sort === 'mrr' ? 'descending' : 'none'}>
                   <button type="button" className={`bl-sort${sort === 'mrr' ? ' on' : ''}`} onClick={() => (setPage(1), setSort(sort === 'mrr' ? 'name' : 'mrr'))}>
@@ -456,7 +456,7 @@ function AccountRowView({ account: a, maxMrr }: { account: AccountRow; maxMrr: n
       <td data-label="Status">
         <StatusBadge status={a.status} />
       </td>
-      <td data-label="Places" className="num">
+      <td data-label="Practitioners" className="num">
         {a.places}
       </td>
       <td data-label="MRR" className="num">
@@ -694,7 +694,7 @@ const moveSteps: { key: MoveStep; title: string; help: string; path: string; fil
   {
     key: 'refresh',
     title: '1. Refresh from Kavanii',
-    help: 'Copies each practice’s status, plan, places, trial end and old Zoho subscription number from Kavanii. Practices already paying through Stripe are left alone.',
+    help: 'Copies each practice’s status, plan, practitioner count, trial end and old Zoho subscription number from Kavanii. Practices already paying through Stripe are left alone.',
     path: '/api/billing/zoho-move/refresh-from-kavanii',
     file: false,
   },

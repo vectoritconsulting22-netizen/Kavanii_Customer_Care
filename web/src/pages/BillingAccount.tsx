@@ -87,7 +87,7 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
                 <dd>{formatMoney(account.mrrCents)}</dd>
               </div>
               <div>
-                <dt>Places</dt>
+                <dt>Practitioners</dt>
                 <dd>{account.places}</dd>
               </div>
               <div>
@@ -148,9 +148,9 @@ function SubscriptionCard({ account: a }: { account: AccountDetail }) {
         <dd>{a.planName ? `${a.planName} (${a.planCode})` : 'No plan yet'}</dd>
         <dt>Billing</dt>
         <dd>{intervalLabel(a.interval)}</dd>
-        <dt>Places</dt>
+        <dt>Practitioner count</dt>
         <dd>{a.places}</dd>
-        <dt>Practitioners in Kavanii</dt>
+        <dt>Practitioners set up in Kavanii</dt>
         <dd>
           {a.kavaniiPractitioners == null ? (
             'Not read yet'
@@ -257,7 +257,7 @@ function KavaniiCard({ me, account: a, onDone }: { me: Me; account: AccountDetai
       const plan =
         updated.planCode === a.planCode && updated.places === a.places
           ? `plan unchanged${updated.planName ? ` (${updated.planName})` : ''}`
-          : `plan now ${updated.planName ?? updated.planCode}, ${updated.places} places. Kavanii will be told within a minute`;
+          : `plan now ${updated.planName ?? updated.planCode}, ${updated.places} practitioners. Kavanii will be told within a minute`;
       onDone(updated, `Refreshed from Kavanii: ${practitioners}, ${plan}.`);
     } catch (e) {
       setError(errorMessage(e));
