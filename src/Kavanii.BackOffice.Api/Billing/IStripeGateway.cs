@@ -29,7 +29,9 @@ public sealed record CheckoutSessionRequest(
     string SuccessUrl,
     string CancelUrl,
     DateTime? TrialEnd,
-    string? CouponId);
+    string? CouponId,
+    string? PromotionCodeId = null,
+    Guid? PromotionId = null);
 
 /// <summary>
 /// A Stripe invoice. The first eight are what the invoice lists need; the rest fill the Back Office mirror
@@ -128,7 +130,8 @@ public sealed record StripeWebhookEvent(
     StripeInvoiceInfo? Invoice = null,
     StripeChargeInfo? Charge = null,
     StripeCreditNoteInfo? CreditNote = null,
-    StripeDisputeInfo? Dispute = null);
+    StripeDisputeInfo? Dispute = null,
+    Guid? PromotionId = null);
 
 public sealed record StripeProductResult(string ProductId);
 
@@ -169,9 +172,9 @@ public interface IStripeGateway
 
     Task<StripeSubscriptionInfo?> GetSubscriptionAsync(string subscriptionId, CancellationToken ct);
 
-    /// <summary>Moves the subscription's one item to a new price, charged or credited pro rata.</summary>
+    /// <summary>Moves the subscription's one item to a new price, charged or credited pro rata, with a promotion code when given.</summary>
     Task<StripeSubscriptionInfo> ChangeSubscriptionPriceAsync(string subscriptionId, string priceId, string? taxRateId,
-        CancellationToken ct);
+        CancellationToken ct, string? promotionCodeId = null);
 
     /// <summary>Sets or clears "cancel at the end of the period". With a key, once per key ("kbo-" is added).</summary>
     Task<StripeSubscriptionInfo> SetCancelAtPeriodEndAsync(string subscriptionId, bool cancelAtPeriodEnd,

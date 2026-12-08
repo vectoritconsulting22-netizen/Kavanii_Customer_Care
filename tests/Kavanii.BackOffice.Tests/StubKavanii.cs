@@ -164,6 +164,20 @@ public sealed class StubKavanii : HttpMessageHandler
     private object UsageDays(Guid practiceId, DateOnly from, DateOnly to) =>
         Range(from, to).Select(d => Day(d, UsageEntries.Where(e => e.PracticeId == practiceId && e.Date == d).ToList())).ToList();
 
+    // ---- Contract 11: website trial sign-ups ----
+
+    /// <summary>Emails Kavanii accounts already use (lower case). Practices made by POST /service/v1/practices are added.</summary>
+    public ConcurrentDictionary<string, bool> RegisteredEmails { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Every POST /service/v1/practices body received.</summary>
+    public ConcurrentQueue<JsonElement> CreatePracticeCalls { get; } = new();
+
+    /// <summary>Statuses for the next POST /service/v1/practices calls in order (empty = normal handling).</summary>
+    public ConcurrentQueue<HttpStatusCode> CreatePracticeResults { get; } = new();
+
+    /// <summary>Practice ids an owner invite was sent again for.</summary>
+    public ConcurrentQueue<Guid> OwnerInvites { get; } = new();
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -171,6 +185,47 @@ public sealed class StubKavanii : HttpMessageHandler
 
         if (path == "/service/token")
             return Json(new { access_token = "kavanii-token", token_type = "Bearer", expires_in = 900, scope = "practices.read subscriptions.write" });
+
+        if (request.Method == HttpMethod.Post && path == "/service/v1/practices")
+        {
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            CreatePracticeCalls.Enqueue(body);
+            if (CreatePracticeResults.TryDequeue(out var forced))
+                return new HttpResponseMessage(forced) { Content = JsonContent.Create(new { error = "forced" }) };
+            var id = body.GetProperty("practiceId").GetGuid();
+            var email = body.GetProperty("email").GetString()!;
+            if (Practices.Any(x => x.PracticeId == id))
+                return Json(new { practiceId = id, ownerUserId = Guid.NewGuid(), created = false });
+            if (RegisteredEmails.ContainsKey(email))
+                return new HttpResponseMessage(HttpStatusCode.Conflict)
+                {
+                    Content = JsonContent.Create(new { error = "email_registered", message = "A Kavanii account already uses this email." }),
+                };
+            DateTime? ends = body.TryGetProperty("trialEndsAt", out var t) && t.ValueKind == JsonValueKind.String ? t.GetDateTime() : null;
+            Practices.Add(new Practice(id, body.GetProperty("practiceName").GetString()!, "trial", ends));
+            RegisteredEmails[email] = true;
+            OwnerActivated[id] = false;
+            return new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = JsonContent.Create(new { practiceId = id, ownerUserId = Guid.NewGuid(), created = true }),
+            };
+        }
+
+        if (request.Method == HttpMethod.Post && path == "/service/v1/owners/email-check")
+        {
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+            return Json(new { registered = RegisteredEmails.ContainsKey(body.GetProperty("email").GetString() ?? "") });
+        }
+
+        if (request.Method == HttpMethod.Post && path.StartsWith("/service/v1/practices/") && path.EndsWith("/owner-invite"))
+        {
+            var id = Guid.Parse(path.Split('/')[4]);
+            if (Practices.All(x => x.PracticeId != id))
+                return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = JsonContent.Create(new { error = "not_found" }) };
+            if (OwnerActivated.TryGetValue(id, out var active) && active) return Json(new { sent = false, alreadyActive = true });
+            OwnerInvites.Enqueue(id);
+            return Json(new { sent = true, alreadyActive = false });
+        }
 
         if (request.Method == HttpMethod.Get && path == "/service/v1/practices")
         {

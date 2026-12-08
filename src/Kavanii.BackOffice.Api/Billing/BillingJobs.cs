@@ -398,6 +398,9 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
             }
 
             await RunSafely(stoppingToken, sp => sp.GetRequiredService<KavaniiOutboxSender>().SendDueAsync(stoppingToken));
+            // Website trial sign-ups waiting for Kavanii, and the day 2 and day 5 confirmation reminders (contract 11).
+            await RunSafely(stoppingToken, sp =>
+                sp.GetRequiredService<global::Kavanii.BackOffice.Api.Trials.WebsiteSignupSender>().RunAsync(stoppingToken));
             // Likely-to-convert trials get a sales task (once each).
             await RunSafely(stoppingToken, sp => global::Kavanii.BackOffice.Api.Trials.TrialTasks.RunAsync(
                 sp.GetRequiredService<BackOfficeDbContext>(), clock, stoppingToken));

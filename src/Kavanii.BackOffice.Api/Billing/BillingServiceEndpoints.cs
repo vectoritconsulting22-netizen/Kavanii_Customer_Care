@@ -30,9 +30,14 @@ public sealed record SubscriptionDto(
     DateTime? LegacyPriceUntil,
     IReadOnlyList<PlanDto> Plans,
     // Moved from Zoho and not on Stripe yet: Kavanii asks the owner to add a card or direct debit before CurrentPeriodEnd.
-    bool MovedFromZoho = false);
+    bool MovedFromZoho = false,
+    // The plan chosen on the website at sign-up (contract 11): Kavanii pre-selects it. Not binding.
+    string? InterestedPlanCode = null,
+    // A Stripe subscription exists (contract 7.2, v10): during a trial the plan is chosen and starts when the trial ends.
+    bool PaymentSetUp = false);
 
-public sealed record CheckoutRequest(string? PlanCode, string? Interval, string? ReturnUrl);
+/// <summary>PromotionCode: optional, a code the customer typed (checked as in 5.9, applied in Stripe).</summary>
+public sealed record CheckoutRequest(string? PlanCode, string? Interval, string? ReturnUrl, string? PromotionCode = null);
 
 public sealed record PortalRequest(string? ReturnUrl);
 
@@ -57,6 +62,7 @@ public static class BillingServiceEndpoints
         practices.MapGet("/subscription", GetSubscription).RequireAuthorization(Policies.SubscriptionsRead);
         practices.MapPost("/checkout", Checkout).RequireAuthorization(Policies.SubscriptionsWrite);
         practices.MapPost("/portal", Portal).RequireAuthorization(Policies.SubscriptionsWrite);
+        practices.MapPost("/promotion", CheckPromotion).RequireAuthorization(Policies.SubscriptionsWrite);
         practices.MapGet("/invoices", Invoices).RequireAuthorization(Policies.SubscriptionsRead);
 
         app.MapPost("/webhooks/stripe", Webhook)
@@ -99,7 +105,8 @@ public static class BillingServiceEndpoints
             account.Status, account.PlanCode, plan?.Name, account.Interval, account.Places, account.TrialEndsUtc,
             account.CurrentPeriodEndUtc, account.CancelAtPeriodEnd, BillingMath.Next(account, plan),
             new PaymentMethodDto(account.PaymentMethodType, account.PaymentMethodLabel), account.LegacyPriceUntilUtc,
-            await ActivePlans(db, ct), account.MovedFromZohoUtc is not null && account.StripeSubscriptionId is null));
+            await ActivePlans(db, ct), account.MovedFromZohoUtc is not null && account.StripeSubscriptionId is null,
+            account.InterestedPlanCode, BillingService.PayloadFor(account).PaymentSetUp));
     }
 
     private static async Task<IResult> Checkout(Guid practiceId, CheckoutRequest? request, BackOfficeDbContext db,
@@ -118,12 +125,25 @@ public static class BillingServiceEndpoints
             return Error(StatusCodes.Status400BadRequest, "invalid_return_url");
         if (!stripe.IsConfigured) return NotConnected();
 
+        global::Kavanii.BackOffice.Api.Pricing.Promotion? promotion = null;
+        if (!string.IsNullOrWhiteSpace(request!.PromotionCode))
+        {
+            var (promo, problem) = await global::Kavanii.BackOffice.Api.Pricing.PromotionCodes.CheckAsync(db, account,
+                request.PromotionCode, plan, interval, DateTime.UtcNow, ct);
+            if (promo is null)
+                return Error(StatusCodes.Status400BadRequest, global::Kavanii.BackOffice.Api.Pricing.PromotionCodes.InvalidCode, problem);
+            promotion = promo;
+        }
+
         try
         {
-            return await billing.CheckoutAsync(account, plan, interval, request!.ReturnUrl!, ct) switch
+            return await billing.CheckoutAsync(account, plan, interval, request.ReturnUrl!, ct, promotion) switch
             {
                 CheckoutOutcome.Url u => Results.Ok(new { url = u.CheckoutUrl }),
                 CheckoutOutcome.Changed => Results.Ok(new { url = (string?)null, changed = true }),
+                CheckoutOutcome.DiscountClash => Error(StatusCodes.Status400BadRequest,
+                    global::Kavanii.BackOffice.Api.Pricing.PromotionCodes.InvalidCode,
+                    "Your account already has a discount waiting for your first payment, so a code can't be added as well."),
                 _ => Error(StatusCodes.Status409Conflict, "plan_not_ready",
                     "That plan hasn't been set up in Stripe yet. Kavanii staff need to sync the plans."),
             };
@@ -132,6 +152,26 @@ public static class BillingServiceEndpoints
         {
             return Error(StatusCodes.Status502BadGateway, "stripe_error", e.Message);
         }
+    }
+
+    /// <summary>Contract 5.9: is this code usable by this practice on this plan, and what does it give? Nothing is applied.</summary>
+    private static async Task<IResult> CheckPromotion(Guid practiceId, global::Kavanii.BackOffice.Api.Pricing.PromotionCheckRequest? request,
+        BackOfficeDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
+        if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
+        var interval = (request?.Interval ?? "").Trim().ToLowerInvariant();
+        if (!BillingIntervals.IsValid(interval))
+            return Error(StatusCodes.Status400BadRequest, "invalid_request", "interval must be month or year.");
+        var code = (request?.PlanCode ?? "").Trim().ToUpperInvariant();
+        var plan = await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code && p.Active, ct);
+        if (plan is null) return Error(StatusCodes.Status400BadRequest, "invalid_request", "Unknown or inactive planCode.");
+        var (promo, problem) = await global::Kavanii.BackOffice.Api.Pricing.PromotionCodes.CheckAsync(db, account,
+            request?.Code, plan, interval, clock.GetUtcNow().UtcDateTime, ct);
+        if (promo is null)
+            return Error(StatusCodes.Status400BadRequest, global::Kavanii.BackOffice.Api.Pricing.PromotionCodes.InvalidCode, problem);
+        return Results.Ok(new global::Kavanii.BackOffice.Api.Pricing.PromotionCheckResult(promo.Code,
+            global::Kavanii.BackOffice.Api.Pricing.PromotionCodes.Describe(promo)));
     }
 
     private static async Task<IResult> Portal(Guid practiceId, PortalRequest? request, BackOfficeDbContext db,

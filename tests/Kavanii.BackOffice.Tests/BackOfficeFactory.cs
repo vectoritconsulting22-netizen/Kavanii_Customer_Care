@@ -36,6 +36,11 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
     public const string SupportClientSecret = "test-only-kavanii-support-secret";
     public const string SupportClientScopes = "tickets.write chat.write";
 
+    /// <summary>The public website's client: starts trials and checks emails (contract 11.1).</summary>
+    public const string WebsiteClientId = "website";
+    public const string WebsiteClientSecret = "test-only-website-client-secret";
+    public const string WebsiteClientScopes = "trials.create";
+
     public const string EmailInboundKey = "test-only-email-inbound-key";
 
     public const string ReturnUrl = "https://app.kavanii.test/settings/subscription";
@@ -91,6 +96,8 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
                 ["Stripe:WebhookSecret"] = "",
                 [$"ServiceApi:Clients:{SupportClientId}:SecretSha256"] = Sha256Hex(SupportClientSecret),
                 [$"ServiceApi:Clients:{SupportClientId}:Scopes"] = SupportClientScopes,
+                [$"ServiceApi:Clients:{WebsiteClientId}:SecretSha256"] = Sha256Hex(WebsiteClientSecret),
+                [$"ServiceApi:Clients:{WebsiteClientId}:Scopes"] = WebsiteClientScopes,
                 ["Support:BackgroundJobs"] = "false",
                 // The automatic first look at new tickets has its own tests (TicketAutoReviewTests); elsewhere tickets go
                 // straight to the assignment rules as before.
@@ -174,6 +181,15 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
     });
 
     /// <summary>A client holding a service token for the read-only "kavanii" client.</summary>
+    /// <summary>A client holding the website's token (trials.create).</summary>
+    public async Task<HttpClient> WebsiteServiceClient()
+    {
+        var client = Client(withHeader: false);
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",
+            await ServiceToken(null, WebsiteClientId, WebsiteClientSecret));
+        return client;
+    }
+
     public async Task<HttpClient> ReadOnlyServiceClient()
     {
         var client = Client(withHeader: false);

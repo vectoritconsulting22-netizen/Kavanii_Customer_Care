@@ -1,4 +1,4 @@
-# Kavanii ↔ Back Office API contract (v7)
+# Kavanii ↔ Back Office API contract (v10)
 
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
@@ -13,6 +13,11 @@ Neither app reads the other's database.
 - v7: plan change preview, cancel and undo from Kavanii (5.5 to 5.7), invoice source (5.2), and billing notices
   (section 9; decisions D8, D14, D17). The location charge from v6 is withdrawn: the price depends only on practitioners.
 - v8: usage and credits (section 10; decisions D4, D5, D17, Phase 5). Credit notices go out as billing notices (9.1).
+- v9: website trial sign-ups (section 11; decisions of 8 Dec 2026: no card at trial start, the website plan is only
+  pre-selected, reminders after 2 and 5 days, a pipeline lead and a "New sign-ups" list).
+- v10: subscription review fixes (8 Dec 2026). 7.2: `trialEndsAt` is the exact moment the trial ends and `paymentSetUp`
+  says a plan is paid for, so Kavanii never pauses a trial that chose a plan; `past_due` is a warning only, the Back
+  Office decides grace and suspension. 5.9: promotion codes on Kavanii's Plan page.
 
 ## 1. Authentication (both directions, same rules)
 
@@ -465,7 +470,14 @@ Kavanii access states: **Active**, **Trial** (no Medicare/DVA claims), **Grace**
 
 - Kavanii now stores `interval`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `graceEndsAt` and `stripeCustomerId` (the owner's
   Subscription page shows the renewal date; Kavanii's credit purchases use the same Stripe customer).
-- `graceEndsAt` missing: Kavanii counts its own grace days from when it first saw `past_due`/`grace_period`.
+- `graceEndsAt` missing: for `grace_period`, Kavanii counts its own grace days from when it first saw it. `past_due` (Stripe
+  is still retrying) is a warning only in Kavanii: the Back Office moves it to `grace_period` with `graceEndsAt`, then to
+  `suspended`, and Kavanii follows.
+- `trialEndsAt` (v10) is the exact moment the trial ends (Stripe's first charge, when a plan is chosen, is at the same
+  moment). Kavanii ends the trial then, not at midnight on that date.
+- `paymentSetUp` (v10): `true` while the practice has a Stripe subscription that isn't cancelled. A trial with payment set
+  up carries on into its plan when it ends (no pause while Stripe takes the first payment); Kavanii's screens stop asking
+  the owner to choose a plan. Missing: Kavanii keeps what it had.
 
 ### 7.3 Kavanii: subscription settings (scope `subscriptions.write`)
 
@@ -591,8 +603,27 @@ reason; 409 `{ message }` when there's no paid plan or it has already ended.
 status is pushed to Kavanii and a `reactivated` notice is sent. When nothing is cancelling it returns the current status.
 409 `{ message }` when the plan has already ended (choose a plan through checkout instead).
 
+### 5.9 Promotion codes: `POST {backoffice}/api/v1/practices/{practiceId}/promotion` (scope `subscriptions.write`)
+
+```json
+{ "code": "WELCOME20", "planCode": "KAV102", "interval": "month" }
+```
+
+200 `{ "code": "WELCOME20", "description": "20% off for 3 months" }` when the practice can use the code on that plan.
+Nothing is applied. 400 `{ "error": "invalid_promotion_code", "message": "That code has expired." }` otherwise; the
+message is written for the owner and Kavanii shows it as it is. A code must be live (approved and in Stripe), started,
+not ended, not used up, for a plan (not an add-on or credits), for this plan and interval, for this kind of customer
+(`new`: never subscribed; `existing`: has subscribed; partner and specialty codes: anyone), and not already used by this
+practice when it is one per customer. Codes are matched ignoring case.
+
+Checkout (5.2) takes the same code as an optional `promotionCode`. It is checked again with the same rules. A new
+subscription: Stripe Checkout gets the code (and the session's metadata `promotion_id`); the use is counted when
+`checkout.session.completed` arrives, once per practice. A plan change: Stripe applies the code to the subscription
+straight away and the use is counted then. A code can't be added to a discount already waiting for the practice's first
+Checkout (400 `invalid_promotion_code`).
+
 D14: these calls change billing, so Kavanii asks the owner for a step-up (MFA) check before calling them. The Back Office
-trusts the service token and does not check it again.
+trusts the service token and does not check it again. Checking a code (5.9) changes nothing, so it needs no step-up.
 
 ## 9. Billing notices (v7)
 
@@ -698,3 +729,62 @@ Every hour the Back Office reads 10.3 and, per practice, credit type and cycle, 
 warning); at 100% (the balance is 0 or less) a critical notice by bell, email and SMS. Only the highest threshold newly
 passed is sent; lower ones passed at the same time are not sent that cycle. The `noticeId` is fixed for practice, credit
 type, cycle and threshold, so a retry never sends twice. A new purchase or top-up starts a new cycle.
+
+## 11. Website trial sign-ups (v9)
+
+A practice starts a free trial on the public website: it picks a plan (not binding) and gives a first name, last name,
+practice or company name and email. No card. The website's server calls the Back Office with its own client (scope
+`trials.create`); the Back Office makes the account and asks Kavanii to make the practice with an id the Back Office chose.
+Kavanii emails the owner a "confirm your email and set your password" link. Kavanii's own `/register` page sends people to
+the website.
+
+### 11.1 Back Office: what the website calls
+
+`GET {backoffice}/api/v1/public/plans` (no sign-in; rate limited)
+
+200 `{ "plans": [Plan, ...], "trialDays": 14 }` (Plan as in 5.2: `code`, `name`, `practitioners`, `monthlyExGst`,
+`annualExGst` in cents, `features`).
+
+`POST {backoffice}/api/v1/trials/email-check` (scope `trials.create`) `{ "email" }`
+
+200 `{ "registered": true|false, "startedHere": true|false, "verified": true|false }`. `registered` is true when a Kavanii
+account uses the email or a trial was already started with it here (`startedHere`). `verified` is false when Kavanii
+couldn't be asked; the sign-up checks again. 400 `invalid_email`.
+
+`POST {backoffice}/api/v1/trials` (scope `trials.create`), header `Idempotency-Key` (8 to 100 letters, digits, `-`, `_`)
+
+```json
+{ "firstName": "Sam", "lastName": "Lee", "practiceName": "Lee Physio", "email": "sam@example.com",
+  "planCode": "KAV102", "emailConsent": true,
+  "attribution": { "landingPage", "referrer", "utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent" } }
+```
+
+202 `{ "signupId", "status": "queued" | "created", "email", "trialDays" }`. The same key again answers the same (409
+`idempotency_key_reused` if the email differs). 400 `invalid_request`, `invalid_email`, `email_too_long` (over 50
+characters, the most Kavanii keeps), `idempotency_key_required`. 409 `email_registered` (a Kavanii account uses it: sign
+in instead) or `already_started` (a trial was already started with it).
+
+The Back Office then, in one go: makes the account (`pending_activation`, trial end = now + the trial length,
+`interestedPlanCode` = the plan chosen if it's an active plan), adds the owner as the primary contact, adds or updates a
+website lead at the Trial stage linked to the account (with the visit), and asks Kavanii (11.2) straight away. If Kavanii
+can't be reached, the request is retried after 1, 5, 15, 60, 180 and then every 360 minutes, up to 12 tries; staff can try
+again from Trials, New sign-ups. `interestedPlanCode` is also in 5.2's subscription answer so Kavanii's plan page can
+pre-select it.
+
+Reminders: while the account is still `pending_activation`, the Back Office asks Kavanii to send the confirmation email
+again 2 days and 5 days after the practice was made (11.2 owner-invite). Once the owner confirms, Kavanii's summary says
+`ownerActivated: true`, the hourly trial sync moves the account to `trial`, and no more reminders go.
+
+### 11.2 Kavanii: making the practice (scopes `practices.write`, `practices.read`)
+
+`POST {kavanii}/service/v1/practices` (scope `practices.write`)
+`{ "practiceId", "firstName", "lastName", "practiceName", "email", "trialEndsAt" }`
+
+201 `{ "practiceId", "ownerUserId", "created": true }`: the practice (status `trial`, no practitioner limit, the trial's AI
+credits) and its owner, who is emailed the confirmation link. 200 `{ ..., "created": false }` when the practice already
+exists (a retry). 409 `email_registered`. 400 `invalid_request` or `email_too_long`.
+
+`POST {kavanii}/service/v1/owners/email-check` (scope `practices.read`) `{ "email" }` → 200 `{ "registered" }`.
+
+`POST {kavanii}/service/v1/practices/{practiceId}/owner-invite` (scope `practices.write`) → 200 `{ "sent", "alreadyActive" }`;
+nothing is sent when the owner has already confirmed. 404 when the practice isn't found.

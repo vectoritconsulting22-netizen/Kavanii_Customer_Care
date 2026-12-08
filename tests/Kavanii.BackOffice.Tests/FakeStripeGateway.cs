@@ -77,6 +77,9 @@ public sealed class FakeStripeGateway : IStripeGateway
         return Task.FromResult(id);
     }
 
+    /// <summary>Promotion codes applied to existing subscriptions on a plan change: (subscription, promotion code id).</summary>
+    public ConcurrentQueue<(string SubscriptionId, string PromotionCodeId)> PromotionCodesApplied { get; } = new();
+
     public Task<string> CreateCheckoutSessionAsync(CheckoutSessionRequest request, CancellationToken ct)
     {
         Calls.Enqueue("CreateCheckoutSession");
@@ -91,9 +94,10 @@ public sealed class FakeStripeGateway : IStripeGateway
     }
 
     public Task<StripeSubscriptionInfo> ChangeSubscriptionPriceAsync(string subscriptionId, string priceId,
-        string? taxRateId, CancellationToken ct)
+        string? taxRateId, CancellationToken ct, string? promotionCodeId = null)
     {
         Calls.Enqueue("ChangeSubscriptionPrice");
+        if (promotionCodeId is not null) PromotionCodesApplied.Enqueue((subscriptionId, promotionCodeId));
         PriceChanges.Enqueue((subscriptionId, priceId, taxRateId));
         var current = Subscriptions.TryGetValue(subscriptionId, out var s)
             ? s

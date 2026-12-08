@@ -13,6 +13,9 @@ public abstract record CheckoutOutcome
     public sealed record Changed : CheckoutOutcome;
 
     public sealed record PlanNotSynced : CheckoutOutcome;
+
+    /// <summary>A promotion code was given, but a discount is already waiting for this practice's first Checkout.</summary>
+    public sealed record DiscountClash : CheckoutOutcome;
 }
 
 public sealed record WebhookOutcome(bool Duplicate, string Outcome, bool PushQueued);
@@ -78,11 +81,13 @@ public sealed class BillingService(
 
     /// <summary>
     /// The contract 5.1 / 7.2 body. graceEndsAt only in grace_period; the Stripe customer id is mastered here (D9) so
-    /// Kavanii's credit purchases use the same customer.
+    /// Kavanii's credit purchases use the same customer. paymentSetUp: a Stripe subscription exists (for a trial, the first
+    /// payment is due when the trial ends), so Kavanii keeps the practice open past the trial's end.
     /// </summary>
     public static KavaniiSubscriptionUpdate PayloadFor(BillingAccount a) => new(
         a.Status, a.PlanCode, a.Interval, Math.Max(1, a.Places), a.TrialEndsUtc, a.CurrentPeriodEndUtc,
-        a.CancelAtPeriodEnd, a.Status == BillingStatuses.GracePeriod ? a.GraceEndsUtc : null, a.StripeCustomerId);
+        a.CancelAtPeriodEnd, a.Status == BillingStatuses.GracePeriod ? a.GraceEndsUtc : null, a.StripeCustomerId,
+        a.StripeSubscriptionId is not null && a.Status != BillingStatuses.Cancelled);
 
     /// <summary>
     /// Queues the account's current status for Kavanii (not saved; the caller saves). An undelivered row for the same
@@ -116,8 +121,13 @@ public sealed class BillingService(
     /// With no live Stripe subscription: makes the customer if needed and returns a Checkout page. With one: moves it
     /// to the new price pro rata. Saves the account.
     /// </summary>
+    /// <summary>
+    /// A new subscription through Stripe Checkout, or a change to the existing one. <paramref name="promotion"/> is a code
+    /// already checked by <see cref="Pricing.PromotionCodes.CheckAsync"/>: Stripe applies it, and its use is recorded once
+    /// Checkout completes (or straight away for a plan change).
+    /// </summary>
     public async Task<CheckoutOutcome> CheckoutAsync(BillingAccount account, Plan plan, string interval,
-        string returnUrl, CancellationToken ct)
+        string returnUrl, CancellationToken ct, Pricing.Promotion? promotion = null)
     {
         var priceId = plan.StripePriceIdFor(interval);
         if (string.IsNullOrEmpty(priceId)) return new CheckoutOutcome.PlanNotSynced();
@@ -126,7 +136,10 @@ public sealed class BillingService(
         if (account.StripeSubscriptionId is not null && account.Status != BillingStatuses.Cancelled)
         {
             db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii, null, "Plan changed from Kavanii's Subscription page.");
-            var updated = await stripe.ChangeSubscriptionPriceAsync(account.StripeSubscriptionId, priceId, taxRateId, ct);
+            var updated = await stripe.ChangeSubscriptionPriceAsync(account.StripeSubscriptionId, priceId, taxRateId, ct,
+                promotion?.StripePromotionCodeId);
+            if (promotion is not null)
+                await Pricing.PromotionCodes.RecordAsync(db, promotion.Id, account.Id, Pricing.PromotionRedemptionSources.PlanChange, Now, ct);
             var before = PayloadFor(account);
             await ApplySubscriptionAsync(account, updated with { PlanCode = updated.PlanCode ?? plan.Code,
                 Interval = updated.Interval ?? interval }, ct);
@@ -153,9 +166,12 @@ public sealed class BillingService(
             ? account.LegacyCouponId
             // A one-off discount given before the practice subscribed goes on its first Checkout.
             : await global::Kavanii.BackOffice.Api.Pricing.PricingEndpoints.PendingDiscountCouponAsync(db, account.Id, ct);
+        // Stripe Checkout takes one discount: a code can't be added to one that's already waiting.
+        if (coupon is not null && promotion is not null) return new CheckoutOutcome.DiscountClash();
 
         var url = await stripe.CreateCheckoutSessionAsync(new CheckoutSessionRequest(account.PracticeId,
-            account.StripeCustomerId, priceId, taxRateId, returnUrl, returnUrl, trialEnd, coupon), ct);
+            account.StripeCustomerId, priceId, taxRateId, returnUrl, returnUrl, trialEnd, coupon,
+            promotion?.StripePromotionCodeId, promotion?.Id), ct);
         return new CheckoutOutcome.Url(url);
     }
 
@@ -356,6 +372,9 @@ public sealed class BillingService(
                 else if (e.SubscriptionId is not null) account.StripeSubscriptionId = e.SubscriptionId;
                 if (e.Type == "customer.subscription.deleted")
                     SetStatus(account, BillingStatuses.Cancelled, "Stripe ended the subscription.");
+                // The customer's promotion code went through with this Checkout: count it (once per practice).
+                if (e.Type == "checkout.session.completed" && e.PromotionId is { } promotionId)
+                    await Pricing.PromotionCodes.RecordAsync(db, promotionId, account.Id, Pricing.PromotionRedemptionSources.Checkout, Now, ct);
                 break;
 
             case "invoice.paid":

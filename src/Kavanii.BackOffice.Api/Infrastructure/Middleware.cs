@@ -43,7 +43,8 @@ public sealed class ServiceCallAuditMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, AuditLog audit, RepeatedFailureGate failures)
     {
-        if (!context.Request.Path.StartsWithSegments("/api/v1"))
+        // The public routes (/api/v1/public/*) need no token, so they are neither audited nor warned about.
+        if (!context.Request.Path.StartsWithSegments("/api/v1") || context.Request.Path.StartsWithSegments("/api/v1/public"))
         {
             await next(context);
             return;

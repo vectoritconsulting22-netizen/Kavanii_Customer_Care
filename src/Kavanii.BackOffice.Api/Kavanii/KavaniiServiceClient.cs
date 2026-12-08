@@ -32,12 +32,26 @@ public sealed record KavaniiPracticePage(int Page, int PageSize, int Total, IRea
 
 public sealed record KavaniiOwner(string Name, string Email);
 
+/// <summary>A website trial sign-up for Kavanii to create (contract 11.2). The Back Office chooses the practice id.</summary>
+public sealed record KavaniiCreatePracticeRequest(Guid PracticeId, string FirstName, string LastName, string PracticeName,
+    string Email, DateTime? TrialEndsAt);
+
+public sealed record KavaniiCreatePracticeResult(Guid PracticeId, Guid OwnerUserId, bool Created);
+
+public sealed record KavaniiEmailCheckResult(bool Registered);
+
+public sealed record KavaniiOwnerInviteResult(bool Sent, bool AlreadyActive);
+
 public sealed record KavaniiSubscription(string? Id, string? Status, string? PlanCode, int? Places, DateTime? TrialEndsAt);
 
-/// <summary>Body of PUT /service/v1/practices/{id}/subscription (contract 5.1, extended by 7.2).</summary>
+/// <summary>
+/// Body of PUT /service/v1/practices/{id}/subscription (contract 5.1, extended by 7.2). TrialEndsAt is the exact moment
+/// the trial ends (Stripe's first charge waits for it). PaymentSetUp: the practice has a Stripe subscription, so Kavanii
+/// doesn't pause it when the trial ends; Stripe takes the first payment then (contract 7.2).
+/// </summary>
 public sealed record KavaniiSubscriptionUpdate(string Status, string? PlanCode, string Interval, int Places,
     DateTime? TrialEndsAt, DateTime? CurrentPeriodEnd, bool CancelAtPeriodEnd, DateTime? GraceEndsAt = null,
-    string? StripeCustomerId = null);
+    string? StripeCustomerId = null, bool PaymentSetUp = false);
 
 /// <summary>Body and answer of PUT /service/v1/settings/subscription (contract 7.3).</summary>
 public sealed record KavaniiSubscriptionSettings(int TrialDays, int GraceDays, int TrialAiCredits, int UnusedTrialRetentionDays);
@@ -325,6 +339,34 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
 
     private Task<T> GetAsync<T>(string relativePath, CancellationToken ct) =>
         SendAsync<T>(HttpMethod.Get, relativePath, null, ct);
+
+    /// <summary>
+    /// Creates a website trial practice and its owner with the id the Back Office chose (contract 11.2, scope
+    /// <c>practices.write</c>). The same id again answers created: false, so a retry after a lost answer is safe. An email
+    /// another account already uses gives a <see cref="KavaniiServiceException"/> with status 409 and code email_registered.
+    /// </summary>
+    public Task<KavaniiCreatePracticeResult> CreatePracticeAsync(KavaniiCreatePracticeRequest request, CancellationToken ct = default) =>
+        SendAsync<KavaniiCreatePracticeResult>(HttpMethod.Post, "service/v1/practices", request, ct);
+
+    /// <summary>Whether a Kavanii account already uses this email (contract 11.2, scope <c>practices.read</c>).</summary>
+    public Task<KavaniiEmailCheckResult> CheckOwnerEmailAsync(string email, CancellationToken ct = default) =>
+        SendAsync<KavaniiEmailCheckResult>(HttpMethod.Post, "service/v1/owners/email-check", new { email }, ct);
+
+    /// <summary>
+    /// Sends the owner's "confirm your email" message again (contract 11.2, scope <c>practices.write</c>). Null when Kavanii
+    /// can't find the practice; alreadyActive when the owner has confirmed (nothing is sent).
+    /// </summary>
+    public async Task<KavaniiOwnerInviteResult?> ResendOwnerInviteAsync(Guid practiceId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await SendAsync<KavaniiOwnerInviteResult>(HttpMethod.Post, $"service/v1/practices/{practiceId}/owner-invite", new { }, ct);
+        }
+        catch (KavaniiServiceException e) when (e.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
 
     private async Task<T> SendAsync<T>(HttpMethod method, string relativePath, object? body, CancellationToken ct)
     {

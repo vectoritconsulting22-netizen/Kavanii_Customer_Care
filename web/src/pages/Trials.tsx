@@ -35,6 +35,7 @@ import {
 } from './trialsApi';
 import { EmptyState, FilterChips, PageHeader, SearchBox, Skeleton, rowLink } from './coreUi';
 import { initials } from './Support';
+import { NewSignups } from './trialsSignups';
 import './trials.css';
 
 const shortDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' });
@@ -315,6 +316,8 @@ export function TrialsPage({ me, subPath }: { me: Me; subPath: string }) {
           </section>
         </>
       )}
+
+      <NewSignups me={me} />
 
       <MyTasks me={me} tasks={tasks} onChanged={load} />
 

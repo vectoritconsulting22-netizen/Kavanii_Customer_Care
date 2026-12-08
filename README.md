@@ -187,8 +187,9 @@ one and keep the plain secret only on the calling side.
 
 - On the **Back Office**: `Kavanii:BaseUrl`, `Kavanii:ClientId` (for example `backoffice`), `Kavanii:ClientSecret`.
 - On **Kavanii**: `ServiceApi:Clients:backoffice:SecretSha256` = SHA-256 of that secret, and
-  `ServiceApi:Clients:backoffice:Scopes` = `practices.read subscriptions.write tickets.notify` (the practice list,
-  `PUT /service/v1/practices/{id}/subscription`, and `POST /service/v1/practices/{id}/ticket-events`).
+  `ServiceApi:Clients:backoffice:Scopes` = `practices.read practices.write subscriptions.write tickets.notify` (the
+  practice list, `PUT /service/v1/practices/{id}/subscription`, `POST /service/v1/practices/{id}/ticket-events`, and
+  website trial sign-ups: `POST /service/v1/practices` and `.../owner-invite`, contract 11).
 
 **Kavanii calls the Back Office:**
 
@@ -197,6 +198,12 @@ one and keep the plain secret only on the calling side.
   tickets; Talk to a person). `ping` needs no scope.
 - On **Kavanii**: the Back Office address, client id `kavanii` and the plain secret (`BackOffice:BaseUrl`,
   `BackOffice:ClientId`, `BackOffice:ClientSecret`). The Support Centre and chat always use the Back Office.
+
+**The public website calls the Back Office** (free trial sign-ups, contract 11):
+
+- On the **Back Office**: `ServiceApi:Clients:website:SecretSha256` = SHA-256 of a new secret, and
+  `ServiceApi:Clients:website:Scopes` = `trials.create`. `GET /api/v1/public/plans` needs no sign-in.
+- On the **website's server**: the Back Office address, client id `website` and the plain secret. Never in the browser.
 
 With no clients configured, `/connect/token` refuses everything.
 

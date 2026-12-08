@@ -43,6 +43,9 @@ public static class Policies
     /// <summary>Service API scopes for contract 6.2 and 6.3.</summary>
     public const string TicketsWrite = "tickets.write";
     public const string ChatWrite = "chat.write";
+
+    /// <summary>Service API scope for contract 11.1: the public website starts trials and checks emails.</summary>
+    public const string TrialsCreate = "trials.create";
 }
 
 public static class Issuers

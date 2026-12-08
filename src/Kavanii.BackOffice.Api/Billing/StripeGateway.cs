@@ -8,6 +8,9 @@ namespace Kavanii.BackOffice.Api.Billing;
 public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogger<StripeGateway> logger) : IStripeGateway
 {
     public const string PracticeIdKey = "practice_id";
+
+    /// <summary>On a Checkout session that uses a promotion code: the Back Office promotion, so its use is counted on completion.</summary>
+    public const string PromotionIdKey = "promotion_id";
     public const string PlanCodeKey = "plan_code";
     public static readonly string[] PaymentMethodTypes = ["card", "au_becs_debit"];
 
@@ -60,7 +63,9 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
                     s.DefaultPaymentMethodId, created);
             case Session session:
                 return new StripeWebhookEvent(e.Id, e.Type, session.CustomerId, session.SubscriptionId,
-                    PracticeFrom(session.Metadata) ?? PracticeFrom(session.ClientReferenceId), null, Created: created);
+                    PracticeFrom(session.Metadata) ?? PracticeFrom(session.ClientReferenceId), null, Created: created,
+                    PromotionId: session.Metadata is not null && session.Metadata.TryGetValue(PromotionIdKey, out var promotionId) &&
+                                 Guid.TryParse(promotionId, out var promotion) ? promotion : null);
             case Invoice invoice:
                 return new StripeWebhookEvent(e.Id, e.Type, invoice.CustomerId, invoice.SubscriptionId,
                     PracticeFrom(invoice.SubscriptionDetails?.Metadata) ?? PracticeFrom(invoice.Metadata), null,
@@ -145,6 +150,8 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
     public static SessionCreateOptions CheckoutOptions(CheckoutSessionRequest r)
     {
         var metadata = new Dictionary<string, string> { [PracticeIdKey] = r.PracticeId.ToString() };
+        var sessionMetadata = new Dictionary<string, string>(metadata);
+        if (r.PromotionId is { } promotionId && r.PromotionCodeId is not null) sessionMetadata[PromotionIdKey] = promotionId.ToString();
         return new SessionCreateOptions
         {
             Mode = "subscription",
@@ -165,8 +172,11 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
                 Metadata = new Dictionary<string, string>(metadata),
                 TrialEnd = r.TrialEnd,
             },
-            Discounts = r.CouponId is null ? null : [new SessionDiscountOptions { Coupon = r.CouponId }],
-            Metadata = metadata,
+            // One discount at most: a coupon already given to the practice, or the promotion code it typed.
+            Discounts = r.CouponId is not null ? [new SessionDiscountOptions { Coupon = r.CouponId }]
+                : r.PromotionCodeId is not null ? [new SessionDiscountOptions { PromotionCode = r.PromotionCodeId }]
+                : null,
+            Metadata = sessionMetadata,
             SuccessUrl = r.SuccessUrl,
             CancelUrl = r.CancelUrl,
             Locale = "en",
@@ -191,7 +201,7 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
     }
 
     public async Task<StripeSubscriptionInfo> ChangeSubscriptionPriceAsync(string subscriptionId, string priceId,
-        string? taxRateId, CancellationToken ct)
+        string? taxRateId, CancellationToken ct, string? promotionCodeId = null)
     {
         var service = new SubscriptionService(Client());
         var current = await Call(() => service.GetAsync(subscriptionId, null, null, ct));
@@ -211,6 +221,7 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
             ],
             ProrationBehavior = "create_prorations",
             CancelAtPeriodEnd = false,
+            PromotionCode = promotionCodeId,
         }, null, ct));
         return Map(updated);
     }

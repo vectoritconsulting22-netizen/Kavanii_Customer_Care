@@ -158,6 +158,7 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.PracticeName).HasMaxLength(300).IsRequired();
             e.Property(x => x.Status).HasMaxLength(30).IsRequired();
             e.Property(x => x.PlanCode).HasMaxLength(20);
+            e.Property(x => x.InterestedPlanCode).HasMaxLength(20);
             e.Property(x => x.OnboardingSteps).HasMaxLength(200);
             e.Property(x => x.Interval).HasMaxLength(10).IsRequired();
             e.Property(x => x.StripeCustomerId).HasMaxLength(100);

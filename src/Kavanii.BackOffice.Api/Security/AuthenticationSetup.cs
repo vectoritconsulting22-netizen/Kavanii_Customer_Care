@@ -92,6 +92,7 @@ public static class AuthenticationSetup
             .AddPolicy(Policies.SupportView, p => Permission(p, Perms.TicketsView))
             .AddPolicy(Policies.TicketsWrite, p => p.RequireServiceScope(Policies.TicketsWrite))
             .AddPolicy(Policies.ChatWrite, p => p.RequireServiceScope(Policies.ChatWrite))
+            .AddPolicy(Policies.TrialsCreate, p => p.RequireServiceScope(Policies.TrialsCreate))
             .AddPolicy(Policies.Service, p => p.AddAuthenticationSchemes(AuthSchemes.Service).RequireAuthenticatedUser())
             .AddPermissionPolicies();
 

@@ -210,6 +210,10 @@ public sealed class BillingAccount
     /// <summary>Active practitioners Kavanii last reported; a plan without a Stripe subscription is matched to it.</summary>
     public int? KavaniiPractitioners { get; set; }
 
+    /// <summary>The plan chosen on the website when the trial started (contract 11). Not binding: Kavanii's plan page
+    /// shows it pre-selected.</summary>
+    public string? InterestedPlanCode { get; set; }
+
     // ---------- Lifecycle (contract 7) ----------
 
     /// <summary>When the current status began. The lifecycle job counts payment retries and the reactivated window from it.</summary>
