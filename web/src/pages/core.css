@@ -258,6 +258,12 @@ table.responsive.core-table td {
   vertical-align: middle;
 }
 
+/* Cards let long text break anywhere, which squeezes a table column to one letter wide ("No pla / n / yet").
+   In tables, words only break when a single word is longer than its column. */
+table.responsive.core-table td {
+  overflow-wrap: break-word;
+}
+
 table.responsive.core-table th:first-child,
 table.responsive.core-table td:first-child {
   padding-left: 1.25rem;

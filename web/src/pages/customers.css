@@ -384,9 +384,14 @@ button.cl-status-tile[aria-pressed='true'] {
 }
 
 .cl-status-label {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: 0.4rem;
+  max-width: 100%;
+  /* Long names ("Waiting for email confirmation") wrap instead of being cut off. */
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.25;
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -395,13 +400,17 @@ button.cl-status-tile[aria-pressed='true'] {
 }
 
 .cl-dot {
+  flex: none;
   width: 8px;
   height: 8px;
+  margin-top: 0.3em;
   border-radius: 50%;
   background: var(--tone);
 }
 
 .cl-status-value {
+  /* Numbers line up across a row, however many lines the label takes. */
+  margin-top: auto;
   font-size: 1.6rem;
   line-height: 2rem;
   font-weight: 700;
@@ -554,10 +563,9 @@ button.cl-sort.on .cl-sort-arrow {
   min-width: 0;
 }
 
-.cl-name-text a {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Long practice names wrap rather than widening the table past its card. */
+.cl-row td[data-label='Practice'] {
+  min-width: 14rem;
 }
 
 button.cl-manager {
@@ -644,3 +652,43 @@ a.badge {
 .zm-table th, .zm-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, #d9dce3); vertical-align: top; }
 .zm-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pre-line { white-space: pre-line; }
+
+/* Customers grouped by status */
+.cl-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-end;
+  min-height: 2.5rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+table.responsive.core-table tr.cl-group th {
+  padding: 0.55rem 1.25rem;
+  background: var(--tone-bg, var(--surface-2));
+  border-top: 1px solid var(--border);
+  color: var(--heading);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+}
+
+tr.cl-group .cl-dot {
+  display: inline-block;
+  margin: 0 0.5rem 0 0;
+  vertical-align: 0.05em;
+  background: var(--tone, var(--muted));
+}
+
+.cl-group-count {
+  margin-left: 0.5rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+table.responsive tbody tr.cl-group:hover {
+  background: none;
+}

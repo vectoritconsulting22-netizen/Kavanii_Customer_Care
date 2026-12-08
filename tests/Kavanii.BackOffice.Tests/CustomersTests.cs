@@ -212,6 +212,33 @@ public sealed class CustomersTests(BackOfficeFactory factory) : IClassFixture<Ba
     }
 
     [Fact]
+    public async Task List_groups_by_status_in_tile_order_and_sorts_within_each_group()
+    {
+        var manager = await factory.SeedStaff(StaffRole.Support);
+        foreach (var (name, status) in new[]
+                 {
+                     ("Bravo Ended", "trial_expired"), ("Alpha Trial", "trial"), ("Zulu Paying", "active"),
+                     ("Echo Overdue", "past_due"), ("Charlie Trial", "trial"), ("Able Paying", "active"),
+                 })
+            await factory.SeedAccount(a =>
+            {
+                a.PracticeName = name;
+                a.Status = status;
+                a.AccountManagerId = manager.Id;
+            });
+        var staff = await factory.SignedInClient(StaffRole.Sales);
+
+        string[] Names(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("name").GetString()!).ToArray();
+
+        Assert.Equal(["Able Paying", "Zulu Paying", "Alpha Trial", "Charlie Trial", "Echo Overdue", "Bravo Ended"],
+            Names(await Json(await staff.GetAsync($"/api/customers?manager={manager.Id}&group=status&sort=name"))));
+        Assert.Equal(["Zulu Paying", "Able Paying", "Charlie Trial", "Alpha Trial", "Echo Overdue", "Bravo Ended"],
+            Names(await Json(await staff.GetAsync($"/api/customers?manager={manager.Id}&group=status&sort=-name"))));
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync($"/api/customers?manager={manager.Id}&group=status&sort=tickets")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await staff.GetAsync("/api/customers?group=plan")).StatusCode);
+    }
+
+    [Fact]
     public async Task Technical_staff_get_403()
     {
         var account = await factory.SeedAccount();

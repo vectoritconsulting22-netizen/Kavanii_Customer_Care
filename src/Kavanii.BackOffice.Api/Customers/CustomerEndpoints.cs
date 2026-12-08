@@ -76,8 +76,32 @@ public static class CustomerEndpoints
 
     // ---------- List ----------
 
+    /// <summary>The order statuses are grouped in: paying, then trials, then overdue, then ended (as on the status tiles).</summary>
+    public static readonly string[] StatusGroupOrder =
+    [
+        BillingStatuses.Active, BillingStatuses.Reactivated, BillingStatuses.CancellationScheduled,
+        BillingStatuses.PendingActivation, BillingStatuses.Trial, BillingStatuses.TrialExtended,
+        BillingStatuses.PastDue, BillingStatuses.GracePeriod, BillingStatuses.Suspended,
+        BillingStatuses.TrialExpired, BillingStatuses.Cancelled,
+    ];
+
+    /// <summary>A status's place in <see cref="StatusGroupOrder"/>, as SQL (any other status last).</summary>
+    private static readonly System.Linq.Expressions.Expression<Func<BillingAccount, int>> StatusRank = BuildStatusRank();
+
+    private static System.Linq.Expressions.Expression<Func<BillingAccount, int>> BuildStatusRank()
+    {
+        var a = System.Linq.Expressions.Expression.Parameter(typeof(BillingAccount), "a");
+        var status = System.Linq.Expressions.Expression.Property(a, nameof(BillingAccount.Status));
+        System.Linq.Expressions.Expression body = System.Linq.Expressions.Expression.Constant(StatusGroupOrder.Length);
+        for (var i = StatusGroupOrder.Length - 1; i >= 0; i--)
+            body = System.Linq.Expressions.Expression.Condition(
+                System.Linq.Expressions.Expression.Equal(status, System.Linq.Expressions.Expression.Constant(StatusGroupOrder[i])),
+                System.Linq.Expressions.Expression.Constant(i), body);
+        return System.Linq.Expressions.Expression.Lambda<Func<BillingAccount, int>>(body, a);
+    }
+
     private static async Task<IResult> List(BackOfficeDbContext db, ClaimsPrincipal user, string? search, string? status,
-        string? specialty, string? manager, int? page, int? pageSize, string? sort, CancellationToken ct)
+        string? specialty, string? manager, int? page, int? pageSize, string? sort, string? group, CancellationToken ct)
     {
         await OrgNumberAssigner.EnsureAllAsync(db, ct);
 
@@ -130,15 +154,23 @@ public static class CustomerEndpoints
         }
 
         var openTickets = OpenTickets(db);
+        var groupKey = (group ?? "").Trim().ToLowerInvariant();
+        if (groupKey is not ("" or "status")) return Bad("Group must be status, or left out.");
+        // Grouped by status: the statuses come in the order of the status tiles, each sorted as chosen.
+        var byStatus = groupKey == "status";
+        IOrderedQueryable<BillingAccount> Order<TKey>(System.Linq.Expressions.Expression<Func<BillingAccount, TKey>> key, bool desc) =>
+            byStatus
+                ? desc ? query.OrderBy(StatusRank).ThenByDescending(key) : query.OrderBy(StatusRank).ThenBy(key)
+                : desc ? query.OrderByDescending(key) : query.OrderBy(key);
         IOrderedQueryable<BillingAccount>? ordered = (sort ?? "name").Trim().ToLowerInvariant() switch
         {
-            "name" or "" => query.OrderBy(a => a.PracticeName),
-            "-name" => query.OrderByDescending(a => a.PracticeName),
-            "org" => query.OrderBy(a => a.OrgNumber),
-            "-org" => query.OrderByDescending(a => a.OrgNumber),
-            "newest" => query.OrderByDescending(a => a.CreatedUtc),
-            "oldest" => query.OrderBy(a => a.CreatedUtc),
-            "tickets" => query.OrderByDescending(a => openTickets.Count(t => t.PracticeId == a.PracticeId))
+            "name" or "" => Order(a => a.PracticeName, false),
+            "-name" => Order(a => a.PracticeName, true),
+            "org" => Order(a => a.OrgNumber, false),
+            "-org" => Order(a => a.OrgNumber, true),
+            "newest" => Order(a => a.CreatedUtc, true),
+            "oldest" => Order(a => a.CreatedUtc, false),
+            "tickets" => Order(a => openTickets.Count(t => t.PracticeId == a.PracticeId), true)
                 .ThenBy(a => a.PracticeName),
             _ => null,
         };

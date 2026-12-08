@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { api, canSeeCustomers, errorMessage, statusLabels, type BillingStatus, type Me } from '../api';
 import { StatusBadge } from './Billing';
 import { Customer360, useCustomerOptions } from './customers360';
@@ -57,10 +57,12 @@ interface ListFilters {
   specialty: string;
   manager: string;
   sort: SortKey;
+  /** Rows grouped by status, in the order of the status tiles, each group sorted as chosen. */
+  groupByStatus: boolean;
   page: number;
 }
 
-const emptyFilters: ListFilters = { search: '', status: '', specialty: '', manager: '', sort: 'name', page: 1 };
+const emptyFilters: ListFilters = { search: '', status: '', specialty: '', manager: '', sort: 'name', groupByStatus: false, page: 1 };
 const filtersKey = 'kbo.customers.filters';
 
 /** The filters are kept for this browser tab, so coming back from a Customer 360 lands where you were. */
@@ -103,6 +105,7 @@ function CustomerList({ me }: { me: Me }) {
     if (f.status) params.set('status', f.status);
     if (f.specialty) params.set('specialty', f.specialty);
     if (f.manager) params.set('manager', f.manager);
+    if (f.groupByStatus) params.set('group', 'status');
     api<CustomerPage>(`/api/customers?${params}`)
       .then((result) => !cancelled && setData(result))
       .catch((e) => !cancelled && setError(errorMessage(e)))
@@ -119,7 +122,7 @@ function CustomerList({ me }: { me: Me }) {
 
   function clearFilters() {
     setSearch('');
-    setF({ ...emptyFilters, sort: f.sort });
+    setF({ ...emptyFilters, sort: f.sort, groupByStatus: f.groupByStatus });
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -235,6 +238,10 @@ function CustomerList({ me }: { me: Me }) {
               ))}
             </select>
           </div>
+          <label className="cl-group-toggle">
+            <input type="checkbox" checked={f.groupByStatus} onChange={(e) => update({ groupByStatus: e.target.checked })} />
+            Group by status
+          </label>
         </form>
         <div className="cl-active">
           {data && (
@@ -294,8 +301,21 @@ function CustomerList({ me }: { me: Me }) {
               <SkeletonRows columns={7} />
             ) : (
               <tbody>
-                {data.items.map((c) => (
-                  <CustomerRowView key={c.id} customer={c} me={me} onManager={(id) => update({ manager: id })} />
+                {data.items.map((c, i) => (
+                  <Fragment key={c.id}>
+                    {f.groupByStatus && (i === 0 || data.items[i - 1].status !== c.status) && (
+                      <tr className={`cl-group tone-${c.status}`}>
+                        <th scope="rowgroup" colSpan={7}>
+                          <span className="cl-dot" aria-hidden="true" />
+                          {statusLabels[c.status as BillingStatus] ?? c.status}
+                          <span className="cl-group-count">
+                            {counts?.[c.status] ?? ''} {counts?.[c.status] === 1 ? 'customer' : 'customers'}
+                          </span>
+                        </th>
+                      </tr>
+                    )}
+                    <CustomerRowView customer={c} me={me} onManager={(id) => update({ manager: id })} />
+                  </Fragment>
                 ))}
               </tbody>
             )}
