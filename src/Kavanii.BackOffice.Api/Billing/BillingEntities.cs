@@ -138,6 +138,19 @@ public sealed class BillingAccount
     public bool CancelAtPeriodEnd { get; set; }
 
     /// <summary>
+    /// A smaller plan (or monthly instead of annual) chosen to start at the next billing date (RD 6.5): Stripe's subscription
+    /// schedule moves the price then. Cleared when it has happened or the practice cancels it.
+    /// </summary>
+    public string? ScheduledPlanCode { get; set; }
+
+    public string? ScheduledInterval { get; set; }
+
+    public DateTime? ScheduledChangeUtc { get; set; }
+
+    /// <summary>Stripe's subscription schedule (sub_sched_...) holding the scheduled change.</summary>
+    public string? StripeScheduleId { get; set; }
+
+    /// <summary>
     /// When the account first went from a trial to paying (for "new customers this month"). Null for accounts that were
     /// already paying when they arrived (imports) or before this was recorded. Set by the database context.
     /// </summary>
@@ -270,6 +283,9 @@ public static class SubscriptionChangeFields
 
     /// <summary>The plan price, moved by a scheduled price move (Phase 3).</summary>
     public const string Price = "price";
+
+    /// <summary>A plan change scheduled for the next billing date: "PLAN|interval|effective (ISO)", empty when cleared.</summary>
+    public const string Scheduled = "scheduled";
 }
 
 public static class SubscriptionChangeActors

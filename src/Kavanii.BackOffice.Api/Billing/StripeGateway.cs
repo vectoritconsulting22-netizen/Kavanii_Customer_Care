@@ -299,8 +299,7 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
         }, null, ct));
         return list.Data
             .Where(i => i.CustomerId == customerId)
-            .Select(i => new StripeInvoiceInfo(i.Id, i.Number, DateTime.SpecifyKind(i.Created, DateTimeKind.Utc),
-                i.Total, i.Status ?? "draft", i.InvoicePdf, i.HostedInvoiceUrl, i.CustomerId))
+            .Select(MapInvoice)
             .ToList();
     }
 
@@ -499,11 +498,14 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
         var tax = i.Tax ?? 0;
         var exGst = i.TotalExcludingTax ?? i.Total - tax;
         var description = i.Description ?? i.Lines?.Data?.FirstOrDefault()?.Description;
+        // The billing period is the plan line's (a renewal's line covers the coming period); otherwise the first line's.
+        var periodLine = i.Lines?.Data?.FirstOrDefault(l => !l.Proration) ?? i.Lines?.Data?.FirstOrDefault();
         return new StripeInvoiceInfo(i.Id, i.Number, Utc(i.EffectiveAt ?? i.Created), i.Total, i.Status ?? "draft",
             i.InvoicePdf, i.HostedInvoiceUrl, i.CustomerId,
             exGst, tax, i.AmountPaid, i.AmountRemaining, Utc(i.DueDate), Utc(i.StatusTransitions?.PaidAt),
             (int)i.AttemptCount, Utc(i.NextPaymentAttempt), i.ChargeId, i.PaymentIntentId, i.SubscriptionId, kind,
-            i.BillingReason, description is { Length: > 500 } d ? d[..500] : description);
+            i.BillingReason, description is { Length: > 500 } d ? d[..500] : description,
+            Utc(periodLine?.Period?.Start), Utc(periodLine?.Period?.End));
     }
 
     public static StripeRefundInfo MapRefund(Refund r)
@@ -621,6 +623,241 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
         {
             throw Plain(e);
         }
+    }
+
+    // ---------- Cards and subscriptions made inside Kavanii ----------
+
+    public async Task<StripeSetupIntentInfo> CreateSetupIntentAsync(string customerId, Guid practiceId, string idempotencyKey,
+        CancellationToken ct)
+    {
+        var intent = await Call(() => new SetupIntentService(Client()).CreateAsync(new SetupIntentCreateOptions
+        {
+            Customer = customerId,
+            PaymentMethodTypes = ["card"],
+            Usage = "off_session",
+            Metadata = new Dictionary<string, string> { [PracticeIdKey] = practiceId.ToString() },
+        }, Idempotent(idempotencyKey), ct));
+        return new StripeSetupIntentInfo(intent.Id, intent.ClientSecret);
+    }
+
+    public async Task<IReadOnlyList<StripeSavedMethod>> ListPaymentMethodsAsync(string customerId, CancellationToken ct)
+    {
+        var service = new PaymentMethodService(Client());
+        var found = new List<StripeSavedMethod>();
+        foreach (var type in PaymentMethodTypes)
+        {
+            var list = await Call(() => service.ListAsync(new PaymentMethodListOptions { Customer = customerId, Type = type, Limit = 20 },
+                null, ct));
+            found.AddRange(list.Data.Where(pm => pm.CustomerId == customerId).Select(MapSaved).OfType<StripeSavedMethod>());
+        }
+        return found;
+    }
+
+    /// <summary>Pure mapping (no network).</summary>
+    public static StripeSavedMethod? MapSaved(PaymentMethod pm) => pm.Type switch
+    {
+        "card" when pm.Card is not null => new StripeSavedMethod(pm.Id, "card", Brand(pm.Card.Brand), pm.Card.Last4 ?? "",
+            pm.Card.ExpMonth > 0 ? (int)pm.Card.ExpMonth : null, pm.Card.ExpYear > 0 ? (int)pm.Card.ExpYear : null),
+        "au_becs_debit" when pm.AuBecsDebit is not null => new StripeSavedMethod(pm.Id, "au_becs_debit", "Direct debit",
+            pm.AuBecsDebit.Last4 ?? "", null, null),
+        _ => null,
+    };
+
+    public async Task<string?> GetDefaultPaymentMethodIdAsync(string customerId, CancellationToken ct)
+    {
+        var customer = await Call(() => new CustomerService(Client()).GetAsync(customerId, null, null, ct));
+        return customer.InvoiceSettings?.DefaultPaymentMethodId;
+    }
+
+    public async Task SetDefaultPaymentMethodAsync(string customerId, string? subscriptionId, string paymentMethodId, CancellationToken ct)
+    {
+        await Call(() => new CustomerService(Client()).UpdateAsync(customerId, new CustomerUpdateOptions
+        {
+            InvoiceSettings = new CustomerInvoiceSettingsOptions { DefaultPaymentMethod = paymentMethodId },
+        }, null, ct));
+        if (subscriptionId is not null)
+            await Call(() => new SubscriptionService(Client()).UpdateAsync(subscriptionId,
+                new SubscriptionUpdateOptions { DefaultPaymentMethod = paymentMethodId }, null, ct));
+    }
+
+    public async Task DetachPaymentMethodAsync(string paymentMethodId, CancellationToken ct) =>
+        await Call(() => new PaymentMethodService(Client()).DetachAsync(paymentMethodId, null, null, ct));
+
+    public async Task<StripePaymentOutcome> CreateSubscriptionAsync(StripeNewSubscriptionRequest r, CancellationToken ct)
+    {
+        var metadata = new Dictionary<string, string> { [PracticeIdKey] = r.PracticeId.ToString() };
+        var created = await Call(() => new SubscriptionService(Client()).CreateAsync(new SubscriptionCreateOptions
+        {
+            Customer = r.CustomerId,
+            Items = [new SubscriptionItemOptions { Price = r.PriceId, Quantity = 1, TaxRates = r.TaxRateId is null ? null : [r.TaxRateId] }],
+            TrialEnd = r.TrialEnd,
+            DefaultPaymentMethod = r.PaymentMethodId,
+            Coupon = r.CouponId,
+            PromotionCode = r.CouponId is null ? r.PromotionCodeId : null,
+            // Paid now: wait for the bank (3D Secure) instead of failing; the page finishes it with the client secret.
+            PaymentBehavior = r.TrialEnd is null ? "default_incomplete" : null,
+            PaymentSettings = new SubscriptionPaymentSettingsOptions { SaveDefaultPaymentMethod = "on_subscription" },
+            Metadata = metadata,
+            Expand = ["latest_invoice.payment_intent"],
+        }, Idempotent(r.IdempotencyKey), ct));
+        return Outcome(created);
+    }
+
+    public async Task<StripePaymentOutcome> UpgradeNowAsync(string subscriptionId, string priceId, string? taxRateId,
+        string? promotionCodeId, string idempotencyKey, CancellationToken ct)
+    {
+        var service = new SubscriptionService(Client());
+        var current = await Call(() => service.GetAsync(subscriptionId, null, null, ct));
+        var item = PlanItem(current) ?? throw new StripeGatewayException("That Stripe subscription has no item to change.");
+        var updated = await Call(() => service.UpdateAsync(subscriptionId, new SubscriptionUpdateOptions
+        {
+            Items = [new SubscriptionItemOptions { Id = item.Id, Price = priceId, Quantity = 1, TaxRates = taxRateId is null ? null : [taxRateId] }],
+            ProrationBehavior = "always_invoice",
+            PaymentBehavior = promotionCodeId is null ? "pending_if_incomplete" : "error_if_incomplete",
+            PromotionCode = promotionCodeId,
+            CancelAtPeriodEnd = promotionCodeId is null ? null : false,
+            Expand = ["latest_invoice.payment_intent"],
+        }, Idempotent(idempotencyKey), ct));
+        var outcome = Outcome(updated);
+        if (outcome.Payment == "failed" && outcome.InvoiceId is { } invoiceId)
+        {
+            // The change was never made; don't leave its invoice open for Stripe to retry.
+            try
+            {
+                await new InvoiceService(Client()).VoidInvoiceAsync(invoiceId, null, null, ct);
+            }
+            catch (StripeException)
+            {
+            }
+        }
+        return outcome;
+    }
+
+    public async Task<StripeScheduleInfo> ScheduleChangeAtRenewalAsync(string subscriptionId, string priceId, string? taxRateId,
+        string idempotencyKey, CancellationToken ct)
+    {
+        var current = await Call(() => new SubscriptionService(Client()).GetAsync(subscriptionId, null, null, ct));
+        var item = PlanItem(current) ?? throw new StripeGatewayException("That Stripe subscription has no item to change.");
+        var schedules = new SubscriptionScheduleService(Client());
+        var schedule = current.ScheduleId is { Length: > 0 } existing
+            ? await Call(() => schedules.GetAsync(existing, null, null, ct))
+            : await Call(() => schedules.CreateAsync(new SubscriptionScheduleCreateOptions { FromSubscription = subscriptionId },
+                Idempotent(idempotencyKey + "-create"), ct));
+        var now = schedule.CurrentPhase ?? throw new StripeGatewayException("That Stripe subscription has no current period.");
+        List<string>? Tax(List<string>? phaseRates) => taxRateId is null ? phaseRates : [taxRateId];
+        var updated = await Call(() => schedules.UpdateAsync(schedule.Id, new SubscriptionScheduleUpdateOptions
+        {
+            EndBehavior = "release",
+            Phases =
+            [
+                new SubscriptionSchedulePhaseOptions
+                {
+                    StartDate = now.StartDate,
+                    EndDate = now.EndDate,
+                    Items = [new SubscriptionSchedulePhaseItemOptions { Price = item.Price.Id, Quantity = 1, TaxRates = Tax(item.TaxRates?.Select(t => t.Id).ToList()) }],
+                    ProrationBehavior = "none",
+                },
+                new SubscriptionSchedulePhaseOptions
+                {
+                    Items = [new SubscriptionSchedulePhaseItemOptions { Price = priceId, Quantity = 1, TaxRates = Tax(null) }],
+                    Iterations = 1,
+                    ProrationBehavior = "none",
+                },
+            ],
+        }, Idempotent(idempotencyKey), ct));
+        return new StripeScheduleInfo(updated.Id, Utc(now.EndDate) ?? throw new StripeGatewayException("That Stripe subscription has no end to its period."));
+    }
+
+    public async Task<StripePaymentOutcome> PayInvoiceAsync(string invoiceId, string? paymentMethodId, string idempotencyKey,
+        CancellationToken ct)
+    {
+        var service = new InvoiceService(Client());
+        try
+        {
+            var paid = await service.PayAsync(invoiceId, new InvoicePayOptions { PaymentMethod = paymentMethodId },
+                Idempotent(idempotencyKey), ct);
+            return new StripePaymentOutcome(null, paid.Status == "paid" ? "paid" : "failed", InvoiceId: paid.Id,
+                PaymentError: paid.Status == "paid" ? null : "The payment didn't go through.", AmountPaid: paid.AmountPaid);
+        }
+        catch (StripeException e) when (e.StripeError?.Code == "invoice_payment_intent_requires_action")
+        {
+            var invoice = await Call(() => service.GetAsync(invoiceId, new InvoiceGetOptions { Expand = ["payment_intent"] }, null, ct));
+            return new StripePaymentOutcome(null, "requires_action", invoice.PaymentIntent?.ClientSecret, invoice.Id);
+        }
+        catch (StripeException e) when (e.StripeError?.Type == "card_error" || e.HttpStatusCode == System.Net.HttpStatusCode.PaymentRequired)
+        {
+            return new StripePaymentOutcome(null, "failed", InvoiceId: invoiceId,
+                PaymentError: e.StripeError?.Message ?? "The card was declined.");
+        }
+        catch (StripeException e)
+        {
+            throw Plain(e);
+        }
+    }
+
+    public async Task ReleaseScheduleAsync(string scheduleId, CancellationToken ct)
+    {
+        try
+        {
+            await new SubscriptionScheduleService(Client()).ReleaseAsync(scheduleId, new SubscriptionScheduleReleaseOptions { PreserveCancelDate = true }, null, ct);
+        }
+        catch (StripeException e) when (e.StripeError?.Code == "resource_missing" || (e.Message ?? "").Contains("released", StringComparison.OrdinalIgnoreCase)
+                                        || (e.Message ?? "").Contains("canceled", StringComparison.OrdinalIgnoreCase))
+        {
+            // Already let go (it ran, or was dropped in Stripe): nothing left to release.
+        }
+        catch (StripeException e)
+        {
+            throw Plain(e);
+        }
+    }
+
+    /// <summary>Pure mapping (no network): what the subscription's latest invoice needs from the person, if anything.</summary>
+    public static StripePaymentOutcome Outcome(Subscription s)
+    {
+        var info = Map(s);
+        var invoice = s.LatestInvoice;
+        var intent = invoice?.PaymentIntent;
+        if (invoice is null || invoice.AmountDue <= 0 || s.Status == "trialing")
+            return new StripePaymentOutcome(info, "none", InvoiceId: invoice?.Id);
+        if (invoice.Status == "paid" || intent?.Status == "succeeded")
+            return new StripePaymentOutcome(info, "paid", InvoiceId: invoice.Id, AmountPaid: invoice.AmountPaid);
+        if (intent?.Status is "requires_action" or "requires_confirmation")
+            return new StripePaymentOutcome(info, "requires_action", intent.ClientSecret, invoice.Id);
+        return new StripePaymentOutcome(info, "failed", null, invoice.Id,
+            intent?.LastPaymentError?.Message ?? "The card was declined.");
+    }
+
+    public async Task<StripeInvoiceDetail?> GetInvoiceDetailAsync(string invoiceId, CancellationToken ct)
+    {
+        try
+        {
+            var invoice = await new InvoiceService(Client()).GetAsync(invoiceId,
+                new InvoiceGetOptions { Expand = ["charge"] }, null, ct);
+            return MapInvoiceDetail(invoice);
+        }
+        catch (StripeException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        catch (StripeException e)
+        {
+            throw Plain(e);
+        }
+    }
+
+    /// <summary>Pure mapping (no network): lines ex GST, the discount, and the card or account that paid.</summary>
+    public static StripeInvoiceDetail MapInvoiceDetail(Invoice i)
+    {
+        var lines = (i.Lines?.Data ?? []).Select(l => new StripeInvoiceLine(
+            l.Description ?? "", l.Quantity ?? 1, l.Price?.UnitAmount, l.Amount,
+            Utc(l.Period?.Start), Utc(l.Period?.End), l.Proration)).ToList();
+        var discount = i.TotalDiscountAmounts?.Sum(d => d.Amount) ?? 0;
+        var details = i.Charge?.PaymentMethodDetails;
+        string? paidWith = details?.Card is { } card ? $"{Brand(card.Brand)} ending {card.Last4}"
+            : details?.AuBecsDebit is { } becs ? $"Direct debit, account ending {becs.Last4}"
+            : null;
+        return new StripeInvoiceDetail(MapInvoice(i), lines, discount, paidWith);
     }
 
     public async Task<StripeInvoiceInfo?> GetInvoiceAsync(string invoiceId, CancellationToken ct)

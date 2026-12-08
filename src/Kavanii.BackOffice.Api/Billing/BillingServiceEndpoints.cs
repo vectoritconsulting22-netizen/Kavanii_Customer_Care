@@ -12,7 +12,10 @@ namespace Kavanii.BackOffice.Api.Billing;
 /// A plan card. Plans differ only by practitioners; Features are the plain names of what the plan includes (Phase 3).
 /// </summary>
 public sealed record PlanDto(string Code, string Name, int Practitioners, long MonthlyExGst, long AnnualExGst,
-    IReadOnlyList<string>? Features = null);
+    IReadOnlyList<string>? Features = null, IReadOnlyList<string>? Restrictions = null);
+
+/// <summary>Who the practice's invoices are made out to.</summary>
+public sealed record BillingProfileDto(string Organisation, string? Abn, string? Address, string? Email);
 
 public sealed record PaymentMethodDto(string? Type, string? Label);
 
@@ -34,16 +37,43 @@ public sealed record SubscriptionDto(
     // The plan chosen on the website at sign-up (contract 11): Kavanii pre-selects it. Not binding.
     string? InterestedPlanCode = null,
     // A Stripe subscription exists (contract 7.2, v10): during a trial the plan is chosen and starts when the trial ends.
-    bool PaymentSetUp = false);
+    bool PaymentSetUp = false,
+    // Billing & subscription page (2026-12-08). AccountNumber is ORG-000184; SubscriptionId is Stripe's (sub_...).
+    string? AccountNumber = null,
+    string? SubscriptionId = null,
+    DateTime? StartedAt = null,
+    DateTime? TrialStartedAt = null,
+    string Currency = "AUD",
+    DateTime? CardExpiresAt = null,
+    DateTime? GraceEndsAt = null,
+    BillingProfileDto? BillingProfile = null,
+    // Paid extras (features of kind add_on): shown as "coming soon", can't be bought yet.
+    IReadOnlyList<string>? AddOns = null,
+    // A smaller plan starting at the next billing date (RD 6.5); null when none is scheduled.
+    ScheduledChangeDto? ScheduledChange = null,
+    // An unpaid subscription invoice (RD 9.1): what's owed, since when and Stripe's next retry.
+    AmountOwedDto? Outstanding = null);
+
+public sealed record AmountOwedDto(string InvoiceId, string? Number, long AmountIncGst, DateTime InvoiceDate, int Attempts,
+    DateTime? NextAttemptAt);
+
+/// <summary>A plan change waiting for the next billing date. Practitioners: how many the new plan covers (0 = no limit).</summary>
+public sealed record ScheduledChangeDto(string PlanCode, string? PlanName, string Interval, DateTime EffectiveAt, int Practitioners,
+    long PriceExGst);
 
 /// <summary>PromotionCode: optional, a code the customer typed (checked as in 5.9, applied in Stripe).</summary>
 public sealed record CheckoutRequest(string? PlanCode, string? Interval, string? ReturnUrl, string? PromotionCode = null);
 
 public sealed record PortalRequest(string? ReturnUrl);
 
-/// <summary>Source is "stripe", or "zoho" for history imported from Zoho Billing (no PDF; never charged again).</summary>
+/// <summary>
+/// Source is "stripe", or "zoho" for history imported from Zoho Billing (no PDF; never charged again). The amounts after
+/// Source are null when not known (Zoho imports). Overdue: open, money owing and past its due day.
+/// </summary>
 public sealed record InvoiceDto(string Id, string? Number, DateTime Date, long TotalIncGst, string Status, string? PdfUrl,
-    string Source = "stripe");
+    string Source = "stripe", long? SubtotalExGst = null, long? Gst = null, long? Paid = null, long? Outstanding = null,
+    DateTime? DueDate = null, DateTime? PeriodStart = null, DateTime? PeriodEnd = null, string? Description = null,
+    bool Overdue = false, string? HostedUrl = null);
 
 public sealed record InvoiceList(IReadOnlyList<InvoiceDto> Items);
 
@@ -74,15 +104,34 @@ public static class BillingServiceEndpoints
 
     // ---------- Shapes ----------
 
-    internal static PlanDto ToDto(Plan p, IReadOnlyList<string>? features = null) =>
-        new(p.Code, p.Name, p.Practitioners, p.MonthlyExGstCents, p.AnnualExGstCents, features ?? []);
+    internal static PlanDto ToDto(Plan p, IReadOnlyList<string>? features = null, IReadOnlyList<string>? restrictions = null) =>
+        new(p.Code, p.Name, p.Practitioners, p.MonthlyExGstCents, p.AnnualExGstCents, features ?? [], restrictions ?? []);
 
+    /// <summary>
+    /// The plans practices can choose, each with what it includes and what it leaves out (data-driven, decision 2026-12-08):
+    /// a restriction is an active included-type feature that some other plan has and this one doesn't.
+    /// </summary>
     internal static async Task<IReadOnlyList<PlanDto>> ActivePlans(BackOfficeDbContext db, CancellationToken ct)
     {
         var plans = await db.Plans.AsNoTracking().Where(p => p.Active).OrderBy(p => p.SortOrder).ToListAsync(ct);
         var features = await Pricing.FeatureCatalogue.NamesByPlanAsync(db, ct);
-        return plans.Select(p => ToDto(p, features.GetValueOrDefault(p.Code))).ToList();
+        var offered = await db.Set<Pricing.PlanFeature>().AsNoTracking()
+            .Where(f => f.Active && f.Kind == Pricing.FeatureKinds.Core).OrderBy(f => f.SortOrder).ThenBy(f => f.Name)
+            .Select(f => f.Name).ToListAsync(ct);
+        var inAnyPlan = plans.SelectMany(p => features.GetValueOrDefault(p.Code) ?? []).ToHashSet();
+        return plans.Select(p =>
+        {
+            var mine = features.GetValueOrDefault(p.Code) ?? [];
+            var missing = offered.Where(f => inAnyPlan.Contains(f) && !mine.Contains(f)).Select(f => "Not included: " + f).ToList();
+            return ToDto(p, mine, missing);
+        }).ToList();
     }
+
+    /// <summary>Paid add-ons that exist in the catalogue (none can be bought yet).</summary>
+    internal static async Task<IReadOnlyList<string>> AddOnNames(BackOfficeDbContext db, CancellationToken ct) =>
+        await db.Set<Pricing.PlanFeature>().AsNoTracking()
+            .Where(f => f.Active && f.Kind == Pricing.FeatureKinds.AddOn).OrderBy(f => f.SortOrder).ThenBy(f => f.Name)
+            .Select(f => f.Name).ToListAsync(ct);
 
     internal static IResult Error(int status, string error, string? message = null) =>
         Results.Json(message is null
@@ -106,7 +155,34 @@ public static class BillingServiceEndpoints
             account.CurrentPeriodEndUtc, account.CancelAtPeriodEnd, BillingMath.Next(account, plan),
             new PaymentMethodDto(account.PaymentMethodType, account.PaymentMethodLabel), account.LegacyPriceUntilUtc,
             await ActivePlans(db, ct), account.MovedFromZohoUtc is not null && account.StripeSubscriptionId is null,
-            account.InterestedPlanCode, BillingService.PayloadFor(account).PaymentSetUp));
+            account.InterestedPlanCode, BillingService.PayloadFor(account).PaymentSetUp,
+            OrgNumbers.Format(account.OrgNumber) is { Length: > 0 } number ? number : null,
+            account.StripeSubscriptionId, account.FirstPaidUtc, account.TrialStartedUtc ?? account.RegisteredUtc, "AUD",
+            account.CardExpiresUtc, account.Status == BillingStatuses.GracePeriod ? account.GraceEndsUtc : null,
+            new BillingProfileDto(account.PracticeName, account.Abn, account.BillingAddress, account.BillingEmail),
+            await AddOnNames(db, ct), await ScheduledAsync(db, account, ct), await OutstandingAsync(db, account, ct)));
+    }
+
+    /// <summary>The oldest unpaid subscription invoice, and the total owed.</summary>
+    internal static async Task<AmountOwedDto?> OutstandingAsync(BackOfficeDbContext db, BillingAccount a, CancellationToken ct)
+    {
+        var open = await db.BillingInvoices.AsNoTracking()
+            .Where(i => i.AccountId == a.Id && i.Status == "open" && i.AmountRemainingCents > 0 && i.Kind == InvoiceKinds.Subscription)
+            .OrderBy(i => i.InvoiceDate).ToListAsync(ct);
+        if (open.Count == 0) return null;
+        var first = open[0];
+        return new AmountOwedDto(first.StripeInvoiceId, first.Number, open.Sum(i => i.AmountRemainingCents),
+            DateTime.SpecifyKind(first.InvoiceDate, DateTimeKind.Utc), first.AttemptCount,
+            first.NextPaymentAttemptUtc is { } n ? DateTime.SpecifyKind(n, DateTimeKind.Utc) : null);
+    }
+
+    internal static async Task<ScheduledChangeDto?> ScheduledAsync(BackOfficeDbContext db, BillingAccount a, CancellationToken ct)
+    {
+        if (a.ScheduledPlanCode is null || a.ScheduledChangeUtc is not { } at) return null;
+        var plan = await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == a.ScheduledPlanCode, ct);
+        var interval = a.ScheduledInterval ?? a.Interval;
+        return new ScheduledChangeDto(a.ScheduledPlanCode, plan?.Name, interval, DateTime.SpecifyKind(at, DateTimeKind.Utc),
+            plan?.Practitioners ?? 0, plan is null ? 0 : interval == BillingIntervals.Year ? plan.AnnualExGstCents : plan.MonthlyExGstCents);
     }
 
     private static async Task<IResult> Checkout(Guid practiceId, CheckoutRequest? request, BackOfficeDbContext db,
@@ -221,7 +297,8 @@ public static class BillingServiceEndpoints
     internal static async Task<IReadOnlyList<InvoiceDto>> ImportedFor(BackOfficeDbContext db, Guid accountId, CancellationToken ct) =>
         (await db.ImportedInvoices.AsNoTracking().Where(i => i.AccountId == accountId && i.Kind == ImportedDocumentKinds.Invoice)
             .OrderByDescending(i => i.Date).Take(MaxInvoices).ToListAsync(ct))
-        .Select(i => new InvoiceDto("zoho-" + i.Id, i.Number, i.Date, i.TotalIncGstCents, i.Status, null, i.Source))
+        .Select(i => new InvoiceDto("zoho-" + i.Id, i.Number, i.Date, i.TotalIncGstCents, i.Status, null, i.Source,
+            Outstanding: i.BalanceCents, Paid: Math.Max(0, i.TotalIncGstCents - i.BalanceCents)))
         .ToList();
 
     /// <summary>Only that customer's issued invoices (no drafts), newest first, up to 24.</summary>
@@ -231,8 +308,19 @@ public static class BillingServiceEndpoints
         .Where(i => i.CustomerId == customerId && i.Status is "paid" or "open" or "void" or "uncollectible")
         .OrderByDescending(i => i.Date)
         .Take(MaxInvoices)
-        .Select(i => new InvoiceDto(i.Id, i.Number, i.Date, i.TotalIncGst, i.Status, i.PdfUrl ?? i.HostedUrl))
+        .Select(i => ToDto(i, DateTime.UtcNow))
         .ToList();
+
+    internal static InvoiceDto ToDto(StripeInvoiceInfo i, DateTime now)
+    {
+        var outstanding = i.Status == "open" ? i.AmountRemaining ?? i.TotalIncGst : 0;
+        // Card and direct debit invoices are due when issued; one that is still open a day later has missed its payment.
+        var due = i.DueDate ?? i.Date;
+        var overdue = i.Status == "open" && outstanding > 0 && due.AddDays(i.DueDate is null ? 1 : 0) < now;
+        return new InvoiceDto(i.Id, i.Number, i.Date, i.TotalIncGst, i.Status, i.PdfUrl ?? i.HostedUrl, "stripe",
+            i.ExGst, i.Gst, i.AmountPaid ?? (i.Status == "paid" ? i.TotalIncGst : 0), outstanding, due, i.PeriodStart,
+            i.PeriodEnd, i.Description, overdue, i.HostedUrl);
+    }
 
     // ---------- Webhook ----------
 

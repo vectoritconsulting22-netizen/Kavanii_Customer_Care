@@ -168,6 +168,9 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.StripePriceId).HasMaxLength(100);
             e.Property(x => x.PaymentMethodType).HasMaxLength(30);
             e.Property(x => x.PaymentMethodLabel).HasMaxLength(100);
+            e.Property(x => x.ScheduledPlanCode).HasMaxLength(20);
+            e.Property(x => x.ScheduledInterval).HasMaxLength(10);
+            e.Property(x => x.StripeScheduleId).HasMaxLength(100);
             e.Property(x => x.LegacyCouponId).HasMaxLength(100);
             e.Property(x => x.LegacyPercentOff).HasPrecision(5, 2);
             e.HasIndex(x => x.Status);
@@ -374,6 +377,23 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             var plan = entry.Property(x => x.PlanCode);
             var statusChanged = added || (status.IsModified && status.OriginalValue != a.Status);
             var planChanged = !added && plan.IsModified && plan.OriginalValue != a.PlanCode;
+            var scheduled = entry.Property(x => x.ScheduledPlanCode);
+            var scheduledAt = entry.Property(x => x.ScheduledChangeUtc);
+            var scheduleChanged = !added && ((scheduled.IsModified && scheduled.OriginalValue != a.ScheduledPlanCode)
+                                             || (scheduledAt.IsModified && scheduledAt.OriginalValue != a.ScheduledChangeUtc));
+            if (scheduleChanged)
+            {
+                static string? Encode(string? code, string? interval, DateTime? at) =>
+                    code is null ? null : $"{code}|{interval}|{at?.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}";
+                SubscriptionChanges.Add(new SubscriptionChange
+                {
+                    AccountId = a.Id, Field = SubscriptionChangeFields.Scheduled,
+                    OldValue = Cut(Encode(scheduled.OriginalValue, entry.Property(x => x.ScheduledInterval).OriginalValue, scheduledAt.OriginalValue), 60),
+                    NewValue = Cut(Encode(a.ScheduledPlanCode, a.ScheduledInterval, a.ScheduledChangeUtc), 60),
+                    ChangedBy = Cut(ChangeActor.By, 64)!, ChangedByName = Cut(ChangeActor.Name, 200),
+                    Reason = Cut(ChangeActor.Reason, 500), ChangedUtc = DateTime.UtcNow,
+                });
+            }
             if (!statusChanged && !planChanged) continue;
 
             var changedAt = entry.Property(x => x.StatusChangedUtc);

@@ -180,6 +180,9 @@ public sealed class BillingService(
     /// <summary>Copies a Stripe subscription onto the account. Unknown or incomplete statuses leave the status alone.</summary>
     public async Task ApplySubscriptionAsync(BillingAccount account, StripeSubscriptionInfo s, CancellationToken ct)
     {
+        // A first payment that hasn't gone through yet (the bank is asking the person to approve it), or never did: nothing
+        // changes until Stripe says the subscription is live (decision 2026-12-08: entitlements only once Stripe confirms).
+        if (s.Status is "incomplete" or "incomplete_expired") return;
         account.StripeSubscriptionId = s.Id;
         if (!string.IsNullOrEmpty(s.CustomerId)) account.StripeCustomerId ??= s.CustomerId;
         if (!string.IsNullOrEmpty(s.PriceId)) account.StripePriceId = s.PriceId;
@@ -204,6 +207,16 @@ public sealed class BillingService(
             : plan is not null && s.PriceId == plan.StripeMonthlyPriceId ? BillingIntervals.Month
             : null;
         if (interval is not null) account.Interval = interval;
+
+        // The scheduled change has happened (Stripe's schedule moved the price at renewal).
+        if (account.ScheduledPlanCode is not null && account.PlanCode == account.ScheduledPlanCode
+            && (account.ScheduledInterval is null || account.ScheduledInterval == account.Interval))
+        {
+            account.ScheduledPlanCode = null;
+            account.ScheduledInterval = null;
+            account.ScheduledChangeUtc = null;
+            account.StripeScheduleId = null;
+        }
 
         if (s.CurrentPeriodEnd is not null) account.CurrentPeriodEndUtc = s.CurrentPeriodEnd;
         if (s.TrialEnd is not null) account.TrialEndsUtc = s.TrialEnd;

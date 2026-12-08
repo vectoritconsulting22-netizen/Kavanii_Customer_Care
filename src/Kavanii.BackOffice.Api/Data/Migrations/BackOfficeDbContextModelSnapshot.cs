@@ -357,6 +357,17 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("SalesRepId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ScheduledChangeUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ScheduledInterval")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("ScheduledPlanCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Specialty")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -374,6 +385,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<string>("StripePriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("StripeScheduleId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 

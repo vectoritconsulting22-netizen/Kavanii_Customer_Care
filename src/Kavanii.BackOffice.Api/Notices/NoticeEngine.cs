@@ -39,6 +39,14 @@ public sealed class NoticeEngine(BackOfficeDbContext db, NoticeService notices, 
             .Select(s => s.Trigger).FirstOrDefault() is { } step && enabled.Contains(step) ? step : null;
     }
 
+    /// <summary>The renewal reminder due with this many days left: the enabled step with the fewest days not yet passed.</summary>
+    public static string? RenewalStepFor(int daysLeft, IReadOnlyDictionary<string, NoticeRule> enabled)
+    {
+        if (daysLeft < 0) return null;
+        return NoticeTriggers.RenewalSteps.Where(enabled.ContainsKey).Select(t => (Trigger: t, Days: enabled[t].Days ?? 0))
+            .Where(s => s.Days >= daysLeft).OrderBy(s => s.Days).Select(s => s.Trigger).FirstOrDefault();
+    }
+
     public async Task<NoticeScanResult> ScanAsync(CancellationToken ct)
     {
         var now = Now;
@@ -122,6 +130,20 @@ public sealed class NoticeEngine(BackOfficeDbContext db, NoticeService notices, 
                 var next = a.PlanCode is { } code && plans.TryGetValue(code, out var plan) ? BillingMath.Next(a, plan) : null;
                 await Queue(a, NoticeTriggers.RenewalReminder, DayKey(renews),
                     Values(a, next is null ? "your yearly price" : NoticeText.Money(next.AmountIncGst), renews));
+            }
+
+            // Any paid plan: reminders before it renews (RD 8.3). The nearest step not yet passed; a missed one isn't sent late.
+            if (a.Status is BillingStatuses.Active or BillingStatuses.Reactivated && !a.CancelAtPeriodEnd &&
+                a.StripeSubscriptionId is not null && a.CurrentPeriodEndUtc is { } renewsOn &&
+                RenewalStepFor(DaysUntil(renewsOn, now), rules) is { } renewalStep)
+            {
+                // A downgrade starting at this renewal is charged at the new plan's price.
+                var renewPlan = a.ScheduledPlanCode is { } sc && a.ScheduledChangeUtc is { } at && Math.Abs((at - renewsOn).TotalDays) < 1
+                    && plans.TryGetValue(sc, out var scheduled) ? scheduled
+                    : a.PlanCode is { } pc && plans.TryGetValue(pc, out var mine) ? mine : null;
+                var renewInterval = a.ScheduledPlanCode is not null && renewPlan?.Code == a.ScheduledPlanCode ? a.ScheduledInterval ?? a.Interval : a.Interval;
+                var values = Values(a, renewPlan is null ? "your plan's price" : NoticeText.Money(BillingMath.IncGst(renewPlan.PriceFor(renewInterval))), renewsOn);
+                await Queue(a, renewalStep, DayKey(renewsOn), renewPlan is null ? values : values with { PlanName = renewPlan.Name });
             }
 
             // A card that is about to stop working.

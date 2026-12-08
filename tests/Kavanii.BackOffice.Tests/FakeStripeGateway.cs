@@ -335,6 +335,133 @@ public sealed class FakeStripeGateway : IStripeGateway
         return Task.FromResult(Invoices.FirstOrDefault(i => i.Id == invoiceId));
     }
 
+    // ---------- Cards and in-app subscriptions ----------
+
+    /// <summary>Saved cards by customer id.</summary>
+    public ConcurrentDictionary<string, List<StripeSavedMethod>> SavedMethods { get; } = new();
+
+    /// <summary>Default card by customer id.</summary>
+    public ConcurrentDictionary<string, string> DefaultMethods { get; } = new();
+
+    /// <summary>What CreateSubscriptionAsync answers about the first payment: none (trial), paid, requires_action or failed.</summary>
+    public string NextPayment { get; set; } = "paid";
+
+    public List<StripeNewSubscriptionRequest> NewSubscriptions { get; } = [];
+
+    public Task<StripeSetupIntentInfo> CreateSetupIntentAsync(string customerId, Guid practiceId, string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateSetupIntent:" + customerId);
+        return Task.FromResult(new StripeSetupIntentInfo("seti_" + customerId, "seti_secret_" + customerId));
+    }
+
+    public Task<IReadOnlyList<StripeSavedMethod>> ListPaymentMethodsAsync(string customerId, CancellationToken ct)
+    {
+        Calls.Enqueue("ListPaymentMethods:" + customerId);
+        return Task.FromResult<IReadOnlyList<StripeSavedMethod>>(SavedMethods.TryGetValue(customerId, out var l) ? l.ToList() : []);
+    }
+
+    public Task<string?> GetDefaultPaymentMethodIdAsync(string customerId, CancellationToken ct) =>
+        Task.FromResult(DefaultMethods.TryGetValue(customerId, out var d) ? d : null);
+
+    public Task SetDefaultPaymentMethodAsync(string customerId, string? subscriptionId, string paymentMethodId, CancellationToken ct)
+    {
+        Calls.Enqueue($"SetDefault:{customerId}:{subscriptionId}:{paymentMethodId}");
+        DefaultMethods[customerId] = paymentMethodId;
+        return Task.CompletedTask;
+    }
+
+    public Task DetachPaymentMethodAsync(string paymentMethodId, CancellationToken ct)
+    {
+        Calls.Enqueue("Detach:" + paymentMethodId);
+        foreach (var list in SavedMethods.Values) list.RemoveAll(m => m.Id == paymentMethodId);
+        return Task.CompletedTask;
+    }
+
+    public Task<StripePaymentOutcome> CreateSubscriptionAsync(StripeNewSubscriptionRequest request, CancellationToken ct)
+    {
+        Calls.Enqueue("CreateSubscription:" + request.PriceId);
+        NewSubscriptions.Add(request);
+        var trial = request.TrialEnd is not null;
+        var payment = trial ? "none" : NextPayment;
+        var status = trial ? "trialing" : payment == "paid" ? "active" : "incomplete";
+        var info = new StripeSubscriptionInfo("sub_new_" + request.CustomerId, request.CustomerId, status, request.PriceId, null,
+            null, DateTime.UtcNow.AddMonths(1), request.TrialEnd, false, request.PaymentMethodId, request.PracticeId);
+        if (payment != "failed") Subscriptions[info.Id] = info;
+        return Task.FromResult(new StripePaymentOutcome(info, payment,
+            payment == "requires_action" ? "pi_secret_new" : null, trial ? null : "in_first",
+            payment == "failed" ? "Your card was declined." : null, payment == "paid" ? 9350 : null));
+    }
+
+    /// <summary>What UpgradeNowAsync answers about the payment: paid, requires_action or failed.</summary>
+    public string NextUpgradePayment { get; set; } = "paid";
+
+    public List<(string SubscriptionId, string PriceId, string? PromotionCodeId)> Upgrades { get; } = [];
+
+    public List<(string SubscriptionId, string PriceId)> ScheduledChanges { get; } = [];
+
+    public List<string> ReleasedSchedules { get; } = [];
+
+    public Task<StripePaymentOutcome> UpgradeNowAsync(string subscriptionId, string priceId, string? taxRateId, string? promotionCodeId,
+        string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue($"UpgradeNow:{subscriptionId}:{priceId}");
+        Upgrades.Add((subscriptionId, priceId, promotionCodeId));
+        var current = Subscriptions.TryGetValue(subscriptionId, out var s)
+            ? s
+            : new StripeSubscriptionInfo(subscriptionId, "cus_x", "active", null, null, null, DateTime.UtcNow.AddDays(20), null, false, null, null);
+        var payment = NextUpgradePayment;
+        // Nothing changes until the payment goes through (pending_if_incomplete).
+        var after = payment == "paid" ? current with { PriceId = priceId, PlanCode = null, Interval = null, Status = "active" } : current;
+        if (payment == "paid") Subscriptions[subscriptionId] = after;
+        return Task.FromResult(new StripePaymentOutcome(after, payment, payment == "requires_action" ? "pi_secret_up" : null, "in_upgrade",
+            payment == "failed" ? "Your card was declined." : null, payment == "paid" ? 4675 : null));
+    }
+
+    public Task<StripeScheduleInfo> ScheduleChangeAtRenewalAsync(string subscriptionId, string priceId, string? taxRateId,
+        string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue($"Schedule:{subscriptionId}:{priceId}");
+        ScheduledChanges.Add((subscriptionId, priceId));
+        var end = Subscriptions.TryGetValue(subscriptionId, out var s) && s.CurrentPeriodEnd is { } e ? e : DateTime.UtcNow.Date.AddDays(20);
+        return Task.FromResult(new StripeScheduleInfo("sub_sched_" + subscriptionId, end));
+    }
+
+    /// <summary>What PayInvoiceAsync answers: paid, requires_action or failed.</summary>
+    public string NextInvoicePayment { get; set; } = "paid";
+
+    public List<(string InvoiceId, string? PaymentMethodId)> InvoicePayments { get; } = [];
+
+    public Task<StripePaymentOutcome> PayInvoiceAsync(string invoiceId, string? paymentMethodId, string idempotencyKey, CancellationToken ct)
+    {
+        Calls.Enqueue($"PayInvoice:{invoiceId}:{paymentMethodId}");
+        InvoicePayments.Add((invoiceId, paymentMethodId));
+        var payment = NextInvoicePayment;
+        if (payment == "paid" && InvoicesById.TryGetValue(invoiceId, out var inv))
+            InvoicesById[invoiceId] = inv with { Status = "paid", AmountPaid = inv.TotalIncGst, AmountRemaining = 0, PaidAt = DateTime.UtcNow };
+        return Task.FromResult(new StripePaymentOutcome(null, payment, payment == "requires_action" ? "pi_secret_inv" : null, invoiceId,
+            payment == "failed" ? "Your card was declined." : null, payment == "paid" ? 21890 : null));
+    }
+
+    public Task ReleaseScheduleAsync(string scheduleId, CancellationToken ct)
+    {
+        Calls.Enqueue("Release:" + scheduleId);
+        ReleasedSchedules.Add(scheduleId);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Lines GetInvoiceDetailAsync gives, by invoice id; one line from the invoice when none are set.</summary>
+    public ConcurrentDictionary<string, StripeInvoiceDetail> InvoiceDetails { get; } = new();
+
+    public async Task<StripeInvoiceDetail?> GetInvoiceDetailAsync(string invoiceId, CancellationToken ct)
+    {
+        Calls.Enqueue("GetInvoiceDetail:" + invoiceId);
+        if (InvoiceDetails.TryGetValue(invoiceId, out var detail)) return detail;
+        var invoice = await GetInvoiceAsync(invoiceId, ct);
+        return invoice is null ? null : new StripeInvoiceDetail(invoice,
+            [new StripeInvoiceLine(invoice.Description ?? "Subscription", 1, invoice.ExGst, invoice.ExGst ?? invoice.TotalIncGst,
+                invoice.PeriodStart, invoice.PeriodEnd, false)], 0, null);
+    }
+
     public Task<StripeDisputeInfo?> GetDisputeAsync(string disputeId, CancellationToken ct)
     {
         Calls.Enqueue("GetDispute");

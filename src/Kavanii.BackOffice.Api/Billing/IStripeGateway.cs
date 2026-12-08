@@ -15,6 +15,12 @@ public sealed class StripeOptions
     public string? PortalConfigurationId { get; set; }
 
     /// <summary>
+    /// The publishable key (pk_...) Kavanii's billing page uses for Stripe Elements, so cards are entered in Stripe's own
+    /// fields inside Kavanii. Empty = cards can't be added inside Kavanii (the page falls back to Stripe's hosted pages).
+    /// </summary>
+    public string? PublishableKey { get; set; }
+
+    /// <summary>
     /// Optional Customer Portal login link (https://billing.stripe.com/p/login/...). When set, "Ask for new card details"
     /// emails this lasting link instead of a one-time portal session link.
     /// </summary>
@@ -43,7 +49,35 @@ public sealed record StripeInvoiceInfo(string Id, string? Number, DateTime Date,
     long? ExGst = null, long? Gst = null, long? AmountPaid = null, long? AmountRemaining = null, DateTime? DueDate = null,
     DateTime? PaidAt = null, int? AttemptCount = null, DateTime? NextPaymentAttempt = null, string? ChargeId = null,
     string? PaymentIntentId = null, string? SubscriptionId = null, string? Kind = null, string? BillingReason = null,
-    string? Description = null);
+    string? Description = null, DateTime? PeriodStart = null, DateTime? PeriodEnd = null);
+
+/// <summary>One line of a Stripe invoice, ex GST. UnitAmountExGst is null when Stripe gives no unit price (prorations).</summary>
+public sealed record StripeInvoiceLine(string Description, long Quantity, long? UnitAmountExGst, long AmountExGst,
+    DateTime? PeriodStart, DateTime? PeriodEnd, bool Proration);
+
+/// <summary>An invoice with its lines, the discount (ex GST) and how it was paid ("Visa ending 4242"), for a tax invoice.</summary>
+public sealed record StripeInvoiceDetail(StripeInvoiceInfo Invoice, IReadOnlyList<StripeInvoiceLine> Lines, long DiscountExGst,
+    string? PaidWith);
+
+/// <summary>A saved card or bank account. Brand and Last4 only: Kavanii never sees full card details.</summary>
+public sealed record StripeSavedMethod(string Id, string Type, string Brand, string Last4, int? ExpMonth, int? ExpYear);
+
+/// <summary>A SetupIntent: the client secret lets Stripe Elements save a card for the customer.</summary>
+public sealed record StripeSetupIntentInfo(string Id, string ClientSecret);
+
+/// <summary>
+/// A subscription made in Kavanii (no Stripe page). TrialEnd keeps the practice's trial: nothing is charged until then.
+/// Without it the first invoice is paid now with the default card; the bank may ask the person to approve it (3D Secure).
+/// </summary>
+public sealed record StripeNewSubscriptionRequest(Guid PracticeId, string CustomerId, string PriceId, string? TaxRateId,
+    DateTime? TrialEnd, string PaymentMethodId, string? CouponId, string? PromotionCodeId, string IdempotencyKey);
+
+/// <summary>
+/// What a subscription change or a payment came to. Payment is "none" (nothing to pay now), "paid", "requires_action"
+/// (ClientSecret lets the page ask the bank) or "failed" (PaymentError is the plain reason).
+/// </summary>
+public sealed record StripePaymentOutcome(StripeSubscriptionInfo? Subscription, string Payment, string? ClientSecret = null,
+    string? InvoiceId = null, string? PaymentError = null, long? AmountPaid = null);
 
 /// <summary>A refund as Stripe reports it. MoneyRequestId is from the refund's metadata when the Back Office made it.</summary>
 public sealed record StripeRefundInfo(string Id, string? ChargeId, string? PaymentIntentId, long Amount, string Status,
@@ -110,6 +144,9 @@ public sealed record PaymentMethodInfo(string Type, string Label, int? ExpMonth 
 }
 
 /// <summary>What a plan change would cost now and at renewal (Stripe's upcoming-invoice preview). Cents, AUD.</summary>
+/// <summary>A subscription schedule and when its change happens.</summary>
+public sealed record StripeScheduleInfo(string Id, DateTime EffectiveUtc);
+
 public sealed record StripeChangePreview(long DueNowExGst, long DueNowGst, long DueNowIncGst, long RenewalIncGst,
     DateTime? RenewalDate);
 
@@ -239,6 +276,9 @@ public interface IStripeGateway
     /// <summary>Null when Stripe has no such invoice.</summary>
     Task<StripeInvoiceInfo?> GetInvoiceAsync(string invoiceId, CancellationToken ct);
 
+    /// <summary>The invoice with its lines and how it was paid. Null when Stripe has no such invoice.</summary>
+    Task<StripeInvoiceDetail?> GetInvoiceDetailAsync(string invoiceId, CancellationToken ct);
+
     /// <summary>Null when Stripe has no such dispute.</summary>
     Task<StripeDisputeInfo?> GetDisputeAsync(string disputeId, CancellationToken ct);
 
@@ -247,6 +287,49 @@ public interface IStripeGateway
 
     /// <summary>Puts the coupon on the subscription, once per key.</summary>
     Task ApplyDiscountCouponAsync(string subscriptionId, string couponId, string idempotencyKey, CancellationToken ct);
+
+    // ---------- Cards and subscriptions made inside Kavanii (Billing & subscription, 2026-12-08) ----------
+
+    /// <summary>A SetupIntent for saving a card off-session, once per key.</summary>
+    Task<StripeSetupIntentInfo> CreateSetupIntentAsync(string customerId, Guid practiceId, string idempotencyKey, CancellationToken ct);
+
+    /// <summary>The customer's saved cards and bank accounts.</summary>
+    Task<IReadOnlyList<StripeSavedMethod>> ListPaymentMethodsAsync(string customerId, CancellationToken ct);
+
+    /// <summary>The customer's default for invoices (invoice_settings.default_payment_method), or null.</summary>
+    Task<string?> GetDefaultPaymentMethodIdAsync(string customerId, CancellationToken ct);
+
+    /// <summary>Makes it the customer's default, and the subscription's when there is one.</summary>
+    Task SetDefaultPaymentMethodAsync(string customerId, string? subscriptionId, string paymentMethodId, CancellationToken ct);
+
+    Task DetachPaymentMethodAsync(string paymentMethodId, CancellationToken ct);
+
+    /// <summary>Makes a subscription with the saved card; see <see cref="StripeNewSubscriptionRequest"/>.</summary>
+    Task<StripePaymentOutcome> CreateSubscriptionAsync(StripeNewSubscriptionRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// An upgrade now (RD 6.4): the difference for the rest of the period is invoiced and charged straight away. Without a
+    /// promotion code the change waits for that payment (pending_if_incomplete): a declined card leaves the plan as it was.
+    /// With a code the payment must go through at once (Stripe can't hold a code on a pending change). Once per key.
+    /// </summary>
+    Task<StripePaymentOutcome> UpgradeNowAsync(string subscriptionId, string priceId, string? taxRateId, string? promotionCodeId,
+        string idempotencyKey, CancellationToken ct);
+
+    /// <summary>
+    /// A change at the next billing date (RD 6.5): a subscription schedule keeps today's price to the end of the period, then
+    /// moves to <paramref name="priceId"/> and releases the subscription. Once per key.
+    /// </summary>
+    Task<StripeScheduleInfo> ScheduleChangeAtRenewalAsync(string subscriptionId, string priceId, string? taxRateId,
+        string idempotencyKey, CancellationToken ct);
+
+    /// <summary>
+    /// Pays an open invoice now (retry after a failed payment, RD 9.2), with this saved card or the default. Payment is paid,
+    /// requires_action (ClientSecret: the bank wants approval) or failed (PaymentError). Once per key.
+    /// </summary>
+    Task<StripePaymentOutcome> PayInvoiceAsync(string invoiceId, string? paymentMethodId, string idempotencyKey, CancellationToken ct);
+
+    /// <summary>Drops a scheduled change: the schedule lets go of the subscription, which carries on as it is.</summary>
+    Task ReleaseScheduleAsync(string scheduleId, CancellationToken ct);
 
     // ---------- Pricing and features (Phase 3). Every write takes an idempotency key ("kbo-" is added). ----------
 

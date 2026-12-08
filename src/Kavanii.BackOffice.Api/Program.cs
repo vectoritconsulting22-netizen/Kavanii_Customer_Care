@@ -70,6 +70,7 @@ builder.Services.AddHttpClient<KavaniiServiceClient>(http => http.Timeout = Time
 
 // Billing on Stripe. Every Stripe call goes through IStripeGateway (tests swap in a fake).
 builder.Services.AddOptions<StripeOptions>().BindConfiguration(StripeOptions.Section);
+builder.Services.AddOptions<TaxInvoiceOptions>().BindConfiguration(TaxInvoiceOptions.Section);
 builder.Services.AddSingleton<IStripeGateway, StripeGateway>();
 builder.Services.AddScoped<BillingService>();
 builder.Services.AddScoped<PlanSyncService>();
@@ -212,6 +213,9 @@ app.MapLifecycleStaffEndpoints();
 app.MapMoneyEndpoints();
 global::Kavanii.BackOffice.Api.Notices.NoticeEndpoints.MapNoticeEndpoints(app);
 global::Kavanii.BackOffice.Api.Billing.PracticePortalEndpoints.MapPracticePortalEndpoints(app);
+global::Kavanii.BackOffice.Api.Billing.PracticeBillingEndpoints.MapPracticeBillingEndpoints(app);
+global::Kavanii.BackOffice.Api.Billing.PracticePaymentEndpoints.MapPracticePaymentEndpoints(app);
+global::Kavanii.BackOffice.Api.Billing.PracticePlanChangeEndpoints.MapPracticePlanChangeEndpoints(app);
 global::Kavanii.BackOffice.Api.Billing.BillingHistory.MapBillingHistory(app);
 app.MapUsageStaffEndpoints();
 app.MapSupportServiceEndpoints();

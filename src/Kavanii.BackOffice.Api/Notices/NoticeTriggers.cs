@@ -39,6 +39,14 @@ public static class NoticeTriggers
     public const string GraceEnding = "grace_ending";
     public const string Suspended = "suspended";
     public const string RenewalReminder = "renewal_reminder";
+
+    /// <summary>Billing & subscription (RD 8.3, 2026-12-08): before any paid plan renews, monthly or yearly.</summary>
+    public const string RenewalSoonFirst = "renewal_soon_first";
+
+    public const string RenewalSoonSecond = "renewal_soon_second";
+
+    /// <summary>The renewal steps; each rule's Days says how many days before renewal it goes (7 and 3 to start with).</summary>
+    public static readonly string[] RenewalSteps = [RenewalSoonFirst, RenewalSoonSecond];
     public const string CardExpiring = "card_expiring";
     public const string CardUpdateRequest = "card_update_request";
     public const string CancellationScheduled = "cancellation_scheduled";
@@ -93,6 +101,16 @@ public static class NoticeTriggers
             "Kavanii is paused",
             "Your Kavanii account is paused because it's unpaid. Pay {amount} to start working again. Your records are safe.",
             MoneyRelated: true),
+        new(RenewalSoonFirst, "Plan renews soon (first reminder)", "This many days before any paid plan renews.",
+            NoticeSeverities.Info, "bell,email", true, 7,
+            "Your Kavanii plan renews on {date}",
+            "Your {planName} plan renews on {date}. We'll charge {amount} to your card for renewals. Nothing to do if that's fine; to change the card, open Billing & subscription.",
+            "Days before renewal", MoneyRelated: true),
+        new(RenewalSoonSecond, "Plan renews soon (second reminder)", "This many days before any paid plan renews.",
+            NoticeSeverities.Info, "bell,email", true, 3,
+            "Your Kavanii plan renews on {date}",
+            "Your {planName} plan renews on {date}. We'll charge {amount} to your card for renewals. Nothing to do if that's fine; to change the card, open Billing & subscription.",
+            "Days before renewal", MoneyRelated: true),
         new(RenewalReminder, "Yearly plan renews soon", "This many days before a yearly plan renews.",
             NoticeSeverities.Info, "bell,email", true, 14,
             "Your yearly plan renews on {date}",
