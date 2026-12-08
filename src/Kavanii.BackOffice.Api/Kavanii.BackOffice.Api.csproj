@@ -8,6 +8,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <UserSecretsId>36808d4f-709a-4ada-9972-fb0ed2710802</UserSecretsId>
+    <!-- Endpoint handlers are generated at build time, not compiled on the first request (faster cold starts). -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
   </PropertyGroup>
 
   <ItemGroup>
