@@ -214,7 +214,8 @@ public static class PracticeAccessEndpoints
         {
             var owners = await kavanii.GetPracticeOwnersAsync(a.PracticeId, ct);
             var m = owners?.Owners.FirstOrDefault(o => o.IsMaster);
-            if (m is null) error = "Kavanii has no practice master for this practice.";
+            if (owners is null) error = "Kavanii couldn't find this practice.";
+            else if (m is null) error = "Kavanii has no practice master for this practice.";
             else master = new MasterUserDto(m.Name, MaskEmail(m.Email), m.MfaEnabled, m.LastLoginUtc,
                 m.FailedLoginsToday, m.Locked);
         }
