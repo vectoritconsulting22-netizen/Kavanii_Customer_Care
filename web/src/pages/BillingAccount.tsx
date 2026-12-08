@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import {
   api,
   can,
@@ -22,7 +22,8 @@ import { canActOnBilling, StatusBadge } from './Billing';
 import { GiveDiscountCard } from './pricingDiscount';
 import { AccountMoneyCard } from './billingMoney';
 import { BillingDetailsAction, HistoryCard, TrialCreditsAction } from './billingLifecycle';
-import { EmptyState, Skeleton, SkeletonRows, useInlineConfirm } from './coreUi';
+import { Skeleton, useInlineConfirm } from './coreUi';
+import './billingAccounts.css';
 import { UsageCard } from './billingUsage';
 
 export function AccountView({ me, id }: { me: Me; id: string }) {
@@ -34,6 +35,7 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
   useEffect(() => {
     setAccount(null);
     setError(null);
+    setMessage(null);
     api<AccountDetail>(`/api/billing/accounts/${id}`)
       .then((a) => {
         setAccount(a);
@@ -48,7 +50,7 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
   }
 
   return (
-    <>
+    <div className="ba-acct">
       <a className="core-back" href="#/billing">
         Back to all accounts
       </a>
@@ -64,180 +66,237 @@ export function AccountView({ me, id }: { me: Me; id: string }) {
       )}
       {account && (
         <>
-          <section className="core-band billing-band" aria-labelledby="account-heading">
-            <div className="core-band-top">
-              <div>
-                <h2 id="account-heading" ref={heading} tabIndex={-1} className="core-band-h">
-                  {account.practiceName} <StatusBadge status={account.status} />
-                  {account.cancelAtPeriodEnd && <span className="badge warn">Cancels at period end</span>}
-                </h2>
-                <p className="core-band-meta">
-                  {account.planName ? `${account.planName} · ${intervalLabel(account.interval)}` : 'No plan yet'}
-                </p>
-              </div>
-              {canSeeCustomers(me) && (
-                <a className="core-button" href={`#/customers/${account.id}`}>
-                  Customer 360
-                </a>
-              )}
-            </div>
-            <dl className="core-facts">
-              <div>
-                <dt>MRR</dt>
-                <dd>{formatMoney(account.mrrCents)}</dd>
-              </div>
-              <div>
-                <dt>Practitioners</dt>
-                <dd>{account.places}</dd>
-              </div>
-              <div>
-                <dt>Next payment</dt>
-                <dd>
-                  {account.nextPayment
-                    ? `${formatMoney(account.nextPayment.amountIncGst)} on ${formatDay(account.nextPayment.dueAt)}`
-                    : 'None due'}
-                </dd>
-              </div>
-              <div>
-                <dt>Pays by</dt>
-                <dd>{account.paymentMethodLabel ?? 'Not set up yet'}</dd>
-              </div>
-            </dl>
-            <div role="status">{message && <p className="notice ok billing-saved">{message}</p>}</div>
-          </section>
-          <div className="core-grid billing-grid">
-            <SubscriptionCard account={account} />
-            <div className="billing-side">
-              <KavaniiCard me={me} account={account} onDone={done} />
-              <InvoicesCard account={account} />
-            </div>
-            {canActOnBilling(me) && (
-              <div className="core-span">
-                <Actions account={account} onDone={done} />
-              </div>
-            )}
-            <div className="core-span">
+          <AccountHeader me={me} account={account} heading={heading} message={message} onDismiss={() => setMessage(null)} />
+          <div className="ba-acct-grid">
+            <div className="ba-acct-main">
+              <SubscriptionCard account={account} />
               <AccountMoneyCard me={me} accountId={account.id} practiceName={account.practiceName} />
+              <HistoryCard account={account} />
               <UsageCard me={me} account={account} />
             </div>
-            <div className="core-span">
-              <HistoryCard account={account} />
-            </div>
-            <div className="core-span">
-              <NoticesHeldCard me={me} account={account} onDone={done} />
-            </div>
-            <div className="core-span">
-              <GiveDiscountCard me={me} account={account} />
-            </div>
+            <aside className="ba-acct-side" aria-label="Sync, actions and billing history">
+              <KavaniiCard me={me} account={account} onDone={done} />
+              <Actions me={me} account={account} onDone={done} />
+              <InvoicesCard account={account} />
+            </aside>
           </div>
         </>
       )}
-    </>
+    </div>
+  );
+}
+
+function legacyText(a: AccountDetail): string | null {
+  if (!a.legacyPriceUntilUtc) return null;
+  return `${a.legacyAmountOffCents != null ? `${formatMoney(a.legacyAmountOffCents)} off each invoice (ex GST)` : `${a.legacyPercentOff}% off`} until ${formatDay(a.legacyPriceUntilUtc)}`;
+}
+
+function initialsOf(name: string): string {
+  return (
+    name
+      .replace(/\(.*?\)/g, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join('') || '?'
+  );
+}
+
+/** Practice name, status, plan and the few facts staff look for first. */
+function AccountHeader({
+  me,
+  account: a,
+  heading,
+  message,
+  onDismiss,
+}: {
+  me: Me;
+  account: AccountDetail;
+  heading: RefObject<HTMLHeadingElement | null>;
+  message: string | null;
+  onDismiss: () => void;
+}) {
+  const trial = isTrialStatus(a.status) || a.status === 'trial_expired';
+  return (
+    <section className={`card ba-acct-head ba-tone-${a.status}`} aria-labelledby="account-heading">
+      <div className="ba-acct-top">
+        <span className="ba-avatar ba-avatar-lg" aria-hidden="true">
+          {initialsOf(a.practiceName)}
+        </span>
+        <div className="ba-acct-title">
+          <div className="ba-acct-name">
+            <h2 id="account-heading" ref={heading} tabIndex={-1}>
+              {a.practiceName}
+            </h2>
+            <StatusBadge status={a.status} />
+            {a.cancelAtPeriodEnd && <span className="badge warn">Cancels at period end</span>}
+            {a.noticesHeld && <span className="badge warn">Notices held back</span>}
+          </div>
+          <p className="muted">
+            {a.planName ? `${a.planName} · ${intervalLabel(a.interval)}` : 'No plan yet'}
+            {a.zohoSubscriptionId && ' · Moved from Zoho'}
+          </p>
+        </div>
+        {canSeeCustomers(me) && (
+          <a className="core-button ba-acct-360" href={`#/customers/${a.id}`}>
+            Customer 360
+          </a>
+        )}
+      </div>
+      <dl className="ba-keyfacts">
+        <div>
+          <dt>MRR</dt>
+          <dd>{formatMoney(a.mrrCents)}</dd>
+        </div>
+        <div>
+          <dt>Practitioners</dt>
+          <dd>{a.places}</dd>
+        </div>
+        {trial && (
+          <div>
+            <dt>Trial ends</dt>
+            <dd>{formatDay(a.trialEndsUtc)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Next payment</dt>
+          <dd>
+            {a.nextPayment ? `${formatMoney(a.nextPayment.amountIncGst)} on ${formatDay(a.nextPayment.dueAt)}` : 'None due'}
+          </dd>
+        </div>
+        <div>
+          <dt>Pays by</dt>
+          <dd>{a.paymentMethodLabel ?? 'Not set up yet'}</dd>
+        </div>
+        {a.legacyPriceUntilUtc && (
+          <div>
+            <dt>Legacy price</dt>
+            <dd>until {formatDay(a.legacyPriceUntilUtc)}</dd>
+          </div>
+        )}
+      </dl>
+      <div role="status">
+        {message && (
+          <p className="notice ok ba-saved">
+            <span>{message}</span>
+            <button type="button" className="ba-dismiss" onClick={onDismiss} aria-label="Dismiss message">
+              ×
+            </button>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="ba-fact">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 
 function SubscriptionCard({ account: a }: { account: AccountDetail }) {
-  const legacy =
-    a.legacyPriceUntilUtc &&
-    `${a.legacyAmountOffCents != null ? `${formatMoney(a.legacyAmountOffCents)} off each invoice (ex GST)` : `${a.legacyPercentOff}% off`} until ${formatDay(a.legacyPriceUntilUtc)}`;
+  const legacy = legacyText(a);
   return (
-    <section className="card" aria-labelledby="sub-heading">
+    <section className="card ba-sub" aria-labelledby="sub-heading">
       <h3 id="sub-heading">Subscription</h3>
-      <dl className="facts">
-        <dt>Plan</dt>
-        <dd>{a.planName ? `${a.planName} (${a.planCode})` : 'No plan yet'}</dd>
-        <dt>Billing</dt>
-        <dd>{intervalLabel(a.interval)}</dd>
-        <dt>Practitioner count</dt>
-        <dd>{a.places}</dd>
-        <dt>Practitioners set up in Kavanii</dt>
-        <dd>
-          {a.kavaniiPractitioners == null ? (
-            'Not read yet'
-          ) : (
-            <>
-              {a.kavaniiPractitioners}
-              {!a.stripeSubscriptionId && a.onTrial && a.planCode && (
-                <span className="muted small"> (the trial's plan covers this many)</span>
+      <div className="ba-fact-groups">
+        <div className="ba-fact-group">
+          <h4>Plan and price</h4>
+          <dl>
+            <Fact label="Plan">{a.planName ? `${a.planName} (${a.planCode})` : 'No plan yet'}</Fact>
+            <Fact label="Billing">{intervalLabel(a.interval)}</Fact>
+            <Fact label="Practitioner count">{a.places}</Fact>
+            <Fact label="Practitioners set up in Kavanii">
+              {a.kavaniiPractitioners == null ? (
+                'Not read yet'
+              ) : (
+                <>
+                  {a.kavaniiPractitioners}
+                  {!a.stripeSubscriptionId && a.onTrial && a.planCode && (
+                    <span className="muted small"> (the trial's plan covers this many)</span>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </dd>
-        <dt>MRR</dt>
-        <dd>{formatMoney(a.mrrCents)} ex GST</dd>
-        <dt>Status</dt>
-        <dd>
-          {a.statusLabel ?? a.status}
-          {a.statusChangedUtc && <span className="muted small"> since {formatDay(a.statusChangedUtc)}</span>}
-        </dd>
-        {a.status === 'grace_period' && (
-          <>
-            <dt>Last day to pay</dt>
-            <dd>{formatDay(a.graceEndsUtc ?? null, 'Not set')}. Suspended after that if still unpaid.</dd>
-          </>
-        )}
-        <dt>Trial ends</dt>
-        <dd>{formatDay(a.trialEndsUtc)}</dd>
-        <dt>Current period ends</dt>
-        <dd>
-          {formatDay(a.currentPeriodEndUtc)}
-          {a.cancelAtPeriodEnd && <span className="badge warn"> Cancels then</span>}
-        </dd>
-        <dt>Next payment</dt>
-        <dd>
-          {a.nextPayment
-            ? `${formatMoney(a.nextPayment.amountIncGst)} on ${formatDay(a.nextPayment.dueAt)} (${formatMoney(a.nextPayment.amountExGst)} + ${formatMoney(a.nextPayment.gst)} GST)`
-            : 'None due'}
-        </dd>
-        <dt>Pays by</dt>
-        <dd>{a.paymentMethodLabel ?? 'Not set up yet'}</dd>
-        <dt>Legacy price</dt>
-        <dd>{legacy || 'None'}</dd>
+            </Fact>
+            <Fact label="MRR">{formatMoney(a.mrrCents)} ex GST</Fact>
+            <Fact label="Legacy price">{legacy || 'None'}</Fact>
+          </dl>
+        </div>
+        <div className="ba-fact-group">
+          <h4>Status and dates</h4>
+          <dl>
+            <Fact label="Status">
+              {a.statusLabel ?? a.status}
+              {a.statusChangedUtc && <span className="muted small"> since {formatDay(a.statusChangedUtc)}</span>}
+            </Fact>
+            {a.status === 'grace_period' && (
+              <Fact label="Last day to pay">{formatDay(a.graceEndsUtc ?? null, 'Not set')}. Suspended after that if still unpaid.</Fact>
+            )}
+            <Fact label="Trial ends">{formatDay(a.trialEndsUtc)}</Fact>
+            <Fact label="Current period ends">
+              {formatDay(a.currentPeriodEndUtc)}
+              {a.cancelAtPeriodEnd && <span className="badge warn"> Cancels then</span>}
+            </Fact>
+            <Fact label="Next payment">
+              {a.nextPayment
+                ? `${formatMoney(a.nextPayment.amountIncGst)} on ${formatDay(a.nextPayment.dueAt)} (${formatMoney(a.nextPayment.amountExGst)} + ${formatMoney(a.nextPayment.gst)} GST)`
+                : 'None due'}
+            </Fact>
+            <Fact label="Pays by">{a.paymentMethodLabel ?? 'Not set up yet'}</Fact>
+          </dl>
+        </div>
         {a.zohoSubscriptionId && (
-          <>
-            <dt>Moved from Zoho</dt>
-            <dd>
-              Subscription <code>{a.zohoSubscriptionId}</code>
-              {a.zohoAmountCents != null && <> · Zoho charged {formatMoney(a.zohoAmountCents)} inc GST</>}
-              {!a.hasLiveSubscription && <> · not on Stripe yet</>}
-            </dd>
-            {(a.zohoOwedCents ?? 0) > 0 && (
-              <>
-                <dt>Owed to Zoho</dt>
-                <dd>{formatMoney(a.zohoOwedCents ?? 0)} inc GST, unpaid when Zoho was exported. Collect it before or at cut-over.</dd>
-              </>
-            )}
-            {(a.zohoUnusedCreditCents ?? 0) > 0 && (
-              <>
-                <dt>Unused Zoho credit</dt>
-                <dd>{formatMoney(a.zohoUnusedCreditCents ?? 0)} inc GST. Apply it to their first Stripe invoice or refund it.</dd>
-              </>
-            )}
-          </>
+          <div className="ba-fact-group">
+            <h4>Moved from Zoho</h4>
+            <dl>
+              <Fact label="Zoho subscription">
+                <code>{a.zohoSubscriptionId}</code>
+                {a.zohoAmountCents != null && <> · Zoho charged {formatMoney(a.zohoAmountCents)} inc GST</>}
+                {!a.hasLiveSubscription && <> · not on Stripe yet</>}
+              </Fact>
+              {(a.zohoOwedCents ?? 0) > 0 && (
+                <Fact label="Owed to Zoho">
+                  {formatMoney(a.zohoOwedCents ?? 0)} inc GST, unpaid when Zoho was exported. Collect it before or at cut-over.
+                </Fact>
+              )}
+              {(a.zohoUnusedCreditCents ?? 0) > 0 && (
+                <Fact label="Unused Zoho credit">
+                  {formatMoney(a.zohoUnusedCreditCents ?? 0)} inc GST. Apply it to their first Stripe invoice or refund it.
+                </Fact>
+              )}
+            </dl>
+          </div>
         )}
-        <dt>ABN</dt>
-        <dd>{a.abn ? a.abn.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4') : 'Not recorded'}</dd>
-        <dt>Billing address</dt>
-        <dd className="pre-line">{a.billingAddress ?? 'Not recorded'}</dd>
-        {a.billingEmail && (
-          <>
-            <dt>Billing email</dt>
-            <dd>{a.billingEmail}</dd>
-          </>
-        )}
-        <dt>Stripe customer</dt>
-        <dd>
-          <code>{a.stripeCustomerId ?? 'None yet'}</code>
-        </dd>
-        <dt>Stripe subscription</dt>
-        <dd>
-          <code>{a.stripeSubscriptionId ?? 'None yet'}</code>
-        </dd>
-        <dt>Kavanii practice id</dt>
-        <dd>
-          <code>{a.practiceId}</code>
-        </dd>
-      </dl>
+        <div className="ba-fact-group">
+          <h4>Billing details</h4>
+          <dl>
+            <Fact label="ABN">{a.abn ? a.abn.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4') : 'Not recorded'}</Fact>
+            <Fact label="Billing address">
+              <span className="pre-line">{a.billingAddress ?? 'Not recorded'}</span>
+            </Fact>
+            {a.billingEmail && <Fact label="Billing email">{a.billingEmail}</Fact>}
+          </dl>
+        </div>
+        <div className="ba-fact-group">
+          <h4>References</h4>
+          <dl>
+            <Fact label="Stripe customer">
+              <code>{a.stripeCustomerId ?? 'None yet'}</code>
+            </Fact>
+            <Fact label="Stripe subscription">
+              <code>{a.stripeSubscriptionId ?? 'None yet'}</code>
+            </Fact>
+            <Fact label="Kavanii practice id">
+              <code className="ba-id">{a.practiceId}</code>
+            </Fact>
+          </dl>
+        </div>
+      </div>
     </section>
   );
 }
@@ -286,23 +345,21 @@ function KavaniiCard({ me, account: a, onDone }: { me: Me; account: AccountDetai
       tone = 'neutral';
   }
   return (
-    <section className="card" aria-labelledby="kavanii-push-heading">
-      <h3 id="kavanii-push-heading">Kavanii</h3>
-      <p>
-        <span className={`badge ${tone}`}>{push.state === 'sent' ? 'Up to date' : push.state === 'failing' ? 'Retrying' : push.state === 'pending' ? 'Waiting' : 'Not sent'}</span>
-      </p>
-      <p>{text}</p>
-      {push.state === 'failing' && push.sentUtc && (
-        <p className="muted small">Last successful update: {formatDate(push.sentUtc)}.</p>
-      )}
+    <section className="card ba-side-card" aria-labelledby="kavanii-push-heading">
+      <div className="ba-side-head">
+        <h3 id="kavanii-push-heading">Kavanii sync</h3>
+        <span className={`badge ${tone}`}>
+          {push.state === 'sent' ? 'Up to date' : push.state === 'failing' ? 'Retrying' : push.state === 'pending' ? 'Waiting' : 'Not sent'}
+        </span>
+      </div>
+      <p className="small">{text}</p>
+      {push.state === 'failing' && push.sentUtc && <p className="muted small">Last successful update: {formatDate(push.sentUtc)}.</p>}
       <p className="muted small">Last seen in Kavanii's practice list: {formatDate(a.lastKavaniiSyncUtc)}.</p>
       {canActOnBilling(me) && (
         <>
-          <p>
-            <button type="button" className="secondary" onClick={refresh} disabled={busy} aria-busy={busy}>
-              {busy ? 'Refreshing…' : 'Refresh from Kavanii'}
-            </button>
-          </p>
+          <button type="button" className="secondary ba-full" onClick={refresh} disabled={busy} aria-busy={busy}>
+            {busy ? 'Refreshing…' : 'Refresh from Kavanii'}
+          </button>
           <p className="muted small">
             Reads the practitioners set up in Kavanii.{' '}
             {a.stripeSubscriptionId
@@ -312,7 +369,7 @@ function KavaniiCard({ me, account: a, onDone }: { me: Me; account: AccountDetai
         </>
       )}
       {error && (
-        <p className="error" role="alert">
+        <p className="error small" role="alert">
           {error}
         </p>
       )}
@@ -333,11 +390,14 @@ interface HistoryItem {
   source: string;
 }
 
+const historyShown = 8;
+
 /** One billing history (decision D8): invoices, credit purchases, refunds, credit notes and Zoho history. */
 function InvoicesCard({ account }: { account: AccountDetail }) {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     setItems(null);
@@ -350,77 +410,78 @@ function InvoicesCard({ account }: { account: AccountDetail }) {
       .catch((e) => setError(errorMessage(e)));
   }, [account.id]);
 
+  const shown = items ? (all ? items : items.slice(0, historyShown)) : [];
+
   return (
-    <section className="card" aria-labelledby="invoices-heading">
-      <h3 id="invoices-heading">Billing history</h3>
+    <section className="card ba-side-card" aria-labelledby="invoices-heading">
+      <div className="ba-side-head">
+        <h3 id="invoices-heading">Billing history</h3>
+        {items && items.length > 0 && <span className="muted small">{items.length}</span>}
+      </div>
       {error && (
-        <p className="error" role="alert">
+        <p className="error small" role="alert">
           {error}
         </p>
       )}
       {warning && <p className="notice small">{warning}</p>}
-      {!items && !error && (
-        <table className="responsive core-table billing-invoices" aria-label="Loading billing history">
-          <SkeletonRows columns={4} rows={3} />
-        </table>
-      )}
+      {!items && !error && <Skeleton lines={3} label="Loading billing history…" />}
       {items && items.length === 0 && (
-        <EmptyState icon="billing" title="Nothing billed yet">
-          <p>Invoices, refunds and credit notes show here once the practice is billed.</p>
-        </EmptyState>
+        <p className="muted small ba-empty-line">Nothing billed yet. Invoices, refunds and credit notes show here once the practice is billed.</p>
       )}
       {items && items.length > 0 && (
-        <table className="responsive core-table billing-invoices">
-          <thead>
-            <tr>
-              <th scope="col">What</th>
-              <th scope="col">Date</th>
-              <th scope="col" className="num">
-                Amount (inc GST)
-              </th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id}>
-                <td data-label="What">
-                  {i.kindLabel}{' '}
-                  {i.link ? (
-                    <a href={i.link} target="_blank" rel="noreferrer noopener">
-                      {i.number ?? ''}
-                      <span className="visually-hidden"> (opens Stripe in a new tab)</span>
-                    </a>
-                  ) : (
-                    i.number
-                  )}
-                  {i.description && <div className="muted small">{i.description}</div>}
-                </td>
-                <td data-label="Date">{formatDay(i.date)}</td>
-                <td data-label="Amount (inc GST)" className="num">
-                  {i.amountCents < 0 ? `−${formatMoney(-i.amountCents)}` : formatMoney(i.amountCents)}
-                </td>
-                <td data-label="Status">
+        <>
+          <ul className="ba-bill-list" aria-label="Billing history, amounts include GST">
+            {shown.map((i) => (
+              <li key={i.id}>
+                <div className="ba-bill-what">
+                  <span>
+                    {i.kindLabel}{' '}
+                    {i.link ? (
+                      <a href={i.link} target="_blank" rel="noreferrer noopener">
+                        {i.number ?? ''}
+                        <span className="visually-hidden"> (opens Stripe in a new tab)</span>
+                      </a>
+                    ) : (
+                      i.number
+                    )}
+                  </span>
+                  <span className="muted small">
+                    {formatDay(i.date)}
+                    {i.description && <> · {i.description}</>}
+                  </span>
+                </div>
+                <div className="ba-bill-amount">
+                  <strong>{i.amountCents < 0 ? `−${formatMoney(-i.amountCents)}` : formatMoney(i.amountCents)}</strong>
                   <span className={`badge ${i.status === 'paid' || i.status === 'succeeded' ? 'ok' : i.status === 'open' ? 'warn' : 'neutral'}`}>
                     {i.status ? i.status[0].toUpperCase() + i.status.slice(1).replace(/_/g, ' ') : ''}
                   </span>
-                </td>
-              </tr>
+                </div>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+          <p className="muted small ba-bill-foot">
+            Amounts include GST.
+            {items.length > historyShown && (
+              <>
+                {' '}
+                <button type="button" className="link" onClick={() => setAll(!all)}>
+                  {all ? 'Show fewer' : `Show all ${items.length}`}
+                </button>
+              </>
+            )}
+          </p>
+        </>
       )}
     </section>
   );
 }
 
 /** Holds billing notices back for a test or QA practice (they're never sent while held). */
-function NoticesHeldCard({ me, account, onDone }: { me: Me; account: AccountDetail; onDone: DoneHandler }) {
+function NoticesHeldAction({ me, account, onDone }: { me: Me; account: AccountDetail; onDone: DoneHandler }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canEdit = can(me, P.noticesEdit);
-  if (!can(me, P.noticesView)) return null;
 
   async function save(held: boolean) {
     setError(null);
@@ -441,39 +502,46 @@ function NoticesHeldCard({ me, account, onDone }: { me: Me; account: AccountDeta
   }
 
   return (
-    <section className="card" aria-labelledby="notices-held-heading">
-      <h3 id="notices-held-heading">Billing notices</h3>
+    <div className="action" role="group" aria-labelledby="notices-held-heading">
       {account.noticesHeld ? (
-        <p>
-          <span className="badge warn">Held back</span> This practice gets no billing notices{account.noticesHeldReason ? `: ${account.noticesHeldReason}` : ''}.
+        <p className="small">
+          <span className="badge warn">Held back</span> This practice gets no billing notices
+          {account.noticesHeldReason ? `: ${account.noticesHeldReason}` : ''}.
         </p>
       ) : (
-        <p>This practice gets billing notices as normal.</p>
+        <p className="small">This practice gets billing notices as normal.</p>
       )}
       <p className="muted small">
         <a href={`#/billing/notices`}>See what was sent</a>
       </p>
       {canEdit && !account.noticesHeld && (
-        <div className="row">
-          <label>
-            Why hold them back <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="QA test practice" />
-          </label>
+        <>
+          <div className="field">
+            <label htmlFor="notices-held-reason">Why hold them back</label>
+            <input
+              id="notices-held-reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={200}
+              placeholder="QA test practice"
+            />
+          </div>
           <button type="button" className="secondary" disabled={busy} onClick={() => save(true)}>
-            Hold notices back
+            {busy ? 'Saving…' : 'Hold notices back'}
           </button>
-        </div>
+        </>
       )}
       {canEdit && account.noticesHeld && (
         <button type="button" className="secondary" disabled={busy} onClick={() => save(false)}>
-          Turn notices back on
+          {busy ? 'Saving…' : 'Turn notices back on'}
         </button>
       )}
       {error && (
-        <p className="error" role="alert">
+        <p className="error small" role="alert">
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -481,24 +549,140 @@ function NoticesHeldCard({ me, account, onDone }: { me: Me; account: AccountDeta
 
 type DoneHandler = (updated: AccountDetail, message: string) => void;
 
-function Actions({ account, onDone }: { account: AccountDetail; onDone: DoneHandler }) {
+type ActionKey = 'extend' | 'credits' | 'legacy' | 'discount' | 'cancel' | 'checkout' | 'details' | 'notices';
+
+/** One row of the action panel: a button that opens its form inline. The form stays mounted, so results stay put. */
+function ActionItem({
+  id,
+  title,
+  hint,
+  open,
+  onToggle,
+  children,
+}: {
+  id: ActionKey;
+  title: string;
+  hint: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const headingId = id === 'notices' ? 'notices-held-heading' : `${id}-heading`;
   return (
-    <section className="card" aria-labelledby="actions-heading">
-      <h3 id="actions-heading">Actions</h3>
-      <p className="muted small">Each action asks you to confirm first and is written to the audit log.</p>
-      <div className="billing-actions">
-      {!account.stripeConnected && (
-        <p className="notice">
-          Billing isn't connected to Stripe on this server, so only Extend trial works here.
-        </p>
-      )}
-      <ExtendTrial account={account} onDone={onDone} />
-      <TrialCreditsAction account={account} />
-      <BillingDetailsAction account={account} onDone={onDone} />
-      <CheckoutLink account={account} />
-      <LegacyPrice account={account} onDone={onDone} />
-      <CancelOrResume account={account} onDone={onDone} />
+    <li className={`ba-action${open ? ' open' : ''}`}>
+      <h5 className="ba-action-h">
+        <button
+          type="button"
+          className="ba-action-toggle"
+          aria-expanded={open}
+          aria-controls={`ba-action-${id}`}
+          onClick={onToggle}
+        >
+          <span className="ba-action-text">
+            <span id={headingId} className="ba-action-title">
+              {title}
+            </span>
+            <span className="ba-action-hint">{hint}</span>
+          </span>
+          <span className="ba-chevron" aria-hidden="true" />
+        </button>
+      </h5>
+      <div id={`ba-action-${id}`} className="ba-action-body" hidden={!open}>
+        {children}
       </div>
+    </li>
+  );
+}
+
+function Actions({ me, account: a, onDone }: { me: Me; account: AccountDetail; onDone: DoneHandler }) {
+  const [open, setOpen] = useState<ActionKey | null>(null);
+  const canAct = canActOnBilling(me);
+  const canNotices = can(me, P.noticesView);
+  if (!canAct && !canNotices) return null;
+
+  const toggle = (key: ActionKey) => () => setOpen((o) => (o === key ? null : key));
+  const item = (key: ActionKey, title: string, hint: ReactNode, body: ReactNode) => (
+    <ActionItem key={key} id={key} title={title} hint={hint} open={open === key} onToggle={toggle(key)}>
+      {body}
+    </ActionItem>
+  );
+
+  const trialOpen = (isTrialStatus(a.status) || a.status === 'trial_expired') && !a.hasLiveSubscription;
+  const periodEnd = formatDay(a.currentPeriodEndUtc, 'the end of the current period');
+  const legacy = legacyText(a);
+
+  const groups: { label: string; items: ReactNode[] }[] = [];
+  if (canAct) {
+    groups.push(
+      {
+        label: 'Trial',
+        items: [
+          item(
+            'extend',
+            'Extend trial',
+            a.hasLiveSubscription ? 'Set in Stripe' : trialOpen ? `Ends ${formatDay(a.trialEndsUtc)}` : 'Only for trials',
+            <ExtendTrial account={a} onDone={onDone} />,
+          ),
+          item('credits', 'Add trial credits', 'More AI credits to try AI features', <TrialCreditsAction account={a} />),
+        ],
+      },
+      {
+        label: 'Money',
+        items: [
+          item('legacy', 'Apply a legacy price', legacy ?? 'None now', <LegacyPrice account={a} onDone={onDone} />),
+          item('discount', 'Give a discount', 'Percent off for some months', <GiveDiscountCard me={me} account={a} />),
+        ],
+      },
+      {
+        label: 'Subscription',
+        items: [
+          item(
+            'cancel',
+            a.cancelAtPeriodEnd ? 'Resume' : 'Cancel at period end',
+            !a.hasLiveSubscription ? 'No Stripe subscription' : a.cancelAtPeriodEnd ? `Ends ${periodEnd}` : `Renews ${periodEnd}`,
+            <CancelOrResume account={a} onDone={onDone} />,
+          ),
+          item(
+            'checkout',
+            'Copy a checkout link',
+            a.hasLiveSubscription ? 'Already subscribed' : 'A Stripe page to start their plan',
+            <CheckoutLink account={a} />,
+          ),
+        ],
+      },
+    );
+  }
+  const details: ReactNode[] = [];
+  if (canAct)
+    details.push(
+      item(
+        'details',
+        'Billing details',
+        a.abn || a.billingAddress || a.billingEmail ? 'ABN, address and email' : 'Not recorded',
+        <BillingDetailsAction account={a} onDone={onDone} />,
+      ),
+    );
+  if (canNotices)
+    details.push(
+      item('notices', 'Billing notices', a.noticesHeld ? 'Held back' : 'Sent as normal', <NoticesHeldAction me={me} account={a} onDone={onDone} />),
+    );
+  groups.push({ label: 'Details', items: details });
+
+  return (
+    <section className="card ba-side-card ba-actions" aria-labelledby="actions-heading">
+      <div className="ba-side-head">
+        <h3 id="actions-heading">Actions</h3>
+      </div>
+      <p className="muted small">Each action asks you to confirm first and is written to the audit log.</p>
+      {canAct && !a.stripeConnected && (
+        <p className="notice small">Billing isn't connected to Stripe on this server, so only Extend trial works here.</p>
+      )}
+      {groups.map((g) => (
+        <div key={g.label} className="ba-action-group">
+          <h4 className="ba-eyebrow">{g.label}</h4>
+          <ul className="ba-action-list">{g.items}</ul>
+        </div>
+      ))}
     </section>
   );
 }
@@ -550,7 +734,6 @@ function ExtendTrial({ account: a, onDone }: { account: AccountDetail; onDone: D
 
   return (
     <form className="action" onSubmit={submit} aria-labelledby="extend-heading">
-      <h4 id="extend-heading">Extend trial</h4>
       {allowed ? (
         <>
           <p className="muted small">Gives the practice longer to try Kavanii. Changes Kavanii only, not Stripe.</p>
@@ -640,7 +823,6 @@ function CheckoutLink({ account: a }: { account: AccountDetail }) {
 
   return (
     <form className="action" onSubmit={submit} aria-labelledby="checkout-heading">
-      <h4 id="checkout-heading">Copy a checkout link</h4>
       {a.hasLiveSubscription ? (
         <p className="muted small">
           This practice already has a Stripe subscription. They change plan in Kavanii's Settings, Subscription.
@@ -754,7 +936,6 @@ function LegacyPrice({ account: a, onDone }: { account: AccountDetail; onDone: D
 
   return (
     <form className="action" onSubmit={submit} aria-labelledby="legacy-heading">
-      <h4 id="legacy-heading">Apply a legacy price</h4>
       <p className="muted small">
         Keeps an existing Zoho customer on their old price for 12 months after moving to Stripe.
       </p>
@@ -825,7 +1006,6 @@ function CancelOrResume({ account: a, onDone }: { account: AccountDetail; onDone
 
   return (
     <div className="action" role="group" aria-labelledby="cancel-heading">
-      <h4 id="cancel-heading">{cancelling ? 'Resume' : 'Cancel at period end'}</h4>
       {a.hasLiveSubscription ? (
         <>
           <p className="muted small">

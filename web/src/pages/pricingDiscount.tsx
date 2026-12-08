@@ -6,7 +6,7 @@ import { useInlineConfirm } from './coreUi';
 import './pricing.css';
 
 /**
- * "Give a discount" on a billing account: a percentage off for a number of months, with a reason. Billing staff can
+ * "Give a discount" on a billing account (shown inside the account page's action panel, which gives the heading): a percentage off for a number of months, with a reason. Billing staff can
  * give up to 20%; more needs a Platform Owner. Goes on the live subscription, or on the next Checkout.
  */
 export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDetail }) {
@@ -83,8 +83,7 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
   if (!canGive) return null;
 
   return (
-    <section className="card" aria-labelledby="discount-heading">
-      <h2 id="discount-heading">Give a discount</h2>
+    <div className="action ba-discount" role="group" aria-labelledby="discount-heading">
       <p className="muted small">
         A one-off percentage off for this practice, before GST.{' '}
         {isOwner
@@ -92,7 +91,7 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
           : `You can give up to ${billingDiscountLimit}%. More needs a Platform Owner.`}{' '}
         A discount worth more than the approval limit waits for a second person to approve.
       </p>
-      <form onSubmit={submit} className="grid-form">
+      <form onSubmit={submit} className="grid-form ba-discount-form">
         <div className="field">
           <label htmlFor="discount-percent">Percent off</label>
           <input
@@ -135,7 +134,7 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
         )}
         <div role="status">{message && <p className="notice ok">{message}</p>}</div>
         <div className="row">
-          <button type="submit" className="primary" disabled={busy || overLimit}>
+          <button type="submit" className="secondary" disabled={busy || overLimit}>
             {busy ? 'Giving…' : 'Give discount'}
           </button>
         </div>
@@ -143,7 +142,7 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
       </form>
       {history && history.length > 0 && (
         <>
-          <h3>Discounts given</h3>
+          <p className="ba-subhead">Discounts given</p>
           <ul className="pricing-history">
             {history.map((d) => (
               <li key={d.id}>
@@ -161,6 +160,6 @@ export function GiveDiscountCard({ me, account }: { me: Me; account: AccountDeta
           </ul>
         </>
       )}
-    </section>
+    </div>
   );
 }
