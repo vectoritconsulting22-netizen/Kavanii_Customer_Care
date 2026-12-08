@@ -1343,3 +1343,21 @@ button.ba-action-toggle:focus-visible {
     box-shadow: inset 3px 0 0 var(--warn-text);
   }
 }
+
+.ba-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.ba-check-row > .notice {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.ba-check-row > button {
+  flex: none;
+  margin: 0;
+}

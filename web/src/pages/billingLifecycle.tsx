@@ -419,12 +419,20 @@ export function StripeCheckPanel({
           {error}
         </p>
       )}
-      {canAct && data?.stripeConnected && (
-        <button type="button" className="secondary" onClick={runNow} disabled={busy}>
-          {busy ? 'Checking…' : 'Check now'}
-        </button>
-      )}
-      {data && data.open.length === 0 && <p className="notice ok small">No differences with Stripe.</p>}
+      {/* The result and the button share one row, so the button never sits on top of the result box. */}
+      <div className="ba-check-row">
+        {data && data.open.length === 0 && <p className="notice ok small">No differences with Stripe.</p>}
+        {data && data.open.length > 0 && (
+          <p className="notice warn small">
+            {data.open.length} {data.open.length === 1 ? 'difference' : 'differences'} with Stripe to look into.
+          </p>
+        )}
+        {canAct && data?.stripeConnected && (
+          <button type="button" className="secondary" onClick={runNow} disabled={busy} aria-busy={busy}>
+            {busy ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+      </div>
       {data && data.open.length > 0 && (
         <table className="responsive core-table">
           <thead>
