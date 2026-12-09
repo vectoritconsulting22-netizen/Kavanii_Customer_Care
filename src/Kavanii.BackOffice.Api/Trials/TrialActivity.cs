@@ -108,8 +108,9 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
         // The plan follows the practitioners set up in Kavanii; Kavanii is told the new plan and places.
         if (await Billing.PlanAlignment.AlignAsync(db, a, summary, ct))
         {
-            db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Kavanii, null,
-                $"Plan matched to {a.KavaniiPractitioners} practitioner{(a.KavaniiPractitioners == 1 ? "" : "s")} in Kavanii.");
+            // Automatic, not the practice's choice: the practice's history doesn't show it as a plan they chose.
+            db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.System, null,
+                $"{Billing.PlanAlignment.Reason} to {a.KavaniiPractitioners} practitioner{(a.KavaniiPractitioners == 1 ? "" : "s")} in Kavanii.");
             await billing.EnqueuePushAsync(a, ct);
             changed = true;
         }

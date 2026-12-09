@@ -214,6 +214,18 @@ public sealed class BillingAccount
     /// <summary>Where invoices and payment notices are emailed, when it isn't the owner.</summary>
     public string? BillingEmail { get; set; }
 
+    /// <summary>
+    /// The practice's own ABN, address and email from its details in Kavanii (2026-12-09). Used on invoices and the billing
+    /// profile whenever staff haven't typed one above: a value typed by staff always wins.
+    /// </summary>
+    public string? PracticeAbn { get; set; }
+
+    /// <summary>The practice's address from Kavanii, one part per line. See <see cref="PracticeAbn"/>.</summary>
+    public string? PracticeAddress { get; set; }
+
+    /// <summary>The practice's email from Kavanii. See <see cref="PracticeAbn"/>.</summary>
+    public string? PracticeEmail { get; set; }
+
     /// <summary>Last time the Kavanii sync job saw this practice in Kavanii's list.</summary>
     public DateTime? LastKavaniiSyncUtc { get; set; }
 
@@ -286,6 +298,9 @@ public static class SubscriptionChangeFields
 
     /// <summary>A plan change scheduled for the next billing date: "PLAN|interval|effective (ISO)", empty when cleared.</summary>
     public const string Scheduled = "scheduled";
+
+    /// <summary>The practice chose a plan in Kavanii (a Stripe subscription was made): "PLAN|interval|starts (ISO)".</summary>
+    public const string Subscribed = "subscribed";
 }
 
 public static class SubscriptionChangeActors

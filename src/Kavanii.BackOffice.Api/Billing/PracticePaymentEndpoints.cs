@@ -290,6 +290,13 @@ public static class PracticePaymentEndpoints
             if (outcome.Payment == "paid" && a.Status != BillingStatuses.Cancelled)
                 billing.SetStatus(a, BillingService.PaidStatus(a), "The first payment was taken.");
             CopyToAccount(a, card, now);
+            // The practice's history shows the plan they chose, even when it's the plan the trial already had.
+            db.SubscriptionChanges.Add(new SubscriptionChange
+            {
+                AccountId = a.Id, Field = SubscriptionChangeFields.Subscribed,
+                NewValue = $"{plan.Code}|{interval}|{(trialEnd ?? now):yyyy-MM-ddTHH:mm:ssZ}",
+                ChangedBy = SubscriptionChangeActors.Kavanii, Reason = "Plan chosen in Kavanii.", ChangedUtc = now,
+            });
             if (promotion is not null)
                 await Pricing.PromotionCodes.RecordAsync(db, promotion.Id, a.Id, Pricing.PromotionRedemptionSources.Checkout, now, ct);
             if (BillingService.PayloadFor(a) != before) await billing.EnqueuePushAsync(a, ct);

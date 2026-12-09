@@ -201,6 +201,9 @@ public interface IStripeGateway
 
     Task<string> CreateCustomerAsync(Guid practiceId, string practiceName, CancellationToken ct);
 
+    /// <summary>Sets the customer's email and, when given, postal address (Stripe prints them on its receipts). Null email: left as is.</summary>
+    Task UpdateCustomerDetailsAsync(string customerId, string? email, StripeCustomerAddress? address, CancellationToken ct);
+
     /// <summary>The one Stripe customer with this email (for practices moved from Zoho), or null when there's none or several.</summary>
     Task<string?> FindCustomerIdByEmailAsync(string email, CancellationToken ct);
 
@@ -343,3 +346,6 @@ public interface IStripeGateway
     Task<StripeSubscriptionInfo> ChangePriceAtRenewalAsync(string subscriptionId, string priceId, string? taxRateId,
         string idempotencyKey, CancellationToken ct);
 }
+
+/// <summary>A postal address for a Stripe customer. Country is two letters.</summary>
+public sealed record StripeCustomerAddress(string? Line1, string? Line2, string? City, string? State, string? Postcode, string Country);

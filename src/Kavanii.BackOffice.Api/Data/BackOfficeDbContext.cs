@@ -185,6 +185,9 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.Property(x => x.Abn).HasMaxLength(11);
             e.Property(x => x.BillingAddress).HasMaxLength(500);
             e.Property(x => x.BillingEmail).HasMaxLength(254);
+            e.Property(x => x.PracticeAbn).HasMaxLength(11);
+            e.Property(x => x.PracticeAddress).HasMaxLength(500);
+            e.Property(x => x.PracticeEmail).HasMaxLength(254);
         });
 
         modelBuilder.Entity<ImportedInvoice>(e =>

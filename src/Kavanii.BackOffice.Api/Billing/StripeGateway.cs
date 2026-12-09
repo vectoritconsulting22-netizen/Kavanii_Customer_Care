@@ -128,6 +128,20 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
         return customer.Id;
     }
 
+    public async Task UpdateCustomerDetailsAsync(string customerId, string? email, StripeCustomerAddress? address, CancellationToken ct)
+    {
+        if (email is null && address is null) return;
+        await Call(() => new CustomerService(Client()).UpdateAsync(customerId, new CustomerUpdateOptions
+        {
+            Email = email,
+            Address = address is null ? null : new AddressOptions
+            {
+                Line1 = address.Line1, Line2 = address.Line2, City = address.City, State = address.State,
+                PostalCode = address.Postcode, Country = address.Country,
+            },
+        }, null, ct));
+    }
+
     public async Task<string?> FindCustomerIdByEmailAsync(string email, CancellationToken ct)
     {
         var found = await Call(() => new CustomerService(Client()).ListAsync(new CustomerListOptions { Email = email.Trim(), Limit = 2 }, null, ct));

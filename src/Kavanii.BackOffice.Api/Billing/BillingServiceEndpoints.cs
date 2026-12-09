@@ -159,7 +159,7 @@ public static class BillingServiceEndpoints
             OrgNumbers.Format(account.OrgNumber) is { Length: > 0 } number ? number : null,
             account.StripeSubscriptionId, account.FirstPaidUtc, account.TrialStartedUtc ?? account.RegisteredUtc, "AUD",
             account.CardExpiresUtc, account.Status == BillingStatuses.GracePeriod ? account.GraceEndsUtc : null,
-            new BillingProfileDto(account.PracticeName, account.Abn, account.BillingAddress, account.BillingEmail),
+            PracticeBillingEndpoints.Profile(account),
             await AddOnNames(db, ct), await ScheduledAsync(db, account, ct), await OutstandingAsync(db, account, ct)));
     }
 
@@ -197,8 +197,11 @@ public static class BillingServiceEndpoints
         var code = (request?.PlanCode ?? "").Trim().ToUpperInvariant();
         var plan = await db.Plans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == code && p.Active, ct);
         if (plan is null) return Error(StatusCodes.Status400BadRequest, "invalid_request", "Unknown or inactive planCode.");
-        if (!billing.IsAllowedReturnUrl(request?.ReturnUrl))
-            return Error(StatusCodes.Status400BadRequest, "invalid_return_url");
+        // Only a Stripe Checkout page comes back to Kavanii; changing a plan that's already set up happens here and now.
+        var changesExisting = account.StripeSubscriptionId is not null && account.Status != BillingStatuses.Cancelled;
+        if (!changesExisting && !billing.IsAllowedReturnUrl(request?.ReturnUrl))
+            return Error(StatusCodes.Status400BadRequest, "invalid_return_url",
+                "Payments can't be set up from this Kavanii site yet. Please contact Kavanii support.");
         if (!stripe.IsConfigured) return NotConnected();
 
         global::Kavanii.BackOffice.Api.Pricing.Promotion? promotion = null;
@@ -256,7 +259,8 @@ public static class BillingServiceEndpoints
         var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
         if (account is null) return Error(StatusCodes.Status404NotFound, "not_found");
         if (!billing.IsAllowedReturnUrl(request?.ReturnUrl))
-            return Error(StatusCodes.Status400BadRequest, "invalid_return_url");
+            return Error(StatusCodes.Status400BadRequest, "invalid_return_url",
+                "Payments can't be managed from this Kavanii site yet. Please contact Kavanii support.");
         if (account.StripeCustomerId is null) return Error(StatusCodes.Status409Conflict, "no_customer");
         if (!stripe.IsConfigured) return NotConnected();
 

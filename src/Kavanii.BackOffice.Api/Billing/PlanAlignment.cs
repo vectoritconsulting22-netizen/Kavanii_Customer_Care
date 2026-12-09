@@ -13,6 +13,9 @@ namespace Kavanii.BackOffice.Api.Billing;
 /// </summary>
 public static class PlanAlignment
 {
+    /// <summary>How the change log's reason starts for a plan set by practitioner count (not chosen by the practice).</summary>
+    public const string Reason = "Plan matched";
+
     /// <summary>The plan for <paramref name="practitioners"/> practitioners, or null when no practitioner plan is active.</summary>
     public static Plan? ForPractitioners(IEnumerable<Plan> plans, int practitioners)
     {

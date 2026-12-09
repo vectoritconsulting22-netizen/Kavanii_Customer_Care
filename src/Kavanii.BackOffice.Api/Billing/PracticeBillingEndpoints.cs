@@ -42,6 +42,13 @@ public sealed record HistoryItemDto(DateTime At, string Event, string? PreviousP
 public sealed record HistoryList(IReadOnlyList<HistoryItemDto> Items);
 
 /// <summary>
+/// The practice's own details as Kavanii holds them (Settings, practice details): ABN, email and address parts. Blank parts
+/// are left off. Used wherever staff haven't typed a billing ABN, address or email.
+/// </summary>
+public sealed record PracticeDetailsRequest(string? Abn, string? Email, string? Line1, string? Line2, string? City, string? State,
+    string? Postcode, string? Country);
+
+/// <summary>
 /// Billing & subscription in Kavanii (2026-12-08): one invoice as a tax invoice, and the subscription's history. Same service
 /// auth as the invoice list; a practice only ever sees its own.
 /// </summary>
@@ -54,10 +61,76 @@ public static class PracticeBillingEndpoints
         var practices = app.MapGroup("/api/v1/practices/{practiceId:guid}").WithTags("Service API: billing");
         practices.MapGet("/invoices/{invoiceId}", InvoiceDetail).RequireAuthorization(Policies.SubscriptionsRead);
         practices.MapGet("/history", History).RequireAuthorization(Policies.SubscriptionsRead);
+        practices.MapPut("/practice-details", SavePracticeDetails).RequireAuthorization(Policies.SubscriptionsWrite);
     }
 
+    /// <summary>Who invoices are made out to: what staff typed, else the practice's own details from Kavanii.</summary>
     internal static BillingProfileDto Profile(BillingAccount a) =>
-        new(a.PracticeName, a.Abn, a.BillingAddress, a.BillingEmail);
+        new(a.PracticeName, a.Abn ?? a.PracticeAbn, a.BillingAddress ?? a.PracticeAddress, a.BillingEmail ?? a.PracticeEmail);
+
+    /// <summary>
+    /// Kavanii sends the practice's details (decision 2026-12-09: the billing profile follows the practice details). A bad ABN or
+    /// email is left off rather than refused: these were typed into Kavanii, not here. When they change, the Stripe customer gets
+    /// the email and address too (unless staff typed their own), so Stripe's receipts match.
+    /// </summary>
+    private static async Task<IResult> SavePracticeDetails(Guid practiceId, PracticeDetailsRequest? request, BackOfficeDbContext db,
+        IStripeGateway stripe, TimeProvider clock, ILoggerFactory logs, CancellationToken ct)
+    {
+        var a = await db.BillingAccounts.FirstOrDefaultAsync(x => x.PracticeId == practiceId, ct);
+        if (a is null) return BillingServiceEndpoints.Error(StatusCodes.Status404NotFound, "not_found");
+        if (request is null) return Results.Ok(Profile(a));
+
+        var (abn, email, address, stripeAddress) = Clean(request);
+        if (abn == a.PracticeAbn && email == a.PracticeEmail && address == a.PracticeAddress) return Results.Ok(Profile(a));
+        a.PracticeAbn = abn;
+        a.PracticeEmail = email;
+        a.PracticeAddress = address;
+        a.UpdatedUtc = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+
+        if (a.StripeCustomerId is not null && stripe.IsConfigured)
+        {
+            try
+            {
+                await stripe.UpdateCustomerDetailsAsync(a.StripeCustomerId, a.BillingEmail ?? email,
+                    a.BillingAddress is null ? stripeAddress : null, ct);
+            }
+            catch (StripeGatewayException e)
+            {
+                // The profile is saved; Stripe gets it the next time the details change.
+                logs.CreateLogger(typeof(PracticeBillingEndpoints)).LogWarning(
+                    "Couldn't update the Stripe customer for practice {PracticeId}: {Error}", practiceId, e.Message);
+            }
+        }
+        return Results.Ok(Profile(a));
+    }
+
+    /// <summary>Pure: the details cleaned for the account (address one part per line) and for Stripe.</summary>
+    public static (string? Abn, string? Email, string? Address, StripeCustomerAddress? StripeAddress) Clean(PracticeDetailsRequest r)
+    {
+        static string? T(string? v, int max) => string.IsNullOrWhiteSpace(v) ? null : v.Trim().Length > max ? v.Trim()[..max] : v.Trim();
+        var abn = ZohoMove.Abn(r.Abn);
+        var check = LifecycleStaffEndpoints.CheckBillingDetails(new BillingDetailsRequest(null, null, T(r.Email, 254)));
+        var email = check.Error is null ? check.Email : null;
+        string? line1 = T(r.Line1, 200), line2 = T(r.Line2, 200), city = T(r.City, 100), state = T(r.State, 50),
+            postcode = T(r.Postcode, 20), country = T(r.Country, 60);
+        var place = string.Join(" ", new[] { city, state, postcode }.Where(p => p is not null));
+        var lines = new[] { line1, line2, place.Length > 0 ? place : null, country }.Where(l => l is not null).ToList();
+        var address = lines.Count == 0 ? null : string.Join("\n", lines);
+        if (address is { Length: > 500 }) address = address[..500];
+        var stripeAddress = line1 is null && city is null && postcode is null ? null
+            : new StripeCustomerAddress(line1, line2, city, state, postcode, CountryCode(country));
+        return (abn, email, address, stripeAddress);
+    }
+
+    /// <summary>Stripe wants a two-letter country; Kavanii practices are Australian unless they say otherwise.</summary>
+    private static string CountryCode(string? country) => country?.Trim().ToUpperInvariant() switch
+    {
+        null or "" or "AU" or "AUS" or "AUSTRALIA" => "AU",
+        "NZ" or "NZL" or "NEW ZEALAND" => "NZ",
+        { Length: 2 } two => two,
+        _ => "AU",
+    };
 
     private static SupplierDto Supplier(TaxInvoiceOptions o) =>
         new(Blank(o.LegalName), Blank(o.Abn), Blank(o.Address), Blank(o.Email));
@@ -149,6 +222,11 @@ public static class PracticeBillingEndpoints
             var by = By(c.ChangedBy);
             if (c.Field == SubscriptionChangeFields.Plan)
             {
+                // Set automatically from the practitioner count before a plan was chosen: not something the practice did.
+                if (c.Reason?.StartsWith(PlanAlignment.Reason, StringComparison.Ordinal) == true) continue;
+                // Choosing a plan already has its own "Plan chosen" row.
+                if (changes.Any(x => x.Field == SubscriptionChangeFields.Subscribed && Parse(x.NewValue).Code == c.NewValue
+                                     && Math.Abs((x.ChangedUtc - c.ChangedUtc).TotalMinutes) <= 1)) continue;
                 var before = c.OldValue is not null && plans.TryGetValue(c.OldValue, out var o) ? o : null;
                 var after = c.NewValue is not null && plans.TryGetValue(c.NewValue, out var n) ? n : null;
                 var kind = c.OldValue is null ? "Plan chosen"
@@ -158,15 +236,17 @@ public static class PracticeBillingEndpoints
                 items.Add(new HistoryItemDto(c.ChangedUtc, kind, Name(c.OldValue), Name(c.NewValue), c.ChangedUtc, "completed",
                     after is null ? null : $"Up to {after.Practitioners} practitioners", by));
             }
+            else if (c.Field == SubscriptionChangeFields.Subscribed)
+            {
+                var (code, interval, starts) = Parse(c.NewValue);
+                if (code is null) continue;
+                var later = starts is { } s && s > c.ChangedUtc.AddMinutes(5);
+                items.Add(new HistoryItemDto(c.ChangedUtc, "Plan chosen", null, Name(code), starts ?? c.ChangedUtc, later ? "pending" : "completed",
+                    (interval == BillingIntervals.Year ? "Paid yearly. " : "Paid monthly. ")
+                    + (later ? $"Starts when the trial ends, {starts:d MMM yyyy}. The first payment is taken then" : "Started straight away"), by));
+            }
             else if (c.Field == SubscriptionChangeFields.Scheduled)
             {
-                static (string? Code, string? Interval, DateTime? At) Parse(string? v)
-                {
-                    var parts = (v ?? "").Split('|');
-                    return parts.Length < 3 || parts[0].Length == 0 ? (null, null, null)
-                        : (parts[0], parts[1], DateTime.TryParse(parts[2], System.Globalization.CultureInfo.InvariantCulture,
-                            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var d) ? d : null);
-                }
                 var (newCode, _, newAt) = Parse(c.NewValue);
                 var (oldCode, _, oldAt) = Parse(c.OldValue);
                 var planNow = Name(PlanAt(c.ChangedUtc));
@@ -222,7 +302,32 @@ public static class PracticeBillingEndpoints
         if (account.TrialStartedUtc is { } started && !items.Any(i => i.Event == "Trial started"))
             items.Add(new HistoryItemDto(started, "Trial started", null, "Trial", started, "completed", "Free trial", "Automatic"));
 
-        return items.OrderByDescending(i => i.At).Take(MaxHistory).ToList();
+        return WithoutRepeats(items.OrderByDescending(i => i.At)).Take(MaxHistory).ToList();
+    }
+
+    private static (string? Code, string? Interval, DateTime? At) Parse(string? v)
+    {
+        var parts = (v ?? "").Split('|');
+        return parts.Length < 3 || parts[0].Length == 0 ? (null, null, null)
+            : (parts[0], parts[1], DateTime.TryParse(parts[2], System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var d) ? d : null);
+    }
+
+    /// <summary>
+    /// The same event written twice a moment apart (two syncs at once) shows once. Rows more than two minutes apart, or that
+    /// differ in anything shown, are all kept.
+    /// </summary>
+    private static List<HistoryItemDto> WithoutRepeats(IEnumerable<HistoryItemDto> newestFirst)
+    {
+        var kept = new List<HistoryItemDto>();
+        foreach (var i in newestFirst)
+        {
+            if (kept.Any(k => k.Event == i.Event && k.PreviousPlan == i.PreviousPlan && k.NewPlan == i.NewPlan && k.Status == i.Status
+                              && k.Details == i.Details && k.By == i.By && Math.Abs((k.At - i.At).TotalMinutes) <= 2))
+                continue;
+            kept.Add(i);
+        }
+        return kept;
     }
 
     internal static string Money(long cents) =>

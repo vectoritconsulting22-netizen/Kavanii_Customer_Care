@@ -69,6 +69,15 @@ public sealed class FakeStripeGateway : IStripeGateway
         return Task.FromResult(CustomersByEmail.TryGetValue(email.Trim(), out var id) ? id : null);
     }
 
+    public List<(string CustomerId, string? Email, StripeCustomerAddress? Address)> CustomerUpdates { get; } = [];
+
+    public Task UpdateCustomerDetailsAsync(string customerId, string? email, StripeCustomerAddress? address, CancellationToken ct)
+    {
+        Calls.Enqueue("UpdateCustomerDetails");
+        CustomerUpdates.Add((customerId, email, address));
+        return Task.CompletedTask;
+    }
+
     public Task<string> CreateCustomerAsync(Guid practiceId, string practiceName, CancellationToken ct)
     {
         Calls.Enqueue("CreateCustomer");
