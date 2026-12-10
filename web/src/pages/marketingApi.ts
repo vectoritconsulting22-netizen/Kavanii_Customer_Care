@@ -160,7 +160,7 @@ export interface TodayList {
   byOwner: { owner: string; count: number }[];
 }
 
-export const leadSources = ['manual', 'places', 'website', 'referral', 'event'] as const;
+export const leadSources = ['manual', 'places', 'website', 'referral', 'event', 'chat'] as const;
 export const leadSizes = ['solo', 'small', 'medium', 'large'] as const;
 export const sizeLabels: Record<string, string> = {
   solo: 'Solo',
@@ -205,6 +205,8 @@ export interface LeadSummary {
   linkedAccountId: string | null;
   updatedUtc: string;
   stage: LeadStage;
+  /** hot, warm or cold, from the score (Marketing → Leads & prospects → Scoring). */
+  band?: string | null;
 }
 
 /** new, then mql (marketing-qualified, at the score threshold), then sql once handed to Sales. */
@@ -258,6 +260,10 @@ export interface LeadDetail {
   linkedAccountId: string | null;
   linkedAccountName: string | null;
   lastContactedUtc: string | null;
+  band?: string | null;
+  practiceType?: string | null;
+  practitionerCount?: number | null;
+  locationCount?: number | null;
   callCheck: CallCheck;
   createdUtc: string;
   updatedUtc: string;

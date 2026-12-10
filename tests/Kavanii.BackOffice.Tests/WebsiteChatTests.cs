@@ -103,8 +103,12 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
         // Nobody in sales online: the booking link, no "nobody is free" line, and the ticket is tagged sales.
         var (_, first) = await ChatTestKit.StartWebChat(factory, "Hi, can I book a demo for our clinic?");
         Assert.False(first.GetProperty("withAssistant").GetBoolean());
-        var said = ChatTestKit.Messages(first).Single(ChatTestKit.FromAssistant).GetProperty("text").GetString()!;
+        var fromAssistant = ChatTestKit.Messages(first).Where(ChatTestKit.FromAssistant).ToList();
+        var said = fromAssistant[0].GetProperty("text").GetString()!;
         Assert.Contains(booking, said);
+        // While nobody from sales is online, the assistant asks one question about the practice (chat intelligence).
+        Assert.Equal(2, fromAssistant.Count);
+        Assert.Contains("what kind of practice", fromAssistant[1].GetProperty("text").GetString()!);
         Assert.Contains("sales team isn't online", said);
         Assert.DoesNotContain("Nobody is free", said);
         var firstTicket = await Ticket(first);
@@ -114,7 +118,7 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
         // A support agent online isn't a salesperson.
         await ChatTestKit.AvailableAgent(factory);
         var (_, second) = await ChatTestKit.StartWebChat(factory, "I'd like to talk to your sales team");
-        Assert.Contains(booking, ChatTestKit.Messages(second).Single(ChatTestKit.FromAssistant).GetProperty("text").GetString());
+        Assert.Contains(booking, ChatTestKit.Messages(second).First(ChatTestKit.FromAssistant).GetProperty("text").GetString());
 
         // A salesperson online (the "sales" skill): the chat is theirs and the visitor is told they're joining.
         var (_, salesId) = await ChatTestKit.AvailableAgent(factory);

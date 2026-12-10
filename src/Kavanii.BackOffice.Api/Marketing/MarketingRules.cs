@@ -23,7 +23,7 @@ public static partial class MarketingRules
     [
         "physiotherapy", "chiropractic", "podiatry", "psychology", "dental", "occupational therapy", "osteopathy",
         "speech pathology", "dietetics", "exercise physiology", "massage and myotherapy", "general practice",
-        "medical specialist",
+        "medical specialist", "allied health", "ophthalmology",
     ];
 
     /// <summary>Kavanii's best-fit specialties (allied health), worth the most points.</summary>
@@ -177,53 +177,56 @@ public static partial class MarketingRules
     /// <summary>Points for a lead whose contact clicked a link in one of our marketing emails.</summary>
     public const int EngagedPoints = 10;
 
-    public static LeadScore Score(Lead lead, IReadOnlyList<(double Lat, double Lng)> customerLocations)
+    public static LeadScore Score(Lead lead, IReadOnlyList<(double Lat, double Lng)> customerLocations,
+        ScoreWeights? weights = null)
     {
+        var w = weights ?? ScoreWeights.Default;
         var reasons = new List<ScoreReason>();
         if (lead.Status == LeadStatuses.DoNotContact)
             return new LeadScore(0, [new ScoreReason("Do not contact", 0)]);
 
         var specialty = lead.Specialty?.Trim().ToLowerInvariant();
         if (specialty is not null && CoreSpecialties.Contains(specialty))
-            reasons.Add(new ScoreReason($"Core specialty ({specialty})", 25));
+            reasons.Add(new ScoreReason($"Core specialty ({specialty})", w[ScoreWeights.CoreSpecialty]));
         else if (specialty is not null && Specialties.Contains(specialty))
-            reasons.Add(new ScoreReason($"Supported specialty ({specialty})", 15));
-        else if (specialty is not null) reasons.Add(new ScoreReason("Other specialty", 5));
+            reasons.Add(new ScoreReason($"Supported specialty ({specialty})", w[ScoreWeights.SupportedSpecialty]));
+        else if (specialty is not null) reasons.Add(new ScoreReason("Other specialty", w[ScoreWeights.OtherSpecialty]));
 
         switch (lead.SizeEstimate)
         {
-            case LeadSizes.Solo: reasons.Add(new ScoreReason("Solo practitioner", 8)); break;
-            case LeadSizes.Small: reasons.Add(new ScoreReason("Small practice (2 to 5)", 15)); break;
-            case LeadSizes.Medium: reasons.Add(new ScoreReason("Medium practice (6 to 15)", 20)); break;
-            case LeadSizes.Large: reasons.Add(new ScoreReason("Large practice (16 or more)", 12)); break;
+            case LeadSizes.Solo: reasons.Add(new ScoreReason("Solo practitioner", w[ScoreWeights.SizeSolo])); break;
+            case LeadSizes.Small: reasons.Add(new ScoreReason("Small practice (2 to 5)", w[ScoreWeights.SizeSmall])); break;
+            case LeadSizes.Medium: reasons.Add(new ScoreReason("Medium practice (6 to 15)", w[ScoreWeights.SizeMedium])); break;
+            case LeadSizes.Large: reasons.Add(new ScoreReason("Large practice (16 or more)", w[ScoreWeights.SizeLarge])); break;
         }
 
-        if (lead.ReviewCount is >= 50) reasons.Add(new ScoreReason($"{lead.ReviewCount} Google reviews", 10));
-        else if (lead.ReviewCount is >= 10) reasons.Add(new ScoreReason($"{lead.ReviewCount} Google reviews", 5));
-        if (lead.Rating is >= 4.5) reasons.Add(new ScoreReason($"Rated {lead.Rating:0.0}", 5));
+        if (lead.ReviewCount is >= 50) reasons.Add(new ScoreReason($"{lead.ReviewCount} Google reviews", w[ScoreWeights.Reviews50]));
+        else if (lead.ReviewCount is >= 10) reasons.Add(new ScoreReason($"{lead.ReviewCount} Google reviews", w[ScoreWeights.Reviews10]));
+        if (lead.Rating is >= 4.5) reasons.Add(new ScoreReason($"Rated {lead.Rating:0.0}", w[ScoreWeights.Rating45]));
 
-        if (!string.IsNullOrWhiteSpace(lead.Website)) reasons.Add(new ScoreReason("Has a website", 10));
+        if (!string.IsNullOrWhiteSpace(lead.Website)) reasons.Add(new ScoreReason("Has a website", w[ScoreWeights.Website]));
 
         if (lead.Latitude is { } lat && lead.Longitude is { } lng && customerLocations.Count > 0)
         {
             var nearest = customerLocations.Min(c => DistanceKm(lat, lng, c.Lat, c.Lng));
-            if (nearest <= 10) reasons.Add(new ScoreReason($"Customer within {Math.Ceiling(nearest)} km", 10));
-            else if (nearest <= 25) reasons.Add(new ScoreReason($"Customer within {Math.Ceiling(nearest)} km", 5));
+            if (nearest <= 10) reasons.Add(new ScoreReason($"Customer within {Math.Ceiling(nearest)} km", w[ScoreWeights.CustomerWithin10]));
+            else if (nearest <= 25) reasons.Add(new ScoreReason($"Customer within {Math.Ceiling(nearest)} km", w[ScoreWeights.CustomerWithin25]));
         }
 
         switch (lead.Status)
         {
-            case LeadStatuses.Proposal: reasons.Add(new ScoreReason("Proposal sent", 20)); break;
-            case LeadStatuses.DemoCompleted: reasons.Add(new ScoreReason("Demo completed", 18)); break;
-            case LeadStatuses.DemoBooked: reasons.Add(new ScoreReason("Demo booked", 15)); break;
-            case LeadStatuses.Interested: reasons.Add(new ScoreReason("Interested", 10)); break;
-            case LeadStatuses.FollowUp: reasons.Add(new ScoreReason("Following up", 6)); break;
-            case LeadStatuses.Contacted: reasons.Add(new ScoreReason("Contacted", 8)); break;
-            case LeadStatuses.Researching: reasons.Add(new ScoreReason("Being researched", 3)); break;
+            case LeadStatuses.Proposal: reasons.Add(new ScoreReason("Proposal sent", w[ScoreWeights.Proposal])); break;
+            case LeadStatuses.DemoCompleted: reasons.Add(new ScoreReason("Demo completed", w[ScoreWeights.DemoCompleted])); break;
+            case LeadStatuses.DemoBooked: reasons.Add(new ScoreReason("Demo booked", w[ScoreWeights.DemoBooked])); break;
+            case LeadStatuses.Interested: reasons.Add(new ScoreReason("Interested", w[ScoreWeights.Interested])); break;
+            case LeadStatuses.FollowUp: reasons.Add(new ScoreReason("Following up", w[ScoreWeights.FollowUp])); break;
+            case LeadStatuses.Contacted: reasons.Add(new ScoreReason("Contacted", w[ScoreWeights.Contacted])); break;
+            case LeadStatuses.Researching: reasons.Add(new ScoreReason("Being researched", w[ScoreWeights.Researching])); break;
         }
-        if (lead.EmailConsent || lead.CallConsent) reasons.Add(new ScoreReason("Agreed to hear from us", 5));
-        if (lead.EngagedUtc is not null) reasons.Add(new ScoreReason("Clicked a marketing email", EngagedPoints));
+        if (lead.EmailConsent || lead.CallConsent) reasons.Add(new ScoreReason("Agreed to hear from us", w[ScoreWeights.Consent]));
+        if (lead.EngagedUtc is not null) reasons.Add(new ScoreReason("Clicked a marketing email", w[ScoreWeights.EmailEngaged]));
 
+        reasons.RemoveAll(r => r.Points == 0);
         return new LeadScore(Math.Clamp(reasons.Sum(r => r.Points), 0, 100), reasons);
     }
 

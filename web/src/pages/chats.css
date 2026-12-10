@@ -998,3 +998,11 @@ button.chats-row-take {
     max-height: 22rem;
   }
 }
+
+.chats-journey {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.25rem;
+  max-height: 8rem;
+  overflow: auto;
+  word-break: break-all;
+}

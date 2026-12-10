@@ -1,5 +1,6 @@
 // Market research (Google Places) and the leads pipeline, shortlist and lead detail.
 import { CallButton } from './contactCentreCall';
+import { bandLabel, bandTone } from './webInsightsApi';
 import { useState, type FormEvent } from 'react';
 import { api, errorMessage, formatDate, formatDay, type Me } from '../api';
 import { Markdown } from './knowledgeMarkdown';
@@ -450,6 +451,7 @@ function LeadsList({ me }: { me: Me }) {
               <tr key={l.id}>
                 <td data-label="Score">
                   <ScoreBar value={l.score} />
+                  {bandLabel(l.band) && <span className={`badge ${bandTone(l.band)} small`}>{bandLabel(l.band)}</span>}
                 </td>
                 <td data-label="Practice">
                   <a className="mkt-practice" href={`#/marketing/leads/${l.id}`}>
@@ -626,6 +628,17 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
             <span className="mkt-band-score">
               <ScoreBar value={lead.score} /> <span>score</span>
             </span>
+            {bandLabel(lead.band) && (
+              <a className={`badge ${bandTone(lead.band)}`} href="#/marketing/scoring" title="How bands work">
+                {bandLabel(lead.band)} lead
+              </a>
+            )}
+            {lead.practitionerCount != null && (
+              <span>
+                {lead.practitionerCount === 1 ? 'Solo' : `${lead.practitionerCount} practitioners`}
+                {lead.locationCount != null && lead.locationCount > 1 ? `, ${lead.locationCount} locations` : ''}
+              </span>
+            )}
             {area && (
               <span>
                 <Icon name="mapPin" size={14} /> {area}

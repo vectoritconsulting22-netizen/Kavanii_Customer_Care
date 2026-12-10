@@ -165,7 +165,15 @@ public static partial class WebsiteChat
 }
 
 public sealed record WebsiteChatSaveRequest(bool? Enabled, string? Title, string? Colour, string? Greeting, string? Position,
-    IReadOnlyList<string>? Origins, string? PublicUrl, string? ScriptPath, string? LayoutPath, string? BookingUrl = null);
+    IReadOnlyList<string>? Origins, string? PublicUrl, string? ScriptPath, string? LayoutPath, string? BookingUrl = null,
+    WebsiteIntelligenceSettings? Intelligence = null);
+
+/// <summary>Privacy and tracking, retention, and the sales side of the chat (Support → Website chat). Null = leave as it is.</summary>
+public sealed record WebsiteIntelligenceSettings(bool? Tracking, string? PrivacyUrl, string? PageGroups,
+    IReadOnlyList<string>? AppOrigins, int? EventDays, int? SessionMonths, int? UnlinkedChatMonths, bool? Qualify,
+    bool? Insights, bool? Leads, IReadOnlyList<string>? ComingSoon, string? ComingSoonReply);
+
+public sealed record PracticeTypeOption(string Key, string Label, string Group);
 
 public sealed record WebsiteChatCheck(string Key, string Label, bool Ok, string Detail);
 
@@ -175,7 +183,8 @@ public sealed record WebsiteChatDto(bool Enabled, string Title, string Colour, s
     IReadOnlyList<string> Origins, string PublicUrl, bool PublicUrlSaved, string ScriptPath, string ScriptUrl,
     string? LayoutPath, string Snippet, bool WebsiteConnected, string? WebsiteRepository, string? WebsiteSiteUrl,
     string WebsiteMode, IReadOnlyList<WebsiteChatCheck> Checks, int ChatsLast30Days, int AgentsOnline, bool CanEdit,
-    string? BookingUrl, int SalesOnline);
+    string? BookingUrl, int SalesOnline, WebsiteIntelligenceSettings Intelligence, IReadOnlyList<PracticeTypeOption> PracticeTypes,
+    bool AiConnected);
 
 /// <summary>Support → Website chat (staff) and the public settings the widget reads.</summary>
 public static class WebsiteChatEndpoints
@@ -202,6 +211,10 @@ public static class WebsiteChatEndpoints
         colour = WebsiteChat.Colour(config),
         greeting = WebsiteChat.Greeting(config),
         position = WebsiteChat.Position(config),
+        // Privacy: whether the website may count visits, and the privacy policy link. The booking link stays private: the
+        // widget reports link clicks and the Back Office decides which were the booking link.
+        tracking = Visitors.VisitorSettings.TrackingOn(config),
+        privacyUrl = Visitors.VisitorSettings.PrivacyUrl(config),
     });
 
     private static async Task<IResult> Get(HttpContext http, IConfiguration config, BackOfficeDbContext db, TimeProvider clock,
@@ -253,8 +266,22 @@ public static class WebsiteChatEndpoints
             WebsiteChat.Position(config), origins, api, !string.IsNullOrWhiteSpace(config[WebsiteChat.PublicUrlKey]),
             WebsiteChat.ScriptPath(config), WebsiteChat.ScriptUrl(WebsiteChat.ScriptPath(config)), WebsiteChat.LayoutPath(config),
             WebsiteChat.Snippet(api), website.Configured, website.Repository, website.SiteUrl, website.Mode, checks, chats, agents,
-            http.User.HasClaim(Perms.ClaimType, Perms.StaffEdit), booking, sales);
+            http.User.HasClaim(Perms.ClaimType, Perms.StaffEdit), booking, sales, IntelligenceOf(config),
+            Visitors.PracticeTypes.All.Select(t => new PracticeTypeOption(t.Key, t.Label, t.Group)).ToList(),
+            http.RequestServices.GetService<Ai.IAiFeatures>()?.IsAvailable(Visitors.ChatIntelligencePurposes.Insights, true) == true);
     }
+
+    internal static WebsiteIntelligenceSettings IntelligenceOf(IConfiguration c) => new(
+        Visitors.VisitorSettings.TrackingOn(c), Visitors.VisitorSettings.PrivacyUrl(c),
+        string.IsNullOrWhiteSpace(c[Visitors.VisitorSettings.PageGroupsKey]) ? Visitors.VisitorSettings.DefaultPageGroups : c[Visitors.VisitorSettings.PageGroupsKey],
+        (c[Visitors.VisitorSettings.AppOriginsKey] ?? "").Split([',', '\n', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+        Visitors.VisitorSettings.EventDays(c), Visitors.VisitorSettings.SessionMonths(c), Visitors.VisitorSettings.UnlinkedChatMonths(c),
+        Visitors.ChatIntelligenceSettings.Qualify(c), Visitors.ChatIntelligenceSettings.Insights(c), Visitors.ChatIntelligenceSettings.Leads(c),
+        Visitors.ChatIntelligenceSettings.ComingSoon(c).ToList(),
+        string.IsNullOrWhiteSpace(c[Visitors.ChatIntelligenceSettings.ComingSoonReplyKey])
+            ? Visitors.ChatIntelligenceSettings.DefaultComingSoonReply : c[Visitors.ChatIntelligenceSettings.ComingSoonReplyKey]);
+
+    private static string? Flag(bool? value) => value is null ? null : value.Value ? "true" : "false";
 
     private static async Task<IResult> Save(WebsiteChatSaveRequest? request, HttpContext http, BackOfficeDbContext db,
         StoredSettingsStore store, IDataProtectionProvider protection, IServiceProvider sp, AuditLog audit, TimeProvider clock,
@@ -275,6 +302,24 @@ public static class WebsiteChatEndpoints
             [WebsiteChat.LayoutPathKey] = request.LayoutPath,
             [WebsiteChat.BookingUrlKey] = request.BookingUrl,
         };
+        // Privacy, retention and the sales side: only what was sent changes (a blank text setting goes back to its default).
+        var intel = new Dictionary<string, string?>();
+        if (request.Intelligence is { } i)
+        {
+            void Set(string key, string? value, bool sent) { if (sent) intel[key] = value; }
+            Set(Visitors.VisitorSettings.TrackingKey, Flag(i.Tracking), i.Tracking is not null);
+            Set(Visitors.VisitorSettings.PrivacyUrlKey, i.PrivacyUrl, i.PrivacyUrl is not null);
+            Set(Visitors.VisitorSettings.PageGroupsKey, i.PageGroups, i.PageGroups is not null);
+            Set(Visitors.VisitorSettings.AppOriginsKey, i.AppOrigins is null ? null : string.Join(",", i.AppOrigins.Select(o => o.Trim().TrimEnd('/')).Where(o => o.Length > 0)), i.AppOrigins is not null);
+            Set(Visitors.VisitorSettings.EventDaysKey, i.EventDays?.ToString(), i.EventDays is not null);
+            Set(Visitors.VisitorSettings.SessionMonthsKey, i.SessionMonths?.ToString(), i.SessionMonths is not null);
+            Set(Visitors.VisitorSettings.UnlinkedChatMonthsKey, i.UnlinkedChatMonths?.ToString(), i.UnlinkedChatMonths is not null);
+            Set(Visitors.ChatIntelligenceSettings.QualifyKey, Flag(i.Qualify), i.Qualify is not null);
+            Set(Visitors.ChatIntelligenceSettings.InsightsKey, Flag(i.Insights), i.Insights is not null);
+            Set(Visitors.ChatIntelligenceSettings.LeadsKey, Flag(i.Leads), i.Leads is not null);
+            Set(Visitors.ChatIntelligenceSettings.ComingSoonKey, i.ComingSoon is null ? null : i.ComingSoon.Count == 0 ? "none" : string.Join(",", i.ComingSoon), i.ComingSoon is not null);
+            Set(Visitors.ChatIntelligenceSettings.ComingSoonReplyKey, i.ComingSoonReply, i.ComingSoonReply is not null);
+        }
         var errors = new Dictionary<string, string[]>();
         var clean = new Dictionary<string, string?>();
         foreach (var (key, raw) in values)
@@ -282,6 +327,16 @@ public static class WebsiteChatEndpoints
             var value = raw?.Trim();
             if (string.IsNullOrEmpty(value)) { clean[key] = null; continue; }
             if (WebsiteChat.Validate(key, value) is { } problem) errors[key] = [problem];
+            else clean[key] = value;
+        }
+        foreach (var (key, raw) in intel)
+        {
+            var value = raw?.Trim();
+            if (string.IsNullOrEmpty(value)) { clean[key] = null; continue; }
+            var problem = Visitors.VisitorSettings.Keys.Contains(key) ? Visitors.VisitorSettings.Validate(key, value)
+                : key == Visitors.ChatIntelligenceSettings.ComingSoonKey && value == "none" ? null
+                : Visitors.ChatIntelligenceSettings.Validate(key, value);
+            if (problem is not null) errors[key] = [problem];
             else clean[key] = value;
         }
         if (errors.Count > 0) return Results.Problem(statusCode: 400, title: string.Join(" ", errors.Values.SelectMany(e => e)));

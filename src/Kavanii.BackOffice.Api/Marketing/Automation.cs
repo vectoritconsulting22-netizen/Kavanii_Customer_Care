@@ -178,7 +178,10 @@ public static class JobNames
     public const string Engage = "engage";
     public const string RevenueSnapshot = "revenue-snapshot";
     public const string RetentionSignals = "retention-signals";
-    public static readonly string[] All = [MarketingUpkeep, SeoAgent, CustomerHealth, Engage, RevenueSnapshot, RetentionSignals];
+    public const string WebsiteVisits = "website-visits";
+    public const string ChatIntelligence = "chat-intelligence";
+    public static readonly string[] All =
+        [MarketingUpkeep, SeoAgent, CustomerHealth, Engage, RevenueSnapshot, RetentionSignals, WebsiteVisits, ChatIntelligence];
 
     public static string Label(string job) => job switch
     {
@@ -188,6 +191,8 @@ public static class JobNames
         Engage => "Sequences, reviews and scheduled posts (every 15 minutes)",
         RevenueSnapshot => "Revenue snapshots (nightly)",
         RetentionSignals => "Retention risk scores (nightly)",
+        WebsiteVisits => "Website visit totals and retention (nightly)",
+        ChatIntelligence => "Website chat summaries and hot-lead alerts (every 15 minutes)",
         _ => job,
     };
 }
@@ -336,6 +341,8 @@ public static class JobRunner
             Describe(await sp.GetRequiredService<Analytics.RevenueSnapshotService>().RunAsync(false, ct)),
         JobNames.RetentionSignals => async (sp, ct) =>
             Describe(await sp.GetRequiredService<Retention.RetentionSignalService>().RunAsync(readUsage: true, ct)),
+        JobNames.WebsiteVisits => async (sp, ct) => Describe(await sp.GetRequiredService<Visitors.VisitorJobs>().RunAsync(ct)),
+        JobNames.ChatIntelligence => async (sp, ct) => Describe(await sp.GetRequiredService<Visitors.ChatInsightsJob>().RunAsync(ct)),
         _ => null,
     };
 

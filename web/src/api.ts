@@ -50,6 +50,8 @@ export const P = {
   marketingView: 'marketing.marketing:view',
   marketingEdit: 'marketing.marketing:edit',
   marketingOversight: 'marketing.oversight:edit',
+  webInsightsView: 'marketing.web-insights:view',
+  scoringEdit: 'marketing.scoring:edit',
   marketingSeoEdit: 'marketing.seo:edit',
   marketingContentEdit: 'marketing.content:edit',
   staffView: 'admin.staff:view',

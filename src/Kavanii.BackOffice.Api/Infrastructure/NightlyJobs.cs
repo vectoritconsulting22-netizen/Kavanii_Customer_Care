@@ -32,6 +32,7 @@ public sealed class NightlyJobsService(IServiceProvider services, IConfiguration
                 await RunAsync(Marketing.JobNames.CustomerHealth, stoppingToken);
                 await RunAsync(Marketing.JobNames.RevenueSnapshot, stoppingToken);
                 await RunAsync(Marketing.JobNames.RetentionSignals, stoppingToken);
+                await RunAsync(Marketing.JobNames.WebsiteVisits, stoppingToken);
                 lastRun = today;
             }
             try { await Task.Delay(TimeSpan.FromMinutes(15), clock, stoppingToken); }

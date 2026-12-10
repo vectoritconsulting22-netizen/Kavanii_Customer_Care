@@ -82,6 +82,12 @@ public static class Perms
     public const string MarketingSeoEdit = "marketing.seo:edit";
     public const string MarketingContentEdit = "marketing.content:edit";
 
+    /// <summary>Website and chat analytics totals (Marketing → Website and chat). Marketing view also opens them.</summary>
+    public const string WebInsightsView = "marketing.web-insights:view";
+
+    /// <summary>Lead scoring weights, Hot and Warm bands and hot-lead alerts. Marketing oversight also allows it.</summary>
+    public const string ScoringEdit = "marketing.scoring:edit";
+
     // Administration
     public const string StaffView = "admin.staff:view";
     public const string StaffCreate = "admin.staff:create";
@@ -186,6 +192,11 @@ public static class Perms
                 [Edit]),
             new("marketing.oversight", "Marketing oversight",
                 "Approve campaigns and content they submitted themselves, and archive campaigns.", [Edit]),
+            new("marketing.web-insights", "Website and chat insights",
+                "Visitor and chat totals: sources, locations, practice types and the funnel. Names need Marketing view.", [View]),
+            new("marketing.scoring", "Lead scoring",
+                "Change lead score weights, the Hot and Warm bands and hot-lead alerts. (Marketing oversight includes this.)",
+                [Edit]),
         ]),
         new("admin", "Administration", "Running the Back Office itself.", "admin",
         [
@@ -232,6 +243,7 @@ public static class Perms
         [MarketingOversight] = [MarketingEdit],
         [MarketingSeoEdit] = [MarketingView],
         [MarketingContentEdit] = [MarketingView],
+        [ScoringEdit] = [MarketingView],
         [StaffCreate] = [RolesView],
         [StaffEdit] = [RolesView],
         [RolesView] = [StaffView],
@@ -295,7 +307,7 @@ public static class Perms
         CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView,
         TrialsEdit, BillingView, BillingEdit, ForecastEdit, TicketsView, TicketsEdit, DeskSettingsEdit, DeskSupervise, AccessResetsEdit,
         AccessResetsApprove, CallsUse, OutboundAiUse, TechnicalUse, KnowledgePublishedView, KnowledgeDraftsView,
-        KnowledgeEdit, KnowledgeOversight, MarketingView, MarketingEdit, MarketingOversight, StaffView, StaffCreate, StaffEdit, RolesView,
+        KnowledgeEdit, KnowledgeOversight, MarketingView, MarketingEdit, MarketingOversight, WebInsightsView, ScoringEdit, StaffView, StaffCreate, StaffEdit, RolesView,
         RolesCreate, RolesEdit, RolesDelete, AuditView, ConnectionsView, AiAdminView, MoneyEdit, MoneyApprove,
         OutstandingEdit, ExportView, NoticesEdit,
     ];
@@ -318,13 +330,13 @@ public static class Perms
         StaffRole.Sales =>
         [
             CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, TrialsView, TrialsEdit, BillingView,
-            CallsUse, OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView,
+            CallsUse, OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView, WebInsightsView,
         ],
         StaffRole.Technical => [TechnicalUse, KnowledgePublishedView],
         StaffRole.Marketing =>
         [
             CustomersView, CustomersEdit, DashboardView, InsightsView, TrialsView, KnowledgePublishedView,
-            KnowledgeDraftsView, MarketingView, MarketingEdit,
+            KnowledgeDraftsView, MarketingView, MarketingEdit, WebInsightsView,
         ],
         _ => [],
     });
@@ -356,7 +368,7 @@ public static class Perms
         (new("6b1c0f0e-0000-4000-8000-000000000008"), "Marketing manager",
             "Runs marketing: approves campaigns and content, sets automation and spending caps, sees revenue.", StaffRole.Marketing,
             [CustomersView, DashboardView, RevenueView, InsightsView, RetentionView, TrialsView, KnowledgePublishedView,
-             MarketingView, MarketingEdit, MarketingOversight]),
+             MarketingView, MarketingEdit, MarketingOversight, WebInsightsView, ScoringEdit]),
         (new("6b1c0f0e-0000-4000-8000-000000000009"), "SEO specialist",
             "Audits the website, approves SEO fixes and keeps the keyword register. Sees the rest of Marketing.",
             StaffRole.Marketing, [CustomersView, KnowledgePublishedView, MarketingView, MarketingSeoEdit]),

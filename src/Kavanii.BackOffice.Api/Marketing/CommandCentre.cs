@@ -38,6 +38,8 @@ public static class RecommendationSources
     public const string UsageCap = "usage-cap";
     public const string BacklinkOutreach = "backlink-outreach";
     public const string ReviewAlert = "review-alert";
+    public const string HotLead = Visitors.ChatIntelligenceCandidates.HotLeadSource;
+    public const string WebsiteChat = Visitors.ChatIntelligenceCandidates.WebsiteChatSource;
 }
 
 public static class RecommendationImpacts
@@ -256,6 +258,7 @@ public sealed class CommandCentre(BackOfficeDbContext db)
         list.AddRange(await AdsManager.CandidatesAsync(db, now, ct));
         list.AddRange(await AbTests.CandidatesAsync(db, now, ct));
         list.AddRange(await StrategyPlanner.CandidatesAsync(db, now, ct));
+        list.AddRange(await Visitors.ChatIntelligenceCandidates.CandidatesAsync(db, now, ct));
         return list;
     }
 

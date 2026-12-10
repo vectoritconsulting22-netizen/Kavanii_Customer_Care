@@ -229,6 +229,8 @@ public static partial class MarketingEndpoints
         [IntentSignals.DemoRequest] = "Asked for a demo",
         [IntentSignals.EmailClick] = "Clicked a link in an email",
         [IntentSignals.Reply] = "Replied to us",
+        [IntentSignals.Chat] = "Chatted on the website",
+        [IntentSignals.Trial] = "Started a free trial",
     };
 
     internal static void RecordSignal(BackOfficeDbContext db, Lead lead, string kind, string? detail, string by, DateTime now)
@@ -238,6 +240,8 @@ public static partial class MarketingEndpoints
             case IntentSignals.WebsiteForm: lead.IntentWebsiteForms++; break;
             case IntentSignals.DemoRequest: lead.IntentDemoRequests++; break;
             case IntentSignals.EmailClick: lead.IntentEmailClicks++; break;
+            case IntentSignals.Chat: lead.IntentChats++; break;
+            case IntentSignals.Trial: lead.IntentTrials++; break;
             default: lead.IntentReplies++; break;
         }
         lead.LastIntentUtc = now;

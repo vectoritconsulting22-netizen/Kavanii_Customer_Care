@@ -16,7 +16,9 @@ public sealed class RequireBackOfficeHeaderMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context)
     {
         var path = context.Request.Path;
-        var isStaffApi = path.StartsWithSegments("/api") && !path.StartsWithSegments("/api/v1");
+        // Website visit beacons (navigator.sendBeacon) can't send custom headers; that endpoint checks the origin itself.
+        var isStaffApi = path.StartsWithSegments("/api") && !path.StartsWithSegments("/api/v1") &&
+                         !path.StartsWithSegments(Visitors.VisitorEndpoints.Path);
         var isSafe = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method) ||
                      HttpMethods.IsOptions(context.Request.Method);
 

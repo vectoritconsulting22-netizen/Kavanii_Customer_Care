@@ -24,6 +24,7 @@ import {
   type ChatQueue,
   type ChatQueueRow,
 } from './chatsApi';
+import { ChatJourneyCard } from './chatJourney';
 import './desk.css';
 import './chats.css';
 
@@ -1108,6 +1109,8 @@ function CustomerCard({
           </ul>
         </>
       )}
+
+      <ChatJourneyCard chatId={chat.id} />
 
       <h3>First reply SLA</h3>
       <FirstReply context={context} now={now} />

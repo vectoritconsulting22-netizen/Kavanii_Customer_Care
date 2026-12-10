@@ -2513,7 +2513,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Runs the Back Office: adds staff, sets up roles and can work every area except prices.",
                             IsBuiltIn = true,
                             Name = "Admin",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2524,7 +2524,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Everything an Admin can do, plus prices, plans and promotions.",
                             IsBuiltIn = true,
                             Name = "Platform owner",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.prices:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,admin.self-approve:edit,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.prices:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,admin.self-approve:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2546,7 +2546,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Finds and nurtures new practices: research, leads, content and campaigns.",
                             IsBuiltIn = true,
                             Name = "Marketing team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.marketing:edit,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.marketing:edit,marketing.web-insights:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2568,7 +2568,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Turns trials into customers: trials, follow-ups and sales calls.",
                             IsBuiltIn = true,
                             Name = "Sales team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.web-insights:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2590,7 +2590,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Runs marketing: approves campaigns and content, sets automation and spending caps, sees revenue.",
                             IsBuiltIn = true,
                             Name = "Marketing manager",
-                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,",
+                            Permissions = ",customers.records:view,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,knowledge.published:view,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -4725,6 +4725,13 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Band")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime?>("BandChangedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("CallConsent")
                         .HasColumnType("boolean");
 
@@ -4741,6 +4748,18 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<string>("Channel")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("ChatContactDetails")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ChatMigration")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ChatPracticeDetails")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ChatPricingQuestion")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("ContactEmail")
                         .HasMaxLength(254)
@@ -4792,6 +4811,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<DateTime?>("HandedOverUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("IntentChats")
+                        .HasColumnType("integer");
+
                     b.Property<int>("IntentDemoRequests")
                         .HasColumnType("integer");
 
@@ -4799,6 +4821,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("IntentReplies")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("IntentTrials")
                         .HasColumnType("integer");
 
                     b.Property<int>("IntentWebsiteForms")
@@ -4819,6 +4844,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.Property<Guid?>("LinkedAccountId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("LocationCount")
+                        .HasColumnType("integer");
 
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
@@ -4867,6 +4895,13 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("PracticeType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("PractitionerCount")
+                        .HasColumnType("integer");
 
                     b.Property<double?>("Rating")
                         .HasColumnType("double precision");
@@ -4958,6 +4993,12 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("WebPricingVisit")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("WebReturning")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Website")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -4966,6 +5007,8 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Band");
 
                     b.HasIndex("CampaignId");
 
@@ -5092,6 +5135,39 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasIndex("LeadId", "OccurredUtc");
 
                     b.ToTable("MarketingLeadEvent", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.LeadHotAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClearedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EmailedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailedUtc");
+
+                    b.HasIndex("LeadId", "CreatedUtc");
+
+                    b.ToTable("MarketingLeadHotAlert", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Marketing.LlmsTxtDraft", b =>
@@ -10684,6 +10760,422 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("WebsiteSignup", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.ChatProfile", b =>
+                {
+                    b.Property<Guid>("ChatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AiSummary")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("AnalysedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("BookingClicked")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ClearedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ClinicalMessages")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ConsentUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrentSoftware")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("Customer")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CustomerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DemoAsked")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EmailConsent")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Features")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("InterestRecorded")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastQuestion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LeadLinkedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("LocationCount")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("MigrationAsked")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MissedOpportunity")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Mobile")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("NextStep")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Objections")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Pains")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("PracticeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PracticeType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("PractitionerCount")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("PricingAsked")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("QuestionsAsked")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("SalesEnquiry")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Sentiment")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("SmsConsent")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Timeframe")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<bool>("TrialAsked")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WebSessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ChatId");
+
+                    b.HasIndex("AnalysedUtc");
+
+                    b.HasIndex("CreatedUtc");
+
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("WebChatProfile", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.WebDailyStat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BookingClicks")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Chats")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("EngagedSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Leads")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PageViews")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PricingSessions")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Sessions")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date", "Dimension", "Key")
+                        .IsUnique();
+
+                    b.ToTable("WebDailyStat", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.WebEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Group")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Path")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtUtc");
+
+                    b.HasIndex("SessionId", "AtUtc");
+
+                    b.ToTable("WebEvent", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.WebSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("BookingClicked")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Browser")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ChatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ChatOpened")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("EngagedSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FeatureViews")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsBot")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("LandingPath")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("LastSeenUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Os")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("PageViews")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PracticeType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("PricingViews")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReferrerHost")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("Returning")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("UtmCampaign")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UtmContent")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UtmMedium")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("UtmSource")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("UtmTerm")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("VisitorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatId");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("LastSeenUtc");
+
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("StartedUtc");
+
+                    b.HasIndex("VisitorId");
+
+                    b.ToTable("WebSession", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.WebVisitor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ConsentUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FirstSeenUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("LastSeenUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("LastSeenUtc");
+
+                    b.HasIndex("LeadId");
+
+                    b.ToTable("WebVisitor", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -11082,6 +11574,24 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.ChatProfile", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Support.SupportChat", null)
+                        .WithOne()
+                        .HasForeignKey("Kavanii.BackOffice.Api.Visitors.ChatProfile", "ChatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Visitors.WebEvent", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Visitors.WebSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

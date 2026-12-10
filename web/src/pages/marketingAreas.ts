@@ -38,6 +38,7 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'prospects', label: 'Prospects' },
       { id: 'research', label: 'Market research' },
       { id: 'sales-calls', label: 'AI sales calls' },
+      { id: 'scoring', label: 'Scoring' },
     ],
   },
   {
@@ -87,6 +88,7 @@ export const marketingAreas: MarketingArea[] = [
     purpose: 'Progress to the customer target, the funnel, and what each campaign brings in: leads, costs, revenue and ad spend.',
     tabs: [
       { id: 'dashboard', label: 'Dashboard' },
+      { id: 'web-insights', label: 'Website & chat' },
       { id: 'target', label: 'Growth target' },
       { id: 'results', label: 'Results' },
       { id: 'analytics', label: 'Analytics' },
