@@ -53,6 +53,9 @@ public static class AiPurposes
     public const string KnowledgeDraft = "knowledge-draft";
     public const string ChatAgent = "chat-agent";
 
+    /// <summary>The assistant's answers in the website chat (visitors to kavanii.com.au, not signed-in customers).</summary>
+    public const string WebsiteChat = "website-chat";
+
     /// <summary>The first look at a new ticket: answer a simple question from the knowledge base, or hand it to a person.</summary>
     public const string TicketAnswer = "ticket-answer";
     public const string InsightsAsk = "insights-ask";
@@ -89,4 +92,14 @@ public static class AiPurposes
     /// use AI hosted outside Australia (<see cref="AiOptions.OffshoreAllowed"/>). The same list as <see cref="Growth"/>.
     /// </summary>
     public static IReadOnlySet<string> PublicMarketing => Growth;
+
+    /// <summary>
+    /// The website chat's AI: answers, qualifying questions and end-of-chat summaries for website visitors. Kavanii chose
+    /// (11 Dec 2026) to run these on OpenAI outside Australia (<see cref="AiOptions.WebsiteChatOffshore"/>), after patient
+    /// and clinical text is removed and the usual redaction. The in-app chat with customers stays in Australia.
+    /// </summary>
+    public static readonly HashSet<string> WebsiteVisitorChat = new(StringComparer.OrdinalIgnoreCase)
+    {
+        WebsiteChat, "chat-qualify", "chat-insights",
+    };
 }

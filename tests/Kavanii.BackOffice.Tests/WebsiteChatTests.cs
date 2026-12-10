@@ -161,6 +161,75 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
         Assert.Contains(online, p => p.Id == salesId);
     }
 
+    [Fact]
+    public async Task Welcome_buttons_answer_book_a_demo_or_find_the_team()
+    {
+        // Its own server: other tests here leave salespeople and agents online.
+        await using var factory = new BackOfficeFactory();
+        Task<SupportTicket> Ticket(JsonElement chat) => factory.WithDb(async db =>
+        {
+            var chatId = Guid.Parse(chat.GetProperty("chatId").GetString()!);
+            var session = await db.Set<SupportChatSession>().AsNoTracking().SingleAsync(s => s.ChatId == chatId);
+            return await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == session.TicketId);
+        });
+
+        async Task<(string Token, JsonElement Chat)> Pick(string label)
+        {
+            var response = await factory.Client().PostAsJsonAsync("/api/public/chat/start",
+                new { name = "Bea Button", email = "bea@example.test", question = label, quickReply = true });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var body = await ChatTestKit.Json(response);
+            return (body.GetProperty("token").GetString()!, body.GetProperty("chat"));
+        }
+
+        // Pricing: the saved answer and its link, and the chat counts as a sales enquiry (still with the assistant).
+        var (token, pricing) = await Pick("View pricing and plans");
+        var answer = ChatTestKit.Messages(pricing).First(ChatTestKit.FromAssistant).GetProperty("text").GetString()!;
+        Assert.Contains("$40 a month + GST", answer);
+        Assert.EndsWith("https://kavanii.com.au/pricing", answer);
+        Assert.True(pricing.GetProperty("withAssistant").GetBoolean());
+        Assert.Contains(SalesChat.Tag, (await Ticket(pricing)).Tags);
+
+        // Later in the same chat: "Book a personalised demo" goes to sales (nobody online here, so they're told).
+        var sent = await ChatTestKit.Visitor(factory, token).PostAsJsonAsync("/api/public/chat/messages",
+            new { text = "Book a personalised demo", quickReply = true });
+        var afterDemo = (await ChatTestKit.Json(sent)).GetProperty("chat");
+        Assert.False(afterDemo.GetProperty("withAssistant").GetBoolean());
+        Assert.Contains(ChatTestKit.Messages(afterDemo), m => m.GetProperty("text").GetString()!.Contains("sales team isn't online"));
+
+        // Talk to our team with nobody online: the assistant takes their details for a call back.
+        var (_, team) = await Pick("Talk to our team");
+        Assert.Contains(ChatTestKit.Messages(team), m => m.GetProperty("text").GetString() == SupportPublicChatEndpoints.TeamOffline);
+        Assert.False(team.GetProperty("withAssistant").GetBoolean());
+        Assert.Contains(SalesChat.Tag, (await Ticket(team)).Tags);
+
+        // With someone online, the team button hands the chat to a person instead.
+        await ChatTestKit.AvailableAgent(factory);
+        var (_, online) = await Pick("Talk to our team");
+        Assert.DoesNotContain(ChatTestKit.Messages(online), m => m.GetProperty("text").GetString() == SupportPublicChatEndpoints.TeamOffline);
+        Assert.False(online.GetProperty("withAssistant").GetBoolean());
+
+        // The same words typed (not a button) get the usual assistant, not the saved answer.
+        var (_, typed) = await ChatTestKit.StartWebChat(factory, "Explore Kavanii features");
+        Assert.DoesNotContain(ChatTestKit.Messages(typed), m => m.GetProperty("text").GetString()!.Contains("https://kavanii.com.au/features"));
+    }
+
+    [Fact]
+    public void The_old_standard_title_and_greeting_show_the_new_ones()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [WebsiteChat.TitleKey] = "Chat with Kavanii",
+            [WebsiteChat.GreetingKey] = "Ask us anything about Kavanii. Our assistant answers first, and a person from Kavanii support can take over.",
+        }).Build();
+        Assert.Equal(WebsiteChat.DefaultTitle, WebsiteChat.Title(config));
+        Assert.Equal(WebsiteChat.DefaultGreeting, WebsiteChat.Greeting(config));
+        Assert.Equal("Our own title", WebsiteChat.Title(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [WebsiteChat.TitleKey] = "Our own title" }).Build()));
+        // Old plain-line buttons still work, as ordinary questions.
+        Assert.All(WebsiteChatQuickReplies.From("One\nTwo"), q => Assert.Equal(QuickReplyKinds.Ask, q.Kind));
+    }
+
     private Task<SupportTicket> Ticket(JsonElement chat)
     {
         var chatId = Guid.Parse(chat.GetProperty("chatId").GetString()!);
@@ -199,20 +268,36 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
         Assert.False(config.TryGetProperty("bookingUrl", out _));
         // Nothing saved: the standard welcome and its buttons.
         Assert.StartsWith("\U0001F44B Hi! Welcome to Kavanii.", config.GetProperty("welcome").GetString());
-        Assert.Equal(WebsiteChat.DefaultQuickReplies, config.GetProperty("quickReplies").EnumerateArray().Select(q => q.GetString()));
+        Assert.Equal(WebsiteChatQuickReplies.Defaults.Select(q => q.Label),
+            config.GetProperty("quickReplies").EnumerateArray().Select(q => q.GetString()));
 
-        // The welcome and buttons: too many buttons is refused; an empty list means none.
+        // The welcome and buttons: too many, or an answer with no reply, is refused; an empty list means none.
         var tooMany = await admin.PutAsJsonAsync("/api/support/website-chat",
-            new { quickReplies = Enumerable.Range(1, 9).Select(n => $"Question {n}").ToArray() });
+            new { quickReplies = Enumerable.Range(1, 9).Select(n => new { label = $"Question {n}", kind = "ask" }).ToArray() });
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        var noReply = await admin.PutAsJsonAsync("/api/support/website-chat",
+            new { quickReplies = new[] { new { label = "Prices", kind = "answer" } } });
+        Assert.Equal(HttpStatusCode.BadRequest, noReply.StatusCode);
         const string welcome = "Hello!\r\nWhat brings you here?";
-        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/support/website-chat",
-            new { welcome, quickReplies = new[] { " See pricing ", "", "Book a demo" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/support/website-chat", new
+        {
+            welcome,
+            quickReplies = new object[]
+            {
+                new { label = " See pricing ", kind = "answer", reply = "From $40 a month.", link = "https://kavanii.test/pricing", sales = true },
+                new { label = "", kind = "ask" },
+                new { label = "Book a demo", kind = "demo" },
+            },
+        })).StatusCode);
         var custom = await ChatTestKit.Json(await factory.Client().GetAsync("/api/public/chat/config"));
         Assert.Equal("Hello!\nWhat brings you here?", custom.GetProperty("welcome").GetString());
         Assert.Equal(["See pricing", "Book a demo"], custom.GetProperty("quickReplies").EnumerateArray().Select(q => q.GetString()));
+        var staffView = await ChatTestKit.Json(await admin.GetAsync("/api/support/website-chat"));
+        var pricing = staffView.GetProperty("quickReplies")[0];
+        Assert.Equal("answer", pricing.GetProperty("kind").GetString());
+        Assert.Equal("https://kavanii.test/pricing", pricing.GetProperty("link").GetString());
         Assert.Equal(HttpStatusCode.OK,
-            (await admin.PutAsJsonAsync("/api/support/website-chat", new { quickReplies = Array.Empty<string>() })).StatusCode);
+            (await admin.PutAsJsonAsync("/api/support/website-chat", new { quickReplies = Array.Empty<object>() })).StatusCode);
         var none = await ChatTestKit.Json(await factory.Client().GetAsync("/api/public/chat/config"));
         Assert.Equal(0, none.GetProperty("quickReplies").GetArrayLength());
 

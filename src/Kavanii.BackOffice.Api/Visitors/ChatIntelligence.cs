@@ -9,7 +9,7 @@ namespace Kavanii.BackOffice.Api.Visitors;
 
 /// <summary>
 /// Website chat intelligence settings (Support → Website chat → Sales questions and insights). Saved in the app, so a
-/// change applies straight away. The rule-based parts work without AI; AI (Australian-hosted only) only words the
+/// change applies straight away. The rule-based parts work without AI; AI (OpenAI by default, see AiPurposes.WebsiteVisitorChat) only words the
 /// questions and writes the end-of-chat summary when it's connected.
 /// </summary>
 public static class ChatIntelligenceSettings

@@ -125,6 +125,38 @@ public sealed class AiResidencyTests
     }
 
     [Fact]
+    public async Task The_website_chat_uses_OpenAI_but_customers_in_app_chats_stay_in_Australia()
+    {
+        var openAi = new FakeAiProvider(AiOptions.OpenAi, australianHosted: false);
+        var au = new FakeAiProvider(AiOptions.Bedrock, australianHosted: true);
+        using (var host = new AiHost(_ => { }, au, openAi))
+        {
+            var router = host.Get<AiRouter>();
+            foreach (var purpose in AiPurposes.WebsiteVisitorChat)
+            {
+                Assert.False(router.MustStayInAustralia(true, purpose), purpose);
+                Assert.Equal("openai", router.Choose(true, purpose)!.Name);
+            }
+            Assert.True((await router.CompleteAsync(new AiRequest(AiPurposes.WebsiteChat, "s", [new AiMessage("user", "Hi")],
+                CustomerSensitive: true), CancellationToken.None)).Ok);
+            Assert.False(Assert.Single(openAi.Requests).Sensitive); // so the OpenAI provider accepts it
+            // Customers' in-app chat and everything else customer-sensitive still go only to Australia.
+            Assert.True(router.MustStayInAustralia(true, AiPurposes.ChatAgent));
+            Assert.Equal("bedrock", router.Choose(true, AiPurposes.ChatAgent)!.Name);
+            Assert.Equal("bedrock", router.Choose(true, "lead-score")!.Name);
+        }
+
+        // Switched off (for the website chat, or all offshore AI): back to Australia only.
+        foreach (var key in new[] { AiOptions.WebsiteChatOffshoreKey, AiOptions.OffshoreEnabledKey })
+        {
+            using var off = new AiHost(s => s[key] = "false", au, openAi);
+            Assert.Equal("bedrock", off.Get<AiRouter>().Choose(true, AiPurposes.WebsiteChat)!.Name);
+            Assert.True(off.Get<AiRouter>().MustStayInAustralia(true, "chat-insights"));
+        }
+        Assert.Equal(AiDataClasses.WebsiteVisitor, AiPurposeCatalogue.Find(AiPurposes.WebsiteChat)!.DataClass);
+    }
+
+    [Fact]
     public void Offshore_AI_can_be_switched_off_for_everything_or_one_feature()
     {
         var overseas = new FakeAiProvider(AiOptions.OpenAi, australianHosted: false);

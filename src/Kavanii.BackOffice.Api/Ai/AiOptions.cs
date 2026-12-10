@@ -10,7 +10,7 @@ namespace Kavanii.BackOffice.Api.Ai;
 /// <c>:FallbackModel</c> - Claude in Amazon Bedrock, the approved Australian-hosted service.</item>
 /// <item><c>Ai:OpenAI:ApiKey</c>, <c>:Model</c> (default gpt-5), <c>:ImageModel</c> (default gpt-image-1),
 /// <c>:BaseUrl</c> (default https://api.openai.com/v1) - OpenAI, hosted outside Australia. Never takes customer-sensitive
-/// requests.</item>
+/// requests, except the website chat's (<c>Ai:WebsiteChat:Offshore</c>, <c>Ai:WebsiteChat:Provider</c>).</item>
 /// <item><c>Ai:Growth:Provider</c> - who powers the Growth (Marketing) features, default <c>openai</c>; falls back to the
 /// normal routing while that provider isn't set up. <c>Ai:Providers:&lt;purpose&gt;</c> pins any one feature.</item>
 /// <item><c>Ai:Features:&lt;purpose&gt;</c> - false switches one feature off (default on).</item>
@@ -34,6 +34,9 @@ public sealed class AiOptions(IConfiguration configuration)
 
     public const string AllowedRegionsKey = "Ai:AllowedRegions";
     public const string OffshoreEnabledKey = "Ai:Offshore:Enabled";
+
+    /// <summary>The website chat's AI may run outside Australia (default true; false keeps it on Australian AI only).</summary>
+    public const string WebsiteChatOffshoreKey = "Ai:WebsiteChat:Offshore";
 
     /// <summary>
     /// The regions customer, financial and support data may be sent to (D15): <c>Ai:AllowedRegions</c>, comma separated,
@@ -66,6 +69,19 @@ public sealed class AiOptions(IConfiguration configuration)
     public bool OffshoreAllowed(string? purpose) =>
         purpose is not null && AiPurposes.PublicMarketing.Contains(purpose) &&
         configuration.GetValue(OffshoreEnabledKey, true) && configuration.GetValue($"Ai:Offshore:{purpose}", true);
+
+    /// <summary>
+    /// True when a website chat feature (<see cref="AiPurposes.WebsiteVisitorChat"/>) may use AI outside Australia even
+    /// though it carries a visitor's words: on unless <c>Ai:WebsiteChat:Offshore</c>, <c>Ai:Offshore:Enabled</c> or
+    /// <c>Ai:Offshore:&lt;purpose&gt;</c> is false. Nothing else is affected.
+    /// </summary>
+    public bool WebsiteChatOffshore(string? purpose) =>
+        purpose is not null && AiPurposes.WebsiteVisitorChat.Contains(purpose) &&
+        configuration.GetValue(WebsiteChatOffshoreKey, true) && configuration.GetValue(OffshoreEnabledKey, true) &&
+        configuration.GetValue($"Ai:Offshore:{purpose}", true);
+
+    /// <summary>Who powers the website chat's AI: <c>Ai:WebsiteChat:Provider</c>, default OpenAI.</summary>
+    public string WebsiteChatProvider => Value("Ai:WebsiteChat:Provider")?.ToLowerInvariant() ?? OpenAi;
 
     private List<string> ListedRegions() =>
         (configuration[AllowedRegionsKey] ?? "")
@@ -105,7 +121,9 @@ public sealed class AiOptions(IConfiguration configuration)
     /// <summary>The provider a feature asks for: <c>Ai:Providers:&lt;purpose&gt;</c>, else the Growth provider for Growth features.</summary>
     public string? ProviderFor(string? purpose) =>
         purpose is null ? null
-        : Value($"Ai:Providers:{purpose}")?.ToLowerInvariant() ?? (AiPurposes.Growth.Contains(purpose) ? GrowthProvider : null);
+        : Value($"Ai:Providers:{purpose}")?.ToLowerInvariant() ??
+          (AiPurposes.Growth.Contains(purpose) ? GrowthProvider
+              : AiPurposes.WebsiteVisitorChat.Contains(purpose) ? WebsiteChatProvider : null);
 
     public string? DefaultProvider => Value("Ai:DefaultProvider")?.ToLowerInvariant();
 
@@ -130,7 +148,7 @@ public sealed class AiOptions(IConfiguration configuration)
         {
             AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.TicketAnswer, AiPurposes.InsightsAsk,
             AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp, AiPurposes.MarketingStudio, AiPurposes.MarketingCampaign,
-            AiPurposes.MarketingImage,
+            AiPurposes.MarketingImage, AiPurposes.WebsiteChat,
         };
         foreach (var known in AiPurposeCatalogue.All) names.Add(known.Purpose);
         foreach (var child in configuration.GetSection("Ai:Features").GetChildren()) names.Add(child.Key);

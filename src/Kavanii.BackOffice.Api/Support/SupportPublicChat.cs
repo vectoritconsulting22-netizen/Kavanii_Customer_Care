@@ -182,13 +182,15 @@ public sealed class PublicChatRateLimit(string key, string configKey, int fallba
 
 /// <param name="Visit">The website visit key the widget keeps for this tab (links the chat to the pages seen before it).</param>
 /// <param name="MarketingEmail">The visitor ticked "Send me news and offers by email" (unticked by default; separate from the chat).</param>
+/// <param name="QuickReply">The question is a welcome button's text (<see cref="WebsiteChatQuickReplies"/>), so its action runs.</param>
 public sealed record PublicChatStartRequest(string? Name, string? Email, string? Question, string? Visit = null,
-    bool? MarketingEmail = null);
+    bool? MarketingEmail = null, bool? QuickReply = null);
 
 /// <summary>"Stay in touch": separate, optional permission for marketing email and SMS (Spam Act). Mobile is needed for SMS.</summary>
 public sealed record PublicChatConsentRequest(bool? Email, bool? Sms, string? Mobile);
 
-public sealed record PublicChatMessageRequest(string? Text);
+/// <param name="QuickReply">The text is a welcome button's (picked again later in the chat).</param>
+public sealed record PublicChatMessageRequest(string? Text, bool? QuickReply = null);
 
 public sealed record PublicChatRatingRequest(int? Score, string? Comment);
 
@@ -272,9 +274,62 @@ public static class SupportPublicChatEndpoints
 
     /// <summary>Reads the visitor's message for sales facts and may ask a question (website chat intelligence).</summary>
     private static Task QualifyAsync(HttpContext http, SupportDesk desk, SupportChat chat, SupportTicket ticket,
-        SupportChatSession session, string text, CancellationToken ct) =>
-        http.RequestServices.GetService<Visitors.ChatQualifier>()?.OnVisitorMessageAsync(desk, chat, ticket, session, text, ct)
+        SupportChatSession session, string text, CancellationToken ct, bool askQuestions = true) =>
+        http.RequestServices.GetService<Visitors.ChatQualifier>()?.OnVisitorMessageAsync(desk, chat, ticket, session, text, ct,
+            askQuestions)
         ?? Task.CompletedTask;
+
+    public const string TeamOffline =
+        "Our team isn't online right now, but they'd love to have a chat. What's the best phone number to reach you on, " +
+        "and when suits you? They'll give you a call, or reply by email.";
+
+    /// <summary>
+    /// The assistant's turn after a visitor's message: a welcome button's action (an answer with a link, a demo booking,
+    /// or the team), or the usual answer for anything typed.
+    /// </summary>
+    private static async Task ReplyAsync(HttpContext http, SupportDesk desk, SupportChat chat, SupportTicket ticket,
+        SupportChatSession session, string text, bool quickReply, CancellationToken ct)
+    {
+        var button = quickReply && session.Handler == ChatHandlers.Ai
+            ? WebsiteChatQuickReplies.Find(desk.Configuration, text) : null;
+        if (button is null || button.Kind == QuickReplyKinds.Ask)
+        {
+            await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, text, ct);
+            await QualifyAsync(http, desk, chat, ticket, session, text, ct);
+            return;
+        }
+
+        if (button.Sales)
+        {
+            ticket.Tags = SalesChat.WithTag(ticket.Tags);
+            await desk.Db.SaveChangesAsync(ct);
+        }
+        var assistant = Assistant(http, desk);
+        var askQuestions = true;
+        switch (button.Kind)
+        {
+            case QuickReplyKinds.Answer:
+                await desk.AddAssistantMessageAsync(ticket, chat, WebsiteChatQuickReplies.AnswerText(button), ct);
+                break;
+            case QuickReplyKinds.Demo:
+                await assistant.ToSalesAsync(chat, ticket, session, ChatAssistant.SalesReason + " Asked for a demo.", ct);
+                break;
+            case QuickReplyKinds.Team:
+                if ((await SalesChat.OnlineSalesAsync(desk.Db, desk.Now, ct)).Count > 0)
+                    await assistant.ToSalesAsync(chat, ticket, session, ChatAssistant.SalesReason + " Asked to talk to the team.", ct);
+                else if ((await desk.AvailabilityAsync(ct)).Available)
+                    await assistant.HandOverAsync(chat, ticket, session, ChatAssistant.AskedForPerson, null, ct);
+                else
+                {
+                    // Nobody online: take their details for a call back. The chat waits for the team.
+                    await assistant.HandOverAsync(chat, ticket, session, "Asked to talk to the team; nobody online, call back.",
+                        TeamOffline, ct, quiet: true);
+                    askQuestions = false; // one question at a time: their number first
+                }
+                break;
+        }
+        await QualifyAsync(http, desk, chat, ticket, session, text, ct, askQuestions);
+    }
 
     private static ChatAssistant Assistant(HttpContext http, SupportDesk desk) => ChatAssistant.For(http, desk);
 
@@ -330,8 +385,7 @@ public static class SupportPublicChatEndpoints
         await audit.WriteAsync(AuditActorTypes.System, "website-chat", "Website visitor", SupportAuditActions.WebChatStart,
             SupportDesk.Target(ticket), AuditStatus.Success, "A website visitor started a chat.");
 
-        await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, question, ct);
-        await QualifyAsync(http, desk, chat, ticket, session, question, ct);
+        await ReplyAsync(http, desk, chat, ticket, session, question, request.QuickReply == true, ct);
         return Results.Json(new PublicChatStartDto(token, await DtoAsync(desk, session, chat, ticket, 0, ct)),
             statusCode: StatusCodes.Status201Created);
     }
@@ -361,8 +415,7 @@ public static class SupportPublicChatEndpoints
         await desk.Db.SaveChangesAsync(ct);
         await desk.Live.ChangedAsync(LiveKinds.Chat, chat.Id);
 
-        await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, text, ct);
-        await QualifyAsync(http, desk, chat, ticket, session, text, ct);
+        await ReplyAsync(http, desk, chat, ticket, session, text, request!.QuickReply == true, ct);
         return Results.Json(new PublicChatSentDto(SupportDesk.ForKavanii(message, []), masked,
             await DtoAsync(desk, session, chat, ticket, message.Id, ct)), statusCode: StatusCodes.Status201Created);
     }

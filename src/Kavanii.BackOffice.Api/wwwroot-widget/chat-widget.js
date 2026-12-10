@@ -42,6 +42,7 @@
   var seen = {};
   var tracking = false;
   var privacyUrl = null;
+  var aiOverseas = false;
   var consentShown = false;
 
   function readToken() {
@@ -216,25 +217,44 @@
   }
 
   function styles() { return (
+    // A few resets so the website's own styles don't leak in.
+    '.kvw-panel,.kvw-panel *,.kvw-launch{box-sizing:border-box;letter-spacing:normal;text-transform:none}' +
+    '.kvw-panel p{margin:0}.kvw-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
     '.kvw-launch{position:fixed;right:20px;bottom:20px;z-index:2147483000;border:0;border-radius:24px;padding:12px 18px;' +
-    'font:600 15px system-ui,sans-serif;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2)}' +
+    'display:flex;align-items:center;gap:8px;font:600 15px system-ui,sans-serif;color:#fff;cursor:pointer;' +
+    'box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s}.kvw-launch:hover{transform:translateY(-2px)}' +
+    '.kvw-launch svg{width:18px;height:18px;flex:none}' +
     '.kvw-panel{position:fixed;right:20px;bottom:76px;z-index:2147483000;width:min(360px,calc(100vw - 32px));' +
     'height:min(540px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;color:#1c2526;' +
-    'border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:14px/1.45 system-ui,sans-serif;overflow:hidden}' +
+    'border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:14px/1.45 system-ui,sans-serif;overflow:hidden}' +
+    // The first screens are only as tall as they need to be; the conversation gets the full height.
+    '.kvw-panel.kvw-compact{height:auto;max-height:min(640px,calc(100vh - 110px))}.kvw-compact .kvw-body{flex:0 1 auto}' +
+    '.kvw-body:empty{display:none}' +
     '.kvw-panel[hidden]{display:none}.kvw-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;color:#fff}' +
-    '.kvw-brand{display:flex;align-items:center;gap:8px;min-width:0}.kvw-logo{height:20px;width:auto;display:block}' +
+    '.kvw-brand{display:flex;align-items:center;gap:8px;min-width:0}.kvw-logo{height:24px;width:auto;display:block}' +
     '.kvw-quick{display:flex;flex-wrap:wrap;gap:6px;align-self:stretch}' +
-    '.kvw-quick button{font:600 13px system-ui,sans-serif;background:#fff;border:1px solid;border-radius:16px;padding:6px 12px;cursor:pointer;text-align:left}' +
-    '.kvw-quick button[disabled]{opacity:.6;cursor:default}' +
-    '.kvw-head h2{margin:0;font-size:16px}.kvw-x{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}' +
-    '.kvw-warn{margin:0;padding:8px 14px;background:#fff4e5;color:#6b4100;font-size:13px}' +
+    '.kvw-quick button{font:600 13px system-ui,sans-serif;background:#fff;border:1.5px solid;border-radius:18px;padding:7px 12px;' +
+    'cursor:pointer;text-align:left;transition:background .15s,color .15s}' +
+    '.kvw-quick button:hover:not([disabled]),.kvw-quick button:focus-visible{background:var(--kvw-c);color:#fff!important}' +
+    '.kvw-quick button[disabled]{opacity:.6;cursor:default}.kvw-quick-label{width:100%;font-size:12px;color:#4a5657}' +
+    '.kvw-typing{align-self:flex-start;background:#f1f3f3;border-radius:14px 14px 14px 4px;padding:11px 13px;display:flex;gap:4px}' +
+    '.kvw-typing span{width:7px;height:7px;border-radius:50%;background:#7a8687;animation:kvw-blink 1.2s infinite both}' +
+    '.kvw-typing span:nth-child(2){animation-delay:.2s}.kvw-typing span:nth-child(3){animation-delay:.4s}' +
+    '@keyframes kvw-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}' +
+    '@media (prefers-reduced-motion:reduce){.kvw-typing span{animation:none}.kvw-launch{transition:none}}' +
+    '.kvw-linkchip{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:14px;background:#fff;border:1px solid #c9d3d4;' +
+    'color:inherit;text-decoration:none!important;font-weight:600;font-size:13px;word-break:normal!important}' +
+    '.kvw-head h2{margin:0;font-size:16px;color:#fff}.kvw-x{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;line-height:1;padding:0 2px}' +
+    '.kvw-warn{margin:0;padding:6px 14px;background:#fff4e5;color:#6b4100;font-size:12px}' +
     '.kvw-body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}' +
-    '.kvw-msg{max-width:85%;padding:8px 10px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word}' +
+    '.kvw-msg{max-width:85%;padding:8px 11px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}' +
     '.kvw-msg a{color:inherit;text-decoration:underline;word-break:break-all}' +
     '.kvw-msg small{display:block;font-size:11px;opacity:.75;margin-bottom:2px}' +
-    '.kvw-customer{align-self:flex-end;background:#e6f2f2}.kvw-support{align-self:flex-start;background:#f1f1f1}' +
+    '.kvw-customer{align-self:flex-end;color:#fff;border-bottom-right-radius:4px}' +
+    '.kvw-support{align-self:flex-start;background:#f1f3f3;border-bottom-left-radius:4px}' +
     '.kvw-system{align-self:center;background:#fdf1e8;font-size:13px;max-width:95%}' +
     '.kvw-form{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-top:1px solid #e3e3e3}' +
+    '.kvw-compact .kvw-body:empty+div .kvw-form{border-top:0}.kvw-intro{font-size:15px;margin-bottom:2px!important}' +
     '.kvw-form label{font-size:13px;font-weight:600}.kvw-form input,.kvw-form textarea{font:inherit;padding:7px 8px;border:1px solid #b9c2c3;border-radius:6px;width:100%;box-sizing:border-box}' +
     '.kvw-row{display:flex;gap:8px;flex-wrap:wrap}.kvw-btn{border:0;border-radius:6px;padding:8px 12px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#fff}' +
     '.kvw-btn.kvw-plain{background:#eef0f0;color:#1c2526}.kvw-btn[disabled]{opacity:.6;cursor:default}' +
@@ -256,19 +276,26 @@
     style.textContent = styles();
     document.head.appendChild(style);
 
-    launch = el('button', { type: 'button', class: 'kvw-launch', 'aria-expanded': 'false', 'aria-controls': 'kvw-panel' }, title);
+    launch = el('button', { type: 'button', class: 'kvw-launch', 'aria-expanded': 'false', 'aria-controls': 'kvw-panel' });
+    launch.appendChild(chatIcon());
+    launch.appendChild(document.createTextNode(title));
     launch.style.background = colour;
     launch.addEventListener('click', toggle);
 
     panel = el('section', { id: 'kvw-panel', class: 'kvw-panel', role: 'dialog', 'aria-label': title });
+    panel.style.setProperty('--kvw-c', colour);
     panel.hidden = true;
     var head = el('div', { class: 'kvw-head' });
     head.style.background = colour;
     var brand = el('div', { class: 'kvw-brand' });
     var logo = el('img', { class: 'kvw-logo', src: api + '/widget/kavanii-logo-white.png', alt: '' });
-    logo.addEventListener('error', function () { logo.remove(); });
+    logo.addEventListener('error', function () {
+      logo.remove();
+      brand.querySelector('h2').className = ''; // no logo: show the title instead
+    });
     brand.appendChild(logo);
-    brand.appendChild(el('h2', null, title));
+    // The logo says who it is; the title stays for screen readers.
+    brand.appendChild(el('h2', { class: 'kvw-sr' }, title));
     head.appendChild(brand);
     var links = el('div', { class: 'kvw-headlinks' });
     var privacyButton = el('button', { type: 'button', class: 'kvw-link', 'aria-expanded': 'false', 'aria-controls': 'kvw-privacy' }, 'Privacy');
@@ -297,7 +324,9 @@
   function privacyPanel() {
     var box = el('div', { id: 'kvw-privacy', class: 'kvw-privacy' });
     box.hidden = true;
-    box.appendChild(el('p', null, 'Chats are kept by Kavanii in Australia so we can help you and follow up. Please don\'t share patient details.'));
+    box.appendChild(el('p', null, 'Chats are kept by Kavanii in Australia so we can help you and follow up. ' +
+      (aiOverseas ? 'Our assistant uses AI from OpenAI, which reads messages in the United States to answer and summarise them. ' : '') +
+      'Please don\'t share patient details.'));
     if (tracking) {
       box.appendChild(el('p', null, 'To improve this website we count the pages you visit and roughly where you are (from your ' +
         'internet address, which we don\'t keep). No cookies, no advertising trackers, and nothing is shared with ad platforms.'));
@@ -319,6 +348,19 @@
       box.appendChild(p);
     }
     return box;
+  }
+
+  /** A small speech-bubble icon for the button. */
+  function chatIcon() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('fill', 'currentColor');
+    path.setAttribute('d', 'M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z');
+    svg.appendChild(path);
+    return svg;
   }
 
   function toggle() {
@@ -347,15 +389,16 @@
   // ---------- Screens ----------
 
   function startForm() {
+    panel.classList.add('kvw-compact');
     footer.textContent = '';
     body.textContent = '';
-    body.appendChild(el('p', null, greeting));
     var form = el('form', { class: 'kvw-form', novalidate: '' });
+    form.appendChild(el('p', { class: 'kvw-intro' }, greeting));
     var name = el('input', { id: 'kvw-name', autocomplete: 'name', maxlength: '100', required: '' });
     var email = el('input', { id: 'kvw-email', type: 'email', autocomplete: 'email', maxlength: '256', required: '' });
     form.appendChild(el('label', { for: 'kvw-name' }, 'Your name'));
     form.appendChild(name);
-    form.appendChild(el('label', { for: 'kvw-email' }, 'Email (in case the chat drops)'));
+    form.appendChild(el('label', { for: 'kvw-email' }, 'Email (so we can reply if the chat drops out)'));
     form.appendChild(email);
     var optIn = el('input', { type: 'checkbox', id: 'kvw-optin' });
     var optLabel = el('label', { class: 'kvw-check', for: 'kvw-optin' });
@@ -396,6 +439,7 @@
 
   /** After name and email: the welcome, buttons for common questions, and a box for their own. */
   function welcomeScreen() {
+    panel.classList.add('kvw-compact');
     footer.textContent = '';
     body.textContent = '';
     var hello = el('div', { class: 'kvw-msg kvw-support kvw-welcome' });
@@ -404,20 +448,11 @@
     body.appendChild(hello);
     var buttons = [];
     if (quickReplies.length) {
-      var quick = el('div', { class: 'kvw-quick', role: 'group', 'aria-label': 'Choose a question' });
-      quickReplies.forEach(function (text) {
-        var b = el('button', { type: 'button' }, text);
-        b.style.borderColor = colour;
-        b.style.color = colour;
-        b.addEventListener('click', function () { startChat(text, buttons); });
-        buttons.push(b);
-        quick.appendChild(b);
-      });
-      body.appendChild(quick);
+      body.appendChild(chips(quickReplies, null, function (text) { startChat(text, buttons, true); }, buttons));
     }
     var form = el('form', { class: 'kvw-form' });
     var text = el('textarea', { id: 'kvw-question', rows: '2', maxlength: '2000', 'aria-label': 'Your question',
-      placeholder: 'Or type your question' });
+      placeholder: 'Or type your own question' });
     form.appendChild(text);
     errorLine = el('p', { class: 'kvw-err', role: 'alert' });
     form.appendChild(errorLine);
@@ -426,7 +461,7 @@
     send.style.background = colour;
     buttons.push(send);
     row.appendChild(send);
-    row.appendChild(button('Change my details', false, startForm));
+    row.appendChild(button('Edit my details', false, startForm));
     form.appendChild(row);
     text.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -444,15 +479,26 @@
   }
 
   /** Starts the chat with the visitor's first question (typed, or a welcome button). */
-  function startChat(question, buttons) {
+  function startChat(question, buttons, quick) {
     if (!visitor) { startForm(); return; }
     showError('');
     buttons.forEach(function (b) { b.disabled = true; });
+    // Show their question straight away, then "typing" while Kavanii answers.
+    var chipsShown = body.querySelector('.kvw-quick');
+    if (chipsShown) chipsShown.remove();
+    var pending = el('div', { class: 'kvw-msg kvw-customer' });
+    pending.style.background = colour;
+    pending.appendChild(el('small', null, 'You'));
+    pending.appendChild(document.createTextNode(question));
+    body.appendChild(pending);
+    typing(true);
     call('POST', '/start', {
       name: visitor.name, email: visitor.email, question: question,
-      visit: tracking ? visitKey() : null, marketingEmail: visitor.optIn,
+      visit: tracking ? visitKey() : null, marketingEmail: visitor.optIn, quickReply: quick === true,
     })
       .then(function (r) {
+        typing(false);
+        pending.remove();
         track('chat_start');
         consentShown = visitor.optIn;
         visitor = null;
@@ -468,22 +514,98 @@
         startPolling();
       })
       .catch(function (err) {
+        typing(false);
+        pending.remove();
+        if (chipsShown) body.appendChild(chipsShown);
         showError(err.message);
         buttons.forEach(function (b) { b.disabled = false; });
       });
   }
 
+  /** Buttons for common questions. used: labels already picked (left out). */
+  function chips(labels, used, onPick, collect) {
+    var quick = el('div', { class: 'kvw-quick', role: 'group', 'aria-label': 'Choose a question' });
+    if (used) quick.appendChild(el('span', { class: 'kvw-quick-label' }, 'Anything else I can help with?'));
+    labels.forEach(function (text) {
+      if (used && used[text.toLowerCase()]) return;
+      var b = el('button', { type: 'button' }, text);
+      b.style.borderColor = colour;
+      b.style.color = colour;
+      b.addEventListener('click', function () { onPick(text); });
+      if (collect) collect.push(b);
+      quick.appendChild(b);
+    });
+    return quick;
+  }
+
+  /** The "Kavanii is typing" dots at the bottom of the conversation. */
+  function typing(on) {
+    var dots = body.querySelector('.kvw-typing');
+    if (!on) { if (dots) dots.remove(); return; }
+    if (dots) return;
+    dots = el('div', { class: 'kvw-typing', role: 'status', 'aria-label': 'Kavanii is typing' });
+    dots.appendChild(el('span'));
+    dots.appendChild(el('span'));
+    dots.appendChild(el('span'));
+    body.appendChild(dots);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  /** A button picked later in the chat: sent like a message, and its action runs. */
+  function sendQuick(text) {
+    var quick = body.querySelector('.kvw-quick');
+    if (quick) quick.remove();
+    send(text, true);
+  }
+
+  /** Sends a message (typed, or a button), with "typing" until the reply arrives. */
+  function send(value, quick) {
+    showError('');
+    typing(true);
+    return call('POST', '/messages', { text: value, quickReply: quick === true })
+      .then(function (r) {
+        typing(false);
+        if (r.masked) showError('We removed something that looked like a Medicare number. ' + warning);
+        addMessage(r.message);
+        render(r.chat);
+        return true;
+      })
+      .catch(function (err) { typing(false); showError(err.message); return false; });
+  }
+
+  /** After the assistant answers, offer the buttons not picked yet (only while the assistant has the chat). */
+  function offerChips(chat) {
+    var existing = body.querySelector('.kvw-quick');
+    var last = body.lastElementChild;
+    var bubbles = body.querySelectorAll('.kvw-msg');
+    var lastBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
+    var show = quickReplies.length && chat.withAssistant && chat.state !== 'ended' &&
+      lastBubble && !lastBubble.classList.contains('kvw-customer') && !body.querySelector('.kvw-typing');
+    if (!show) { if (existing) existing.remove(); return; }
+    if (existing && existing === last) return;
+    if (existing) existing.remove();
+    var used = {};
+    body.querySelectorAll('.kvw-customer').forEach(function (m) {
+      used[(m.lastChild && m.lastChild.textContent || '').trim().toLowerCase()] = true;
+    });
+    if (quickReplies.every(function (q) { return used[q.toLowerCase()]; })) return;
+    body.appendChild(chips(quickReplies, used, sendQuick));
+    body.scrollTop = body.scrollHeight;
+  }
+
   function chatForm() {
+    panel.classList.remove('kvw-compact');
     footer.textContent = '';
     var form = el('form', { class: 'kvw-form' });
-    var text = el('textarea', { id: 'kvw-text', rows: '2', maxlength: '2000', 'aria-label': 'Your message' });
+    var text = el('textarea', { id: 'kvw-text', rows: '2', maxlength: '2000', 'aria-label': 'Your message',
+      placeholder: 'Type your message' });
     form.appendChild(text);
     errorLine = el('p', { class: 'kvw-err', role: 'alert' });
     form.appendChild(errorLine);
     var row = el('div', { class: 'kvw-row' });
-    var send = el('button', { type: 'submit', class: 'kvw-btn' }, 'Send');
-    send.style.background = colour;
-    row.appendChild(send);
+    var sendButton = el('button', { type: 'submit', class: 'kvw-btn' }, 'Send');
+    sendButton.style.background = colour;
+    row.appendChild(sendButton);
     var person = button('Talk to a person', false, function () {
       person.disabled = true;
       call('POST', '/person').then(render).catch(function (err) { showError(err.message); });
@@ -498,35 +620,30 @@
     text.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        form.requestSubmit ? form.requestSubmit() : send.click();
+        form.requestSubmit ? form.requestSubmit() : sendButton.click();
       }
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var value = text.value.trim();
       if (!value) return;
-      send.disabled = true;
-      showError('');
-      call('POST', '/messages', { text: value })
-        .then(function (r) {
-          text.value = '';
-          if (r.masked) showError('We removed something that looked like a Medicare number. ' + warning);
-          addMessage(r.message);
-          render(r.chat);
-        })
-        .catch(function (err) { showError(err.message); })
-        .then(function () { send.disabled = false; text.focus(); });
+      sendButton.disabled = true;
+      var quick = body.querySelector('.kvw-quick');
+      if (quick) quick.remove();
+      send(value, false)
+        .then(function (ok) { if (ok) text.value = ''; sendButton.disabled = false; text.focus(); });
     });
     footer.appendChild(form);
   }
 
   function ratingForm(chat) {
+    panel.classList.remove('kvw-compact');
     footer.textContent = '';
     var form = el('div', { class: 'kvw-form' });
     if (chat.rating) {
       form.appendChild(el('p', null, 'Thanks for your rating (' + chat.rating + ' out of 5).'));
     } else if (chat.canRate) {
-      form.appendChild(el('p', null, 'How did we do? Choose 1 to 5 stars.'));
+      form.appendChild(el('p', null, 'How did we go? Choose 1 to 5 stars.'));
       var stars = el('div', { class: 'kvw-stars', role: 'group', 'aria-label': 'Rating' });
       var comment = el('textarea', { rows: '2', maxlength: '1000', 'aria-label': 'Comment (optional)', placeholder: 'Comment (optional)' });
       [1, 2, 3, 4, 5].forEach(function (n) {
@@ -560,6 +677,7 @@
     if (m.id > lastId) lastId = m.id;
     var kind = m.from === 'customer' ? 'kvw-customer' : m.from === 'support' ? 'kvw-support' : 'kvw-system';
     var node = el('div', { class: 'kvw-msg ' + kind });
+    if (m.from === 'customer') node.style.background = colour;
     node.appendChild(el('small', null, m.from === 'customer' ? 'You' : m.author));
     if (m.from === 'customer') node.appendChild(document.createTextNode(m.text));
     else appendLinked(node, m.text || '');
@@ -569,7 +687,8 @@
       node.appendChild(el('br'));
       node.appendChild(link);
     });
-    body.appendChild(node);
+    var dots = body.querySelector('.kvw-typing');
+    body.insertBefore(node, dots || null);
     body.scrollTop = body.scrollHeight;
   }
 
@@ -581,13 +700,23 @@
     while ((match = pattern.exec(text)) !== null) {
       var url = match[0].replace(/[.,;:!?)\]]+$/, '');
       if (match.index > at) node.appendChild(document.createTextNode(text.slice(at, match.index)));
-      var link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, isCalendly(url) ? 'Book a time' : url);
+      var link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', class: 'kvw-linkchip' },
+        isCalendly(url) ? '\uD83D\uDCC5 Book a time' : linkLabel(url));
       if (isCalendly(url)) link.addEventListener('click', openBooking);
       node.appendChild(link);
       at = match.index + url.length;
       pattern.lastIndex = at;
     }
     if (at < text.length) node.appendChild(document.createTextNode(text.slice(at)));
+  }
+
+  /** "kavanii.com.au/pricing ↗" rather than the whole address. */
+  function linkLabel(url) {
+    try {
+      var u = new URL(url);
+      var path = (u.pathname === '/' ? '' : u.pathname.replace(/\/$/, '')) + (u.hash || '');
+      return u.hostname.replace(/^www\./, '') + path + ' \u2197';
+    } catch (e) { return url; }
   }
 
   // ---------- Booking (Calendly) ----------
@@ -686,6 +815,7 @@
     if (!chat) return;
     (chat.messages || []).forEach(addMessage);
     if (chat.offerConsent && !consentShown && chat.state !== 'ended') consentCard();
+    offerChips(chat);
     var before = state;
     state = chat.state;
     var person = footer.querySelector('[data-kvw-person]');
@@ -742,6 +872,7 @@
         if (!attr('data-position') && c.position) side = c.position === 'left' ? 'left' : 'right';
         tracking = c.tracking === true;
         privacyUrl = /^https:\/\//.test(c.privacyUrl || '') ? c.privacyUrl : null;
+        aiOverseas = c.aiOverseas === true;
         return c.enabled !== false;
       });
   }

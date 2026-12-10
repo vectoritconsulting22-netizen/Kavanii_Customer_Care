@@ -34,8 +34,10 @@ public sealed class AiRouter(IEnumerable<IAiProvider> providers, AiOptions optio
     /// D15: whether a request must stay in Australia. True when the caller says so, and for every feature not explicitly
     /// marked as public marketing information, whatever the caller says.
     /// </summary>
+    /// <remarks>The website chat's features are the one exception Kavanii chose: they may go overseas (OpenAI) while
+    /// <see cref="AiOptions.WebsiteChatOffshore"/> is on, although they carry visitors' words.</remarks>
     public bool MustStayInAustralia(bool customerSensitive, string? purpose) =>
-        customerSensitive || !options.OffshoreAllowed(purpose);
+        !options.WebsiteChatOffshore(purpose) && (customerSensitive || !options.OffshoreAllowed(purpose));
 
     /// <summary>
     /// The provider a request may use, or null (nothing may be sent). A feature pinned to a provider (Growth features go

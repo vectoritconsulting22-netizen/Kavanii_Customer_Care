@@ -50,9 +50,13 @@ Medicare numbers or health information) in this chat."
 ## 4. Where data is kept and processed (APP 8)
 
 - Database: Neon Postgres, Sydney region. Application: Vercel, Sydney region (syd1).
-- AI: the question wording and end-of-chat summaries go to Amazon Bedrock in ap-southeast-2 (Sydney) only, as
-  customer-sensitive requests, after clinical text is removed and the Back Office's AI redaction has run. If that isn't
-  configured, AI features are off and rule-based summaries are used. (Decision D7.)
+- AI: **changed 11 Dec 2026 (replaces decision D7).** The website chat's AI (the assistant's answers, the wording of
+  qualifying questions and end-of-chat summaries) runs on OpenAI, in the United States. This is an overseas disclosure
+  under APP 8: the privacy policy must say so, and the privacy officer should sign it off. What's sent is the visitor's
+  chat text after patient and clinical text is removed and the Back Office's AI redaction has run (emails, phone
+  numbers, Medicare numbers and similar are masked). Chats themselves are still stored only in Australia. Setting
+  `Ai:WebsiteChat:Offshore` to false puts the website chat back on Australian AI only (Bedrock in Sydney), or rules
+  when that isn't set up. Customers' in-app chats and all other customer data still use Australian AI only.
 - Nothing is sent to advertising platforms (Google Ads, Meta and so on).
 - Booking a sales call: when a visitor clicks "Book a time" in the chat, Calendly's booking window opens on the page.
   Calendly (a US service) loads only at that click, and what the visitor types there goes to Calendly under its own
@@ -116,7 +120,7 @@ All of these can be changed in Support → Website chat → Privacy and tracking
 | A visitor types patient details | Warning shown. Medicare numbers and IHIs removed on arrival. Clinical sentences removed before marketing use. Those messages are never used to qualify |
 | Tracking inside the app | Script not used there, and app addresses refused by the server |
 | Re-identifying visitors | No cookies, fingerprints or stored IPs. Long-term key only after opt-in, and never with GPC/DNT |
-| AI processing offshore | Customer-sensitive requests go to Bedrock in Sydney only; otherwise AI is off |
+| AI processing offshore | Website chat text goes to OpenAI (US) after clinical text is removed and redaction; disclosed in the chat's privacy panel and the policy; one setting turns it off. Everything else stays in Australia |
 | Marketing without consent | Separate unticked consent, recorded with source and time. Leads aren't emailed without it |
 | Keeping data too long | Nightly retention job with configurable periods |
 
@@ -148,8 +152,9 @@ All of these can be changed in Support → Website chat → Privacy and tracking
 > We'll only send you marketing emails or text messages if you tick the box to agree. Every message includes a way to
 > unsubscribe.
 >
-> Chat conversations may be summarised by an AI service hosted in Australia. All of this information is stored in
-> Australia. We delete page-by-page visit details after 90 days and visit summaries after 13 months. If a chat doesn't
+> Our website chat assistant uses an AI service provided by OpenAI, which processes chat messages in the United States
+> to answer them and summarise the conversation. We remove anything that looks like patient or health information
+> first. All of this information is stored in Australia. We delete page-by-page visit details after 90 days and visit summaries after 13 months. If a chat doesn't
 > lead to an enquiry, we remove your details from it after 24 months.
 >
 > To ask what we hold about you, correct it or have it deleted, contact [privacy contact email].

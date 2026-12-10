@@ -41,8 +41,24 @@ interface WebsiteChatSettings {
   practiceTypes: { key: string; label: string; group: string }[];
   aiConnected: boolean;
   welcome: string;
-  quickReplies: string[];
+  quickReplies: QuickReply[];
 }
+
+/** A welcome button: what it says and what happens when a visitor picks it. */
+interface QuickReply {
+  label: string;
+  kind: 'answer' | 'demo' | 'team' | 'ask';
+  reply?: string | null;
+  link?: string | null;
+  sales?: boolean;
+}
+
+const quickKinds: { value: QuickReply['kind']; label: string }[] = [
+  { value: 'answer', label: 'Answer with a reply and link' },
+  { value: 'demo', label: 'Book a demo (salesperson or booking link)' },
+  { value: 'team', label: 'Talk to the team (person, else take details)' },
+  { value: 'ask', label: 'Ask the assistant (as if typed)' },
+];
 
 /** Privacy and tracking, retention, and the sales side of the chat. */
 interface Intelligence {
@@ -92,7 +108,7 @@ interface Draft {
   comingSoon: string[];
   comingSoonReply: string;
   welcome: string;
-  quickReplies: string;
+  quickReplies: QuickReply[];
 }
 
 const warning = "Please don't share patient details (names, Medicare numbers or health information) in this chat.";
@@ -122,17 +138,12 @@ function draftOf(s: WebsiteChatSettings): Draft {
     comingSoon: s.intelligence.comingSoon,
     comingSoonReply: s.intelligence.comingSoonReply ?? '',
     welcome: s.welcome,
-    quickReplies: s.quickReplies.join('\n'),
+    quickReplies: s.quickReplies.map((q) => ({ ...q })),
   };
 }
 
 const validColour = (c: string) => /^#[0-9a-fA-F]{6}$/.test(c);
 
-const quickRepliesOf = (text: string) =>
-  text
-    .split('\n')
-    .map((q) => q.trim())
-    .filter(Boolean);
 
 /** Calendly's embed code (badge, popup or inline) pasted whole: keep just its booking link. Anything else as typed. */
 export function bookingLinkFrom(value: string): string {
@@ -213,7 +224,7 @@ export function WebsiteChatPage({ me }: { me: Me }) {
           layoutPath: d.layoutPath,
           bookingUrl: d.bookingUrl,
           welcome: d.welcome,
-          quickReplies: quickRepliesOf(d.quickReplies),
+          quickReplies: d.quickReplies.filter((q) => q.label.trim()),
           intelligence: {
             tracking: d.tracking,
             privacyUrl: d.privacyUrl,
@@ -382,21 +393,106 @@ export function WebsiteChatPage({ me }: { me: Me }) {
               <p className="hint">Shown once the visitor has given their name and email. Leave it blank for the standard welcome.</p>
             </div>
 
-            <div className="field">
-              <label htmlFor="wc-quick">Question buttons</label>
-              <textarea
-                id="wc-quick"
-                rows={5}
-                value={d.quickReplies}
-                onChange={(e) => set('quickReplies', e.target.value)}
-                aria-describedby="wc-quick-hint"
-              />
-              <p className="hint" id="wc-quick-hint">
-                One a line, up to 8, each up to 60 characters. Shown under the welcome; picking one starts the chat with
-                it as the visitor's question. Buttons about demos, prices, trials or talking to the team go to sales.
-                Leave it empty for no buttons.
+            <fieldset className="wc-quick-edit">
+              <legend>Question buttons</legend>
+              <p className="hint">
+                Shown under the welcome, and again after each answer. Up to 8. Keep answers in step with the website
+                (prices especially).
               </p>
-            </div>
+              {d.quickReplies.map((q, i) => {
+                const update = (change: Partial<QuickReply>) =>
+                  set(
+                    'quickReplies',
+                    d.quickReplies.map((x, j) => (j === i ? { ...x, ...change } : x)),
+                  );
+                const move = (by: number) => {
+                  const list = [...d.quickReplies];
+                  const [item] = list.splice(i, 1);
+                  list.splice(i + by, 0, item);
+                  set('quickReplies', list);
+                };
+                return (
+                  <div className="wc-quick-row" key={i}>
+                    <div className="wc-quick-top">
+                      <label>
+                        <span>Button {i + 1}</span>
+                        <input value={q.label} maxLength={60} onChange={(e) => update({ label: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>What it does</span>
+                        <select value={q.kind} onChange={(e) => update({ kind: e.target.value as QuickReply['kind'] })}>
+                          {quickKinds.map((k) => (
+                            <option key={k.value} value={k.value}>
+                              {k.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    {q.kind === 'answer' && (
+                      <>
+                        <label>
+                          <span>Reply</span>
+                          <textarea
+                            rows={4}
+                            maxLength={1000}
+                            value={q.reply ?? ''}
+                            onChange={(e) => update({ reply: e.target.value })}
+                          />
+                        </label>
+                        <label>
+                          <span>Link (optional)</span>
+                          <input
+                            type="url"
+                            value={q.link ?? ''}
+                            placeholder="https://kavanii.com.au/pricing"
+                            onChange={(e) => update({ link: e.target.value })}
+                          />
+                        </label>
+                      </>
+                    )}
+                    <div className="wc-quick-actions">
+                      <label className="wc-check">
+                        <input type="checkbox" checked={!!q.sales} onChange={(e) => update({ sales: e.target.checked })} />{' '}
+                        Counts as a sales enquiry
+                      </label>
+                      <button type="button" className="secondary" disabled={i === 0} onClick={() => move(-1)}>
+                        Move up
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={i === d.quickReplies.length - 1}
+                        onClick={() => move(1)}
+                      >
+                        Move down
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          set(
+                            'quickReplies',
+                            d.quickReplies.filter((_, j) => j !== i),
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+              {d.quickReplies.length < 8 && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => set('quickReplies', [...d.quickReplies, { label: '', kind: 'ask' }])}
+                >
+                  Add a button
+                </button>
+              )}
+            </fieldset>
 
             <fieldset className="wc-radios">
               <legend>Corner of the page</legend>
@@ -505,7 +601,7 @@ export function WebsiteChatPage({ me }: { me: Me }) {
               </label>
               <label className="wc-check">
                 <input type="checkbox" checked={d.insights} onChange={(e) => set('insights', e.target.checked)} /> Summarise
-                each chat when it ends {s.aiConnected ? '(AI, hosted in Australia)' : '(rules only: AI isn\'t connected)'}
+                each chat when it ends {s.aiConnected ? '(by AI)' : '(rules only: AI isn\'t connected)'}
               </label>
               <label className="wc-check">
                 <input type="checkbox" checked={d.leads} onChange={(e) => set('leads', e.target.checked)} /> Make a lead from
@@ -600,8 +696,7 @@ export function WebsiteChatPage({ me }: { me: Me }) {
               <div className="wc-panel">
                 <div className="wc-panel-head" style={{ background: colour }}>
                   <span className="wc-panel-brand">
-                    <img src={logoWhite} alt="" />
-                    {d.title || "Let's Talk Kavanii"}
+                    <img src={logoWhite} alt="Kavanii" />
                   </span>
                   <span>×</span>
                 </div>
@@ -609,17 +704,20 @@ export function WebsiteChatPage({ me }: { me: Me }) {
                 <div className="wc-panel-body">
                   <p className="wc-panel-welcome">{d.welcome || ' '}</p>
                   <span className="wc-quick">
-                    {quickRepliesOf(d.quickReplies).slice(0, 8).map((q) => (
-                      <span key={q} style={{ borderColor: colour, color: colour }}>
-                        {q}
-                      </span>
-                    ))}
+                    {d.quickReplies
+                      .filter((q) => q.label.trim())
+                      .slice(0, 8)
+                      .map((q, i) => (
+                        <span key={i} style={{ borderColor: colour, color: colour }}>
+                          {q.label}
+                        </span>
+                      ))}
                   </span>
-                  <span className="wc-fake">Or type your question</span>
+                  <span className="wc-fake">Or type your own question</span>
                 </div>
               </div>
               <span className="wc-launch" style={{ background: colour }}>
-                {d.title || "Let's Talk Kavanii"}
+                💬 {d.title || "Let's Talk Kavanii"}
               </span>
             </div>
             {!d.enabled && <p className="muted">The chat is off, so visitors won't see this.</p>}

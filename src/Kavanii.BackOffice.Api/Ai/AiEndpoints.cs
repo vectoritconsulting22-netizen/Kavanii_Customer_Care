@@ -55,7 +55,8 @@ public static class AiEndpoints
         var features = options.Features()
             .Select(f => new AiFeatureStatusDto(f.Key, f.Value, router.MustStayInAustralia(false, f.Key),
                 options.MonthlyTokenBudget(f.Key), used.GetValueOrDefault(f.Key),
-                router.MustStayInAustralia(false, f.Key) ? AiDataClasses.AustraliaOnly : AiDataClasses.PublicMarketing,
+                router.MustStayInAustralia(false, f.Key) ? AiDataClasses.AustraliaOnly
+                : options.WebsiteChatOffshore(f.Key) ? AiDataClasses.WebsiteVisitor : AiDataClasses.PublicMarketing,
                 AiPurposeCatalogue.Find(f.Key)?.Sends))
             .ToList();
         var sensitive = router.Choose(customerSensitive: true);
@@ -65,7 +66,7 @@ public static class AiEndpoints
             ? "Features that use customer, financial or support information stay off until Amazon Bedrock in an " +
               "allowed Australian region is set up (Ai:Bedrock:*, Ai:AllowedRegions). They are never sent outside Australia."
             : $"Customer, financial and support information goes only to {sensitive.Location}. Only public marketing " +
-              "features may use AI outside Australia. Everything sent is redacted first.";
+              "features and the website chat may use AI outside Australia. Everything sent is redacted first.";
         return Results.Ok(new AiStatusDto(router.IsConfigured, options.Model, options.DefaultProvider, sensitive?.Name,
             normal?.Name,
             router.Providers.Select(p => new AiProviderStatusDto(p.Name, p.Location, p.AustralianHosted, p.IsConfigured,

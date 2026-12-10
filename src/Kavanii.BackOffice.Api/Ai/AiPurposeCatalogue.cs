@@ -8,6 +8,9 @@ public static class AiDataClasses
 
     /// <summary>Public, non-sensitive business information (Kavanii's own product and campaign facts): may go offshore.</summary>
     public const string PublicMarketing = "public-marketing";
+
+    /// <summary>Website visitors' chats (redacted, clinical text removed): offshore AI by Kavanii's choice, switchable off.</summary>
+    public const string WebsiteVisitor = "website-visitor";
 }
 
 /// <summary>One AI feature, what it sends and where it may go.</summary>
@@ -23,6 +26,9 @@ public static class AiPurposeCatalogue
     private static AiPurposeInfo Au(string purpose, string area, string sends) =>
         new(purpose, area, sends, AiDataClasses.AustraliaOnly);
 
+    private static AiPurposeInfo Visitor(string purpose, string area, string sends) =>
+        new(purpose, area, sends, AiDataClasses.WebsiteVisitor);
+
     private static AiPurposeInfo Public(string purpose, string area, string sends) =>
         new(purpose, area, sends, AiDataClasses.PublicMarketing);
 
@@ -30,7 +36,10 @@ public static class AiPurposeCatalogue
     [
         Au(AiPurposes.Triage, "Support", "New ticket text (redacted) to suggest category and priority."),
         Au(AiPurposes.KnowledgeDraft, "Support", "Resolved ticket text (redacted) to draft a help article."),
-        Au(AiPurposes.ChatAgent, "Support", "Website or in-app chat messages (redacted)."),
+        Au(AiPurposes.ChatAgent, "Support", "In-app chat messages from customers (redacted)."),
+        Visitor(AiPurposes.WebsiteChat, "Website chat", "A website visitor's chat message (redacted, clinical text removed)."),
+        Visitor("chat-qualify", "Website chat", "What a website visitor has told us about their practice, to word the next question."),
+        Visitor("chat-insights", "Website chat", "A website chat transcript (redacted, clinical text removed) to summarise."),
         Au(AiPurposes.TicketAnswer, "Support", "A new ticket (redacted) and knowledge articles to answer simple questions."),
         Au("call-summary", "Contact centre", "Call transcript (masked) to write a call summary."),
         Au("phone-agent", "Contact centre", "What a caller said, to answer on the phone line."),

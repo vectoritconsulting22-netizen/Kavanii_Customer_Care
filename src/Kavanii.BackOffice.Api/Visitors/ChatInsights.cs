@@ -14,7 +14,7 @@ public sealed record ChatInsightsResult(int Analysed, int AiSummaries, int Leads
 /// Every 15 minutes: each website chat that has ended (or gone quiet for 30 minutes) gets its end-of-chat summary: the
 /// outcome (sales lead, interest, customer, support, browsing), what they wanted, objections, and anything sales missed.
 /// Clinical details are removed first, and customers' chats are only counted. The rules write the summary when AI isn't
-/// connected; with AI (Australian-hosted only) it's written by the model. Then hot-lead alerts are emailed.
+/// connected; with AI (OpenAI by default, see AiPurposes.WebsiteVisitorChat) it's written by the model. Then hot-lead alerts are emailed.
 /// </summary>
 public sealed class ChatInsightsJob(BackOfficeDbContext db, IConfiguration config, IAiClient ai, IAiFeatures features,
     IEmailSender email, AuditLog audit, TimeProvider clock, ILogger<ChatInsightsJob> log)

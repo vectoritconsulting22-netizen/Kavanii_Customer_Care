@@ -10,10 +10,10 @@ namespace Kavanii.BackOffice.Api.Visitors;
 
 public static class ChatIntelligencePurposes
 {
-    /// <summary>Words the next qualifying question naturally (Australian-hosted, customer-sensitive).</summary>
+    /// <summary>Words the next qualifying question naturally (website chat AI: OpenAI by default, see AiPurposes.WebsiteVisitorChat).</summary>
     public const string Qualify = "chat-qualify";
 
-    /// <summary>The end-of-chat summary (Australian-hosted, customer-sensitive).</summary>
+    /// <summary>The end-of-chat summary (website chat AI: OpenAI by default, see AiPurposes.WebsiteVisitorChat).</summary>
     public const string Insights = "chat-insights";
 
     /// <summary>The weekly digest of website chats for Marketing (counts and themes only).</summary>
@@ -43,13 +43,14 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
         [SoftwareQuestion] = "What are you using to run the practice at the moment (another system, or paper and spreadsheets)?",
     };
 
+    /// <param name="askQuestions">False when the assistant has just asked something else (one question at a time).</param>
     public async Task OnVisitorMessageAsync(SupportDesk desk, SupportChat chat, SupportTicket ticket, SupportChatSession session,
-        string text, CancellationToken ct)
+        string text, CancellationToken ct, bool askQuestions = true)
     {
         if (session.Channel != ChatChannels.Web) return;
         try
         {
-            await HandleAsync(desk, chat, ticket, session, text, ct);
+            await HandleAsync(desk, chat, ticket, session, text, askQuestions, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -59,7 +60,7 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
     }
 
     private async Task HandleAsync(SupportDesk desk, SupportChat chat, SupportTicket ticket, SupportChatSession session,
-        string text, CancellationToken ct)
+        string text, bool askQuestions, CancellationToken ct)
     {
         var db = desk.Db;
         var now = desk.Now;
@@ -82,7 +83,7 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
 
         if (!profile.Customer && !await ComingSoonAsync(desk, chat, ticket, profile, ct))
         {
-            if (ChatIntelligenceSettings.Qualify(config) && profile.SalesEnquiry && chat.State == ChatStates.Waiting &&
+            if (askQuestions && ChatIntelligenceSettings.Qualify(config) && profile.SalesEnquiry && chat.State == ChatStates.Waiting &&
                      chat.AgentId is null && profile.QuestionsAsked < MaxQuestions &&
                      NextQuestion(profile) is { } next &&
                      (await SalesChat.OnlineSalesAsync(db, now, ct)).Count == 0)
@@ -182,7 +183,7 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
     private const string QuestionSchema =
         """{"type":"object","properties":{"question":{"type":"string"}},"required":["question"],"additionalProperties":false}""";
 
-    /// <summary>The question worded to follow on from what the visitor said (AI, Australian-hosted), or null for the standard wording.</summary>
+    /// <summary>The question worded to follow on from what the visitor said (AI), or null for the standard wording.</summary>
     private async Task<string?> WordQuestionAsync(string topic, string visitorText, CancellationToken ct)
     {
         if (!features.IsAvailable(ChatIntelligencePurposes.Qualify, customerSensitive: true)) return null;

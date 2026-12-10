@@ -239,7 +239,9 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
         // The fixed rules decide: a person was asked for, patient details, billing, or the follow-up after an answer.
         if (rules.HandOver && rules.Reason != NoMatch) return rules;
         if (request.AnswersGiven > 0) return rules;
-        if (!features.IsAvailable(AiPurposes.ChatAgent, customerSensitive: true)) return rules;
+        // Website visitors' chats have their own feature (OpenAI by Kavanii's choice); customers' in-app chats stay in Australia.
+        var purpose = request.WebsiteVisitor ? AiPurposes.WebsiteChat : AiPurposes.ChatAgent;
+        if (!features.IsAvailable(purpose, customerSensitive: true)) return rules;
 
         var articles = await CandidatesAsync(db, configuration, request.Text, request.WebsiteVisitor, ct);
         if (articles.Count == 0) return rules;
@@ -274,7 +276,7 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
             required = new[] { "handOver", "sales", "reason", "articleId", "answer" },
             additionalProperties = false,
         });
-        var result = await ai.CompleteAsync(new AiRequest(AiPurposes.ChatAgent, system.ToString(),
+        var result = await ai.CompleteAsync(new AiRequest(purpose, system.ToString(),
             [new AiMessage("user", AiJson.Cut(request.Text, 4000))], MaxTokens: 2000, CustomerSensitive: true,
             JsonSchema: schema), ct);
         var answer = AiJson.Read<ChatAnswer>(result);
