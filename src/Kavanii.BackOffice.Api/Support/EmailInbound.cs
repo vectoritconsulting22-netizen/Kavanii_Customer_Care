@@ -12,10 +12,11 @@ namespace Kavanii.BackOffice.Api.Support;
 
 /// <summary>
 /// Contract 6.5: what an email provider's inbound parse posts. <see cref="Authenticated"/> is the provider's
-/// SPF/DKIM/DMARC verdict for the From address; missing = false.
+/// SPF/DKIM/DMARC verdict for the From address; missing = false. <see cref="Bulk"/>: sent as bulk mail (a List-Unsubscribe
+/// header), which the junk check on new tickets reads as marketing.
 /// </summary>
 public sealed record InboundEmail(string? From, string? FromName, string? To, string? Subject, string? Text, string? Html,
-    string? MessageId, string? InReplyTo, List<AttachmentInput>? Attachments, bool? Authenticated = null);
+    string? MessageId, string? InReplyTo, List<AttachmentInput>? Attachments, bool? Authenticated = null, bool? Bulk = null);
 
 public sealed record InboundEmailResult(Guid? TicketId, string? Number, bool Threaded, bool Duplicate);
 
@@ -150,7 +151,7 @@ public static class EmailInboundEndpoints
             {
                 Subject = SupportText.Clean(SupportText.StripReplyPrefixes(email.Subject ?? ""), 300)!,
                 Source = TicketSources.Email, RequesterEmail = from, RequesterName = name,
-                PracticeId = practice?.PracticeId, PracticeName = practice?.PracticeName,
+                PracticeId = practice?.PracticeId, PracticeName = practice?.PracticeName, BulkMail = email.Bulk == true,
             };
             var first = new SupportMessage
             {

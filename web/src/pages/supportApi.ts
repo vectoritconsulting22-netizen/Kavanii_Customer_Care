@@ -15,7 +15,8 @@ export type DeskStatus =
   | 'closed'
   | 'reopened'
   | 'escalated'
-  | 'duplicate';
+  | 'duplicate'
+  | 'junk';
 
 /** Older rows may still show these until the upgrade has run. */
 export type AnyTicketStatus = DeskStatus | 'open' | 'pending' | 'solved';
@@ -34,6 +35,7 @@ export const deskStatuses: DeskStatus[] = [
   'reopened',
   'escalated',
   'duplicate',
+  'junk',
 ];
 
 export const deskStatusLabels: Record<AnyTicketStatus, string> = {
@@ -50,6 +52,7 @@ export const deskStatusLabels: Record<AnyTicketStatus, string> = {
   reopened: 'Reopened',
   escalated: 'Escalated',
   duplicate: 'Duplicate',
+  junk: 'Junk',
   open: 'Open',
   pending: 'Waiting on customer',
   solved: 'Solved',
@@ -69,6 +72,7 @@ export const deskStatusTone: Record<AnyTicketStatus, 'ok' | 'warn' | 'bad' | 'ne
   reopened: 'bad',
   escalated: 'bad',
   duplicate: 'neutral',
+  junk: 'neutral',
   open: 'warn',
   pending: 'neutral',
   solved: 'ok',
@@ -83,11 +87,11 @@ export function statusTone(status: string): 'ok' | 'warn' | 'bad' | 'neutral' {
 }
 
 export function isClosedStatus(status: string): boolean {
-  return status === 'closed' || status === 'duplicate';
+  return status === 'closed' || status === 'duplicate' || status === 'junk';
 }
 
 export function isFinishedStatus(status: string): boolean {
-  return ['resolved', 'customer-confirmation', 'closed', 'duplicate', 'solved'].includes(status);
+  return ['resolved', 'customer-confirmation', 'closed', 'duplicate', 'junk', 'solved'].includes(status);
 }
 
 /** What Kavanii shows the customer for each desk status (contract 6 knows only these four). */

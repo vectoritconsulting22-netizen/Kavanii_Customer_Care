@@ -352,7 +352,7 @@ public static partial class SupportTicketToolsEndpoints
         if (text.Length == 0) return Bad("Write the reply the macro puts in.");
         if (text.Length > MaxMacroText) return Bad("A macro's reply can be up to 20,000 characters.");
         if (status is not null && (!TicketStatuses.IsValid(status) || TicketStatuses.IsClosed(status)))
-            return Bad("A macro can set any status except Closed or Duplicate, or leave it.");
+            return Bad("A macro can set any status except Closed, Duplicate or Junk, or leave it.");
         return null;
     }
 

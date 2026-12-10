@@ -748,7 +748,7 @@ export function PracticePanel({
 
 const macroStatusLabels: Record<string, string> = {
   '': 'Leave the status',
-  ...Object.fromEntries(deskStatuses.filter((x) => x !== 'closed' && x !== 'duplicate').map((x) => [x, statusLabel(x)])),
+  ...Object.fromEntries(deskStatuses.filter((x) => x !== 'closed' && x !== 'duplicate' && x !== 'junk').map((x) => [x, statusLabel(x)])),
 };
 
 function MacrosView({ canAct }: { canAct: boolean }) {

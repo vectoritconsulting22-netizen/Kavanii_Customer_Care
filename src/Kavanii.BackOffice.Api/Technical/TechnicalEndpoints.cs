@@ -115,7 +115,7 @@ public static class TechnicalEndpoints
         var q = db.SupportTickets.AsNoTracking();
         var items = db.Set<TicketWorkItem>();
         var records = db.Set<TechnicalRecord>();
-        string[] closed = [TicketStatuses.Closed, TicketStatuses.Duplicate];
+        string[] closed = [TicketStatuses.Closed, TicketStatuses.Duplicate, TicketStatuses.Junk];
         string[] defect = ["problem", "defect"];
         var recentSince = now - RecentWindow;
         return view switch

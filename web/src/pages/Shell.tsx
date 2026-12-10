@@ -6,6 +6,7 @@ import { StaffPage } from './Staff';
 import { AuditPage } from './Audit';
 import { SupportPage } from './Support';
 import { ChatsPage } from './Chats';
+import { WebsiteChatPage } from './WebsiteChat';
 import { ChangePasswordForm } from './ChangePassword';
 import { CustomersPage } from './Customers';
 import { TrialsPage } from './Trials';
@@ -34,6 +35,7 @@ type PageId =
   | 'retention'
   | 'support'
   | 'chats'
+  | 'website-chat'
   | 'knowledge'
   | 'technical'
   | 'calls'
@@ -72,6 +74,7 @@ const pages: {
   { id: 'retention', label: 'Retention', icon: 'people', group: 'customers', perm: [P.retentionView] },
   { id: 'support', label: 'Support desk', icon: 'support', group: 'support', perm: [P.ticketsView] },
   { id: 'chats', label: 'Chats', icon: 'chats', group: 'support', perm: [P.ticketsView] },
+  { id: 'website-chat', label: 'Website chat', icon: 'chats', group: 'support', perm: [P.ticketsView] },
   { id: 'calls', label: 'Contact centre', icon: 'calls', group: 'support', perm: [P.calls] },
   { id: 'technical', label: 'Tech workspace', icon: 'technical', group: 'support', perm: [P.technical] },
   { id: 'knowledge', label: 'Knowledge base', icon: 'knowledge', group: 'support', perm: [P.knowledgePublished] },
@@ -477,6 +480,7 @@ export function Shell({
           {page === 'retention' && <RetentionPage me={me} />}
           {page === 'support' && <SupportPage me={me} subPath={route.subPath} />}
           {page === 'chats' && <ChatsPage me={me} subPath={route.subPath} />}
+          {page === 'website-chat' && <WebsiteChatPage me={me} />}
           {page === 'knowledge' && <KnowledgePage me={me} subPath={route.subPath} />}
           {page === 'technical' && <TechnicalPage me={me} subPath={route.subPath} />}
           {page === 'calls' && <ContactCentrePage me={me} subPath={route.subPath} />}

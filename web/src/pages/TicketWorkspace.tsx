@@ -1231,7 +1231,7 @@ function Composer({
           <select id="composer-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Leave as {statusLabel(t.status)}</option>
             {deskStatuses
-              .filter((x) => x !== t.status && x !== 'duplicate' && x !== 'new')
+              .filter((x) => x !== t.status && x !== 'duplicate' && x !== 'junk' && x !== 'new')
               .map((x) => (
                 <option key={x} value={x}>
                   {statusLabel(x)}

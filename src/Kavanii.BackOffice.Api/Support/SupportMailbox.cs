@@ -83,7 +83,8 @@ public sealed class MailboxException(string message) : Exception(message);
 
 /// <summary>One email as the reader sees it.</summary>
 public sealed record MailboxMessage(string Id, string? Subject, string? From, string? FromName, DateTime ReceivedUtc,
-    string? InternetMessageId, string? InReplyTo, string? Text, bool HasAttachments, bool Authenticated, string? SkipReason);
+    string? InternetMessageId, string? InReplyTo, string? Text, bool HasAttachments, bool Authenticated, string? SkipReason,
+    bool Bulk = false);
 
 /// <summary>Microsoft Graph calls: a token, new inbox messages, their attachments, and a connection test.</summary>
 public sealed class MicrosoftMailbox(IHttpClientFactory httpFactory, TimeProvider clock)
@@ -214,7 +215,7 @@ public sealed class MicrosoftMailbox(IHttpClientFactory httpFactory, TimeProvide
             Str(m, "internetMessageId"), Header("In-Reply-To"), text,
             m.TryGetProperty("hasAttachments", out var ha) && ha.ValueKind == JsonValueKind.True,
             Authenticated(address, headers.Where(h => h.Name.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)).Select(h => h.Value)),
-            SkipReason(address, s, Header));
+            SkipReason(address, s, Header), Bulk: Header("List-Unsubscribe") is not null);
     }
 
     /// <summary>
@@ -338,7 +339,7 @@ public static class SupportMailboxReader
                     var files = m.HasAttachments ? await mailbox.AttachmentsAsync(settings, m.Id, ct) : [];
                     var email = new InboundEmail(m.From, m.FromName, settings.Address, m.Subject, m.Text, null,
                         // A message without an Internet Message-ID still gets a stable one, so it's never read twice.
-                        m.InternetMessageId ?? $"<graph-{m.Id}@{settings.Address}>", m.InReplyTo, files, m.Authenticated);
+                        m.InternetMessageId ?? $"<graph-{m.Id}@{settings.Address}>", m.InReplyTo, files, m.Authenticated, m.Bulk);
                     var result = await EmailInboundEndpoints.ProcessAsync(email, m.From!, desk, ct);
                     if (!result.Duplicate)
                     {

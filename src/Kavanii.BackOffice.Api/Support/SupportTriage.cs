@@ -2,9 +2,31 @@ using System.Text.RegularExpressions;
 
 namespace Kavanii.BackOffice.Api.Support;
 
-/// <summary>A triage suggestion for a ticket. Confidence is 0 to 1. <see cref="Source"/> is ai or rules (<see cref="PrioritySources"/>).</summary>
+/// <summary>
+/// A triage suggestion for a ticket. Confidence is 0 to 1. <see cref="Source"/> is ai or rules (<see cref="PrioritySources"/>).
+/// <see cref="Junk"/> is set (marketing, spam or automated, see <see cref="JunkKinds"/>) when the AI reads it as not a
+/// support request, with how sure it is.
+/// </summary>
 public sealed record TriageSuggestion(string Category, string CategoryName, string Severity, string Priority,
-    double Confidence, IReadOnlyList<string> Reasons, string Source = PrioritySources.Rules);
+    double Confidence, IReadOnlyList<string> Reasons, string Source = PrioritySources.Rules, string? Junk = null,
+    double JunkConfidence = 0, string? JunkReason = null);
+
+/// <summary>What kind of junk a ticket is.</summary>
+public static class JunkKinds
+{
+    public const string Marketing = "marketing";
+    public const string Spam = "spam";
+    public const string Automated = "automated";
+    public static readonly string[] All = [Marketing, Spam, Automated];
+
+    public static string Label(string? kind) => kind switch
+    {
+        Marketing => "marketing email",
+        Spam => "spam",
+        Automated => "automated email",
+        _ => "junk",
+    };
+}
 
 /// <summary>What the ticket screen shows: the suggestion and who the rules would give it to.</summary>
 public sealed record TriageSuggestionDto(string Category, string CategoryName, string Severity, string Priority,

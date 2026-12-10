@@ -262,6 +262,9 @@ public static class SupportPublicChatEndpoints
     private static async Task<IResult> Start(PublicChatStartRequest? request, HttpContext http, SupportDesk desk,
         AuditLog audit, CancellationToken ct)
     {
+        if (!WebsiteChat.Enabled(desk.Configuration))
+            return Error(StatusCodes.Status503ServiceUnavailable, "chat_off",
+                "Chat isn't available right now. Please email Kavanii support instead.");
         var name = SupportText.Clean(request?.Name, 100);
         var email = (request?.Email ?? "").Trim().ToLowerInvariant();
         var question = (request?.Question ?? "").Trim();

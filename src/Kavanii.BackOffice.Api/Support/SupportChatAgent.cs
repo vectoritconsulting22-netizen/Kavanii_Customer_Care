@@ -13,8 +13,11 @@ public sealed record ChatAgentRequest(string Text, int AnswersGiven, bool Websit
 /// <summary>
 /// The assistant's move: say <see cref="Text"/> (offering <see cref="ArticleId"/> when set), or hand the chat to a person
 /// (<see cref="HandOver"/>, with <see cref="Reason"/> for staff; <see cref="Text"/> null = the standard hand-over words).
+/// <see cref="Sales"/>: the customer wants sales (a demo, prices for a new practice, signing up): an online salesperson
+/// gets the chat, else the customer is offered the booking link.
 /// </summary>
-public sealed record ChatAgentDecision(bool HandOver, string? Text, string? Reason, Guid? ArticleId, string? ArticleTitle);
+public sealed record ChatAgentDecision(bool HandOver, string? Text, string? Reason, Guid? ArticleId, string? ArticleTitle,
+    bool Sales = false);
 
 /// <summary>A published, AI-usable article that fits the question.</summary>
 public sealed record ArticleMatch(Guid Id, string Title, string Slug, string? Summary, string? Url, int Score);
@@ -49,9 +52,15 @@ public sealed partial class KnowledgeChatAgent(BackOfficeDbContext db, string? a
     public async Task<ChatAgentDecision> RespondAsync(ChatAgentRequest request, CancellationToken ct)
     {
         var text = request.Text ?? "";
+        // Sales first, so "can I talk to someone in sales" goes to sales rather than support. Website visitors asking about
+        // prices or plans aren't customers yet, so that's sales too; signed-in customers asking about their plan is billing.
+        var patient = text.Contains(PatientDataMask.Replacement, StringComparison.Ordinal) || PatientWords().IsMatch(text);
+        if (!patient &&
+            (SalesWords().IsMatch(text) || (request.WebsiteVisitor && BillingWords().IsMatch(text) && !AccountWords().IsMatch(text))))
+            return new(true, null, ChatAssistant.SalesReason, null, null, Sales: true);
         if (WantsPerson().IsMatch(text))
             return new(true, null, ChatAssistant.AskedForPerson, null, null);
-        if (text.Contains(PatientDataMask.Replacement, StringComparison.Ordinal) || PatientWords().IsMatch(text))
+        if (patient)
             return new(true,
                 $"{Intro} I can't help with anything about a patient, so I'm passing this chat to a person from Kavanii " +
                 "support. Please don't share patient details here.",
@@ -174,6 +183,15 @@ public sealed partial class KnowledgeChatAgent(BackOfficeDbContext db, string? a
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BillingWords();
 
+    [GeneratedRegex(@"\b(sales(\s*(person|people|team|rep\w*))?|salesperson|book\s+a\s+(demo|call|meeting)|(a|see|get|want|request|organi[sz]e|schedule)\s+(a\s+)?demo|demonstration|sign(ing)?\s+up|get(ting)?\s+started\s+with|buy(ing)?\s+kavanii|purchas\w*|(a|get|send|need)\s+(a\s+)?quote|switch(ing)?\s+(to|over\s+to)\s+kavanii|mov(e|ing)\s+(to|over\s+to)\s+kavanii)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SalesWords();
+
+    /// <summary>Words that mean an existing account (a refund, a card, an invoice): billing, even from the website.</summary>
+    [GeneratedRegex(@"\b(refund\w*|cancel\w*|invoice\w*|charg(e|ed|es|ing)|card\s+details|credit\s+card|my\s+(account|plan|subscription|bill)|our\s+(account|plan|subscription|bill))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AccountWords();
+
     [GeneratedRegex(@"^\W*(thanks|thank\s+you|thx|ta|cheers|perfect|great|awesome|that\s+helped|that\s+worked|that's\s+it|sorted|all\s+good|got\s+it)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Thanks();
@@ -188,6 +206,7 @@ public sealed class ChatAssistant(SupportDesk desk, IChatAgent agent)
 {
     public const string Name = "Kavanii's assistant (automated)";
     public const string AskedForPerson = "Asked for a person.";
+    public const string SalesReason = "Sales enquiry.";
 
     /// <summary>true = chats started in Kavanii also go to the assistant first. Default false (people only).</summary>
     public const string AiFirstKey = "Support:ChatAiFirst";
@@ -213,6 +232,11 @@ public sealed class ChatAssistant(SupportDesk desk, IChatAgent agent)
         if (session.Handler != ChatHandlers.Ai || chat.State != ChatStates.Waiting) return;
         var decision = await agent.RespondAsync(
             new ChatAgentRequest(text, session.AiAnswers, session.Channel == ChatChannels.Web), ct);
+        if (decision.Sales)
+        {
+            await ToSalesAsync(chat, ticket, session, decision.Reason ?? SalesReason, ct);
+            return;
+        }
         if (decision.HandOver)
         {
             await HandOverAsync(chat, ticket, session, decision.Reason ?? "The assistant couldn't help.", decision.Text, ct);
@@ -223,9 +247,44 @@ public sealed class ChatAssistant(SupportDesk desk, IChatAgent agent)
         if (!string.IsNullOrWhiteSpace(decision.Text)) await desk.AddAssistantMessageAsync(ticket, chat, decision.Text, ct);
     }
 
+    /// <summary>
+    /// A sales enquiry. With a salesperson online (the least busy, if several), the ticket becomes theirs so the chat is
+    /// offered to them first, and the customer is told they're joining. With nobody online, the customer gets the booking
+    /// link (<see cref="WebsiteChat.BookingUrlKey"/>) when one is set, and the chat waits for sales to reply by email.
+    /// </summary>
+    public async Task ToSalesAsync(SupportChat chat, SupportTicket ticket, SupportChatSession session, string reason,
+        CancellationToken ct)
+    {
+        if (session.Handler == ChatHandlers.Person) return;
+        ticket.Tags = SalesChat.WithTag(ticket.Tags);
+        var online = await SalesChat.OnlineSalesAsync(desk.Db, desk.Now, ct);
+        var load = await new ChatRouting(desk).LoadAsync(ct);
+        var pick = online.OrderBy(s => load.GetValueOrDefault(s.Id)).ThenBy(s => s.Name).FirstOrDefault();
+        string say;
+        if (pick is not null)
+        {
+            SupportDesk.SetAssignee(ticket, pick.Id, null);
+            say = $"{KnowledgeChatAgent.Intro} I'm passing you to {SupportDesk.FirstName(pick.Name)} from our sales team, who " +
+                  "will join this chat in a moment. They'll see everything you've written.";
+        }
+        else if (WebsiteChat.BookingUrl(desk.Configuration) is { } booking)
+        {
+            say = $"{KnowledgeChatAgent.Intro} Our sales team isn't online right now. You can book a time that suits you " +
+                  $"here:\n{booking}\n\nOr leave your question here and they'll reply by email.";
+        }
+        else
+        {
+            say = $"{KnowledgeChatAgent.Intro} Our sales team isn't online right now. Leave your question here and they'll " +
+                  "reply by email as soon as they can.";
+        }
+        await HandOverAsync(chat, ticket, session, pick is null ? reason + " No salesperson online." : $"{reason} Passed to {pick.Name}.",
+            say, ct, quiet: true);
+    }
+
     /// <summary>Passes the chat to a person. Nothing happens when a person already has it.</summary>
+    /// <param name="quiet">Say only <paramref name="text"/>, without the "nobody is free" line.</param>
     public async Task HandOverAsync(SupportChat chat, SupportTicket ticket, SupportChatSession session, string reason,
-        string? text, CancellationToken ct)
+        string? text, CancellationToken ct, bool quiet = false)
     {
         if (session.Handler == ChatHandlers.Person) return;
         session.Handler = ChatHandlers.Person;
@@ -235,7 +294,7 @@ public sealed class ChatAssistant(SupportDesk desk, IChatAgent agent)
 
         var say = text ?? $"{KnowledgeChatAgent.Intro} I'm passing this chat to a person from Kavanii support. They'll see " +
             "everything you've written, so there's no need to repeat it.";
-        if (!(await desk.AvailabilityAsync(ct)).Available)
+        if (!quiet && !(await desk.AvailabilityAsync(ct)).Available)
             say += session.Channel == ChatChannels.Web
                 ? " Nobody is free right now, so we'll reply by email as soon as we can. You can keep writing here meanwhile."
                 : " Nobody is free right now, so we'll reply here in Kavanii as soon as we can.";
@@ -300,5 +359,33 @@ public sealed class ChatRouting(SupportDesk desk)
             load[pick.Id] = load.GetValueOrDefault(pick.Id) + 1;
         }
         return offers;
+    }
+}
+
+/// <summary>Who takes sales chats: staff who can work chats and are online, with the Sales role or the "sales" skill.</summary>
+public static class SalesChat
+{
+    public const string Skill = "sales";
+    public const string Tag = "sales";
+
+    public sealed record SalesPerson(Guid Id, string Name);
+
+    public static async Task<List<SalesPerson>> OnlineSalesAsync(BackOfficeDbContext db, DateTime now, CancellationToken ct)
+    {
+        var since = now - SupportDesk.OnlineWindow;
+        var skilled = db.Set<StaffSkill>().Where(k => k.Skill == Skill).Select(k => k.StaffId);
+        return await (from p in db.SupportAgentPresence.AsNoTracking()
+                      join s in db.StaffUsers.AsNoTracking().Where(Security.Perms.Any(Security.Perms.TicketsEdit))
+                          on p.StaffUserId equals s.Id
+                      where p.Status == AgentStatuses.Available && p.LastSeenUtc >= since && s.IsActive &&
+                            (s.Role == StaffRole.Sales || skilled.Contains(s.Id))
+                      select new SalesPerson(s.Id, s.Name)).ToListAsync(ct);
+    }
+
+    public static string WithTag(string? tags)
+    {
+        var list = SupportText.SplitList(tags).ToList();
+        if (!list.Contains(Tag, StringComparer.OrdinalIgnoreCase)) list.Add(Tag);
+        return string.Join(",", list);
     }
 }

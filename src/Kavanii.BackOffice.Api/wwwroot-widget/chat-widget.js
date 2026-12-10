@@ -4,7 +4,9 @@
  * Add to a page:
  *   <script src="https://<back office>/widget/chat-widget.js" data-api="https://<back office>" defer></script>
  *
- * Optional attributes: data-title="Chat with Kavanii", data-colour="#0f6e6e".
+ * Whether it shows, its title, colour, greeting and corner come from the Back Office (Support > Website chat) each
+ * time a page loads. Optional attributes override them on one page: data-title, data-colour, data-greeting,
+ * data-position (right or left).
  * It talks only to <data-api>/api/public/chat. The chat token is kept in sessionStorage for this tab, so a page refresh
  * keeps the chat; closing the tab forgets it. Everything shown is set with textContent (never as HTML).
  */
@@ -14,8 +16,12 @@
 
   var script = document.currentScript || document.querySelector('script[src*="chat-widget.js"]');
   var api = ((script && script.getAttribute('data-api')) || '').replace(/\/+$/, '');
-  var title = (script && script.getAttribute('data-title')) || 'Chat with Kavanii';
-  var colour = (script && script.getAttribute('data-colour')) || '#0f6e6e';
+  function attr(name) { return (script && script.getAttribute(name)) || null; }
+  var title = attr('data-title') || 'Chat with Kavanii';
+  var colour = attr('data-colour') || '#0f6e6e';
+  var greeting = attr('data-greeting') ||
+    'Ask us anything about Kavanii. Our assistant answers first, and a person from Kavanii support can take over.';
+  var side = attr('data-position') === 'left' ? 'left' : 'right';
   var storeKey = 'kavanii-chat-token';
   var warning = "Please don't share patient details (names, Medicare numbers or health information) in this chat.";
 
@@ -69,7 +75,7 @@
     return node;
   }
 
-  var css =
+  function styles() { return (
     '.kvw-launch{position:fixed;right:20px;bottom:20px;z-index:2147483000;border:0;border-radius:24px;padding:12px 18px;' +
     'font:600 15px system-ui,sans-serif;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2)}' +
     '.kvw-panel{position:fixed;right:20px;bottom:76px;z-index:2147483000;width:min(360px,calc(100vw - 32px));' +
@@ -80,6 +86,7 @@
     '.kvw-warn{margin:0;padding:8px 14px;background:#fff4e5;color:#6b4100;font-size:13px}' +
     '.kvw-body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}' +
     '.kvw-msg{max-width:85%;padding:8px 10px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word}' +
+    '.kvw-msg a{color:inherit;text-decoration:underline;word-break:break-all}' +
     '.kvw-msg small{display:block;font-size:11px;opacity:.75;margin-bottom:2px}' +
     '.kvw-customer{align-self:flex-end;background:#e6f2f2}.kvw-support{align-self:flex-start;background:#f1f1f1}' +
     '.kvw-system{align-self:center;background:#fdf1e8;font-size:13px;max-width:95%}' +
@@ -88,13 +95,14 @@
     '.kvw-row{display:flex;gap:8px;flex-wrap:wrap}.kvw-btn{border:0;border-radius:6px;padding:8px 12px;font:600 14px system-ui,sans-serif;cursor:pointer;color:#fff}' +
     '.kvw-btn.kvw-plain{background:#eef0f0;color:#1c2526}.kvw-btn[disabled]{opacity:.6;cursor:default}' +
     '.kvw-err{color:#a4161a;font-size:13px;margin:0}.kvw-stars{display:flex;gap:4px}.kvw-stars button{font-size:22px;background:none;border:0;cursor:pointer;color:#c9a100}' +
-    '.kvw-panel :focus-visible{outline:2px solid ' + colour + ';outline-offset:2px}';
+    '.kvw-panel :focus-visible{outline:2px solid ' + colour + ';outline-offset:2px}'
+  ).replace(/right:20px/g, side + ':20px'); }
 
   var launch, panel, body, footer, errorLine;
 
   function build() {
     var style = el('style');
-    style.textContent = css;
+    style.textContent = styles();
     document.head.appendChild(style);
 
     launch = el('button', { type: 'button', class: 'kvw-launch', 'aria-expanded': 'false', 'aria-controls': 'kvw-panel' }, title);
@@ -146,7 +154,7 @@
   function startForm() {
     footer.textContent = '';
     body.textContent = '';
-    body.appendChild(el('p', null, "Ask us anything about Kavanii. Our assistant answers first, and a person from Kavanii support can take over."));
+    body.appendChild(el('p', null, greeting));
     var form = el('form', { class: 'kvw-form', novalidate: '' });
     var name = el('input', { id: 'kvw-name', autocomplete: 'name', maxlength: '100', required: '' });
     var email = el('input', { id: 'kvw-email', type: 'email', autocomplete: 'email', maxlength: '256', required: '' });
@@ -274,7 +282,8 @@
     var kind = m.from === 'customer' ? 'kvw-customer' : m.from === 'support' ? 'kvw-support' : 'kvw-system';
     var node = el('div', { class: 'kvw-msg ' + kind });
     node.appendChild(el('small', null, m.from === 'customer' ? 'You' : m.author));
-    node.appendChild(document.createTextNode(m.text));
+    if (m.from === 'customer') node.appendChild(document.createTextNode(m.text));
+    else appendLinked(node, m.text || '');
     (m.attachments || []).forEach(function (a) {
       var link = el('button', { type: 'button', class: 'kvw-btn kvw-plain' }, a.fileName);
       link.addEventListener('click', function () { download(a); });
@@ -283,6 +292,22 @@
     });
     body.appendChild(node);
     body.scrollTop = body.scrollHeight;
+  }
+
+  // https addresses from Kavanii (a help article, the sales booking link) become links. Built as elements, never HTML.
+  function appendLinked(node, text) {
+    var pattern = /https:\/\/[^\s<>"']+/g;
+    var at = 0;
+    var match;
+    while ((match = pattern.exec(text)) !== null) {
+      var url = match[0].replace(/[.,;:!?)\]]+$/, '');
+      if (match.index > at) node.appendChild(document.createTextNode(text.slice(at, match.index)));
+      var link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url);
+      node.appendChild(link);
+      at = match.index + url.length;
+      pattern.lastIndex = at;
+    }
+    if (at < text.length) node.appendChild(document.createTextNode(text.slice(at)));
   }
 
   function download(a) {
@@ -347,11 +372,32 @@
     pollTimer = null;
   }
 
+  /** The Back Office's settings for the chat; a page's own data- attributes win. Older servers have none. */
+  function loadSettings() {
+    return fetch(api + '/api/public/chat/config', {
+      headers: { 'X-Requested-With': 'backoffice' }, credentials: 'omit', mode: 'cors',
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (c) {
+        if (!c) return true;
+        if (!attr('data-title') && c.title) title = c.title;
+        if (!attr('data-colour') && /^#[0-9a-fA-F]{6}$/.test(c.colour || '')) colour = c.colour;
+        if (!attr('data-greeting') && c.greeting) greeting = c.greeting;
+        if (!attr('data-position') && c.position) side = c.position === 'left' ? 'left' : 'right';
+        return c.enabled !== false;
+      });
+  }
+
   function init() {
     if (!api) {
       if (window.console) console.warn('Kavanii chat widget: set data-api on the script tag.');
       return;
     }
+    loadSettings().then(function (on) { if (on) show(); });
+  }
+
+  function show() {
     build();
     token = readToken();
     if (token) {

@@ -156,7 +156,7 @@ public sealed class CustomerHealthService(BackOfficeDbContext db)
         var result = new List<CustomerHealthDto>();
         foreach (var a in accounts)
         {
-            var mine = tickets.Where(t => t.PracticeId == a.PracticeId && t.Status != TicketStatuses.Duplicate).ToList();
+            var mine = tickets.Where(t => t.PracticeId == a.PracticeId && t.Status != TicketStatuses.Duplicate && t.Status != TicketStatuses.Junk).ToList();
             var ratings = csat.Where(c => c.PracticeId == a.PracticeId).Select(c => c.Score).ToList();
             var signals = new HealthSignals(a.Status, a.CancelAtPeriodEnd, a.CurrentPeriodEndUtc, mine.Count,
                 mine.Count(t => t.Severity is TicketSeverities.S1 or TicketSeverities.S2),

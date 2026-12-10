@@ -123,7 +123,7 @@ public sealed class RetentionSignalService(BackOfficeDbContext db, ICancellation
         var since90 = now.AddDays(-90);
         var tickets = (await db.SupportTickets.AsNoTracking()
                 .Where(t => t.PracticeId != null && practiceIds.Contains(t.PracticeId.Value) && t.CreatedUtc >= since90 &&
-                            t.Status != TicketStatuses.Duplicate)
+                            t.Status != TicketStatuses.Duplicate && t.Status != TicketStatuses.Junk)
                 .Select(t => new { PracticeId = t.PracticeId!.Value, t.Severity }).ToListAsync(ct))
             .ToLookup(t => t.PracticeId);
         var reasonCodes = await reasons.LatestAsync(ids, ct);

@@ -13,6 +13,7 @@ export default defineConfig({
       '/api': api,
       '/connect': api,
       '/health': api,
+      '/widget': api,
       '/hubs': { target: api, ws: true },
     },
   },

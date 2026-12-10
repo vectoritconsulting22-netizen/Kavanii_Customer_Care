@@ -19,6 +19,9 @@ public static class TicketAutoReviewStates
 
     /// <summary>Someone on the desk had already picked it up, so it was left alone.</summary>
     public const string Skipped = "skipped";
+
+    /// <summary>Marked as junk (marketing, spam or automated mail) when it arrived: nobody was told or assigned.</summary>
+    public const string Junk = "junk";
 }
 
 /// <summary>The question in a new ticket, for <see cref="ITicketResponder"/>.</summary>

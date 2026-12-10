@@ -140,12 +140,12 @@ if (builder.Environment.IsDevelopment())
         .AllowAnyMethod()));
 }
 
-// The website chat widget runs on Kavanii's public website: only the origins in Web:ChatOrigins (comma separated) may
-// call /api/public/chat from a browser. No cookies are involved (the widget uses its own chat token).
-var chatOrigins = (builder.Configuration["Web:ChatOrigins"] ?? "")
-    .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+// The website chat widget runs on Kavanii's public website: only the origins in Web:ChatOrigins (comma separated, set
+// on Support > Website chat or in the server settings) may call /api/public/chat from a browser. Read on every call, so a
+// change saved in the app applies straight away. No cookies are involved (the widget uses its own chat token).
+var liveConfiguration = builder.Configuration;
 builder.Services.AddCors(o => o.AddPolicy("public-chat", p => p
-    .WithOrigins(chatOrigins)
+    .SetIsOriginAllowed(origin => Kavanii.BackOffice.Api.Support.WebsiteChat.OriginAllowed(liveConfiguration, origin))
     .WithMethods("GET", "POST")
     .WithHeaders("Content-Type", "Authorization", "X-Requested-With")));
 

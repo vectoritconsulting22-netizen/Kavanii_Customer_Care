@@ -64,9 +64,23 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         // the reply time straight away. Not sure (or the AI couldn't answer): an agent sets it, so the ticket goes to the
         // least busy one. With the AI switched off, nothing changes: the keyword rules and assignment rules work it.
         var unsure = false;
+        TriageSuggestion? triaged = null;
         if (!imported && Triage.AiOn && TicketAutoReview.Looks(ticket) && TicketStatuses.IsActive(ticket.Status) &&
             ticket.PrioritySource is null && ticket.AssigneeId is null)
-            unsure = !await PrioritiseAsync(ticket, first?.Text, now, ct);
+        {
+            triaged = await PrioritiseAsync(ticket, first?.Text, now, ct);
+            unsure = ticket.PriorityCheckNeeded;
+        }
+        // An email that isn't a support request (marketing, spam, automated mail) is marked as junk: nobody is told,
+        // nobody is assigned and no SLA runs. Staff change the status if it's real.
+        var junk = imported ? null : JunkVerdict(ticket, triaged);
+        if (junk is not null)
+        {
+            ticket.Status = TicketStatuses.Junk;
+            ticket.AutoReview = TicketAutoReviewStates.Junk;
+            ticket.ResolvedUtc = ticket.SolvedUtc = ticket.ClosedUtc = now;
+            unsure = false;
+        }
         if (TicketStatuses.IsActive(ticket.Status) && !imported) await Sla.ComputeAsync(ticket, ct);
         // Tickets raised in Kavanii or by email get the automatic first look (an answer from the knowledge base, or a
         // person) instead of the rules straight away. Chats, calls and imports already have someone on them, or are history.
@@ -102,6 +116,13 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             }
         }
 
+        if (junk is { } j)
+        {
+            await AddSystemMessageAsync(ticket, Cut($"Marked as junk ({JunkKinds.Label(j.Kind)}). {j.Why} Nothing was sent " +
+                "to the sender and nobody was assigned. If it's a real request, change the status.", 2000), false, ct);
+            await audit.WriteAsync(AuditActorTypes.System, triaged?.Source == PrioritySources.Ai ? "ai" : "rules",
+                "Junk check", SupportAuditActions.Junk, Target(ticket), AuditStatus.Success, Cut(j.Why, 500));
+        }
         if (review) signal.Kick();
         else if (unsure)
             await HandToPersonAsync(ticket, first?.Text, "The AI wasn't sure how urgent it is, so an agent sets the priority.",
@@ -261,6 +282,8 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         await ApplyStatusAsync(ticket, status, now, ct);
         if (status == TicketStatuses.Reopened && (TicketStatuses.IsSolved(before) || TicketStatuses.IsClosed(before)))
             ticket.ReopenedCount++;
+        // Taken out of Junk: it's a real request, so its reply and resolve times start now it's being worked.
+        if (before == TicketStatuses.Junk && TicketStatuses.IsActive(status)) await Sla.ComputeAsync(ticket, ct);
         ticket.UpdatedUtc = now;
         if (TicketStatuses.ForKavanii(before) != TicketStatuses.ForKavanii(status))
             EnqueueEvent(ticket, TicketEventTypes.Status, null, null, now);
@@ -326,15 +349,41 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         return Triage.Suggest(t.Subject, firstText, t.Source == TicketSources.Kavanii ? t.Impact : null, categories);
     }
 
+    /// <summary>The junk check on new email tickets is on (<c>Support:Junk:Enabled</c>, default on).</summary>
+    public bool JunkCheckOn => configuration.GetValue("Support:Junk:Enabled", true);
+
+    /// <summary>How sure the AI must be before it marks an email as junk (<c>Support:Junk:MinConfidence</c>, default 0.8).</summary>
+    public double JunkMinConfidence => Math.Clamp(configuration.GetValue("Support:Junk:MinConfidence", 0.8), 0, 1);
+
+    /// <summary>
+    /// Whether a new email ticket is junk, and why: the AI's reading when it's sure enough, else (only when the AI didn't
+    /// read it) bulk mail with an unsubscribe header. Null for anything else, and for tickets raised in Kavanii, by chat or
+    /// by phone, which are always real.
+    /// </summary>
+    public (string Kind, string Why)? JunkVerdict(SupportTicket ticket, TriageSuggestion? triaged)
+    {
+        if (!JunkCheckOn || ticket.Source != TicketSources.Email || !TicketStatuses.IsActive(ticket.Status) ||
+            ticket.AssigneeId is not null) return null;
+        if (triaged is { Source: PrioritySources.Ai })
+        {
+            if (triaged.Junk is not { } kind || triaged.JunkConfidence < JunkMinConfidence) return null;
+            var why = triaged.JunkReason is { Length: > 0 } r ? r.TrimEnd('.') + "." : "";
+            return (kind, $"The AI read it as {JunkKinds.Label(kind)} ({Math.Round(triaged.JunkConfidence * 100)}% sure). {why}".Trim());
+        }
+        return ticket.BulkMail
+            ? (JunkKinds.Marketing, "It came as bulk mail (it has an unsubscribe header), not from someone asking for help.")
+            : null;
+    }
+
     /// <summary>The lowest AI confidence that sets a priority without an agent checking it (<c>Support:AiPriority:MinConfidence</c>).</summary>
     public double PriorityMinConfidence => Math.Clamp(configuration.GetValue("Support:AiPriority:MinConfidence", 0.6), 0, 1);
 
     /// <summary>
-    /// Sets a new ticket's priority, severity and (when the AI is sure) category from the AI, once. Returns false when
-    /// the AI wasn't sure or couldn't be asked: the keyword rules' priority stands for now and an agent is to set it
-    /// (<see cref="SupportTicket.PriorityCheckNeeded"/>). Doesn't save.
+    /// Sets a new ticket's priority, severity and (when the AI is sure) category from the AI, once. When the AI wasn't
+    /// sure or couldn't be asked, the keyword rules' priority stands for now and an agent is to set it
+    /// (<see cref="SupportTicket.PriorityCheckNeeded"/>). Returns the suggestion. Doesn't save.
     /// </summary>
-    public async Task<bool> PrioritiseAsync(SupportTicket ticket, string? firstText, DateTime now, CancellationToken ct)
+    public async Task<TriageSuggestion> PrioritiseAsync(SupportTicket ticket, string? firstText, DateTime now, CancellationToken ct)
     {
         var categories = await db.Set<SupportCategory>().AsNoTracking().ToListAsync(ct);
         var s = await Triage.TriageAsync(ticket.Subject, firstText, ticket.Source == TicketSources.Kavanii ? ticket.Impact : null,
@@ -350,7 +399,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         ticket.PriorityReasons = reasons.Count == 0 ? null : Cut(string.Join("\n", reasons), 1000);
         ticket.PrioritySetUtc = now;
         ticket.PriorityCheckNeeded = !sure;
-        return sure;
+        return s;
     }
 
     /// <summary>The priority already set on the ticket, as a suggestion (so the first look doesn't ask the AI again).</summary>

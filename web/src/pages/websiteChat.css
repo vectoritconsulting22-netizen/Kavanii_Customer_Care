@@ -1,0 +1,334 @@
+/* Support → Website chat. Everything wraps rather than overlapping; long addresses break between words. */
+.wc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.wc-page .card {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.wc-page h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+.wc-page h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.wc-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+.wc-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border, #dde1e6);
+  border-left: 4px solid var(--border, #dde1e6);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  min-width: 0;
+}
+.wc-tile.ok {
+  border-left-color: #2e7d4f;
+}
+.wc-tile.warn {
+  border-left-color: #b26a00;
+}
+.wc-tile.off {
+  border-left-color: #8a8f98;
+}
+.wc-tile-label {
+  font-size: 0.8rem;
+  color: var(--muted, #5b6270);
+}
+.wc-tile-value {
+  font-size: 1.4rem;
+  font-weight: 650;
+  margin-top: auto;
+}
+.wc-tile-note {
+  font-size: 0.8rem;
+  color: var(--muted, #5b6270);
+}
+
+.wc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .wc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.wc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.wc-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.wc-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.wc-form input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.wc-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.wc-form .hint,
+.wc-publish .hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted, #5b6270);
+}
+.wc-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.wc-colour {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.wc-colour input[type='color'] {
+  width: 2.75rem;
+  height: 2.25rem;
+  padding: 0.1rem;
+  flex: none;
+}
+.wc-colour input:not([type='color']) {
+  max-width: 9rem;
+}
+.wc-radios {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  gap: 1rem !important;
+}
+.wc-radios legend {
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+  width: 100%;
+}
+.wc-radios label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.wc-advanced summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+.wc-advanced .field + .field {
+  margin-top: 0.75rem;
+}
+.wc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.wc-ok {
+  color: #1f6b3d;
+  margin: 0.75rem 0 0;
+}
+
+/* Preview: a sketch of a web page with the chat open in its corner. */
+.wc-preview {
+  position: relative;
+  height: 25rem;
+  border: 1px solid var(--border, #dde1e6);
+  border-radius: 10px;
+  background: #f4f6f8;
+  overflow: hidden;
+}
+.wc-site {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+}
+.wc-site span {
+  display: block;
+  height: 0.7rem;
+  border-radius: 4px;
+  background: #e1e5ea;
+}
+.wc-site span:nth-child(1) {
+  width: 45%;
+  height: 1rem;
+}
+.wc-site span:nth-child(2) {
+  width: 80%;
+}
+.wc-site span:nth-child(3) {
+  width: 65%;
+}
+.wc-panel {
+  position: absolute;
+  bottom: 3.5rem;
+  right: 0.75rem;
+  width: min(15.5rem, calc(100% - 1.5rem));
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  font-size: 0.78rem;
+  color: #1c2526;
+}
+.wc-preview.left .wc-panel,
+.wc-preview.left .wc-launch {
+  right: auto;
+  left: 0.75rem;
+}
+.wc-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  color: #fff;
+  font-weight: 650;
+  font-size: 0.85rem;
+}
+.wc-panel-head span:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.wc-panel-warn {
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  background: #fff4e5;
+  color: #6b4100;
+  font-size: 0.7rem;
+}
+.wc-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.7rem 0.7rem;
+}
+.wc-panel-body p {
+  margin: 0 0 0.2rem;
+  overflow-wrap: break-word;
+}
+.wc-fake {
+  display: block;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #c9d0d2;
+  border-radius: 5px;
+  color: #8a9294;
+}
+.wc-fake.tall {
+  height: 2.2rem;
+}
+.wc-fake-btn {
+  align-self: flex-start;
+  color: #fff;
+  font-weight: 600;
+  border-radius: 5px;
+  padding: 0.3rem 0.6rem;
+}
+.wc-launch {
+  position: absolute;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  color: #fff;
+  font-weight: 650;
+  font-size: 0.8rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wc-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.wc-checks li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+.wc-check-mark {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: #2e7d4f;
+}
+.wc-checks li.todo .wc-check-mark {
+  background: #b26a00;
+}
+.wc-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.wc-check-text span:last-child {
+  font-size: 0.85rem;
+  color: var(--muted, #5b6270);
+  overflow-wrap: anywhere;
+}
+
+.wc-publish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.5rem;
+}
+.wc-publish-grid > div {
+  min-width: 0;
+}
+.wc-publish-grid p {
+  margin: 0 0 0.75rem;
+}
+.wc-snippet {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem;
+  background: #1c2526;
+  color: #e8f0f0;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

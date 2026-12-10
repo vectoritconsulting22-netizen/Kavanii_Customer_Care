@@ -51,6 +51,7 @@ public static class SupportServiceEndpoints
 
         // The website chat (anonymous visitors, their own chat token). Mapped here so startup needn't change.
         app.MapSupportPublicChatEndpoints();
+        app.MapWebsiteChatEndpoints();
     }
 
     // ---------- Helpers ----------

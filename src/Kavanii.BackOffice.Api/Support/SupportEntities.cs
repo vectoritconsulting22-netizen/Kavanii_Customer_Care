@@ -165,6 +165,13 @@ public sealed class SupportTicket
     /// </summary>
     public string? AutoReview { get; set; }
 
+    /// <summary>
+    /// Set by the email intake (not stored): the message came as bulk mail (it has a List-Unsubscribe header), which the
+    /// junk check on new tickets takes as a sign of marketing.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool BulkMail { get; set; }
+
     /// <summary>Set when staff accepted or dismissed the triage suggestion (the card is then hidden).</summary>
     public DateTime? TriageReviewedUtc { get; set; }
 
@@ -385,6 +392,12 @@ public static class TicketStatuses
     public const string Duplicate = "duplicate";
 
     /// <summary>
+    /// Not a support request: marketing, spam or automated mail. Set by the automatic check on new email tickets (or by
+    /// staff); nothing is sent to the sender and nobody is assigned. Staff change the status if it's real.
+    /// </summary>
+    public const string Junk = "junk";
+
+    /// <summary>
     /// The statuses before the service desk: what Kavanii still knows (contract 6), and what old rows hold until the
     /// upgrade (<see cref="SupportDataUpgrade"/>) has run.
     /// </summary>
@@ -396,7 +409,7 @@ public static class TicketStatuses
     public static readonly string[] All =
     [
         New, Assigned, Acknowledged, InProgress, PendingCustomer, PendingTechnical, PendingThirdParty, Resolved,
-        CustomerConfirmation, Closed, Reopened, Escalated, Duplicate,
+        CustomerConfirmation, Closed, Reopened, Escalated, Duplicate, Junk,
     ];
 
     /// <summary>Kavanii's four (contract 6): open, pending, solved, closed.</summary>
@@ -417,7 +430,7 @@ public static class TicketStatuses
         [New, Assigned, Acknowledged, InProgress, PendingTechnical, Reopened, Escalated, Open];
 
     /// <summary>Finished from support's side: resolved, waiting for the customer to confirm, closed or a duplicate.</summary>
-    public static readonly string[] Finished = [Resolved, CustomerConfirmation, Closed, Duplicate, Solved];
+    public static readonly string[] Finished = [Resolved, CustomerConfirmation, Closed, Duplicate, Junk, Solved];
 
     /// <summary>The SLA clock stops in these.</summary>
     public static readonly string[] SlaPaused = [PendingCustomer, PendingThirdParty, Pending];
@@ -431,8 +444,8 @@ public static class TicketStatuses
     /// <summary>Resolved or waiting for the customer to confirm (Kavanii shows "solved").</summary>
     public static bool IsSolved(string status) => status is Resolved or CustomerConfirmation or Solved;
 
-    /// <summary>Final: the customer can't reply (closed or a duplicate).</summary>
-    public static bool IsClosed(string status) => status is Closed or Duplicate;
+    /// <summary>Final: the customer can't reply (closed, a duplicate or junk). A new email starts a new ticket.</summary>
+    public static bool IsClosed(string status) => status is Closed or Duplicate or Junk;
 
     /// <summary>
     /// The one place the desk's statuses become Kavanii's four (contract 6). Everything sent to Kavanii (ticket events and
@@ -442,7 +455,7 @@ public static class TicketStatuses
     {
         PendingCustomer or Pending => Pending,
         Resolved or CustomerConfirmation or Solved => Solved,
-        Closed or Duplicate => Closed,
+        Closed or Duplicate or Junk => Closed,
         // new, assigned, acknowledged, in-progress, pending-technical, pending-third-party, escalated, reopened, open
         _ => Open,
     };
@@ -453,7 +466,7 @@ public static class TicketStatuses
         Open => [New, Assigned, Acknowledged, InProgress, PendingTechnical, PendingThirdParty, Escalated, Reopened, Open],
         Pending => [PendingCustomer, Pending],
         Solved => [Resolved, CustomerConfirmation, Solved],
-        Closed => [Closed, Duplicate],
+        Closed => [Closed, Duplicate, Junk],
         _ => [],
     };
 
@@ -736,6 +749,7 @@ public static class SupportAuditActions
     public const string Escalate = "support.escalate";
     public const string Duplicate = "support.duplicate";
     public const string AutoAnswer = "support.auto-answer";
+    public const string Junk = "support.junk";
     public const string Link = "support.link";
     public const string WorkItem = "support.work-item";
     public const string Triage = "support.triage";

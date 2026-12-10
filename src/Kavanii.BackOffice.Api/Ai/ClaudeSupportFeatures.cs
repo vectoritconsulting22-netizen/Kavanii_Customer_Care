@@ -91,7 +91,12 @@ public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogg
             "s2 = high: an important feature is failing for someone and there's no workaround.\n" +
             "s3 = normal: a problem with a workaround, or affecting one person.\n" +
             "s4 = low: a question, a how-to, feedback or a feature request.\n" +
-            "Give up to three short reasons in plain Australian English. Confidence is 0 to 1.\n\nCategories (key: name):\n" +
+            "Give up to three short reasons in plain Australian English. Confidence is 0 to 1.\n" +
+            "Also say whether it is junk rather than a support request: marketing (newsletters, promotions, sales " +
+            "pitches or trial nudges from other companies), spam (scams, phishing, unsolicited junk), automated " +
+            "(notifications, receipts, alerts or no-reply system mail that asks nothing), or no (someone asking Kavanii " +
+            "for help or about their account, or anything you're unsure of). Give junkConfidence 0 to 1 and one short " +
+            "junkReason.\n\nCategories (key: name):\n" +
             string.Join("\n", active.Select(c => $"{c.Key}: {c.Name}"));
         var user = $"Subject: {subject}\n" + (kavaniiImpact is null ? "" : $"Impact chosen in Kavanii: {kavaniiImpact}\n") +
                    $"Message:\n{AiJson.Cut(text, 6000)}";
@@ -104,8 +109,11 @@ public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogg
                 severity = new { type = "string", @enum = TicketSeverities.All },
                 confidence = new { type = "number" },
                 reasons = new { type = "array", items = new { type = "string" } },
+                junk = new { type = "string", @enum = new[] { "no", JunkKinds.Marketing, JunkKinds.Spam, JunkKinds.Automated } },
+                junkConfidence = new { type = "number" },
+                junkReason = new { type = "string" },
             },
-            required = new[] { "category", "severity", "confidence", "reasons" },
+            required = new[] { "category", "severity", "confidence", "reasons", "junk", "junkConfidence", "junkReason" },
             additionalProperties = false,
         });
 
@@ -118,11 +126,15 @@ public sealed class ClaudeTicketTriage(IAiClient ai, IAiFeatures features, ILogg
         var reasons = (answer.Reasons ?? []).Where(r => !string.IsNullOrWhiteSpace(r)).Take(3)
             .Select(r => "AI: " + AiJson.Cut(r.Trim(), 200)).ToList();
         if (reasons.Count == 0) reasons.Add("AI suggestion.");
+        var junk = answer.Junk is { } j && JunkKinds.All.Contains(j) ? j : null;
         return new TriageSuggestion(category.Key, category.Name, answer.Severity!, TicketSeverities.Priority(answer.Severity!),
-            Math.Round(Math.Clamp(answer.Confidence, 0, 0.95), 2), reasons, PrioritySources.Ai);
+            Math.Round(Math.Clamp(answer.Confidence, 0, 0.95), 2), reasons, PrioritySources.Ai, junk,
+            junk is null ? 0 : Math.Round(Math.Clamp(answer.JunkConfidence, 0, 1), 2),
+            junk is null || string.IsNullOrWhiteSpace(answer.JunkReason) ? null : AiJson.Cut(answer.JunkReason.Trim(), 300));
     }
 
-    private sealed record TriageAnswer(string? Category, string? Severity, double Confidence, List<string>? Reasons);
+    private sealed record TriageAnswer(string? Category, string? Severity, double Confidence, List<string>? Reasons,
+        string? Junk = null, double JunkConfidence = 0, string? JunkReason = null);
 }
 
 /// <summary>
@@ -240,6 +252,8 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
         system.AppendLine("- Answer only from the articles below. Never invent features, menus, prices or steps.");
         system.AppendLine("- If the articles don't clearly answer the question, or you're unsure, set handOver to true.");
         system.AppendLine("- Never discuss patients or ask for patient details; never deal with billing, plans, refunds or account changes: hand over.");
+        system.AppendLine("- If they want to buy Kavanii, see a demo, get prices for a practice that isn't a customer yet, sign up or " +
+                          "talk to sales, set sales to true (and handOver to true): a salesperson or a booking link follows.");
         system.AppendLine("- Keep it short (under 120 words), plain Australian English, and name the article you used in articleId.");
         system.AppendLine();
         system.AppendLine("Articles:");
@@ -252,11 +266,12 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
             properties = new
             {
                 handOver = new { type = "boolean" },
+                sales = new { type = "boolean" },
                 reason = new { type = new[] { "string", "null" } },
                 articleId = new { type = new[] { "string", "null" } },
                 answer = new { type = new[] { "string", "null" } },
             },
-            required = new[] { "handOver", "reason", "articleId", "answer" },
+            required = new[] { "handOver", "sales", "reason", "articleId", "answer" },
             additionalProperties = false,
         });
         var result = await ai.CompleteAsync(new AiRequest(AiPurposes.ChatAgent, system.ToString(),
@@ -264,6 +279,8 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
             JsonSchema: schema), ct);
         var answer = AiJson.Read<ChatAnswer>(result);
         if (answer is null) return rules;
+        if (answer.Sales)
+            return new ChatAgentDecision(true, null, "AI: sales enquiry. " + AiJson.Cut(answer.Reason ?? "", 160), null, null, Sales: true);
         if (answer.HandOver)
             return new ChatAgentDecision(true, null, "AI: " + AiJson.Cut(answer.Reason ?? "Not sure of the answer.", 180),
                 null, null);
@@ -280,7 +297,7 @@ public sealed class ClaudeChatAgent(BackOfficeDbContext db, IAiClient ai, IAiFea
         return new ChatAgentDecision(false, text, null, article.Id, article.Title);
     }
 
-    private sealed record ChatAnswer(bool HandOver, string? Reason, string? ArticleId, string? Answer);
+    private sealed record ChatAnswer(bool HandOver, string? Reason, string? ArticleId, string? Answer, bool Sales = false);
 
     internal sealed record Candidate(Guid Id, string Title, string Text, string? Url, int Score);
 
