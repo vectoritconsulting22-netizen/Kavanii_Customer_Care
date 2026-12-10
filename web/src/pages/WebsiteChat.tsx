@@ -36,6 +36,25 @@ interface WebsiteChatSettings {
   canEdit: boolean;
   bookingUrl: string | null;
   salesOnline: number;
+  intelligence: Intelligence;
+  practiceTypes: { key: string; label: string; group: string }[];
+  aiConnected: boolean;
+}
+
+/** Privacy and tracking, retention, and the sales side of the chat. */
+interface Intelligence {
+  tracking: boolean;
+  privacyUrl: string | null;
+  pageGroups: string | null;
+  appOrigins: string[];
+  eventDays: number;
+  sessionMonths: number;
+  unlinkedChatMonths: number;
+  qualify: boolean;
+  insights: boolean;
+  leads: boolean;
+  comingSoon: string[];
+  comingSoonReply: string | null;
 }
 
 interface PublishResult {
@@ -57,6 +76,18 @@ interface Draft {
   scriptPath: string;
   layoutPath: string;
   bookingUrl: string;
+  tracking: boolean;
+  privacyUrl: string;
+  pageGroups: string;
+  appOrigins: string;
+  eventDays: number;
+  sessionMonths: number;
+  unlinkedChatMonths: number;
+  qualify: boolean;
+  insights: boolean;
+  leads: boolean;
+  comingSoon: string[];
+  comingSoonReply: string;
 }
 
 const warning = "Please don't share patient details (names, Medicare numbers or health information) in this chat.";
@@ -73,6 +104,18 @@ function draftOf(s: WebsiteChatSettings): Draft {
     scriptPath: s.scriptPath,
     layoutPath: s.layoutPath ?? '',
     bookingUrl: s.bookingUrl ?? '',
+    tracking: s.intelligence.tracking,
+    privacyUrl: s.intelligence.privacyUrl ?? '',
+    pageGroups: s.intelligence.pageGroups ?? '',
+    appOrigins: s.intelligence.appOrigins.join('\n'),
+    eventDays: s.intelligence.eventDays,
+    sessionMonths: s.intelligence.sessionMonths,
+    unlinkedChatMonths: s.intelligence.unlinkedChatMonths,
+    qualify: s.intelligence.qualify,
+    insights: s.intelligence.insights,
+    leads: s.intelligence.leads,
+    comingSoon: s.intelligence.comingSoon,
+    comingSoonReply: s.intelligence.comingSoonReply ?? '',
   };
 }
 
@@ -149,6 +192,20 @@ export function WebsiteChatPage({ me }: { me: Me }) {
           scriptPath: d.scriptPath,
           layoutPath: d.layoutPath,
           bookingUrl: d.bookingUrl,
+          intelligence: {
+            tracking: d.tracking,
+            privacyUrl: d.privacyUrl,
+            pageGroups: d.pageGroups,
+            appOrigins: d.appOrigins.split(/[\n,\s]+/).map((o) => o.trim()).filter(Boolean),
+            eventDays: d.eventDays,
+            sessionMonths: d.sessionMonths,
+            unlinkedChatMonths: d.unlinkedChatMonths,
+            qualify: d.qualify,
+            insights: d.insights,
+            leads: d.leads,
+            comingSoon: d.comingSoon,
+            comingSoonReply: d.comingSoonReply,
+          },
         },
       });
       setSettings(next);
@@ -328,6 +385,99 @@ export function WebsiteChatPage({ me }: { me: Me }) {
                 or the &quot;sales&quot; skill, and the support desk permission to take chats.
               </p>
             </div>
+
+            <details className="wc-advanced">
+              <summary>Privacy and tracking</summary>
+              <label className="wc-check">
+                <input type="checkbox" checked={d.tracking} onChange={(e) => set('tracking', e.target.checked)} /> Count
+                visits to the website (pages seen, time on site, where visitors come from)
+              </label>
+              <p className="hint">
+                No cookies or fingerprinting: a random key for the browser tab only, and a lasting one only if the visitor
+                ticks &quot;Remember me&quot;. Browsers asking not to be tracked (GPC or Do Not Track) are never remembered.
+                Locations are approximate (state and city, from Vercel in Australia) and internet addresses aren't kept.
+              </p>
+              <div className="field">
+                <label htmlFor="wc-privacy">Privacy policy address</label>
+                <input
+                  id="wc-privacy"
+                  type="url"
+                  value={d.privacyUrl}
+                  placeholder="https://kavanii.com.au/privacy"
+                  onChange={(e) => set('privacyUrl', e.target.value)}
+                />
+                <p className="hint">Linked from the chat's privacy panel and its start form.</p>
+              </div>
+              <div className="field">
+                <label htmlFor="wc-groups">Page groups</label>
+                <input id="wc-groups" value={d.pageGroups} onChange={(e) => set('pageGroups', e.target.value)} />
+                <p className="hint">name=/path,/other; for example pricing=/pricing,/plans; features=/features. Pricing visits add to lead scores.</p>
+              </div>
+              <div className="field">
+                <label htmlFor="wc-app">Never track these addresses (the Kavanii app)</label>
+                <textarea id="wc-app" rows={2} value={d.appOrigins} onChange={(e) => set('appOrigins', e.target.value)} />
+                <p className="hint">The app's billing return addresses are always refused as well.</p>
+              </div>
+              <div className="wc-row">
+                <div className="field">
+                  <label htmlFor="wc-events">Keep page views (days)</label>
+                  <input id="wc-events" type="number" min={7} max={400} value={d.eventDays} onChange={(e) => set('eventDays', Number(e.target.value))} />
+                </div>
+                <div className="field">
+                  <label htmlFor="wc-sessions">Keep visits (months)</label>
+                  <input id="wc-sessions" type="number" min={1} max={36} value={d.sessionMonths} onChange={(e) => set('sessionMonths', Number(e.target.value))} />
+                </div>
+                <div className="field">
+                  <label htmlFor="wc-unlinked">Keep chats that didn&apos;t become a lead (months)</label>
+                  <input
+                    id="wc-unlinked"
+                    type="number"
+                    min={3}
+                    max={120}
+                    value={d.unlinkedChatMonths}
+                    onChange={(e) => set('unlinkedChatMonths', Number(e.target.value))}
+                  />
+                </div>
+              </div>
+              <p className="hint">Daily totals are kept. Everything is stored in Australia.</p>
+            </details>
+
+            <details className="wc-advanced">
+              <summary>Sales questions, summaries and leads</summary>
+              <label className="wc-check">
+                <input type="checkbox" checked={d.qualify} onChange={(e) => set('qualify', e.target.checked)} /> Ask up to
+                three questions in a sales chat while nobody from sales is online (practice type, size, software)
+              </label>
+              <label className="wc-check">
+                <input type="checkbox" checked={d.insights} onChange={(e) => set('insights', e.target.checked)} /> Summarise
+                each chat when it ends {s.aiConnected ? '(AI, hosted in Australia)' : '(rules only: AI isn\'t connected)'}
+              </label>
+              <label className="wc-check">
+                <input type="checkbox" checked={d.leads} onChange={(e) => set('leads', e.target.checked)} /> Make a lead from
+                a sales chat (never from an existing customer&apos;s chat)
+              </label>
+              <p className="hint">Patient or clinical details are never used: those messages are skipped and removed before any summary.</p>
+              <fieldset className="field">
+                <legend>Practice types that are coming soon</legend>
+                {s.practiceTypes.map((t) => (
+                  <label key={t.key} className="wc-check">
+                    <input
+                      type="checkbox"
+                      checked={d.comingSoon.includes(t.key)}
+                      onChange={(e) =>
+                        set('comingSoon', e.target.checked ? [...d.comingSoon, t.key] : d.comingSoon.filter((k) => k !== t.key))
+                      }
+                    />{' '}
+                    {t.label}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="field">
+                <label htmlFor="wc-soon">What the chat says to them</label>
+                <textarea id="wc-soon" rows={3} maxLength={500} value={d.comingSoonReply} onChange={(e) => set('comingSoonReply', e.target.value)} />
+                <p className="hint">{'{type}'} becomes the practice type, like &quot;general practices&quot;. Their interest is recorded as a lead.</p>
+              </div>
+            </details>
 
             <div className="field">
               <label htmlFor="wc-api">Back Office public address</label>

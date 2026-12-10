@@ -23,7 +23,7 @@ public sealed record PlaceSearchRequest(string? Specialty, string? Area, double?
 
 public sealed record LeadSummaryDto(Guid Id, string PracticeName, string? ContactName, string? Specialty, string? Suburb,
     string? State, string Status, string Source, int Score, Guid? OwnerId, string? OwnerName, bool EmailConsent,
-    bool CallConsent, bool DoNotCall, Guid? LinkedAccountId, DateTime UpdatedUtc, string Stage);
+    bool CallConsent, bool DoNotCall, Guid? LinkedAccountId, DateTime UpdatedUtc, string Stage, string? Band = null);
 
 public sealed record LeadDetailDto(Guid Id, string Source, string? PlaceId, string PracticeName, string? ContactName,
     string? ContactEmail, string? ContactPhone, string? Website, string? Specialty, string? Suburb, string? State,
@@ -32,7 +32,8 @@ public sealed record LeadDetailDto(Guid Id, string Source, string? PlaceId, stri
     ConsentDto Email, ConsentDto Sms, ConsentDto Call, bool DoNotCall, string? Notes, DateTime? WonUtc,
     Guid? LinkedAccountId, string? LinkedAccountName, DateTime? LastContactedUtc, CallCheckDto CallCheck,
     DateTime CreatedUtc, DateTime UpdatedUtc, string Stage, string? CurrentSoftware, string? Result = null,
-    PipelineDto? Pipeline = null);
+    PipelineDto? Pipeline = null, string? Band = null, string? PracticeType = null, int? PractitionerCount = null,
+    int? LocationCount = null);
 
 public sealed record ConsentDto(bool Given, DateTime? GivenUtc, string? Source);
 
@@ -425,7 +426,7 @@ public static partial class MarketingEndpoints
     private static LeadSummaryDto Summary(Lead l, IReadOnlyDictionary<Guid, string> names) =>
         new(l.Id, l.PracticeName, l.ContactName, l.Specialty, l.Suburb, l.State, l.Status, l.Source, l.Score, l.OwnerId,
             l.OwnerId is { } o ? names.GetValueOrDefault(o) : null, l.EmailConsent, l.CallConsent, l.DoNotCall,
-            l.LinkedAccountId, l.UpdatedUtc, l.Stage);
+            l.LinkedAccountId, l.UpdatedUtc, l.Stage, l.Band);
 
     private static async Task<LeadDetailDto> LeadDetailAsync(BackOfficeDbContext db, Lead l, CancellationToken ct)
     {
@@ -444,7 +445,7 @@ public static partial class MarketingEndpoints
             new ConsentDto(l.CallConsent, l.CallConsentUtc, l.CallConsentSource), l.DoNotCall, l.Notes, l.WonUtc,
             l.LinkedAccountId, linkedName, l.LastContactedUtc,
             new CallCheckDto(allowed, reason, allowed ? MarketingRules.CallLink(l) : null), l.CreatedUtc, l.UpdatedUtc,
-            l.Stage, l.CurrentSoftware, null, PipelineOf(l));
+            l.Stage, l.CurrentSoftware, null, PipelineOf(l), l.Band, l.PracticeType, l.PractitionerCount, l.LocationCount);
     }
 
     private static async Task<IResult> Leads(string? status, Guid? ownerId, string? q, string? specialty, string? state,
@@ -499,7 +500,7 @@ public static partial class MarketingEndpoints
         var name = Clean(r.PracticeName, 300);
         if (name is null) return "Enter the practice name.";
         var source = Clean(r.Source, 20) ?? lead.Source;
-        if (!LeadSources.All.Contains(source)) return "Choose a source: places, website, referral, event or manual.";
+        if (!LeadSources.All.Contains(source)) return "Choose a source: places, website, referral, event, manual or chat.";
         var size = Clean(r.SizeEstimate, 20);
         if (size is not null && !LeadSizes.All.Contains(size)) return "Size is solo, small, medium or large.";
         var email = Clean(r.ContactEmail, 254)?.ToLowerInvariant();

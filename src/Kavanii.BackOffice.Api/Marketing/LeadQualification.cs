@@ -32,6 +32,29 @@ public sealed partial class Lead
     public int IntentReplies { get; set; }
     public DateTime? LastIntentUtc { get; set; }
 
+    // ---------- Website and chat signals ----------
+    public int IntentChats { get; set; }
+    public int IntentTrials { get; set; }
+    public bool WebPricingVisit { get; set; }
+    public bool WebReturning { get; set; }
+    public bool ChatMigration { get; set; }
+    public bool ChatPracticeDetails { get; set; }
+    public bool ChatPricingQuestion { get; set; }
+    public bool ChatContactDetails { get; set; }
+
+    /// <summary>Practitioners and locations, when the practice told us (in a chat or to Sales).</summary>
+    public int? PractitionerCount { get; set; }
+
+    public int? LocationCount { get; set; }
+
+    /// <summary>One of <see cref="Visitors.PracticeTypes"/> keys, when known.</summary>
+    public string? PracticeType { get; set; }
+
+    /// <summary>One of <see cref="LeadBands"/>: hot, warm or cold, from the score.</summary>
+    public string? Band { get; set; }
+
+    public DateTime? BandChangedUtc { get; set; }
+
     // ---------- First-touch attribution (every touch is also in the history) ----------
 
     /// <summary>One of <see cref="AttributionChannels"/>, worked out from the UTM tags and referrer.</summary>
@@ -63,6 +86,13 @@ public static class IntentSignals
     public const string DemoRequest = "demo-request";
     public const string EmailClick = "email-click";
     public const string Reply = "reply";
+
+    /// <summary>Chatted on the website (recorded by Kavanii, not offered to staff).</summary>
+    public const string Chat = "chat";
+
+    /// <summary>Started a free trial (recorded by Kavanii).</summary>
+    public const string Trial = "trial";
+
     public static readonly string[] All = [WebsiteForm, DemoRequest, EmailClick, Reply];
 }
 
@@ -115,6 +145,12 @@ public static class LeadEventKinds
 
     /// <summary>A status change (Code = the new <see cref="LeadStatuses"/> value).</summary>
     public const string Status = "status";
+
+    /// <summary>The hot/warm/cold band changed (Code = the new band).</summary>
+    public const string Band = "band";
+
+    /// <summary>A website chat (Code = the chat number; Detail = what was learned, never the transcript).</summary>
+    public const string Chat = "chat";
 }
 
 /// <summary>The briefing written when an MQL is handed to Sales: who they are, why they qualified, what they've engaged with, next step.</summary>
@@ -160,45 +196,77 @@ public static class LeadQualification
     private static readonly string[] NoSoftware = ["paper", "spreadsheet", "excel", "none", "nothing", "diary"];
 
     /// <summary>ICP fit (existing rules plus software in use) and intent signals, 0 to 100, with every reason shown.</summary>
-    public static LeadScore Score(Lead lead, IReadOnlyList<(double Lat, double Lng)> customerLocations)
+    public static LeadScore Score(Lead lead, IReadOnlyList<(double Lat, double Lng)> customerLocations,
+        ScoreWeights? weights = null)
     {
-        var icp = MarketingRules.Score(lead, customerLocations);
+        var w = weights ?? ScoreWeights.Default;
+        var icp = MarketingRules.Score(lead, customerLocations, w);
         if (lead.Status == LeadStatuses.DoNotContact) return icp;
         var reasons = icp.Reasons.ToList();
-        reasons.AddRange(SoftwareReasons(lead));
-        reasons.AddRange(IntentReasons(lead));
+        reasons.AddRange(SoftwareReasons(lead, w));
+        reasons.AddRange(IntentReasons(lead, w));
+        reasons.AddRange(WebReasons(lead, w));
+        reasons.RemoveAll(r => r.Points == 0);
         return new LeadScore(Math.Clamp(reasons.Sum(r => r.Points), 0, 100), reasons);
     }
 
-    public static IEnumerable<ScoreReason> SoftwareReasons(Lead lead)
+    /// <summary>True when the text names a practice management product we compete with.</summary>
+    public static string? CompetitorIn(string? text)
     {
+        var t = text?.ToLowerInvariant();
+        return string.IsNullOrEmpty(t) ? null : Competitors.FirstOrDefault(t.Contains);
+    }
+
+    public static IReadOnlyList<string> CompetitorNames => Competitors;
+
+    public static IEnumerable<ScoreReason> SoftwareReasons(Lead lead, ScoreWeights? weights = null)
+    {
+        var w = weights ?? ScoreWeights.Default;
         var software = lead.CurrentSoftware?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(software) || software.Contains("kavanii")) yield break;
-        if (NoSoftware.Any(software.Contains)) yield return new ScoreReason("No practice software yet", 10);
+        if (NoSoftware.Any(software.Contains)) yield return new ScoreReason("No practice software yet", w[ScoreWeights.NoSoftware]);
         else if (Competitors.Any(software.Contains))
-            yield return new ScoreReason($"Uses {lead.CurrentSoftware!.Trim()} (could switch)", 5);
-        else yield return new ScoreReason("Software in use is known", 2);
+            yield return new ScoreReason($"Uses {lead.CurrentSoftware!.Trim()} (could switch)", w[ScoreWeights.CompetitorSoftware]);
+        else yield return new ScoreReason("Software in use is known", w[ScoreWeights.KnownSoftware]);
     }
 
-    /// <summary>Intent: website form 10, demo request 20, email clicks 3 each (up to 9), replies 10 each (up to 20).</summary>
-    public static IEnumerable<ScoreReason> IntentReasons(Lead lead)
+    /// <summary>Intent: website form 10, demo request 20, email clicks 3 each (up to 9), replies 10 each (up to 20), by default.</summary>
+    public static IEnumerable<ScoreReason> IntentReasons(Lead lead, ScoreWeights? weights = null)
     {
-        if (lead.IntentDemoRequests > 0) yield return new ScoreReason("Asked for a demo", 20);
+        var w = weights ?? ScoreWeights.Default;
+        if (lead.IntentDemoRequests > 0) yield return new ScoreReason("Asked for a demo", w[ScoreWeights.DemoRequest]);
         if (lead.IntentWebsiteForms > 0)
-            yield return new ScoreReason(lead.IntentWebsiteForms == 1 ? "Filled in a website form" : $"Filled in {lead.IntentWebsiteForms} website forms", 10);
+            yield return new ScoreReason(lead.IntentWebsiteForms == 1 ? "Filled in a website form" : $"Filled in {lead.IntentWebsiteForms} website forms",
+                w[ScoreWeights.WebsiteForm]);
         if (lead.IntentReplies > 0)
             yield return new ScoreReason(lead.IntentReplies == 1 ? "Replied to us" : $"Replied {lead.IntentReplies} times",
-                Math.Min(lead.IntentReplies * 10, 20));
+                Math.Min(lead.IntentReplies, 2) * w[ScoreWeights.ReplyEach]);
         if (lead.IntentEmailClicks > 0)
             yield return new ScoreReason(lead.IntentEmailClicks == 1 ? "Clicked an email" : $"Clicked {lead.IntentEmailClicks} emails",
-                Math.Min(lead.IntentEmailClicks * 3, 9));
+                Math.Min(lead.IntentEmailClicks, 3) * w[ScoreWeights.EmailClickEach]);
     }
 
-    /// <summary>Re-scores the lead and moves it to MQL when it reaches the threshold (MQL stays once reached). Records the stage change.</summary>
+    /// <summary>Website and chat signals (recorded since website chat intelligence arrived).</summary>
+    public static IEnumerable<ScoreReason> WebReasons(Lead lead, ScoreWeights? weights = null)
+    {
+        var w = weights ?? ScoreWeights.Default;
+        if (lead.IntentTrials > 0) yield return new ScoreReason("Started a free trial", w[ScoreWeights.TrialStarted]);
+        if (lead.IntentChats > 0)
+            yield return new ScoreReason(lead.IntentChats == 1 ? "Chatted on the website" : $"Chatted on the website {lead.IntentChats} times",
+                w[ScoreWeights.ChatOpened]);
+        if (lead.WebPricingVisit) yield return new ScoreReason("Visited the pricing page", w[ScoreWeights.PricingVisit]);
+        if (lead.WebReturning) yield return new ScoreReason("Came back to the website", w[ScoreWeights.ReturningVisitor]);
+        if (lead.ChatMigration) yield return new ScoreReason("Asked about moving from other software", w[ScoreWeights.Migration]);
+        if (lead.ChatPracticeDetails) yield return new ScoreReason("Told us about their practice", w[ScoreWeights.PracticeDetails]);
+        if (lead.ChatPricingQuestion) yield return new ScoreReason("Asked about pricing", w[ScoreWeights.PricingQuestion]);
+        if (lead.ChatContactDetails) yield return new ScoreReason("Gave business contact details", w[ScoreWeights.ContactDetails]);
+    }
+
+    /// <summary>Re-scores the lead, sets its hot/warm/cold band (alerting on hot) and moves it to MQL at the threshold.</summary>
     public static async Task RescoreAsync(BackOfficeDbContext db, Lead lead, int threshold, DateTime now,
         CancellationToken ct)
     {
-        var score = Score(lead, await MarketingRules.CustomerLocationsAsync(db, ct));
+        var score = Score(lead, await MarketingRules.CustomerLocationsAsync(db, ct), ScoreWeights.For(db));
         lead.Score = score.Score;
         lead.ScoreReasons = JsonSerializer.Serialize(score.Reasons, MarketingJobs.JsonOptions);
         if (ApplyStage(lead, threshold, now))
@@ -207,6 +275,7 @@ public static class LeadQualification
                 LeadId = lead.Id, Kind = LeadEventKinds.Stage, Code = LeadStages.Mql, CreatedBy = "Kavanii",
                 Detail = $"Marketing-qualified: score {lead.Score} reached the threshold of {threshold}.", OccurredUtc = now,
             });
+        await LeadBanding.ApplyAsync(db, lead, now, ct);
     }
 
     /// <summary>True when the lead has just become an MQL.</summary>
@@ -295,6 +364,17 @@ public static class LeadQualification
         existing.IntentDemoRequests += incoming.IntentDemoRequests;
         existing.IntentEmailClicks += incoming.IntentEmailClicks;
         existing.IntentReplies += incoming.IntentReplies;
+        existing.IntentChats += incoming.IntentChats;
+        existing.IntentTrials += incoming.IntentTrials;
+        existing.WebPricingVisit |= incoming.WebPricingVisit;
+        existing.WebReturning |= incoming.WebReturning;
+        existing.ChatMigration |= incoming.ChatMigration;
+        existing.ChatPracticeDetails |= incoming.ChatPracticeDetails;
+        existing.ChatPricingQuestion |= incoming.ChatPricingQuestion;
+        existing.ChatContactDetails |= incoming.ChatContactDetails;
+        existing.PractitionerCount ??= incoming.PractitionerCount;
+        existing.LocationCount ??= incoming.LocationCount;
+        existing.PracticeType ??= incoming.PracticeType;
         existing.UpdatedUtc = now;
 
         var name = incoming.PracticeName.Equals(existing.PracticeName, StringComparison.OrdinalIgnoreCase)
@@ -353,6 +433,9 @@ public sealed class LeadQualificationConfiguration : IEntityTypeConfiguration<Le
         e.Property(x => x.UtmTerm).HasMaxLength(200);
         e.Property(x => x.UtmContent).HasMaxLength(200);
         e.HasIndex(x => x.Stage);
+        e.Property(x => x.Band).HasMaxLength(10);
+        e.Property(x => x.PracticeType).HasMaxLength(30);
+        e.HasIndex(x => x.Band);
         e.Property(x => x.LostReason).HasMaxLength(20);
         e.Property(x => x.LostNote).HasMaxLength(500);
     }

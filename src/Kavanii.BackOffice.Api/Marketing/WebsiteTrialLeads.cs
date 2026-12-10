@@ -33,6 +33,7 @@ public static partial class MarketingEndpoints
         var (saved, _) = await SaveOrMergeLeadAsync(db, lead, WebsiteTrialSignup, "the website trial sign-up", audit, now, ct);
         if (touch is not null) RecordTouch(db, saved, touch, "Website trial sign-up", now);
         RecordSignal(db, saved, IntentSignals.WebsiteForm, "Started a free trial", "Website trial sign-up", now);
+        saved.IntentTrials++; // counted for the trial weight; the history row above already says it
         if (saved.Status != LeadStatuses.Trial)
         {
             db.Set<LeadEvent>().Add(new LeadEvent

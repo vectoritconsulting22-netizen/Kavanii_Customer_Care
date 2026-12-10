@@ -20,6 +20,7 @@ import { AiSignalsTab, LocalTab, SocialTab } from './marketingSocial';
 import { AdChangesTab } from './marketingAdChanges';
 import { AbTestsTab } from './marketingAbTests';
 import { StrategyTab } from './marketingStrategy';
+import { ScoringTab, WebInsightsTab } from './marketingWebInsights';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
 import { defaultMarketingTab, marketingAreaOf } from './marketingAreas';
 import './marketing.css';
@@ -124,6 +125,8 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'ad-changes' && <AdChangesTab manage={manage} />}
           {tab === 'ab-tests' && <AbTestsTab manage={manage} id={id} />}
           {tab === 'strategy' && <StrategyTab />}
+          {tab === 'web-insights' && <WebInsightsTab me={me} />}
+          {tab === 'scoring' && <ScoringTab me={me} />}
         </>
       )}
     </>

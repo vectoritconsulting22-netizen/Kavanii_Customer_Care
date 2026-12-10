@@ -167,7 +167,11 @@ public static class LeadSources
     public const string Referral = "referral";
     public const string Event = "event";
     public const string Manual = "manual";
-    public static readonly string[] All = [Places, Website, Referral, Event, Manual];
+
+    /// <summary>A website chat (made by Kavanii when the chat qualifies, never chosen by staff).</summary>
+    public const string Chat = "chat";
+
+    public static readonly string[] All = [Places, Website, Referral, Event, Manual, Chat];
 }
 
 public static class LeadStatuses

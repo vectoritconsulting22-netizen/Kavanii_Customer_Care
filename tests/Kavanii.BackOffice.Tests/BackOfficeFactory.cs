@@ -104,6 +104,7 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
                 ["Support:AutoReview:Enabled"] = "false",
                 ["Jobs:Nightly"] = "false",
                 ["Jobs:Engage"] = "false",
+                ["Jobs:ChatIntelligence"] = "false",
                 // Always open, so chat tests don't depend on the time of day (SupportHoursTests cover real hours).
                 ["Support:Hours"] = "Mon-Sun 00:00-24:00 UTC",
                 ["Email:InboundKey"] = EmailInboundKey,

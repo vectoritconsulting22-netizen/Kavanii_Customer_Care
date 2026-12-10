@@ -180,14 +180,21 @@ public sealed class PublicChatRateLimit(string key, string configKey, int fallba
     }
 }
 
-public sealed record PublicChatStartRequest(string? Name, string? Email, string? Question);
+/// <param name="Visit">The website visit key the widget keeps for this tab (links the chat to the pages seen before it).</param>
+/// <param name="MarketingEmail">The visitor ticked "Send me news and offers by email" (unticked by default; separate from the chat).</param>
+public sealed record PublicChatStartRequest(string? Name, string? Email, string? Question, string? Visit = null,
+    bool? MarketingEmail = null);
+
+/// <summary>"Stay in touch": separate, optional permission for marketing email and SMS (Spam Act). Mobile is needed for SMS.</summary>
+public sealed record PublicChatConsentRequest(bool? Email, bool? Sms, string? Mobile);
 
 public sealed record PublicChatMessageRequest(string? Text);
 
 public sealed record PublicChatRatingRequest(int? Score, string? Comment);
 
+/// <param name="OfferConsent">Show the "stay in touch" card: a sales chat that hasn't been asked yet.</param>
 public sealed record PublicChatDto(Guid ChatId, string Number, string State, bool WithAssistant, string? AgentName,
-    bool CanRate, int? Rating, IReadOnlyList<MessageDto> Messages, string Warning);
+    bool CanRate, int? Rating, IReadOnlyList<MessageDto> Messages, string Warning, bool OfferConsent = false);
 
 public sealed record PublicChatStartDto(string Token, PublicChatDto Chat);
 
@@ -213,6 +220,7 @@ public static class SupportPublicChatEndpoints
         g.MapPost("/person", AskForPerson).RequireRateLimiting(PublicChatRateLimit.Calls);
         g.MapPost("/end", End).RequireRateLimiting(PublicChatRateLimit.Calls);
         g.MapPost("/rating", Rate).RequireRateLimiting(PublicChatRateLimit.Calls);
+        g.MapPost("/consent", Consent).RequireRateLimiting(PublicChatRateLimit.Calls);
         g.MapGet("/attachments/{attachmentId:guid}", Attachment).RequireRateLimiting(PublicChatRateLimit.Calls);
     }
 
@@ -251,11 +259,22 @@ public static class SupportPublicChatEndpoints
     }
 
     private static async Task<PublicChatDto> DtoAsync(SupportDesk desk, SupportChatSession session, SupportChat chat,
-        SupportTicket ticket, long after, CancellationToken ct) =>
-        new(chat.Id, ticket.NumberText, chat.State, session.Handler == ChatHandlers.Ai && chat.State != ChatStates.Ended,
+        SupportTicket ticket, long after, CancellationToken ct)
+    {
+        var profile = await desk.Db.Set<Visitors.ChatProfile>().AsNoTracking().Where(p => p.ChatId == chat.Id)
+            .Select(p => new { p.SalesEnquiry, p.Customer, p.ConsentUtc, p.EmailConsent }).FirstOrDefaultAsync(ct);
+        var offer = profile is { SalesEnquiry: true, Customer: false, ConsentUtc: null, EmailConsent: false };
+        return new(chat.Id, ticket.NumberText, chat.State, session.Handler == ChatHandlers.Ai && chat.State != ChatStates.Ended,
             chat.State == ChatStates.Active ? chat.AgentName : null,
             chat.State == ChatStates.Ended && ticket.CsatScore is null, ticket.CsatScore,
-            await desk.PublicMessagesAsync(ticket.Id, after, ct), Warning);
+            await desk.PublicMessagesAsync(ticket.Id, after, ct), Warning, offer);
+    }
+
+    /// <summary>Reads the visitor's message for sales facts and may ask a question (website chat intelligence).</summary>
+    private static Task QualifyAsync(HttpContext http, SupportDesk desk, SupportChat chat, SupportTicket ticket,
+        SupportChatSession session, string text, CancellationToken ct) =>
+        http.RequestServices.GetService<Visitors.ChatQualifier>()?.OnVisitorMessageAsync(desk, chat, ticket, session, text, ct)
+        ?? Task.CompletedTask;
 
     private static ChatAssistant Assistant(HttpContext http, SupportDesk desk) => ChatAssistant.For(http, desk);
 
@@ -299,11 +318,20 @@ public static class SupportPublicChatEndpoints
             TokenHash = HashToken(token), VisitorName = name, VisitorEmail = email, CreatedUtc = now,
         };
         db.Set<SupportChatSession>().Add(session);
+        // The visit this chat started in (only if the website counted it), and the separate marketing permission.
+        var visit = await http.RequestServices.GetRequiredService<Visitors.VisitRecorder>().LinkChatAsync(request!.Visit, chat.Id, ct);
+        if (visit is not null || request.MarketingEmail == true)
+            db.Set<Visitors.ChatProfile>().Add(new Visitors.ChatProfile
+            {
+                ChatId = chat.Id, TicketId = ticket.Id, WebSessionId = visit?.Id, CreatedUtc = now, UpdatedUtc = now,
+                EmailConsent = request.MarketingEmail == true, ConsentUtc = request.MarketingEmail == true ? now : null,
+            });
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(AuditActorTypes.System, "website-chat", "Website visitor", SupportAuditActions.WebChatStart,
             SupportDesk.Target(ticket), AuditStatus.Success, "A website visitor started a chat.");
 
         await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, question, ct);
+        await QualifyAsync(http, desk, chat, ticket, session, question, ct);
         return Results.Json(new PublicChatStartDto(token, await DtoAsync(desk, session, chat, ticket, 0, ct)),
             statusCode: StatusCodes.Status201Created);
     }
@@ -334,6 +362,7 @@ public static class SupportPublicChatEndpoints
         await desk.Live.ChangedAsync(LiveKinds.Chat, chat.Id);
 
         await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, text, ct);
+        await QualifyAsync(http, desk, chat, ticket, session, text, ct);
         return Results.Json(new PublicChatSentDto(SupportDesk.ForKavanii(message, []), masked,
             await DtoAsync(desk, session, chat, ticket, message.Id, ct)), statusCode: StatusCodes.Status201Created);
     }
@@ -377,6 +406,37 @@ public static class SupportPublicChatEndpoints
         await desk.Live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
         await audit.WriteAsync(AuditActorTypes.System, "website-chat", "Website visitor", SupportAuditActions.WebChatRating,
             SupportDesk.Target(ticket), AuditStatus.Success, $"Rated the chat {request.Score} out of 5.");
+        return Results.Ok(await DtoAsync(desk, session, chat, ticket, 0, ct));
+    }
+
+    /// <summary>
+    /// "Stay in touch": the visitor's own choice of marketing email and/or SMS, recorded with the time (and on their lead,
+    /// if they become one). Choosing neither records that they were asked, so the card isn't shown again.
+    /// </summary>
+    private static async Task<IResult> Consent(PublicChatConsentRequest? request, HttpContext http, SupportDesk desk,
+        CancellationToken ct)
+    {
+        var (session, chat, ticket) = await FromTokenAsync(http, desk.Db, ct);
+        if (session is null || chat is null || ticket is null) return NoChat();
+        var mobile = SupportText.Clean(request?.Mobile, 40);
+        if (request?.Sms == true && (mobile is null || Customers.PhoneNumbers.Normalise(mobile) is not { Length: >= 9 } digits ||
+                                     !(digits.StartsWith("04", StringComparison.Ordinal) || digits.StartsWith("614", StringComparison.Ordinal))))
+            return Invalid("Enter an Australian mobile number for text messages, like 0412 345 678.");
+        var now = desk.Now;
+        var profile = await Visitors.ChatQualifier.ProfileAsync(desk.Db, chat, ticket, now, ct);
+        profile.EmailConsent = request?.Email == true;
+        profile.SmsConsent = request?.Sms == true;
+        profile.Mobile = profile.SmsConsent ? mobile : null;
+        profile.ConsentUtc = now;
+        profile.UpdatedUtc = now;
+        await desk.Db.SaveChangesAsync(ct);
+        if (profile.LeadId is { } leadId &&
+            await desk.Db.Set<Marketing.Lead>().FirstOrDefaultAsync(l => l.Id == leadId, ct) is { } lead)
+        {
+            Visitors.ChatLeadLink.ApplyConsent(lead, profile);
+            lead.UpdatedUtc = now;
+            await desk.Db.SaveChangesAsync(ct);
+        }
         return Results.Ok(await DtoAsync(desk, session, chat, ticket, 0, ct));
     }
 

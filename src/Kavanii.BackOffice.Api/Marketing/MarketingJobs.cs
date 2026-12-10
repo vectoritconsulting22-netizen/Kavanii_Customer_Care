@@ -152,12 +152,13 @@ public static class MarketingJobs
     {
         var locations = await MarketingRules.CustomerLocationsAsync(db, ct);
         var leads = await db.Set<Lead>().Where(l => LeadStatuses.Open.Contains(l.Status)).ToListAsync(ct);
+        var weights = ScoreWeights.For(db);
         var changed = 0;
         foreach (var l in leads)
         {
-            var score = LeadQualification.Score(l, locations);
+            var score = LeadQualification.Score(l, locations, weights);
             var reasons = JsonSerializer.Serialize(score.Reasons, JsonOptions);
-            if (l.Score == score.Score && l.ScoreReasons == reasons) continue;
+            if (l.Score == score.Score && l.ScoreReasons == reasons && l.Band is not null) continue;
             l.Score = score.Score;
             l.ScoreReasons = reasons;
             if (LeadQualification.ApplyStage(l, mqlThreshold, now))
@@ -166,6 +167,7 @@ public static class MarketingJobs
                     LeadId = l.Id, Kind = LeadEventKinds.Stage, Code = LeadStages.Mql, CreatedBy = "Kavanii",
                     Detail = $"Marketing-qualified: score {l.Score} reached the threshold of {mqlThreshold}.", OccurredUtc = now,
                 });
+            await LeadBanding.ApplyAsync(db, l, now, ct);
             changed++;
         }
         if (changed > 0) await db.SaveChangesAsync(ct);

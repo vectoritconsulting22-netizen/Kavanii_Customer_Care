@@ -40,6 +40,38 @@ public static class ForwardedHeadersSetup
 }
 
 /// <summary>
+/// <c>ForwardedHeaders:TrustVercel</c> (set in Dockerfile.vercel): the app is reachable only through Vercel's edge, whose
+/// proxy addresses aren't published, so the known-proxy list can't name them. Vercel overwrites
+/// <c>x-vercel-forwarded-for</c> / <c>x-real-ip</c> itself (a visitor can't set them), so with this on the caller's IP comes
+/// from there. Per-IP rate limits then see visitors rather than Vercel. Never turn it on for a host reachable directly.
+/// </summary>
+public sealed class VercelClientIpMiddleware(RequestDelegate next)
+{
+    public const string TrustKey = "ForwardedHeaders:TrustVercel";
+
+    public static bool Trusted(IConfiguration configuration) => configuration.GetValue(TrustKey, false);
+
+    public Task InvokeAsync(HttpContext context, IConfiguration configuration)
+    {
+        if (Trusted(configuration) && ClientIp(context.Request.Headers) is { } ip)
+            context.Connection.RemoteIpAddress = ip;
+        return next(context);
+    }
+
+    /// <summary>The first address in x-vercel-forwarded-for, else x-real-ip. Null when neither parses.</summary>
+    public static IPAddress? ClientIp(IHeaderDictionary headers)
+    {
+        foreach (var name in new[] { "x-vercel-forwarded-for", "x-real-ip" })
+        {
+            var first = headers[name].ToString().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault();
+            if (first is not null && IPAddress.TryParse(first, out var ip)) return ip;
+        }
+        return null;
+    }
+}
+
+/// <summary>
 /// Data Protection keys encrypted at rest with a certificate: a .pfx file (<c>DataProtection:CertificatePath</c>) or, on
 /// hosts with no files of their own such as Vercel, the .pfx as base64 (<c>DataProtection:CertificateBase64</c>).
 /// </summary>

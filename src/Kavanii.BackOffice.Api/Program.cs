@@ -1,3 +1,4 @@
+using Kavanii.BackOffice.Api.Visitors;
 using Kavanii.BackOffice.Api.Ai;
 using Kavanii.BackOffice.Api.Analytics;
 using Kavanii.BackOffice.Api.Retention;
@@ -121,6 +122,7 @@ builder.Services.AddContactCentre(builder.Configuration);
 builder.Services.AddMarketing(builder.Configuration);
 builder.Services.AddInsights(builder.Configuration);
 builder.Services.AddAnalyticsAndRetention();
+builder.Services.AddWebsiteIntelligence(background: !isCli);
 if (!isCli) builder.Services.AddHostedService<SupportBackgroundService>();
 if (!isCli) builder.Services.AddHostedService<SupportMailboxService>();
 if (!isCli) builder.Services.AddHostedService<NightlyJobsService>();
@@ -171,6 +173,7 @@ if (await FirstAdminBootstrap.RunAsync(app.Services, app.Configuration) is { } b
     app.Logger.LogWarning("First Admin: {Result}", bootstrapped);
 
 app.UseForwardedHeaders();
+app.UseMiddleware<VercelClientIpMiddleware>(); // only with ForwardedHeaders:TrustVercel (Dockerfile.vercel)
 app.UseExceptionHandler(); // ProblemDetails, never a stack trace
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
@@ -232,6 +235,7 @@ app.MapTechnicalEndpoints();
 app.MapAiEndpoints();
 app.MapContactCentreEndpoints();
 app.MapMarketingEndpoints();
+app.MapWebsiteIntelligenceEndpoints();
 app.MapInsightsEndpoints();
 app.MapRevenueEndpoints();
 app.MapRetentionEndpoints();

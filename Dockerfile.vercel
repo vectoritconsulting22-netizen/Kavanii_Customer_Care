@@ -28,6 +28,7 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_RUNNING_IN_CONTAINER=true \
     Database__Provider=Postgres \
     Database__EnvPrefix=BACKOFFICE \
-    DataProtection__Store=Database
+    DataProtection__Store=Database \
+    ForwardedHeaders__TrustVercel=true
 USER $APP_UID
 CMD ["sh", "-c", "ASPNETCORE_HTTP_PORTS=${PORT:-8080} exec dotnet Kavanii.BackOffice.Api.dll"]
