@@ -84,6 +84,12 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
     [InlineData("I want to cancel my subscription", true, false)]
     [InlineData("Can I see a demo with a patient's record?", true, false)]
     [InlineData("How do I print labels?", true, false)]
+    // The welcome's standard buttons.
+    [InlineData("Explore Kavanii features", true, false)]
+    [InlineData("View pricing and plans", true, true)]
+    [InlineData("Book a personalised demo", true, true)]
+    [InlineData("Start my free trial", true, true)]
+    [InlineData("Talk to our team", true, true)]
     public async Task Sales_questions_are_spotted(string text, bool websiteVisitor, bool sales)
     {
         var decision = await factory.WithDb(db =>
@@ -191,6 +197,24 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
         Assert.Equal("#123456", config.GetProperty("colour").GetString());
         Assert.Equal("left", config.GetProperty("position").GetString());
         Assert.False(config.TryGetProperty("bookingUrl", out _));
+        // Nothing saved: the standard welcome and its buttons.
+        Assert.StartsWith("\U0001F44B Hi! Welcome to Kavanii.", config.GetProperty("welcome").GetString());
+        Assert.Equal(WebsiteChat.DefaultQuickReplies, config.GetProperty("quickReplies").EnumerateArray().Select(q => q.GetString()));
+
+        // The welcome and buttons: too many buttons is refused; an empty list means none.
+        var tooMany = await admin.PutAsJsonAsync("/api/support/website-chat",
+            new { quickReplies = Enumerable.Range(1, 9).Select(n => $"Question {n}").ToArray() });
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        const string welcome = "Hello!\r\nWhat brings you here?";
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/support/website-chat",
+            new { welcome, quickReplies = new[] { " See pricing ", "", "Book a demo" } })).StatusCode);
+        var custom = await ChatTestKit.Json(await factory.Client().GetAsync("/api/public/chat/config"));
+        Assert.Equal("Hello!\nWhat brings you here?", custom.GetProperty("welcome").GetString());
+        Assert.Equal(["See pricing", "Book a demo"], custom.GetProperty("quickReplies").EnumerateArray().Select(q => q.GetString()));
+        Assert.Equal(HttpStatusCode.OK,
+            (await admin.PutAsJsonAsync("/api/support/website-chat", new { quickReplies = Array.Empty<string>() })).StatusCode);
+        var none = await ChatTestKit.Json(await factory.Client().GetAsync("/api/public/chat/config"));
+        Assert.Equal(0, none.GetProperty("quickReplies").GetArrayLength());
 
         // Support can look but not change.
         var support = await factory.SignedInClient(StaffRole.Support);

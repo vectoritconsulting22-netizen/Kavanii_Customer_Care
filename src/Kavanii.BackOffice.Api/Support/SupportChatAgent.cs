@@ -183,7 +183,7 @@ public sealed partial class KnowledgeChatAgent(BackOfficeDbContext db, string? a
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BillingWords();
 
-    [GeneratedRegex(@"\b(sales(\s*(person|people|team|rep\w*))?|salesperson|book\s+a\s+(demo|call|meeting)|(a|see|get|want|request|organi[sz]e|schedule)\s+(a\s+)?demo|demonstration|sign(ing)?\s+up|get(ting)?\s+started\s+with|buy(ing)?\s+kavanii|purchas\w*|(a|get|send|need)\s+(a\s+)?quote|switch(ing)?\s+(to|over\s+to)\s+kavanii|mov(e|ing)\s+(to|over\s+to)\s+kavanii)\b",
+    [GeneratedRegex(@"\b(sales(\s*(person|people|team|rep\w*))?|salesperson|book\s+a\s+(\w+\s+)?(demo|call|meeting)|free\s+trial|(start|begin)\s+(a|my|the|your)\s+trial|(talk|speak|chat)\s+(to|with)\s+(our|your|the)\s+team|(a|see|get|want|request|organi[sz]e|schedule)\s+(a\s+)?demo|demonstration|sign(ing)?\s+up|get(ting)?\s+started\s+with|buy(ing)?\s+kavanii|purchas\w*|(a|get|send|need)\s+(a\s+)?quote|switch(ing)?\s+(to|over\s+to)\s+kavanii|mov(e|ing)\s+(to|over\s+to)\s+kavanii)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SalesWords();
 

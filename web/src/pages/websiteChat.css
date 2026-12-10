@@ -244,15 +244,33 @@
   border-radius: 5px;
   color: #8a9294;
 }
-.wc-fake.tall {
-  height: 2.2rem;
+.wc-panel-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
-.wc-fake-btn {
-  align-self: flex-start;
-  color: #fff;
+.wc-panel-brand img {
+  height: 0.9rem;
+  width: auto;
+  flex: none;
+}
+.wc-panel-body p.wc-panel-welcome {
+  white-space: pre-wrap;
+  background: #f1f1f1;
+  border-radius: 8px;
+  padding: 0.4rem 0.5rem;
+}
+.wc-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.wc-quick span {
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
   font-weight: 600;
-  border-radius: 5px;
-  padding: 0.3rem 0.6rem;
+  background: #fff;
 }
 .wc-launch {
   position: absolute;

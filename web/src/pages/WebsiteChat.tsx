@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, type Me } from '../api';
 import { PageHeader, Skeleton } from './coreUi';
+import logoWhite from '../assets/kavanii-logo-white.png';
 import './websiteChat.css';
 
 interface Check {
@@ -39,6 +40,8 @@ interface WebsiteChatSettings {
   intelligence: Intelligence;
   practiceTypes: { key: string; label: string; group: string }[];
   aiConnected: boolean;
+  welcome: string;
+  quickReplies: string[];
 }
 
 /** Privacy and tracking, retention, and the sales side of the chat. */
@@ -88,6 +91,8 @@ interface Draft {
   leads: boolean;
   comingSoon: string[];
   comingSoonReply: string;
+  welcome: string;
+  quickReplies: string;
 }
 
 const warning = "Please don't share patient details (names, Medicare numbers or health information) in this chat.";
@@ -116,10 +121,25 @@ function draftOf(s: WebsiteChatSettings): Draft {
     leads: s.intelligence.leads,
     comingSoon: s.intelligence.comingSoon,
     comingSoonReply: s.intelligence.comingSoonReply ?? '',
+    welcome: s.welcome,
+    quickReplies: s.quickReplies.join('\n'),
   };
 }
 
 const validColour = (c: string) => /^#[0-9a-fA-F]{6}$/.test(c);
+
+const quickRepliesOf = (text: string) =>
+  text
+    .split('\n')
+    .map((q) => q.trim())
+    .filter(Boolean);
+
+/** Calendly's embed code (badge, popup or inline) pasted whole: keep just its booking link. Anything else as typed. */
+export function bookingLinkFrom(value: string): string {
+  if (!/<script|<div|Calendly\./i.test(value)) return value;
+  const found = value.match(/https:\/\/calendly\.com\/[^\s'"<>]+/i);
+  return found ? found[0] : value;
+}
 
 export function WebsiteChatPage({ me }: { me: Me }) {
   void me;
@@ -192,6 +212,8 @@ export function WebsiteChatPage({ me }: { me: Me }) {
           scriptPath: d.scriptPath,
           layoutPath: d.layoutPath,
           bookingUrl: d.bookingUrl,
+          welcome: d.welcome,
+          quickReplies: quickRepliesOf(d.quickReplies),
           intelligence: {
             tracking: d.tracking,
             privacyUrl: d.privacyUrl,
@@ -345,7 +367,35 @@ export function WebsiteChatPage({ me }: { me: Me }) {
                 value={d.greeting}
                 onChange={(e) => set('greeting', e.target.value)}
               />
-              <p className="hint">Shown above the form when someone opens the chat.</p>
+              <p className="hint">Shown above the name and email form when someone opens the chat.</p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="wc-welcome">Welcome message</label>
+              <textarea
+                id="wc-welcome"
+                rows={5}
+                maxLength={600}
+                value={d.welcome}
+                onChange={(e) => set('welcome', e.target.value)}
+              />
+              <p className="hint">Shown once the visitor has given their name and email. Leave it blank for the standard welcome.</p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="wc-quick">Question buttons</label>
+              <textarea
+                id="wc-quick"
+                rows={5}
+                value={d.quickReplies}
+                onChange={(e) => set('quickReplies', e.target.value)}
+                aria-describedby="wc-quick-hint"
+              />
+              <p className="hint" id="wc-quick-hint">
+                One a line, up to 8, each up to 60 characters. Shown under the welcome; picking one starts the chat with
+                it as the visitor's question. Buttons about demos, prices, trials or talking to the team go to sales.
+                Leave it empty for no buttons.
+              </p>
             </div>
 
             <fieldset className="wc-radios">
@@ -374,15 +424,20 @@ export function WebsiteChatPage({ me }: { me: Me }) {
               <label htmlFor="wc-booking">Sales booking link (Calendly)</label>
               <input
                 id="wc-booking"
-                type="url"
+                type="text"
+                inputMode="url"
                 value={d.bookingUrl}
                 placeholder="https://calendly.com/kavanii/demo"
-                onChange={(e) => set('bookingUrl', e.target.value)}
+                onChange={(e) => set('bookingUrl', bookingLinkFrom(e.target.value))}
               />
               <p className="hint">
                 When a visitor wants sales (a demo, prices, signing up), the chat goes to a salesperson who's online. If
                 nobody in sales is online, the assistant offers this link to book a time. Salespeople need the Sales role
                 or the &quot;sales&quot; skill, and the support desk permission to take chats.
+              </p>
+              <p className="hint">
+                A Calendly link opens Calendly's booking window on the website page instead of a new tab. You can paste
+                Calendly's embed code here; only its link is kept.
               </p>
             </div>
 
@@ -544,22 +599,27 @@ export function WebsiteChatPage({ me }: { me: Me }) {
               </div>
               <div className="wc-panel">
                 <div className="wc-panel-head" style={{ background: colour }}>
-                  <span>{d.title || 'Chat with Kavanii'}</span>
+                  <span className="wc-panel-brand">
+                    <img src={logoWhite} alt="" />
+                    {d.title || "Let's Talk Kavanii"}
+                  </span>
                   <span>×</span>
                 </div>
                 <p className="wc-panel-warn">{warning}</p>
                 <div className="wc-panel-body">
-                  <p>{d.greeting || ' '}</p>
-                  <span className="wc-fake">Your name</span>
-                  <span className="wc-fake">Email</span>
-                  <span className="wc-fake tall">Your question</span>
-                  <span className="wc-fake-btn" style={{ background: colour }}>
-                    Start chat
+                  <p className="wc-panel-welcome">{d.welcome || ' '}</p>
+                  <span className="wc-quick">
+                    {quickRepliesOf(d.quickReplies).slice(0, 8).map((q) => (
+                      <span key={q} style={{ borderColor: colour, color: colour }}>
+                        {q}
+                      </span>
+                    ))}
                   </span>
+                  <span className="wc-fake">Or type your question</span>
                 </div>
               </div>
               <span className="wc-launch" style={{ background: colour }}>
-                {d.title || 'Chat with Kavanii'}
+                {d.title || "Let's Talk Kavanii"}
               </span>
             </div>
             {!d.enabled && <p className="muted">The chat is off, so visitors won't see this.</p>}

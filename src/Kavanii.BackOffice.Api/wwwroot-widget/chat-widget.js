@@ -7,6 +7,8 @@
  * Whether it shows, its title, colour, greeting and corner come from the Back Office (Support > Website chat) each
  * time a page loads. Optional attributes override them on one page: data-title, data-colour, data-greeting,
  * data-position (right or left).
+ * The visitor gives their name and email first, then sees the welcome with buttons for common questions (also set in
+ * the Back Office); picking one, or typing their own, starts the chat.
  * It talks only to <data-api>/api/public/chat. The chat token is kept in sessionStorage for this tab, so a page refresh
  * keeps the chat; closing the tab forgets it. Everything shown is set with textContent (never as HTML).
  *
@@ -22,12 +24,15 @@
   var script = document.currentScript || document.querySelector('script[src*="chat-widget.js"]');
   var api = ((script && script.getAttribute('data-api')) || '').replace(/\/+$/, '');
   function attr(name) { return (script && script.getAttribute(name)) || null; }
-  var title = attr('data-title') || 'Chat with Kavanii';
+  var title = attr('data-title') || "Let's Talk Kavanii";
   var colour = attr('data-colour') || '#0f6e6e';
   var greeting = attr('data-greeting') ||
     'Ask us anything about Kavanii. Our assistant answers first, and a person from Kavanii support can take over.';
   var side = attr('data-position') === 'left' ? 'left' : 'right';
   var storeKey = 'kavanii-chat-token';
+  var welcome = 'Hi! Welcome to Kavanii. How can I help you today?';
+  var quickReplies = [];
+  var visitor = null; // name, email and opt-in from the first form, until the chat starts
   var warning = "Please don't share patient details (names, Medicare numbers or health information) in this chat.";
 
   var token = null;
@@ -217,6 +222,10 @@
     'height:min(540px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;color:#1c2526;' +
     'border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:14px/1.45 system-ui,sans-serif;overflow:hidden}' +
     '.kvw-panel[hidden]{display:none}.kvw-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;color:#fff}' +
+    '.kvw-brand{display:flex;align-items:center;gap:8px;min-width:0}.kvw-logo{height:20px;width:auto;display:block}' +
+    '.kvw-quick{display:flex;flex-wrap:wrap;gap:6px;align-self:stretch}' +
+    '.kvw-quick button{font:600 13px system-ui,sans-serif;background:#fff;border:1px solid;border-radius:16px;padding:6px 12px;cursor:pointer;text-align:left}' +
+    '.kvw-quick button[disabled]{opacity:.6;cursor:default}' +
     '.kvw-head h2{margin:0;font-size:16px}.kvw-x{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}' +
     '.kvw-warn{margin:0;padding:8px 14px;background:#fff4e5;color:#6b4100;font-size:13px}' +
     '.kvw-body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}' +
@@ -235,7 +244,9 @@
     '.kvw-privacy{padding:10px 14px;background:#f4f7f7;border-bottom:1px solid #e3e3e3;font-size:13px}.kvw-privacy[hidden]{display:none}.kvw-privacy p{margin:0 0 6px}' +
     '.kvw-check{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:400!important}.kvw-check input{width:auto!important;margin-top:3px}' +
     '.kvw-card{align-self:stretch;border:1px solid #d6e4e4;background:#f6fbfb;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}' +
-    '.kvw-card input[type=tel]{font:inherit;padding:6px 8px;border:1px solid #b9c2c3;border-radius:6px}.kvw-muted{font-size:12px;color:#4a5657}'
+    '.kvw-card input[type=tel]{font:inherit;padding:6px 8px;border:1px solid #b9c2c3;border-radius:6px}.kvw-muted{font-size:12px;color:#4a5657}' +
+    // Calendly's booking window goes above the chat.
+    '.calendly-overlay{z-index:2147483600!important}'
   ).replace(/right:20px/g, side + ':20px'); }
 
   var launch, panel, body, footer, errorLine;
@@ -253,7 +264,12 @@
     panel.hidden = true;
     var head = el('div', { class: 'kvw-head' });
     head.style.background = colour;
-    head.appendChild(el('h2', null, title));
+    var brand = el('div', { class: 'kvw-brand' });
+    var logo = el('img', { class: 'kvw-logo', src: api + '/widget/kavanii-logo-white.png', alt: '' });
+    logo.addEventListener('error', function () { logo.remove(); });
+    brand.appendChild(logo);
+    brand.appendChild(el('h2', null, title));
+    head.appendChild(brand);
     var links = el('div', { class: 'kvw-headlinks' });
     var privacyButton = el('button', { type: 'button', class: 'kvw-link', 'aria-expanded': 'false', 'aria-controls': 'kvw-privacy' }, 'Privacy');
     links.appendChild(privacyButton);
@@ -337,13 +353,10 @@
     var form = el('form', { class: 'kvw-form', novalidate: '' });
     var name = el('input', { id: 'kvw-name', autocomplete: 'name', maxlength: '100', required: '' });
     var email = el('input', { id: 'kvw-email', type: 'email', autocomplete: 'email', maxlength: '256', required: '' });
-    var question = el('textarea', { id: 'kvw-question', rows: '3', maxlength: '2000', required: '' });
     form.appendChild(el('label', { for: 'kvw-name' }, 'Your name'));
     form.appendChild(name);
     form.appendChild(el('label', { for: 'kvw-email' }, 'Email (in case the chat drops)'));
     form.appendChild(email);
-    form.appendChild(el('label', { for: 'kvw-question' }, 'Your question'));
-    form.appendChild(question);
     var optIn = el('input', { type: 'checkbox', id: 'kvw-optin' });
     var optLabel = el('label', { class: 'kvw-check', for: 'kvw-optin' });
     optLabel.appendChild(optIn);
@@ -356,37 +369,108 @@
     }
     errorLine = el('p', { class: 'kvw-err', role: 'alert' });
     form.appendChild(errorLine);
-    var submit = el('button', { type: 'submit', class: 'kvw-btn' }, 'Start chat');
+    var submit = el('button', { type: 'submit', class: 'kvw-btn' }, 'Continue');
     submit.style.background = colour;
     form.appendChild(submit);
+    if (visitor) {
+      name.value = visitor.name;
+      email.value = visitor.email;
+      optIn.checked = visitor.optIn;
+    }
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       showError('');
-      if (!name.value.trim() || !email.value.trim() || !question.value.trim()) {
-        showError('Please fill in your name, email and question.');
+      if (!name.value.trim() || !email.value.trim()) {
+        showError('Please fill in your name and email.');
         return;
       }
-      submit.disabled = true;
-      call('POST', '/start', {
-        name: name.value.trim(), email: email.value.trim(), question: question.value.trim(),
-        visit: tracking ? visitKey() : null, marketingEmail: optIn.checked,
-      })
-        .then(function (r) {
-          track('chat_start');
-          consentShown = optIn.checked;
-          token = r.token;
-          saveToken(token);
-          body.textContent = '';
-          seen = {};
-          lastId = 0;
-          render(r.chat);
-          chatForm();
-          startPolling();
-        })
-        .catch(function (err) { showError(err.message); })
-        .then(function () { submit.disabled = false; });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) {
+        showError('Please check your email address.');
+        return;
+      }
+      visitor = { name: name.value.trim(), email: email.value.trim(), optIn: optIn.checked };
+      welcomeScreen();
     });
     footer.appendChild(form);
+  }
+
+  /** After name and email: the welcome, buttons for common questions, and a box for their own. */
+  function welcomeScreen() {
+    footer.textContent = '';
+    body.textContent = '';
+    var hello = el('div', { class: 'kvw-msg kvw-support kvw-welcome' });
+    hello.appendChild(el('small', null, 'Kavanii'));
+    hello.appendChild(document.createTextNode(welcome));
+    body.appendChild(hello);
+    var buttons = [];
+    if (quickReplies.length) {
+      var quick = el('div', { class: 'kvw-quick', role: 'group', 'aria-label': 'Choose a question' });
+      quickReplies.forEach(function (text) {
+        var b = el('button', { type: 'button' }, text);
+        b.style.borderColor = colour;
+        b.style.color = colour;
+        b.addEventListener('click', function () { startChat(text, buttons); });
+        buttons.push(b);
+        quick.appendChild(b);
+      });
+      body.appendChild(quick);
+    }
+    var form = el('form', { class: 'kvw-form' });
+    var text = el('textarea', { id: 'kvw-question', rows: '2', maxlength: '2000', 'aria-label': 'Your question',
+      placeholder: 'Or type your question' });
+    form.appendChild(text);
+    errorLine = el('p', { class: 'kvw-err', role: 'alert' });
+    form.appendChild(errorLine);
+    var row = el('div', { class: 'kvw-row' });
+    var send = el('button', { type: 'submit', class: 'kvw-btn' }, 'Send');
+    send.style.background = colour;
+    buttons.push(send);
+    row.appendChild(send);
+    row.appendChild(button('Change my details', false, startForm));
+    form.appendChild(row);
+    text.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit ? form.requestSubmit() : send.click();
+      }
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!text.value.trim()) { showError('Choose a question above or type your own.'); return; }
+      startChat(text.value.trim(), buttons);
+    });
+    footer.appendChild(form);
+    body.scrollTop = 0;
+  }
+
+  /** Starts the chat with the visitor's first question (typed, or a welcome button). */
+  function startChat(question, buttons) {
+    if (!visitor) { startForm(); return; }
+    showError('');
+    buttons.forEach(function (b) { b.disabled = true; });
+    call('POST', '/start', {
+      name: visitor.name, email: visitor.email, question: question,
+      visit: tracking ? visitKey() : null, marketingEmail: visitor.optIn,
+    })
+      .then(function (r) {
+        track('chat_start');
+        consentShown = visitor.optIn;
+        visitor = null;
+        token = r.token;
+        saveToken(token);
+        // The welcome stays as the start of the conversation; its buttons go.
+        var quick = body.querySelector('.kvw-quick');
+        if (quick) quick.remove();
+        seen = {};
+        lastId = 0;
+        render(r.chat);
+        chatForm();
+        startPolling();
+      })
+      .catch(function (err) {
+        showError(err.message);
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
   }
 
   function chatForm() {
@@ -497,12 +581,49 @@
     while ((match = pattern.exec(text)) !== null) {
       var url = match[0].replace(/[.,;:!?)\]]+$/, '');
       if (match.index > at) node.appendChild(document.createTextNode(text.slice(at, match.index)));
-      var link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url);
+      var link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, isCalendly(url) ? 'Book a time' : url);
+      if (isCalendly(url)) link.addEventListener('click', openBooking);
       node.appendChild(link);
       at = match.index + url.length;
       pattern.lastIndex = at;
     }
     if (at < text.length) node.appendChild(document.createTextNode(text.slice(at)));
+  }
+
+  // ---------- Booking (Calendly) ----------
+
+  function isCalendly(url) {
+    try { return /(^|\.)calendly\.com$/i.test(new URL(url).hostname); } catch (e) { return false; }
+  }
+
+  // Calendly's own script is loaded only when a visitor clicks "Book a time", so nobody else's code runs on the page
+  // (or learns about the visit) before then. If it can't load, the link opens in a new tab as usual.
+  var calendly = null;
+  function loadCalendly() {
+    if (window.Calendly && window.Calendly.initPopupWidget) return Promise.resolve(window.Calendly);
+    if (calendly) return calendly;
+    calendly = new Promise(function (resolve, reject) {
+      var css = el('link', { rel: 'stylesheet', href: 'https://assets.calendly.com/assets/external/widget.css' });
+      document.head.appendChild(css);
+      var js = el('script', { src: 'https://assets.calendly.com/assets/external/widget.js', async: '' });
+      var timer = setTimeout(function () { reject(new Error('timeout')); }, 4000);
+      js.onload = function () {
+        clearTimeout(timer);
+        if (window.Calendly && window.Calendly.initPopupWidget) resolve(window.Calendly); else reject(new Error('no Calendly'));
+      };
+      js.onerror = function () { clearTimeout(timer); reject(new Error('blocked')); };
+      document.head.appendChild(js);
+    });
+    calendly.catch(function () { calendly = null; });
+    return calendly;
+  }
+
+  function openBooking(e) {
+    var url = e.currentTarget.href;
+    e.preventDefault();
+    loadCalendly()
+      .then(function (c) { c.initPopupWidget({ url: url }); })
+      .catch(function () { window.open(url, '_blank', 'noopener'); });
   }
 
   function download(a) {
@@ -616,6 +737,8 @@
         if (!attr('data-title') && c.title) title = c.title;
         if (!attr('data-colour') && /^#[0-9a-fA-F]{6}$/.test(c.colour || '')) colour = c.colour;
         if (!attr('data-greeting') && c.greeting) greeting = c.greeting;
+        if (c.welcome) welcome = c.welcome;
+        if (Array.isArray(c.quickReplies)) quickReplies = c.quickReplies.filter(function (q) { return typeof q === 'string' && q; }).slice(0, 8);
         if (!attr('data-position') && c.position) side = c.position === 'left' ? 'left' : 'right';
         tracking = c.tracking === true;
         privacyUrl = /^https:\/\//.test(c.privacyUrl || '') ? c.privacyUrl : null;

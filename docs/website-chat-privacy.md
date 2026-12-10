@@ -54,6 +54,9 @@ Medicare numbers or health information) in this chat."
   customer-sensitive requests, after clinical text is removed and the Back Office's AI redaction has run. If that isn't
   configured, AI features are off and rule-based summaries are used. (Decision D7.)
 - Nothing is sent to advertising platforms (Google Ads, Meta and so on).
+- Booking a sales call: when a visitor clicks "Book a time" in the chat, Calendly's booking window opens on the page.
+  Calendly (a US service) loads only at that click, and what the visitor types there goes to Calendly under its own
+  privacy policy. The Back Office records only that the link was clicked (decision D6) and sends Calendly nothing.
 
 ## 5. Consent and choice (APP 1, 5, 7; Spam Act)
 

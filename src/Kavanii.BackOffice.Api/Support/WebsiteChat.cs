@@ -33,14 +33,27 @@ public static partial class WebsiteChat
     /// <summary>Where visitors book a call with sales (a Calendly link) when no salesperson is online.</summary>
     public const string BookingUrlKey = "Chat:Website:BookingUrl";
 
-    public const string DefaultTitle = "Chat with Kavanii";
+    /// <summary>The welcome shown once the visitor has given their name and email, with buttons to pick a first question.</summary>
+    public const string WelcomeKey = "Chat:Website:Welcome";
+
+    /// <summary>The welcome's buttons, one a line. Picking one starts the chat with that text as the question.</summary>
+    public const string QuickRepliesKey = "Chat:Website:QuickReplies";
+
+    public const string DefaultTitle = "Let's Talk Kavanii";
     public const string DefaultColour = "#0f6e6e";
     public const string DefaultGreeting =
         "Ask us anything about Kavanii. Our assistant answers first, and a person from Kavanii support can take over.";
     public const string DefaultScriptPath = "public/kavanii-chat.js";
+    public const string DefaultWelcome =
+        "\U0001F44B Hi! Welcome to Kavanii.\n\nDiscover how our AI-powered practice management software can simplify your " +
+        "practice, reduce administration and improve patient care.\n\nHow can I help you today?";
+    public static readonly string[] DefaultQuickReplies =
+        ["Explore Kavanii features", "View pricing and plans", "Book a personalised demo", "Start my free trial", "Talk to our team"];
+    public const int MaxQuickReplies = 8;
 
     public static readonly string[] Keys =
-        [EnabledKey, TitleKey, ColourKey, GreetingKey, PositionKey, OriginsKey, PublicUrlKey, ScriptPathKey, LayoutPathKey, BookingUrlKey];
+        [EnabledKey, TitleKey, ColourKey, GreetingKey, PositionKey, OriginsKey, PublicUrlKey, ScriptPathKey, LayoutPathKey, BookingUrlKey,
+         WelcomeKey, QuickRepliesKey];
 
     public static bool Enabled(IConfiguration c) => c.GetValue(EnabledKey, true);
 
@@ -49,6 +62,17 @@ public static partial class WebsiteChat
     public static string Colour(IConfiguration c) => V(c, ColourKey) is { } v && ColourPattern().IsMatch(v) ? v : DefaultColour;
 
     public static string Greeting(IConfiguration c) => V(c, GreetingKey) ?? DefaultGreeting;
+
+    public static string Welcome(IConfiguration c) => V(c, WelcomeKey) ?? DefaultWelcome;
+
+    /// <summary>The welcome's buttons. "none" saved means no buttons.</summary>
+    public static IReadOnlyList<string> QuickReplies(IConfiguration c) =>
+        V(c, QuickRepliesKey) is not { } v ? DefaultQuickReplies
+        : v == "none" ? []
+        : SplitReplies(v);
+
+    public static List<string> SplitReplies(string value) =>
+        value.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
 
     public static string Position(IConfiguration c) => V(c, PositionKey) == "left" ? "left" : "right";
 
@@ -130,6 +154,13 @@ public static partial class WebsiteChat
                 return ColourPattern().IsMatch(value) ? null : "Enter a colour like #0f6e6e.";
             case GreetingKey:
                 return value.Length <= 300 ? null : "Keep the greeting to 300 characters.";
+            case WelcomeKey:
+                return value.Length <= 600 ? null : "Keep the welcome to 600 characters.";
+            case QuickRepliesKey:
+                if (value == "none") return null;
+                var replies = SplitReplies(value);
+                return replies.Count > MaxQuickReplies ? $"Keep to {MaxQuickReplies} buttons."
+                    : replies.Any(r => r.Length > 60) ? "Keep each button to 60 characters." : null;
             case PositionKey:
                 return value is "right" or "left" ? null : "Choose right or left.";
             case PublicUrlKey:
@@ -166,7 +197,7 @@ public static partial class WebsiteChat
 
 public sealed record WebsiteChatSaveRequest(bool? Enabled, string? Title, string? Colour, string? Greeting, string? Position,
     IReadOnlyList<string>? Origins, string? PublicUrl, string? ScriptPath, string? LayoutPath, string? BookingUrl = null,
-    WebsiteIntelligenceSettings? Intelligence = null);
+    WebsiteIntelligenceSettings? Intelligence = null, string? Welcome = null, IReadOnlyList<string>? QuickReplies = null);
 
 /// <summary>Privacy and tracking, retention, and the sales side of the chat (Support → Website chat). Null = leave as it is.</summary>
 public sealed record WebsiteIntelligenceSettings(bool? Tracking, string? PrivacyUrl, string? PageGroups,
@@ -184,7 +215,7 @@ public sealed record WebsiteChatDto(bool Enabled, string Title, string Colour, s
     string? LayoutPath, string Snippet, bool WebsiteConnected, string? WebsiteRepository, string? WebsiteSiteUrl,
     string WebsiteMode, IReadOnlyList<WebsiteChatCheck> Checks, int ChatsLast30Days, int AgentsOnline, bool CanEdit,
     string? BookingUrl, int SalesOnline, WebsiteIntelligenceSettings Intelligence, IReadOnlyList<PracticeTypeOption> PracticeTypes,
-    bool AiConnected);
+    bool AiConnected, string Welcome, IReadOnlyList<string> QuickReplies);
 
 /// <summary>Support → Website chat (staff) and the public settings the widget reads.</summary>
 public static class WebsiteChatEndpoints
@@ -211,6 +242,8 @@ public static class WebsiteChatEndpoints
         colour = WebsiteChat.Colour(config),
         greeting = WebsiteChat.Greeting(config),
         position = WebsiteChat.Position(config),
+        welcome = WebsiteChat.Welcome(config),
+        quickReplies = WebsiteChat.QuickReplies(config),
         // Privacy: whether the website may count visits, and the privacy policy link. The booking link stays private: the
         // widget reports link clicks and the Back Office decides which were the booking link.
         tracking = Visitors.VisitorSettings.TrackingOn(config),
@@ -268,7 +301,8 @@ public static class WebsiteChatEndpoints
             WebsiteChat.Snippet(api), website.Configured, website.Repository, website.SiteUrl, website.Mode, checks, chats, agents,
             http.User.HasClaim(Perms.ClaimType, Perms.StaffEdit), booking, sales, IntelligenceOf(config),
             Visitors.PracticeTypes.All.Select(t => new PracticeTypeOption(t.Key, t.Label, t.Group)).ToList(),
-            http.RequestServices.GetService<Ai.IAiFeatures>()?.IsAvailable(Visitors.ChatIntelligencePurposes.Insights, true) == true);
+            http.RequestServices.GetService<Ai.IAiFeatures>()?.IsAvailable(Visitors.ChatIntelligencePurposes.Insights, true) == true,
+            WebsiteChat.Welcome(config), WebsiteChat.QuickReplies(config));
     }
 
     internal static WebsiteIntelligenceSettings IntelligenceOf(IConfiguration c) => new(
@@ -301,6 +335,11 @@ public static class WebsiteChatEndpoints
             [WebsiteChat.ScriptPathKey] = request.ScriptPath,
             [WebsiteChat.LayoutPathKey] = request.LayoutPath,
             [WebsiteChat.BookingUrlKey] = request.BookingUrl,
+            [WebsiteChat.WelcomeKey] = request.Welcome?.Replace("\r\n", "\n"),
+            // An empty list means no buttons ("none"); not sent goes back to the default buttons, like the other settings here.
+            [WebsiteChat.QuickRepliesKey] = request.QuickReplies is null ? null
+                : request.QuickReplies.Select(r => r.Trim()).Where(r => r.Length > 0).ToList() is { Count: > 0 } list
+                    ? string.Join("\n", list) : "none",
         };
         // Privacy, retention and the sales side: only what was sent changes (a blank text setting goes back to its default).
         var intel = new Dictionary<string, string?>();
