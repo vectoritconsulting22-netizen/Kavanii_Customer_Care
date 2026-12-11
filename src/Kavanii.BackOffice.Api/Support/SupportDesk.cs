@@ -664,6 +664,37 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         return due.Count;
     }
 
+    public const string ChatAutoCloseKey = "Support:ChatAutoCloseMinutes";
+    public const int DefaultChatAutoCloseMinutes = 120;
+
+    /// <summary>
+    /// Ends chats still waiting (with the assistant or for a person) when nothing has been written in them for
+    /// <c>Support:ChatAutoCloseMinutes</c> (default 120; 0 turns it off). The ticket stays open, so support can still reply by email.
+    /// </summary>
+    public async Task<int> AutoCloseIdleChatsAsync(CancellationToken ct)
+    {
+        var minutes = configuration.GetValue(ChatAutoCloseKey, DefaultChatAutoCloseMinutes);
+        if (minutes <= 0) return 0;
+        var cutoff = Now.AddMinutes(-minutes);
+        var due = await db.SupportChats
+            .Where(c => c.State == ChatStates.Waiting && c.UpdatedUtc <= cutoff &&
+                        !db.SupportMessages.Any(m => m.TicketId == c.TicketId && m.CreatedUtc > cutoff))
+            .OrderBy(c => c.UpdatedUtc).Take(100).ToListAsync(ct);
+        var idle = minutes % 60 == 0 ? $"{minutes / 60} hour{(minutes == 60 ? "" : "s")}" : $"{minutes} minutes";
+        var closed = 0;
+        foreach (var chat in due)
+        {
+            if (await db.SupportTickets.FirstOrDefaultAsync(t => t.Id == chat.TicketId, ct) is not { } ticket) continue;
+            await EndChatAsync(chat, ticket, MessageFrom.System, ct,
+                $"This chat closed after {idle} with no new messages. Kavanii support can still reply on this ticket, " +
+                "and you're welcome to start a new chat any time.");
+            await audit.WriteAsync(AuditActorTypes.System, "support", "Support desk", SupportAuditActions.ChatEnd, Target(ticket),
+                AuditStatus.Success, $"Chat ended automatically: still waiting after {idle} with no new messages.");
+            closed++;
+        }
+        return closed;
+    }
+
     internal static string Target(SupportTicket t) => $"{t.NumberText} ({t.Id})";
 
     private static string Cut(string value, int max) => value.Length <= max ? value : value[..(max - 1)] + "…";
@@ -693,7 +724,8 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
     }
 
     /// <summary>Ends a chat (either side). The ticket stays as it is for support to finish.</summary>
-    public async Task<SupportChat> EndChatAsync(SupportChat chat, SupportTicket ticket, string endedBy, CancellationToken ct)
+    public async Task<SupportChat> EndChatAsync(SupportChat chat, SupportTicket ticket, string endedBy, CancellationToken ct,
+        string? message = null)
     {
         if (chat.State == ChatStates.Ended) return chat;
         var now = Now;
@@ -704,9 +736,9 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         ticket.UpdatedUtc = now;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            var line = await AddSystemMessageAsync(ticket, endedBy == MessageFrom.Customer
+            var line = await AddSystemMessageAsync(ticket, message ?? (endedBy == MessageFrom.Customer
                 ? "The chat was ended. Support can still reply on this ticket."
-                : "Kavanii support ended the chat. You can still reply on this ticket.", true, ct);
+                : "Kavanii support ended the chat. You can still reply on this ticket."), true, ct);
             EnqueueEvent(ticket, TicketEventTypes.ChatEnded, chat, line, now);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -714,6 +746,14 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         signal.Kick();
         await live.ChangedAsync(LiveKinds.Chat, chat.Id);
         return chat;
+    }
+
+    /// <summary>The text without "I'm Kavanii's assistant (automated)." wherever it appears.</summary>
+    public static string WithoutIntro(string text)
+    {
+        var cut = text.Replace(KnowledgeChatAgent.Intro + " ", "", StringComparison.Ordinal)
+            .Replace(KnowledgeChatAgent.Intro, "", StringComparison.Ordinal).Trim();
+        return cut.Length > 0 ? char.ToUpperInvariant(cut[0]) + cut[1..] : text;
     }
 
     /// <summary>
@@ -724,6 +764,10 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         CancellationToken ct)
     {
         var now = Now;
+        // The assistant says it's automated once, in its first message; every bubble is already labelled as automated.
+        if (text.Contains(KnowledgeChatAgent.Intro, StringComparison.Ordinal) &&
+            await db.SupportMessages.AnyAsync(m => m.TicketId == ticket.Id && m.Channel == MessageChannels.Ai, ct))
+            text = WithoutIntro(text);
         var message = new SupportMessage
         {
             Visibility = MessageVisibility.Public, From = MessageFrom.System, AuthorName = ChatAssistant.Name, Text = text,

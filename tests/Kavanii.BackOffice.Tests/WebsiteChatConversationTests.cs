@@ -3,6 +3,7 @@ using Kavanii.BackOffice.Api.Ai;
 using Kavanii.BackOffice.Api.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kavanii.BackOffice.Tests;
 
@@ -199,5 +200,163 @@ public sealed class WebsiteChatConversationTests : IClassFixture<BackOfficeFacto
             return (await db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == c.TicketId)).Tags;
         });
         Assert.Contains(SalesChat.Tag, tags);
+    }
+}
+
+/// <summary>A real website chat: the assistant says it's automated once, and offers answer buttons for its questions.</summary>
+public sealed class WebsiteChatFlowTests : IClassFixture<BackOfficeFactory>
+{
+    private readonly BackOfficeFactory factory;
+
+    public WebsiteChatFlowTests(BackOfficeFactory factory)
+    {
+        this.factory = factory;
+        ChatTestKit.HighLimits(factory);
+    }
+
+    [Fact]
+    public async Task The_assistant_says_it_is_automated_only_in_its_first_message()
+    {
+        var (token, _) = await ChatTestKit.StartWebChat(factory, "Hi", email: $"once-{Guid.NewGuid():N}@example.test");
+        var visitor = ChatTestKit.Visitor(factory, token);
+        System.Text.Json.JsonElement chat = default;
+        foreach (var text in new[] { "What is Kavanii?", "PMS", "Do you have a free trial?" })
+        {
+            var sent = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text }));
+            chat = sent.GetProperty("chat");
+        }
+        var all = await ChatTestKit.Json(await visitor.GetAsync("/api/public/chat/messages?after=0"));
+        var said = ChatTestKit.Messages(all).Where(ChatTestKit.FromAssistant).Select(m => m.GetProperty("text").GetString()!).ToList();
+        Assert.True(said.Count >= 4);
+        Assert.Single(said, t => t.Contains(KnowledgeChatAgent.Intro));
+        Assert.Contains(KnowledgeChatAgent.Intro, said[0]);
+    }
+
+    [Fact]
+    public async Task A_question_from_the_assistant_comes_with_answer_buttons_it_understands()
+    {
+        var (token, _) = await ChatTestKit.StartWebChat(factory, "Hi", email: $"chips-{Guid.NewGuid():N}@example.test");
+        var visitor = ChatTestKit.Visitor(factory, token);
+        var sent = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text = "PMS" }));
+        var buttons = sent.GetProperty("chat").GetProperty("suggestions").EnumerateArray().Select(b => b.GetString()).ToList();
+        Assert.Equal(["Yes, I use another system", "No, this would be my first"], buttons);
+
+        sent = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text = buttons[1] }));
+        var reply = ChatTestKit.Messages(sent.GetProperty("chat")).Where(ChatTestKit.FromAssistant).Last().GetProperty("text").GetString();
+        Assert.Contains("first system", reply);
+        Assert.Equal(["Appointments", "Clinical notes", "Billing and claiming", "Reminders"],
+            sent.GetProperty("chat").GetProperty("suggestions").EnumerateArray().Select(b => b.GetString()).ToList());
+    }
+
+    [Theory]
+    [InlineData("Physiotherapy")]
+    [InlineData("Appointments")]
+    [InlineData("Clinical notes")]
+    [InlineData("Billing and claiming")]
+    [InlineData("Kavanii AI")]
+    [InlineData("Reminders")]
+    [InlineData("Online booking")]
+    [InlineData("SMS reminders")]
+    [InlineData("Yes, I use another system")]
+    [InlineData("No, this would be my first")]
+    public async Task Every_answer_button_gets_an_answer_rather_than_a_request_to_rephrase(string button)
+    {
+        var d = await factory.WithDb(db => new KnowledgeChatAgent(db).RespondAsync(new ChatAgentRequest(button, 0, true,
+            [new ChatTurn(ChatTurn.Assistant, "Are you using another practice management system at the moment, or looking for your first one?")]), default));
+        Assert.False(d.HandOver);
+        Assert.False(d.Unanswered, d.Text);
+    }
+
+    [Fact]
+    public void The_intro_is_taken_out_wherever_it_appears()
+    {
+        Assert.Equal("Are you using one?", SupportDesk.WithoutIntro("I'm Kavanii's assistant (automated). Are you using one?"));
+        Assert.Equal("Hello! Welcome to Kavanii. How can I help?",
+            SupportDesk.WithoutIntro("Hello! Welcome to Kavanii. I'm Kavanii's assistant (automated). How can I help?"));
+    }
+}
+
+/// <summary>Chats left waiting with nothing written for 2 hours end on their own; the ticket stays open.</summary>
+public sealed class IdleChatAutoCloseTests : IClassFixture<BackOfficeFactory>
+{
+    private readonly BackOfficeFactory factory;
+
+    public IdleChatAutoCloseTests(BackOfficeFactory factory)
+    {
+        this.factory = factory;
+        ChatTestKit.HighLimits(factory);
+    }
+
+    private async Task<SupportChat> StartAsync(string email)
+    {
+        await ChatTestKit.StartWebChat(factory, "Hi", email: email);
+        return await factory.WithDb(db => db.SupportChats.AsNoTracking()
+            .SingleAsync(c => db.SupportTickets.Any(t => t.Id == c.TicketId && t.RequesterEmail == email)));
+    }
+
+    private Task Age(SupportChat chat, TimeSpan by) => factory.WithDb(async db =>
+    {
+        (await db.SupportChats.SingleAsync(c => c.Id == chat.Id)).UpdatedUtc -= by;
+        foreach (var m in await db.SupportMessages.Where(m => m.TicketId == chat.TicketId).ToListAsync()) m.CreatedUtc -= by;
+        return await db.SaveChangesAsync();
+    });
+
+    private async Task<int> RunAsync()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<SupportDesk>().AutoCloseIdleChatsAsync(default);
+    }
+
+    private Task<SupportChat> Chat(Guid id) => factory.WithDb(db => db.SupportChats.AsNoTracking().SingleAsync(c => c.Id == id));
+
+    [Fact]
+    public async Task A_chat_waiting_with_no_messages_for_two_hours_ends_and_a_recent_one_does_not()
+    {
+        var idle = await StartAsync($"idle-{Guid.NewGuid():N}@example.test");
+        var recent = await StartAsync($"recent-{Guid.NewGuid():N}@example.test");
+        await Age(idle, TimeSpan.FromHours(3));
+        await Age(recent, TimeSpan.FromMinutes(90));
+
+        await RunAsync();
+
+        var ended = await Chat(idle.Id);
+        Assert.Equal(ChatStates.Ended, ended.State);
+        Assert.Equal(MessageFrom.System, ended.EndedBy);
+        Assert.Equal(ChatStates.Waiting, (await Chat(recent.Id)).State);
+        Assert.True(await factory.WithDb(db => db.SupportMessages.AnyAsync(m =>
+            m.TicketId == idle.TicketId && m.Text.Contains("closed after 2 hours"))));
+        var ticket = await factory.WithDb(db => db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == idle.TicketId));
+        Assert.NotEqual(TicketStatuses.Closed, ticket.Status);
+    }
+
+    [Fact]
+    public async Task A_chat_a_person_has_taken_is_never_closed_automatically()
+    {
+        var chat = await StartAsync($"taken-{Guid.NewGuid():N}@example.test");
+        var (agent, _) = await ChatTestKit.AvailableAgent(factory);
+        (await agent.PostAsync($"/api/support/chats/{chat.Id}/accept", null)).EnsureSuccessStatusCode();
+        await Age(chat, TimeSpan.FromHours(5));
+
+        await RunAsync();
+
+        Assert.Equal(ChatStates.Active, (await Chat(chat.Id)).State);
+    }
+
+    [Fact]
+    public async Task Setting_the_minutes_to_zero_turns_it_off()
+    {
+        var chat = await StartAsync($"off-{Guid.NewGuid():N}@example.test");
+        await Age(chat, TimeSpan.FromHours(5));
+        var config = factory.Services.GetRequiredService<IConfiguration>();
+        config[SupportDesk.ChatAutoCloseKey] = "0";
+        try
+        {
+            Assert.Equal(0, await RunAsync());
+            Assert.Equal(ChatStates.Waiting, (await Chat(chat.Id)).State);
+        }
+        finally
+        {
+            config[SupportDesk.ChatAutoCloseKey] = null;
+        }
     }
 }

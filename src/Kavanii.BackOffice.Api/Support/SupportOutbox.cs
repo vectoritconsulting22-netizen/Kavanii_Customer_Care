@@ -168,6 +168,7 @@ public sealed class SupportBackgroundService(IServiceScopeFactory scopes, IConfi
     {
         var desk = services.GetRequiredService<SupportDesk>();
         await desk.AutoCloseConfirmedAsync(ct);
+        await desk.AutoCloseIdleChatsAsync(ct);
         await desk.ReassignFromLeaveAsync(ct);
     }
 }

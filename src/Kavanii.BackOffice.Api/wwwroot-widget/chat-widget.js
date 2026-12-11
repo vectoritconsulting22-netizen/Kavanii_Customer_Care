@@ -250,6 +250,8 @@
     '.kvw-msg{max-width:85%;padding:8px 11px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}' +
     '.kvw-msg a{color:inherit;text-decoration:underline;word-break:break-all}' +
     '.kvw-msg small{display:block;font-size:11px;opacity:.75;margin-bottom:2px}' +
+    '.kvw-next{margin-top:-6px}' +
+    '.kvw-quick button.kvw-more{border-style:dashed;font-weight:500}' +
     '.kvw-customer{align-self:flex-end;color:#fff;border-bottom-right-radius:4px}' +
     '.kvw-support{align-self:flex-start;background:#f1f3f3;border-bottom-left-radius:4px}' +
     '.kvw-system{align-self:center;background:#fdf1e8;font-size:13px;max-width:95%}' +
@@ -525,7 +527,7 @@
   /** Buttons for common questions. used: labels already picked (left out). */
   function chips(labels, used, onPick, collect) {
     var quick = el('div', { class: 'kvw-quick', role: 'group', 'aria-label': 'Choose a question' });
-    if (used) quick.appendChild(el('span', { class: 'kvw-quick-label' }, 'Anything else I can help with?'));
+    if (used) quick.appendChild(el('span', { class: 'kvw-quick-label' }, 'You can also ask about:'));
     labels.forEach(function (text) {
       if (used && used[text.toLowerCase()]) return;
       var b = el('button', { type: 'button' }, text);
@@ -561,16 +563,21 @@
   /** Sends a message (typed, or a button), with "typing" until the reply arrives. */
   function send(value, quick) {
     showError('');
+    // Their message shows straight away, then "typing" while Kavanii answers.
+    var pending = bubble('kvw-customer', 'You');
+    pending.appendChild(document.createTextNode(value));
+    place(pending);
     typing(true);
     return call('POST', '/messages', { text: value, quickReply: quick === true })
       .then(function (r) {
         typing(false);
+        pending.remove();
         if (r.masked) showError('We removed something that looked like a Medicare number. ' + warning);
         addMessage(r.message);
         render(r.chat);
         return true;
       })
-      .catch(function (err) { typing(false); showError(err.message); return false; });
+      .catch(function (err) { typing(false); pending.remove(); showError(err.message); return false; });
   }
 
   /** After the assistant answers, offer the buttons not picked yet (only while the assistant has the chat). */
@@ -579,18 +586,60 @@
     var last = body.lastElementChild;
     var bubbles = body.querySelectorAll('.kvw-msg');
     var lastBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
-    var show = quickReplies.length && chat.withAssistant && chat.state !== 'ended' &&
+    var answers = chat.suggestions || [];
+    var show = (answers.length || quickReplies.length) && chat.withAssistant && chat.state !== 'ended' &&
       lastBubble && !lastBubble.classList.contains('kvw-customer') && !body.querySelector('.kvw-typing');
     if (!show) { if (existing) existing.remove(); return; }
-    if (existing && existing === last) return;
+    var key = answers.join('|') + '#' + bubbles.length;
+    if (existing && existing === last && existing.getAttribute('data-key') === key) return;
     if (existing) existing.remove();
-    var used = {};
-    body.querySelectorAll('.kvw-customer').forEach(function (m) {
-      used[(m.lastChild && m.lastChild.textContent || '').trim().toLowerCase()] = true;
-    });
-    if (quickReplies.every(function (q) { return used[q.toLowerCase()]; })) return;
-    body.appendChild(chips(quickReplies, used, sendQuick));
+    var quick;
+    if (answers.length) {
+      // Answers to the question just asked: tap one instead of typing it.
+      quick = chips(answers, null, sendTyped);
+      quick.setAttribute('aria-label', 'Choose an answer');
+      if (quickReplies.length) quick.appendChild(moreTopics(quick));
+    } else {
+      var used = {};
+      body.querySelectorAll('.kvw-customer').forEach(function (m) {
+        used[(m.lastChild && m.lastChild.textContent || '').trim().toLowerCase()] = true;
+      });
+      if (quickReplies.every(function (q) { return used[q.toLowerCase()]; })) return;
+      var asking = /\?\s*$/.test(lastBubble.textContent || '');
+      if (asking) {
+        // A question is open: the topics wait behind one small button so the answer comes first.
+        quick = el('div', { class: 'kvw-quick', role: 'group', 'aria-label': 'Choose a question' });
+        quick.appendChild(moreTopics(quick));
+      } else {
+        quick = chips(quickReplies, used, sendQuick);
+      }
+    }
+    quick.setAttribute('data-key', key);
+    body.appendChild(quick);
     body.scrollTop = body.scrollHeight;
+  }
+
+  /** "More topics": swaps itself for the topic buttons not picked yet. */
+  function moreTopics(quick) {
+    var more = el('button', { type: 'button', class: 'kvw-more' }, 'More topics \u25BE');
+    more.addEventListener('click', function () {
+      var used = {};
+      body.querySelectorAll('.kvw-customer').forEach(function (m) {
+        used[(m.lastChild && m.lastChild.textContent || '').trim().toLowerCase()] = true;
+      });
+      var topics = chips(quickReplies, used, sendQuick);
+      more.remove();
+      Array.prototype.slice.call(topics.querySelectorAll('button')).forEach(function (b) { quick.appendChild(b); });
+      body.scrollTop = body.scrollHeight;
+    });
+    return more;
+  }
+
+  /** An answer button: sent exactly as if they'd typed it. */
+  function sendTyped(text) {
+    var quick = body.querySelector('.kvw-quick');
+    if (quick) quick.remove();
+    send(text, false);
   }
 
   function chatForm() {
@@ -676,9 +725,7 @@
     seen[m.id] = true;
     if (m.id > lastId) lastId = m.id;
     var kind = m.from === 'customer' ? 'kvw-customer' : m.from === 'support' ? 'kvw-support' : 'kvw-system';
-    var node = el('div', { class: 'kvw-msg ' + kind });
-    if (m.from === 'customer') node.style.background = colour;
-    node.appendChild(el('small', null, m.from === 'customer' ? 'You' : m.author));
+    var node = bubble(kind, m.from === 'customer' ? 'You' : m.author);
     if (m.from === 'customer') node.appendChild(document.createTextNode(m.text));
     else appendLinked(node, m.text || '');
     (m.attachments || []).forEach(function (a) {
@@ -687,8 +734,31 @@
       node.appendChild(el('br'));
       node.appendChild(link);
     });
-    var dots = body.querySelector('.kvw-typing');
-    body.insertBefore(node, dots || null);
+    place(node);
+  }
+
+  /** A message bubble. The author's name shows only when the one before isn't from them too. */
+  function bubble(kind, author) {
+    var node = el('div', { class: 'kvw-msg ' + kind, 'data-author': author });
+    if (kind === 'kvw-customer') node.style.background = colour;
+    var bubbles = body.querySelectorAll('.kvw-msg');
+    var before = bubbles.length ? bubbles[bubbles.length - 1] : null;
+    if (before && before.getAttribute('data-author') === author && before === lastBefore()) node.classList.add('kvw-next');
+    else node.appendChild(el('small', null, author));
+    return node;
+  }
+
+  /** The last thing in the conversation, ignoring the typing dots and buttons. */
+  function lastBefore() {
+    var n = body.lastElementChild;
+    while (n && (n.classList.contains('kvw-typing') || n.classList.contains('kvw-quick'))) n = n.previousElementSibling;
+    return n;
+  }
+
+  /** Adds a bubble above the typing dots and buttons, and scrolls to it. */
+  function place(node) {
+    var after = body.querySelector('.kvw-typing') || body.querySelector('.kvw-quick');
+    body.insertBefore(node, after || null);
     body.scrollTop = body.scrollHeight;
   }
 

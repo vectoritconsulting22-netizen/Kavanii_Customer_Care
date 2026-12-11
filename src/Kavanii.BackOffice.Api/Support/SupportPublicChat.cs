@@ -196,7 +196,8 @@ public sealed record PublicChatRatingRequest(int? Score, string? Comment);
 
 /// <param name="OfferConsent">Show the "stay in touch" card: a sales chat that hasn't been asked yet.</param>
 public sealed record PublicChatDto(Guid ChatId, string Number, string State, bool WithAssistant, string? AgentName,
-    bool CanRate, int? Rating, IReadOnlyList<MessageDto> Messages, string Warning, bool OfferConsent = false);
+    bool CanRate, int? Rating, IReadOnlyList<MessageDto> Messages, string Warning, bool OfferConsent = false,
+    IReadOnlyList<string>? Suggestions = null);
 
 public sealed record PublicChatStartDto(string Token, PublicChatDto Chat);
 
@@ -266,10 +267,18 @@ public static class SupportPublicChatEndpoints
         var profile = await desk.Db.Set<Visitors.ChatProfile>().AsNoTracking().Where(p => p.ChatId == chat.Id)
             .Select(p => new { p.SalesEnquiry, p.Customer, p.ConsentUtc, p.EmailConsent }).FirstOrDefaultAsync(ct);
         var offer = profile is { SalesEnquiry: true, Customer: false, ConsentUtc: null, EmailConsent: false };
-        return new(chat.Id, ticket.NumberText, chat.State, session.Handler == ChatHandlers.Ai && chat.State != ChatStates.Ended,
+        var withAssistant = session.Handler == ChatHandlers.Ai && chat.State != ChatStates.Ended;
+        // Reply buttons for the assistant's last question, while it's the latest thing said.
+        IReadOnlyList<string> suggestions = [];
+        if (withAssistant && await desk.Db.SupportMessages.AsNoTracking()
+                .Where(m => m.TicketId == ticket.Id && m.Visibility == MessageVisibility.Public)
+                .OrderByDescending(m => m.Id).Select(m => new { m.Channel, m.Text }).FirstOrDefaultAsync(ct) is
+            { Channel: MessageChannels.Ai } last)
+            suggestions = WebsiteChatSuggestions.For(last.Text);
+        return new(chat.Id, ticket.NumberText, chat.State, withAssistant,
             chat.State == ChatStates.Active ? chat.AgentName : null,
             chat.State == ChatStates.Ended && ticket.CsatScore is null, ticket.CsatScore,
-            await desk.PublicMessagesAsync(ticket.Id, after, ct), Warning, offer);
+            await desk.PublicMessagesAsync(ticket.Id, after, ct), Warning, offer, suggestions);
     }
 
     /// <summary>Reads the visitor's message for sales facts and may ask a question (website chat intelligence).</summary>

@@ -209,6 +209,11 @@ public static class WebsiteChatKnowledge
         "to bring, and takes booking requests. Clinical, unusual or uncertain matters go to your team, and callers are told " +
         "they're speaking with AI and that the call may be recorded.";
 
+    public const string Reminders =
+        "Kavanii sends SMS and email appointment reminders automatically, and you can also send post-treatment, birthday and " +
+        "get-well-soon messages, plus bulk SMS and email campaigns. With the AI Appointment Assistant, patients can confirm, " +
+        "reschedule or cancel by two-way SMS.\n\nWould you like the SMS and AI usage prices too?";
+
     public const string AppointmentSms =
         "Yes. The AI Appointment Assistant lets patients confirm, reschedule or cancel by two-way SMS. They complete secure " +
         "verification, choose an available time, then confirm by replying YES. Nothing changes without that confirmation.";
@@ -458,6 +463,7 @@ public static partial class WebsiteChatRules
         (R(@"\b(receptionist|answer\w*\s+(the\s+)?(phone|calls?)|voice\s+agent)\b"), WebsiteChatKnowledge.Receptionist, false),
         (R(@"\b(scribe|dictat\w*|transcri\w*|soap|ai\s+notes?|record\w*\s+(the\s+)?consult\w*)\b|\bai\b.{0,40}\b(notes?|records?|documentation)\b"), WebsiteChatKnowledge.Scribe, false),
         (R(@"\b(confirm|reschedul\w*|cancel\w*|change)\b.{0,30}\b(by\s+)?(sms|text)\b|\bappointment\s+assistant\b"), WebsiteChatKnowledge.AppointmentSms, false),
+        (R(@"^\W*(sms\s+|email\s+|appointment\s+)?reminders?\W*$|\b(sms|text|email|appointment)\s+reminders?\b"), WebsiteChatKnowledge.Reminders, false),
         (R(@"\b(ai|artificial\s+intelligence|kavanii\s+iq|copilot|machine\s+learning)\b"), WebsiteChatKnowledge.AiFeatures, false),
         (R(@"\b(xero|quickbooks|myob|accounting)\b"), WebsiteChatKnowledge.Accounting, false),
         (R(@"\b(stripe|card\s+payments?|accept\s+(credit\s+)?cards?|take\s+payments?)\b"), WebsiteChatKnowledge.CardPayments, false),
@@ -534,14 +540,44 @@ public static partial class WebsiteChatRules
     [GeneratedRegex(@"^\W*(a\s+)?pms\W*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Pms();
 
-    [GeneratedRegex(@"^\W*(yes|yeah|yep|yup|ya|sure|ok|okay|okey|k|please|yes\s+please|sounds\s+good|go\s+ahead|definitely|absolutely|of\s+course)\W*$",
+    [GeneratedRegex(@"^\W*(yes|yeah|yep|yup|ya|sure|ok|okay|okey|k|please|yes\s+please|sounds\s+good|go\s+ahead|definitely|absolutely|of\s+course|yes,?\s+(i|we)\s+use\s+(one|another(\s+system)?))\W*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Yes();
 
-    [GeneratedRegex(@"^\W*(no|nope|nah|not\s+really|no\s+thanks|no\s+thank\s+you|not\s+now|not\s+yet)\W*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\W*(no|nope|nah|not\s+really|no\s+thanks|no\s+thank\s+you|not\s+now|not\s+yet|no,?\s+(this|it)\s+would\s+be\s+(my|our)\s+first(\s+one)?)\W*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex No();
 
     [GeneratedRegex(@"\b(physio\w*|occupational\s+therap\w*|psycholog\w*|speech\s+patholog\w*|chiropract\w*|podiatr\w*|exercise\s+physiolog\w*|dietiti\w*|nutrition\w*|osteopath\w*|massage|allied\s+health|gp|general\s+practice|medical|specialist|dental|dentist)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PracticeKind();
+}
+
+/// <summary>
+/// Reply buttons for the question the assistant has just asked, so the visitor can answer with a tap. Each one is sent as
+/// if typed, and the conversation rules understand every one of them. None: the widget offers the welcome buttons instead.
+/// </summary>
+public static class WebsiteChatSuggestions
+{
+    private static readonly (string Asked, string[] Replies)[] Map =
+    [
+        ("practice management system", ["Yes, I use another system", "No, this would be my first"]),
+        ("which discipline", ["Physiotherapy", "Psychology", "Occupational therapy", "Podiatry"]),
+        ("what kind of practice", ["Physiotherapy", "Psychology", "Occupational therapy", "Podiatry"]),
+        ("which area would you like to explore", ["Appointments", "Clinical notes", "Billing and claiming", "Kavanii AI"]),
+        ("billing and claiming, or reminders", ["Appointments", "Clinical notes", "Billing and claiming", "Reminders"]),
+        ("online booking or sms reminders", ["Online booking", "SMS reminders"]),
+        ("set one up", ["Yes please", "Not yet"]),
+        ("usage prices", ["Yes please", "No thanks"]),
+        ("arrange a demo", ["Yes please", "Not now"]),
+        ("book a demo", ["Yes please", "Not now"]),
+    ];
+
+    public static IReadOnlyList<string> For(string? assistantSaid)
+    {
+        var asked = WebsiteChatRules.LastQuestion(assistantSaid);
+        if (asked.Length == 0) return [];
+        foreach (var (key, replies) in Map)
+            if (asked.Contains(key, StringComparison.OrdinalIgnoreCase)) return replies;
+        return [];
+    }
 }
