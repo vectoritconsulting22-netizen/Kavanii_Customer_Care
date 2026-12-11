@@ -745,6 +745,9 @@ function ChatConversation({
           <button type="button" className="primary" disabled={busy || atLimit} onClick={() => run(() => chatsApi.accept(chat.id))}>
             {chat.handler === 'ai' ? 'Take over from the assistant' : 'Take this chat'}
           </button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => run(() => chatsApi.end(chat.id))}>
+            End the chat
+          </button>
           {atLimit && <span className="muted small">You have as many chats as you can take. End one first.</span>}
         </div>
       )}
