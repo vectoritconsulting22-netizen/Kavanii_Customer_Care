@@ -244,6 +244,102 @@ button.link.dk-clear {
   margin: 0 0 0.4rem;
 }
 
+/* ---------- Queue grouped by channel ---------- */
+
+.dk-count-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.dk-count-row .dk-count {
+  margin: 0;
+}
+
+.dk-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.875rem;
+}
+
+.dk-group-actions button.link {
+  margin: 0;
+  padding: 0.25rem;
+  min-height: 0;
+}
+
+.dk-group-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+table.dk-table tr.dk-group th {
+  position: static;
+  padding: 0;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  text-align: left;
+}
+
+table.dk-table tbody:first-of-type tr.dk-group th {
+  border-top: none;
+}
+
+button.dk-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--heading);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.dk-group-toggle:hover {
+  background: var(--accent-soft);
+}
+
+.dk-chevron {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.dk-chevron.open {
+  transform: rotate(45deg);
+}
+
+.dk-group-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+table.responsive tbody tr.dk-group:hover {
+  background: none;
+}
+
 table.dk-table th {
   position: sticky;
   top: var(--topbar-height);
@@ -319,6 +415,7 @@ tr.dk-row:hover a.dk-subject {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  min-width: 8rem;
 }
 
 .dk-clamp {
@@ -1690,6 +1787,11 @@ button.desk-reply-prompt:hover:not(:disabled) {
 @media (max-width: 760px) {
   table.dk-table th {
     position: static;
+  }
+
+  table.dk-table tr.dk-group th {
+    display: block;
+    width: 100%;
   }
 
   .dk-ticket-cell {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
-import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketSourceLabels, ticketPriorityLabels, type Agent, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority } from '../api';
+import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketSourceLabels, ticketPriorityLabels, type Agent, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority, type TicketSource } from '../api';
 import { useSupportLive } from '../live';
 import { TicketWorkspace } from './TicketWorkspace';
 import { CategoriesView, RulesView, SlaView, TeamView } from './supportAdmin';
@@ -215,6 +215,17 @@ const queueViews: { value: string; label: string }[] = [
   { value: 'escalated', label: 'Escalated' },
 ];
 
+const groupedKey = 'kb.support.groupByChannel';
+const collapsedKey = 'kb.support.collapsedChannels';
+
+/** Splits the page into one group per channel, in the order channels are listed; one unnamed group when not grouping. */
+function channelGroups(items: DeskRow[], grouped: boolean): { source: TicketSource | null; items: DeskRow[] }[] {
+  if (!grouped) return [{ source: null, items }];
+  return (Object.keys(ticketSourceLabels) as TicketSource[])
+    .map((source) => ({ source, items: items.filter((t) => t.source === source) }))
+    .filter((g) => g.items.length > 0);
+}
+
 function TicketQueue() {
   const agents = useAgents();
   const [data, setData] = useState<DeskPage | null>(null);
@@ -304,6 +315,28 @@ function TicketQueue() {
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  // Grouping by channel, and which channel groups are folded away, are remembered on this computer.
+  const [grouped, setGrouped] = useState(() => localStorage.getItem(groupedKey) !== 'off');
+  const [collapsed, setCollapsed] = useState<TicketSource[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(collapsedKey) ?? '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  function setGroupedSaved(on: boolean) {
+    setGrouped(on);
+    localStorage.setItem(groupedKey, on ? 'on' : 'off');
+  }
+  function setCollapsedSaved(next: TicketSource[]) {
+    setCollapsed(next);
+    localStorage.setItem(collapsedKey, JSON.stringify(next));
+  }
+  function toggleGroup(source: TicketSource) {
+    setCollapsedSaved(collapsed.includes(source) ? collapsed.filter((s) => s !== source) : [...collapsed, source]);
+  }
 
   return (
     <section className="card dk-queue" aria-labelledby="queue-heading" aria-busy={loading}>
@@ -438,9 +471,32 @@ function TicketQueue() {
       )}
       {data && data.items.length > 0 && (
         <>
-          <p className="muted small dk-count" role="status">
-            {data.total} {data.total === 1 ? 'ticket' : 'tickets'}, latest activity first.
-          </p>
+          <div className="dk-count-row">
+            <p className="muted small dk-count" role="status">
+              {data.total} {data.total === 1 ? 'ticket' : 'tickets'}, latest activity first
+              {grouped ? ', grouped by channel.' : '.'}
+            </p>
+            <div className="dk-group-actions">
+              {grouped && (
+                <>
+                  <button type="button" className="link" onClick={() => setCollapsedSaved([])}>
+                    Expand all
+                  </button>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => setCollapsedSaved([...new Set(data.items.map((t) => t.source))])}
+                  >
+                    Collapse all
+                  </button>
+                </>
+              )}
+              <label className="dk-group-switch">
+                <input type="checkbox" checked={grouped} onChange={(e) => setGroupedSaved(e.target.checked)} />
+                Group by channel
+              </label>
+            </div>
+          </div>
           <table className={`responsive dk-table${loading ? ' dk-stale' : ''}`}>
             <thead>
               <tr>
@@ -453,8 +509,30 @@ function TicketQueue() {
                 <th scope="col">Last activity</th>
               </tr>
             </thead>
-            <tbody>
-              {data.items.map((t) => (
+            {channelGroups(data.items, grouped).map((g) => {
+              const shut = g.source !== null && collapsed.includes(g.source);
+              return (
+            <tbody key={g.source ?? 'all'}>
+              {g.source !== null && (
+                <tr className="dk-group">
+                  <th scope="rowgroup" colSpan={7}>
+                    <button
+                      type="button"
+                      className="dk-group-toggle"
+                      aria-expanded={!shut}
+                      onClick={() => toggleGroup(g.source!)}
+                    >
+                      <span className={`dk-chevron${shut ? '' : ' open'}`} aria-hidden="true" />
+                      {ticketSourceLabels[g.source]}
+                      <span className="dk-group-count">
+                        {g.items.length} {g.items.length === 1 ? 'ticket' : 'tickets'}
+                        {pages > 1 && ' on this page'}
+                      </span>
+                    </button>
+                  </th>
+                </tr>
+              )}
+              {!shut && g.items.map((t) => (
                 <tr key={t.id} className="dk-row" onClick={rowOpens(`#/support/tickets/${t.id}`)}>
                   <td data-label="Ticket" className="dk-ticket-cell">
                     <span className="dk-ref">{t.number}</span>
@@ -504,6 +582,8 @@ function TicketQueue() {
                 </tr>
               ))}
             </tbody>
+              );
+            })}
           </table>
         </>
       )}
