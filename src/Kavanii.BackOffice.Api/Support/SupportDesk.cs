@@ -668,7 +668,8 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
     public const int DefaultChatAutoCloseMinutes = 120;
 
     /// <summary>
-    /// Ends chats still waiting (with the assistant or for a person) when nothing has been written in them for
+    /// Ends open chats (with the assistant, waiting for a person, or taken by one) when nothing has been written in them,
+    /// internal notes included, for
     /// <c>Support:ChatAutoCloseMinutes</c> (default 120; 0 turns it off). The ticket stays open, so support can still reply by email.
     /// </summary>
     public async Task<int> AutoCloseIdleChatsAsync(CancellationToken ct)
@@ -677,7 +678,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         if (minutes <= 0) return 0;
         var cutoff = Now.AddMinutes(-minutes);
         var due = await db.SupportChats
-            .Where(c => c.State == ChatStates.Waiting && c.UpdatedUtc <= cutoff &&
+            .Where(c => (c.State == ChatStates.Waiting || c.State == ChatStates.Active) && c.UpdatedUtc <= cutoff &&
                         !db.SupportMessages.Any(m => m.TicketId == c.TicketId && m.CreatedUtc > cutoff))
             .OrderBy(c => c.UpdatedUtc).Take(100).ToListAsync(ct);
         var idle = minutes % 60 == 0 ? $"{minutes / 60} hour{(minutes == 60 ? "" : "s")}" : $"{minutes} minutes";
@@ -689,7 +690,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
                 $"This chat closed after {idle} with no new messages. Kavanii support can still reply on this ticket, " +
                 "and you're welcome to start a new chat any time.");
             await audit.WriteAsync(AuditActorTypes.System, "support", "Support desk", SupportAuditActions.ChatEnd, Target(ticket),
-                AuditStatus.Success, $"Chat ended automatically: still waiting after {idle} with no new messages.");
+                AuditStatus.Success, $"Chat ended automatically: {idle} with no new messages" + (chat.AgentName is { } who ? $" (it was with {who})." : "."));
             closed++;
         }
         return closed;

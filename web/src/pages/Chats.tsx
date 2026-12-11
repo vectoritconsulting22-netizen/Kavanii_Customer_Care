@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useChatSound, useNewMessageChime } from './chatSound';
 import {
   api,
   canActOnSupport,
@@ -73,6 +74,8 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
 
   useEffect(load, [load]);
   const live = useSupportLive(load, load, 30000, 5000);
+  const [sound, setSound] = useChatSound();
+  useNewMessageChime(queue?.items ?? null, me.id, sound && canAct);
 
   const items = queue?.items ?? [];
   const groups: Record<Exclude<ChatFilter, 'open'>, ChatQueueRow[]> = {
@@ -164,6 +167,15 @@ export function ChatsPage({ me, subPath }: { me: Me; subPath: string }) {
         </div>
         {canAct && (
           <div className="dk-page-actions">
+            <button
+              type="button"
+              className="secondary chats-sound"
+              aria-pressed={sound}
+              title={sound ? 'A chime plays for new chats and customer messages. Click to turn it off.' : 'Click to turn the chime on.'}
+              onClick={() => setSound(!sound)}
+            >
+              {sound ? '🔔 Sound on' : '🔕 Sound off'}
+            </button>
             <PresenceToggle onChanged={load} />
           </div>
         )}

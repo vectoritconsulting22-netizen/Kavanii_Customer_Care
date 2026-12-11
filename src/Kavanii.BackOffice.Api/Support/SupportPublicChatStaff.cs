@@ -11,7 +11,8 @@ public sealed record ChatQueueRowDto(Guid Id, Guid TicketId, string Number, stri
     Guid? PracticeId, string? PracticeName, string? RequesterName, Guid? AgentId, string? AgentName,
     DateTime StartedUtc, DateTime? AcceptedUtc, DateTime? EndedUtc, DateTime LastActivityUtc, string? LastMessage,
     string Source, string Handler, string? HandoverReason, DateTime QueuedUtc, DateTime FirstReplyDueUtc,
-    DateTime? FirstReplyUtc, Guid? OfferedToId, string? OfferedToName, bool Verified, int? CsatScore);
+    DateTime? FirstReplyUtc, Guid? OfferedToId, string? OfferedToName, bool Verified, int? CsatScore,
+    long? LastMessageId = null, bool LastFromCustomer = false);
 
 public sealed record ChatQueueDto(IReadOnlyList<ChatQueueRowDto> Items, AvailabilityDto Availability, int MaxChatsPerAgent,
     int MyActive, int FirstReplySeconds);
@@ -112,7 +113,8 @@ public static class SupportChatDeskEndpoints
             return new ChatQueueRowDto(c.Id, t.Id, t.NumberText, t.Subject, c.State, t.PracticeId, t.PracticeName,
                 t.RequesterName, c.AgentId, c.AgentName, c.StartedUtc, c.AcceptedUtc, c.EndedUtc, c.UpdatedUtc, preview,
                 SourceOf(t), s?.Handler ?? ChatHandlers.Person, s?.HandoverReason, queued, queued + firstReply,
-                replied == default ? null : replied, offer?.Id, offer?.Name, t.PracticeId is not null, t.CsatScore);
+                replied == default ? null : replied, offer?.Id, offer?.Name, t.PracticeId is not null, t.CsatScore,
+                m?.Id, m?.From == MessageFrom.Customer);
         }).ToList();
 
         var me = SupportStaffEndpoints.Me(user);

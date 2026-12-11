@@ -268,6 +268,28 @@ public sealed class WebsiteChatFlowTests : IClassFixture<BackOfficeFactory>
     }
 
     [Fact]
+    public async Task The_chat_list_says_who_wrote_last_so_staff_hear_customer_messages_only()
+    {
+        var (token, _) = await ChatTestKit.StartWebChat(factory, "Talk to a person please", email: $"chime-{Guid.NewGuid():N}@example.test");
+        var visitor = ChatTestKit.Visitor(factory, token);
+        var (agent, _) = await ChatTestKit.AvailableAgent(factory);
+        var chatId = (await ChatTestKit.Json(await visitor.GetAsync("/api/public/chat/messages"))).GetProperty("chatId").GetString();
+        System.Text.Json.JsonElement Row(System.Text.Json.JsonElement q) =>
+            q.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetString() == chatId);
+
+        (await agent.PostAsync($"/api/support/chats/{chatId}/accept", null)).EnsureSuccessStatusCode();
+        (await agent.PostAsJsonAsync($"/api/support/chats/{chatId}/messages", new { text = "Hi, how can I help?" })).EnsureSuccessStatusCode();
+        var row = Row(await ChatTestKit.Json(await agent.GetAsync("/api/support/chats")));
+        Assert.False(row.GetProperty("lastFromCustomer").GetBoolean());
+        var before = row.GetProperty("lastMessageId").GetInt64();
+
+        await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text = "I have a question about notes" });
+        row = Row(await ChatTestKit.Json(await agent.GetAsync("/api/support/chats")));
+        Assert.True(row.GetProperty("lastFromCustomer").GetBoolean());
+        Assert.True(row.GetProperty("lastMessageId").GetInt64() > before);
+    }
+
+    [Fact]
     public void The_intro_is_taken_out_wherever_it_appears()
     {
         Assert.Equal("Are you using one?", SupportDesk.WithoutIntro("I'm Kavanii's assistant (automated). Are you using one?"));
@@ -330,16 +352,24 @@ public sealed class IdleChatAutoCloseTests : IClassFixture<BackOfficeFactory>
     }
 
     [Fact]
-    public async Task A_chat_a_person_has_taken_is_never_closed_automatically()
+    public async Task A_taken_chat_ends_after_two_quiet_hours_but_not_while_the_agent_is_writing()
     {
-        var chat = await StartAsync($"taken-{Guid.NewGuid():N}@example.test");
+        var quiet = await StartAsync($"taken-{Guid.NewGuid():N}@example.test");
+        var busy = await StartAsync($"busy-{Guid.NewGuid():N}@example.test");
         var (agent, _) = await ChatTestKit.AvailableAgent(factory);
-        (await agent.PostAsync($"/api/support/chats/{chat.Id}/accept", null)).EnsureSuccessStatusCode();
-        await Age(chat, TimeSpan.FromHours(5));
+        foreach (var c in new[] { quiet, busy })
+            (await agent.PostAsync($"/api/support/chats/{c.Id}/accept", null)).EnsureSuccessStatusCode();
+        await Age(quiet, TimeSpan.FromHours(5));
+        await Age(busy, TimeSpan.FromHours(5));
+        (await agent.PostAsJsonAsync($"/api/support/chats/{busy.Id}/messages", new { text = "Still here, checking that for you." }))
+            .EnsureSuccessStatusCode();
 
         await RunAsync();
 
-        Assert.Equal(ChatStates.Active, (await Chat(chat.Id)).State);
+        var ended = await Chat(quiet.Id);
+        Assert.Equal(ChatStates.Ended, ended.State);
+        Assert.Equal(MessageFrom.System, ended.EndedBy);
+        Assert.Equal(ChatStates.Active, (await Chat(busy.Id)).State);
     }
 
     [Fact]

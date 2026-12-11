@@ -41,6 +41,9 @@ export interface ChatQueueRow {
   /** Linked to a customer (always true for chats from Kavanii). */
   verified: boolean;
   csatScore: number | null;
+  /** The latest message from the customer or support (for the new-message sound). */
+  lastMessageId?: number | null;
+  lastFromCustomer?: boolean;
 }
 
 export interface ChatQueue {
