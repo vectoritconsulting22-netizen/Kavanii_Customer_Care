@@ -78,7 +78,8 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
     [Theory]
     [InlineData("Can I book a demo?", true, true)]
     [InlineData("I'd like to talk to someone in sales", true, true)]
-    [InlineData("How much is Kavanii? What's the pricing for 3 practitioners?", true, true)]
+    // Prices are answered (the chat becomes a sales enquiry), not handed over.
+    [InlineData("How much is Kavanii? What's the pricing for 3 practitioners?", true, false)]
     [InlineData("We're thinking of switching to Kavanii from another system", true, true)]
     [InlineData("What's the pricing for 3 practitioners?", false, false)]
     [InlineData("I want to cancel my subscription", true, false)]
@@ -86,7 +87,7 @@ public sealed class WebsiteChatTests : IClassFixture<BackOfficeFactory>
     [InlineData("How do I print labels?", true, false)]
     // The welcome's standard buttons.
     [InlineData("Explore Kavanii features", true, false)]
-    [InlineData("View pricing and plans", true, true)]
+    [InlineData("View pricing and plans", true, false)]
     [InlineData("Book a personalised demo", true, true)]
     [InlineData("Start my free trial", true, true)]
     [InlineData("Talk to our team", true, true)]

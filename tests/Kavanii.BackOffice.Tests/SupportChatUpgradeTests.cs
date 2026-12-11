@@ -190,15 +190,22 @@ public sealed class SupportChatWebTests : IClassFixture<BackOfficeFactory>
         Assert.StartsWith("I'm Kavanii's assistant (automated).", answer);
         Assert.Contains($"Setting up {word} locations", answer);
 
-        // A thank-you keeps it with the assistant; a second unanswered message hands over.
+        // A thank-you or "that's not what I meant" keeps it with the assistant; two questions in a row that it can't
+        // answer (it asks them to rephrase the first time) hand over.
         var visitor = ChatTestKit.Visitor(factory, token);
         var thanks = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text = "Thanks!" }));
         Assert.True(thanks.GetProperty("chat").GetProperty("withAssistant").GetBoolean());
-        var again = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages",
+        var notMeant = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages",
             new { text = "Actually that isn't what I meant at all." }));
-        Assert.False(again.GetProperty("chat").GetProperty("withAssistant").GetBoolean());
+        Assert.True(notMeant.GetProperty("chat").GetProperty("withAssistant").GetBoolean());
+        var odd = ChatTestKit.Word();
+        var once = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text = $"{odd} zorbing?" }));
+        Assert.True(once.GetProperty("chat").GetProperty("withAssistant").GetBoolean());
+        Assert.Contains(ChatTestKit.Messages(once.GetProperty("chat")), m => m.GetProperty("text").GetString()!.EndsWith(WebsiteChatRules.Clarify));
+        var twice = await ChatTestKit.Json(await visitor.PostAsJsonAsync("/api/public/chat/messages", new { text = $"{odd} blorping?" }));
+        Assert.False(twice.GetProperty("chat").GetProperty("withAssistant").GetBoolean());
 
-        // The transcript stays on the ticket, with the staff note.
+        // The transcript stays on the ticket, with the staff notes.
         var chatId = Guid.Parse(chat.GetProperty("chatId").GetString()!);
         var (notes, session) = await factory.WithDb(async db =>
         {
@@ -207,13 +214,14 @@ public sealed class SupportChatWebTests : IClassFixture<BackOfficeFactory>
             return (all, s);
         });
         Assert.Equal(ChatHandlers.Person, session.Handler);
-        Assert.Equal("The article offered didn't answer it.", session.HandoverReason);
+        Assert.Equal(WebsiteChatRules.Unanswered, session.HandoverReason);
         Assert.Contains(notes, m => m.Visibility == MessageVisibility.Internal && m.Text.StartsWith("AI agent handed over: needs a person"));
+        Assert.Contains(notes, m => m.Visibility == MessageVisibility.Internal && m.Text.Contains($"{odd} zorbing?"));
         Assert.Contains(notes, m => m.Text == $"How do I set up {word} locations?");
         Assert.Contains(notes, m => m.Channel == MessageChannels.Ai);
         Assert.Null((await factory.WithDb(db => db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == session.TicketId))).FirstResponseUtc);
 
-        // Draft, not-for-AI and staff-only articles are never used: those hand over straight away.
+        // Draft, not-for-AI and staff-only articles are never used: the visitor is asked to rephrase instead.
         foreach (var question in new[]
                  {
                      $"How do I export {draftWord} spreadsheets?", $"Help with rostering {lockedWord} shifts",
@@ -221,16 +229,18 @@ public sealed class SupportChatWebTests : IClassFixture<BackOfficeFactory>
                  })
         {
             var (_, other) = await ChatTestKit.StartWebChat(factory, question);
-            Assert.False(other.GetProperty("withAssistant").GetBoolean());
+            Assert.True(other.GetProperty("withAssistant").GetBoolean());
             var said = ChatTestKit.Messages(other).Single(ChatTestKit.FromAssistant).GetProperty("text").GetString()!;
-            Assert.Contains("passing this chat to", said);
+            Assert.EndsWith(WebsiteChatRules.Clarify, said);
         }
 
-        // Billing changes and patient information always go to a person.
+        // Cancelling is explained, and patient details are refused, without bringing in a person.
         var (_, billing) = await ChatTestKit.StartWebChat(factory, $"I want to cancel my subscription for {word} locations");
-        Assert.False(billing.GetProperty("withAssistant").GetBoolean());
+        Assert.True(billing.GetProperty("withAssistant").GetBoolean());
+        Assert.Contains(ChatTestKit.Messages(billing), m => m.GetProperty("text").GetString()!.Contains("Settings → Subscription"));
         var (_, patient) = await ChatTestKit.StartWebChat(factory, $"Can you check a patient's record in {word} locations?");
-        Assert.False(patient.GetProperty("withAssistant").GetBoolean());
+        Assert.True(patient.GetProperty("withAssistant").GetBoolean());
+        Assert.Contains(ChatTestKit.Messages(patient), m => m.GetProperty("text").GetString()!.Contains("don't share patient"));
     }
 
     [Fact]

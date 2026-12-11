@@ -8,16 +8,23 @@ namespace Kavanii.BackOffice.Api.Support;
 /// <summary>What the customer wrote, and how far the assistant has got.</summary>
 /// <param name="AnswersGiven">Articles the assistant has already offered in this chat.</param>
 /// <param name="WebsiteVisitor">An anonymous website visitor (public articles only) rather than a signed-in Kavanii user.</param>
-public sealed record ChatAgentRequest(string Text, int AnswersGiven, bool WebsiteVisitor);
+/// <param name="History">Website chats: the earlier messages, oldest first (not including <paramref name="Text"/>).</param>
+public sealed record ChatAgentRequest(string Text, int AnswersGiven, bool WebsiteVisitor, IReadOnlyList<ChatTurn>? History = null)
+{
+    public IReadOnlyList<ChatTurn> Turns => History ?? [];
+}
 
 /// <summary>
 /// The assistant's move: say <see cref="Text"/> (offering <see cref="ArticleId"/> when set), or hand the chat to a person
 /// (<see cref="HandOver"/>, with <see cref="Reason"/> for staff; <see cref="Text"/> null = the standard hand-over words).
 /// <see cref="Sales"/>: the customer wants sales (a demo, prices for a new practice, signing up): an online salesperson
 /// gets the chat, else the customer is offered the booking link.
+/// <see cref="Lead"/>: a buying signal (prices, the trial): the chat becomes a sales enquiry while the assistant keeps it.
+/// <see cref="Unanswered"/>: the assistant couldn't answer; staff get a note so the help articles can be improved.
+/// <see cref="Final"/>: a fixed rule decided it (a greeting, a safety rule): the AI isn't asked.
 /// </summary>
 public sealed record ChatAgentDecision(bool HandOver, string? Text, string? Reason, Guid? ArticleId, string? ArticleTitle,
-    bool Sales = false);
+    bool Sales = false, bool Lead = false, bool Unanswered = false, bool Final = false);
 
 /// <summary>A published, AI-usable article that fits the question.</summary>
 public sealed record ArticleMatch(Guid Id, string Title, string Slug, string? Summary, string? Url, int Score);
@@ -51,6 +58,7 @@ public sealed partial class KnowledgeChatAgent(BackOfficeDbContext db, string? a
 
     public async Task<ChatAgentDecision> RespondAsync(ChatAgentRequest request, CancellationToken ct)
     {
+        if (request.WebsiteVisitor) return await WebsiteAsync(request, ct);
         var text = request.Text ?? "";
         // Sales first, so "can I talk to someone in sales" goes to sales rather than support. Website visitors asking about
         // prices or plans aren't customers yet, so that's sales too; signed-in customers asking about their plan is billing.
@@ -79,13 +87,30 @@ public sealed partial class KnowledgeChatAgent(BackOfficeDbContext db, string? a
 
         var match = await FindArticleAsync(text, request.WebsiteVisitor, ct);
         if (match is null) return new(true, null, "No confident match in the knowledge base.", null, null);
+        return new(false, $"{Intro} {ArticleReply(match)}", null, match.Id, match.Title);
+    }
 
-        var reply = $"{Intro} This article should help:\n\n\"{match.Title}\"" +
-                    (match.Summary is { Length: > 0 } s ? $"\n{s}" : "") +
-                    (match.Url is { } url ? $"\n{url}" : "") +
-                    "\n\nDid that answer your question? If not, reply here or choose \"Talk to a person\" and someone from " +
-                    "Kavanii support will pick up this chat.";
-        return new(false, reply, null, match.Id, match.Title);
+    private static string ArticleReply(ArticleMatch match) =>
+        $"This article should help:\n\n\"{match.Title}\"" +
+        (match.Summary is { Length: > 0 } s ? $"\n{s}" : "") +
+        (match.Url is { } url ? $"\n{url}" : "") +
+        "\n\nDid that answer your question? If not, reply here or choose \"Talk to a person\" and someone from " +
+        "Kavanii will pick up this chat.";
+
+    /// <summary>
+    /// A website visitor: the fixed conversation rules (<see cref="WebsiteChatRules"/>), then a help article, then the
+    /// approved topic answer, then a request to rephrase. A website chat is never handed over just because a question wasn't matched the first time.
+    /// </summary>
+    private async Task<ChatAgentDecision> WebsiteAsync(ChatAgentRequest request, CancellationToken ct)
+    {
+        var text = request.Text ?? "";
+        // Greetings, safety and sales rules and specific answers (prices, cancelling, Medicare...) decide outright; a help
+        // article that fits beats a broad overview answer (appointments, notes, locations...).
+        var rule = WebsiteChatRules.Respond(text, request.Turns);
+        if (rule is not null && (rule.Final || !WebsiteChatRules.IsOverview(rule))) return rule;
+        if (await FindArticleAsync(text, true, ct) is { } match)
+            return new(false, ArticleReply(match), null, match.Id, match.Title);
+        return rule ?? WebsiteChatRules.NotUnderstood(request.Turns);
     }
 
     public async Task<ArticleMatch?> FindArticleAsync(string text, bool websiteVisitor, CancellationToken ct)
@@ -226,25 +251,57 @@ public sealed class ChatAssistant(SupportDesk desk, IChatAgent agent)
 
     public IChatAgent Agent => agent;
 
-    public async Task OnCustomerMessageAsync(SupportChat chat, SupportTicket ticket, SupportChatSession session, string text,
+    /// <summary>The assistant's turn. True when what it said ends with a question (so nothing else asks one now).</summary>
+    public async Task<bool> OnCustomerMessageAsync(SupportChat chat, SupportTicket ticket, SupportChatSession session, string text,
         CancellationToken ct)
     {
-        if (session.Handler != ChatHandlers.Ai || chat.State != ChatStates.Waiting) return;
-        var decision = await agent.RespondAsync(
-            new ChatAgentRequest(text, session.AiAnswers, session.Channel == ChatChannels.Web), ct);
+        if (session.Handler != ChatHandlers.Ai || chat.State != ChatStates.Waiting) return false;
+        var web = session.Channel == ChatChannels.Web;
+        var history = web ? await HistoryAsync(ticket, ct) : null;
+        var decision = await agent.RespondAsync(new ChatAgentRequest(text, session.AiAnswers, web, history), ct);
+        if (decision.Lead && !decision.HandOver) ticket.Tags = SalesChat.WithTag(ticket.Tags);
+        if (decision.Unanswered)
+            await desk.AddSystemMessageAsync(ticket,
+                "Website chat question the assistant couldn't answer (a help article could cover it): \"" +
+                (text.Length <= 300 ? text : text[..300] + "…") + "\"", false, ct);
         if (decision.Sales)
         {
             await ToSalesAsync(chat, ticket, session, decision.Reason ?? SalesReason, ct);
-            return;
+            return false;
         }
         if (decision.HandOver)
         {
             await HandOverAsync(chat, ticket, session, decision.Reason ?? "The assistant couldn't help.", decision.Text, ct);
-            return;
+            return false;
         }
         if (decision.ArticleId is not null) session.AiAnswers++;
         await desk.Db.SaveChangesAsync(ct);
-        if (!string.IsNullOrWhiteSpace(decision.Text)) await desk.AddAssistantMessageAsync(ticket, chat, decision.Text, ct);
+        if (string.IsNullOrWhiteSpace(decision.Text)) return false;
+        var say = decision.Text.Trim();
+        // On the website the assistant says once, in its first reply, that it's automated.
+        if (web && !say.Contains("(automated)", StringComparison.Ordinal) &&
+            !(history ?? []).Any(t => t.Role == ChatTurn.Assistant))
+            say = $"{KnowledgeChatAgent.Intro} {say}";
+        await desk.AddAssistantMessageAsync(ticket, chat, say, ct);
+        return say.TrimEnd().EndsWith('?');
+    }
+
+    /// <summary>The chat so far (the last 16 public messages, oldest first), without the message being answered.</summary>
+    public async Task<List<ChatTurn>> HistoryAsync(SupportTicket ticket, CancellationToken ct)
+    {
+        var rows = await desk.Db.SupportMessages.AsNoTracking()
+            .Where(m => m.TicketId == ticket.Id && m.Visibility == MessageVisibility.Public)
+            .OrderByDescending(m => m.Id).Take(17).Select(m => new { m.From, m.Channel, m.Text }).ToListAsync(ct);
+        rows.Reverse();
+        if (rows.Count > 0 && rows[^1].From == MessageFrom.Customer) rows.RemoveAt(rows.Count - 1);
+        return rows.Select(m => m.From switch
+            {
+                MessageFrom.Customer => new ChatTurn(ChatTurn.Visitor, m.Text),
+                MessageFrom.Support => new ChatTurn(ChatTurn.Staff, m.Text),
+                _ when m.Channel == MessageChannels.Ai => new ChatTurn(ChatTurn.Assistant, m.Text),
+                _ => null,
+            })
+            .Where(t => t is not null && !string.IsNullOrWhiteSpace(t.Text)).Select(t => t!).TakeLast(16).ToList();
     }
 
     /// <summary>

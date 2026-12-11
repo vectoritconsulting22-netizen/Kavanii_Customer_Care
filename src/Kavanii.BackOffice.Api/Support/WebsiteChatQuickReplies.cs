@@ -44,7 +44,7 @@ public static class WebsiteChatQuickReplies
     };
 
     /// <summary>
-    /// The standard buttons. The facts come from kavanii.com.au (features and pricing pages, 11 Dec 2026); staff can
+    /// The standard buttons. The facts come from kavanii.com.au and the chatbot conversation library (11 Dec 2026); staff can
     /// change them in Support → Website chat when the website changes.
     /// </summary>
     public static readonly IReadOnlyList<QuickReply> Defaults =
@@ -59,16 +59,19 @@ public static class WebsiteChatQuickReplies
             "Have a look at everything it does:",
             "https://kavanii.com.au/features"),
         new("View pricing and plans", QuickReplyKinds.Answer,
-            "Kavanii is priced by the number of practitioners, and every plan includes the full platform and Kavanii AI:\n" +
-            "• Solo (1 practitioner): $40 a month + GST\n" +
-            "• Group (2 to 5 practitioners): $85 a month + GST\n" +
-            "• Bigger teams are priced by size, and practices with 16 or more practitioners get a custom quote\n\n" +
-            "Pay annually and you get two months free. You can change or cancel any time. All the details:",
+            "Kavanii is priced by the number of practitioners, and every plan includes the full platform, unlimited patients, " +
+            "appointments and locations, and Kavanii AI:\n" +
+            "• 1 practitioner: $40 a month + GST\n" +
+            "• 2 to 5 practitioners: $85 a month + GST\n" +
+            "• 6 to 8: $130 · 9 to 12: $175 · 13 to 15: $265 a month + GST\n" +
+            "• 16 or more practitioners: a custom quote\n\n" +
+            "Pay annually and you get two months free. All the details, including SMS and AI usage prices:",
             "https://kavanii.com.au/pricing", Sales: true),
         new("Book a personalised demo", QuickReplyKinds.Demo, Sales: true),
         new("Start my free trial", QuickReplyKinds.Answer,
-            "You can try Kavanii free for 14 days. No card is needed and nothing is charged during the trial. " +
-            "At the moment our team sets up each trial for you, so leave your details here and we'll get you started. " +
+            "You can try Kavanii free for 14 days. No card is needed and nothing is charged during the trial. Medicare " +
+            "claiming isn't available during the trial; everything else is there to explore. At the moment our team sets up " +
+            "each trial for you, so leave your details here (or email sales@kavanii.com.au) and we'll get you started. " +
             "Plans and trial details:",
             "https://kavanii.com.au/pricing#plans", Sales: true),
         new("Talk to our team", QuickReplyKinds.Team, Sales: true),
