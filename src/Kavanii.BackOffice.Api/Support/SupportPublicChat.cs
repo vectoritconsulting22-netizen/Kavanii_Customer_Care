@@ -294,8 +294,9 @@ public static class SupportPublicChatEndpoints
             ? WebsiteChatQuickReplies.Find(desk.Configuration, text) : null;
         if (button is null || button.Kind == QuickReplyKinds.Ask)
         {
-            await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, text, ct);
-            await QualifyAsync(http, desk, chat, ticket, session, text, ct);
+            // One question at a time: when the assistant has just asked something, the qualifying question waits.
+            var asked = await Assistant(http, desk).OnCustomerMessageAsync(chat, ticket, session, text, ct);
+            await QualifyAsync(http, desk, chat, ticket, session, text, ct, askQuestions: !asked);
             return;
         }
 

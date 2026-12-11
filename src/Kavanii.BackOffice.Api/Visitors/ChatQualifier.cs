@@ -38,7 +38,7 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
 
     public static readonly Dictionary<string, string> Questions = new()
     {
-        [TypeQuestion] = "While you wait: what kind of practice do you run (for example physiotherapy, psychology or podiatry)?",
+        [TypeQuestion] = "What kind of practice do you run (for example physiotherapy, psychology or podiatry)?",
         [SizeQuestion] = "How many practitioners work in the practice, and is it one location or more?",
         [SoftwareQuestion] = "What are you using to run the practice at the moment (another system, or paper and spreadsheets)?",
     };
@@ -89,6 +89,9 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
                      (await SalesChat.OnlineSalesAsync(db, now, ct)).Count == 0)
             {
                 var question = await WordQuestionAsync(next, text, ct) ?? Questions[next];
+                // "While you wait" only when someone from the team is going to reply.
+                if (session.Handler == ChatHandlers.Person && !question.StartsWith("While", StringComparison.OrdinalIgnoreCase))
+                    question = "While you wait: " + char.ToLowerInvariant(question[0]) + question[1..];
                 profile.QuestionsAsked++;
                 profile.LastQuestion = next;
                 await db.SaveChangesAsync(ct);
@@ -193,7 +196,7 @@ public sealed class ChatQualifier(IConfiguration config, IAiClient ai, IAiFeatur
         {
             var system =
                 "You are Kavanii's website chat assistant. Kavanii is practice management software for Australian allied " +
-                "health practices. A salesperson will reply soon; meanwhile you ask ONE short, friendly question in " +
+                "health practices. You ask ONE short, friendly question in " +
                 "Australian English to learn about the visitor's practice. Ask only about the topic given. Never ask " +
                 "about patients, health or anything clinical. No prices, promises, links or emojis. Under 25 words, " +
                 "ending with a question mark. Answer as JSON: {\"question\": \"...\"}.";
