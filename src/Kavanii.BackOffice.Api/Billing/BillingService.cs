@@ -82,10 +82,11 @@ public sealed class BillingService(
     /// <summary>
     /// The contract 5.1 / 7.2 body. graceEndsAt only in grace_period; the Stripe customer id is mastered here (D9) so
     /// Kavanii's credit purchases use the same customer. paymentSetUp: a Stripe subscription exists (for a trial, the first
-    /// payment is due when the trial ends), so Kavanii keeps the practice open past the trial's end.
+    /// payment is due when the trial ends), so Kavanii keeps the practice open past the trial's end. places 0 = a plan with no
+    /// practitioner limit (Kavanii's MaxLicenseCount 0); it used to be sent as 1, which Kavanii read as a one-practitioner limit.
     /// </summary>
     public static KavaniiSubscriptionUpdate PayloadFor(BillingAccount a) => new(
-        a.Status, a.PlanCode, a.Interval, Math.Max(1, a.Places), a.TrialEndsUtc, a.CurrentPeriodEndUtc,
+        a.Status, a.PlanCode, a.Interval, Math.Max(0, a.Places), a.TrialEndsUtc, a.CurrentPeriodEndUtc,
         a.CancelAtPeriodEnd, a.Status == BillingStatuses.GracePeriod ? a.GraceEndsUtc : null, a.StripeCustomerId,
         a.StripeSubscriptionId is not null && a.Status != BillingStatuses.Cancelled);
 

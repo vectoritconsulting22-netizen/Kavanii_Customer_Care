@@ -35,6 +35,9 @@ public sealed class StubKavanii : HttpMessageHandler
     /// <summary>Owners by practice id, for GET .../owners. A practice in <see cref="Practices"/> with none here has no owners.</summary>
     public ConcurrentDictionary<Guid, List<Owner>> Owners { get; } = new();
 
+    /// <summary>True: GET .../owners answers 403, as Kavanii does when the client lacks the access.reset scope.</summary>
+    public bool OwnersForbidden { get; set; }
+
     /// <summary>ABNs by practice id, returned in the summary (null when not set, as before).</summary>
     public ConcurrentDictionary<Guid, string> Abns { get; } = new();
 
@@ -267,6 +270,8 @@ public sealed class StubKavanii : HttpMessageHandler
         if (request.Method == HttpMethod.Get && path.StartsWith("/service/v1/practices/") && path.EndsWith("/owners"))
         {
             var id = Guid.Parse(path.Split('/')[4]);
+            if (OwnersForbidden)
+                return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = JsonContent.Create(new { error = "insufficient_scope" }) };
             if (!Owners.TryGetValue(id, out var owners) && Practices.All(x => x.PracticeId != id))
                 return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = JsonContent.Create(new { error = "not_found" }) };
             return Json(new { practiceId = id, owners = (owners ?? []).Select(o => new { userId = o.UserId, name = o.Name,

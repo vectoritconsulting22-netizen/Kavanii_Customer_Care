@@ -75,11 +75,9 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
     public async Task<bool?> SyncAsync(BillingAccount a, DateTime now, CancellationToken ct)
     {
         KavaniiPracticeSummary? summary;
-        KavaniiPracticeOwners? owners;
         try
         {
             summary = await kavanii.GetPracticeSummaryAsync(a.PracticeId, ct);
-            owners = await kavanii.GetPracticeOwnersAsync(a.PracticeId, ct);
         }
         catch (KavaniiServiceException e)
         {
@@ -87,6 +85,21 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
             return null;
         }
         if (summary is null) return null;
+        // The owners (last sign-in) need the access.reset scope. Without it (403) or on any other failure the rest still runs:
+        // the owner's confirmation comes from the summary, so a trial still starts when they confirm.
+        KavaniiPracticeOwners? owners = null;
+        try
+        {
+            owners = await kavanii.GetPracticeOwnersAsync(a.PracticeId, ct);
+        }
+        catch (KavaniiServiceException e)
+        {
+            if (e.Status == System.Net.HttpStatusCode.Forbidden)
+                logger.LogWarning("Kavanii refused the owners of practice {PracticeId} (403): add the access.reset scope to the Back Office's "
+                                  + "client on Kavanii (ServiceApi:Clients:backoffice:Scopes). Last sign-in isn't updated until then.", a.PracticeId);
+            else
+                logger.LogInformation("Couldn't read the owners of practice {PracticeId}: {Error}", a.PracticeId, e.Message);
+        }
         var steps = TrialOnboarding.Steps(summary, owners);
         var pct = TrialOnboarding.Percent(steps);
         var done = string.Join(",", steps.Where(s => s.Done).Select(s => s.Key));

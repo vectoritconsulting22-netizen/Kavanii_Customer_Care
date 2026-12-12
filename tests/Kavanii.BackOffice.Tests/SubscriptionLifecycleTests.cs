@@ -835,6 +835,35 @@ public sealed class SubscriptionLifecycleTests
     }
 
     [Fact]
+    public async Task The_trial_still_starts_when_Kavanii_refuses_the_owners_call_for_a_missing_scope()
+    {
+        var kavanii = new StubKavanii { OwnersForbidden = true };
+        var practice = Guid.NewGuid();
+        kavanii.Practices.Add(new StubKavanii.Practice(practice, "Scope Physio", "trial", DateTime.UtcNow.AddDays(14)));
+        kavanii.OwnerActivated[practice] = false;
+        using var factory = Factory(kavanii);
+        var billing = await factory.SignedInClient(StaffRole.Billing);
+        Assert.Equal(HttpStatusCode.OK, (await billing.PostAsync("/api/billing/sync-kavanii", null)).StatusCode);
+        Assert.Equal(BillingStatuses.PendingActivation, (await factory.Account(practice)).Status);
+
+        kavanii.OwnerActivated[practice] = true;
+        var result = await InScope(factory, sp => sp.GetRequiredService<Kavanii.BackOffice.Api.Trials.TrialActivitySync>().RunAsync(CancellationToken.None));
+        Assert.Equal(0, result.Failed);
+        var account = await factory.Account(practice);
+        Assert.Equal(BillingStatuses.Trial, account.Status);
+        Assert.NotNull(account.ActivitySyncedUtc);
+    }
+
+    [Fact]
+    public void A_plan_with_no_practitioner_limit_is_sent_to_Kavanii_as_zero_places()
+    {
+        Assert.Equal(0, BillingService.PayloadFor(new BillingAccount { Status = BillingStatuses.Active, Places = 0 }).Places);
+        Assert.Equal(5, BillingService.PayloadFor(new BillingAccount { Status = BillingStatuses.Active, Places = 5 }).Places);
+        var json = JsonSerializer.Serialize(BillingService.PayloadFor(new BillingAccount { Status = BillingStatuses.Active, Places = 0 }), BillingService.PayloadJson);
+        Assert.Contains("\"places\":0", json);
+    }
+
+    [Fact]
     public async Task Staff_cancel_at_period_end_sets_cancellation_scheduled_and_resume_sets_active()
     {
         using var factory = Factory();

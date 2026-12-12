@@ -187,9 +187,11 @@ one and keep the plain secret only on the calling side.
 
 - On the **Back Office**: `Kavanii:BaseUrl`, `Kavanii:ClientId` (for example `backoffice`), `Kavanii:ClientSecret`.
 - On **Kavanii**: `ServiceApi:Clients:backoffice:SecretSha256` = SHA-256 of that secret, and
-  `ServiceApi:Clients:backoffice:Scopes` = `practices.read practices.write subscriptions.write tickets.notify` (the
-  practice list, `PUT /service/v1/practices/{id}/subscription`, `POST /service/v1/practices/{id}/ticket-events`, and
-  website trial sign-ups: `POST /service/v1/practices` and `.../owner-invite`, contract 11).
+  `ServiceApi:Clients:backoffice:Scopes` = `practices.read practices.write subscriptions.write tickets.notify access.reset`
+  (the practice list, `PUT /service/v1/practices/{id}/subscription`, `POST /service/v1/practices/{id}/ticket-events`,
+  website trial sign-ups: `POST /service/v1/practices` and `.../owner-invite`, contract 11, and the practice owners with
+  their last sign-in, which the hourly trial activity sync reads: `GET /service/v1/practices/{id}/owners`). Without
+  `access.reset` the sync logs a warning and carries on without the owners' last sign-in.
 
 **Kavanii calls the Back Office:**
 
