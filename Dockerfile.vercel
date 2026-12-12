@@ -17,6 +17,12 @@ RUN dotnet restore src/Kavanii.BackOffice.Api/Kavanii.BackOffice.Api.csproj
 COPY src/Kavanii.BackOffice.Api/ src/Kavanii.BackOffice.Api/
 COPY --from=web /src/src/Kavanii.BackOffice.Api/wwwroot/ src/Kavanii.BackOffice.Api/wwwroot/
 RUN dotnet publish src/Kavanii.BackOffice.Api/Kavanii.BackOffice.Api.csproj -c Release -o /app --no-restore
+# The free DB-IP "IP to ASN Lite" database (CC BY 4.0) for website visitors' network names; the IP is never stored.
+# This month's file, else last month's; without it the app still runs and network names are left blank.
+RUN mkdir -p /app-data && for m in $(date +%Y-%m) $(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m); do \
+      curl -fsSL "https://download.db-ip.com/free/dbip-asn-lite-$m.mmdb.gz" -o /tmp/asn.mmdb.gz \
+      && gunzip -c /tmp/asn.mmdb.gz > /app-data/dbip-asn-lite.mmdb && break; \
+    done; rm -f /tmp/asn.mmdb.gz; true
 
 # 3. Run it as the image's non-root user.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
@@ -24,6 +30,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=api /app ./
+COPY --from=api /app-data/ ./data/
 ENV ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_RUNNING_IN_CONTAINER=true \
     Database__Provider=Postgres \

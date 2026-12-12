@@ -89,6 +89,7 @@ export const marketingAreas: MarketingArea[] = [
     tabs: [
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'web-insights', label: 'Website & chat' },
+      { id: 'visitors', label: 'Live visitors' },
       { id: 'target', label: 'Growth target' },
       { id: 'results', label: 'Results' },
       { id: 'analytics', label: 'Analytics' },

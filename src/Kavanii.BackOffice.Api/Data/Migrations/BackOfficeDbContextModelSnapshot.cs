@@ -11065,6 +11065,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("LeadId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Network")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Os")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

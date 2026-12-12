@@ -1,0 +1,149 @@
+/* Marketing → Results → Live visitors. */
+
+.lv-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+}
+
+.lv-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+}
+
+.lv-count strong {
+  font-size: 1.5rem;
+}
+
+.lv-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.lv-dot.on {
+  background: #1f9d55;
+  box-shadow: 0 0 0 0 rgba(31, 157, 85, 0.5);
+  animation: lv-pulse 2s infinite;
+}
+
+@keyframes lv-pulse {
+  70% {
+    box-shadow: 0 0 0 0.5rem rgba(31, 157, 85, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(31, 157, 85, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-dot.on {
+    animation: none;
+  }
+}
+
+.lv-scroll {
+  overflow-x: auto;
+}
+
+.lv-table td {
+  white-space: nowrap;
+}
+
+.lv-table td.lv-page,
+.lv-table td:first-child {
+  white-space: normal;
+  min-width: 12rem;
+}
+
+.lv-table tr.lv-picked td {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.lv-open {
+  text-align: left;
+}
+
+.lv-who {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.lv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.lv-block {
+  display: block;
+}
+
+.lv-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.lv-detail h3,
+.lv-detail h4 {
+  margin: 0.25rem 0;
+}
+
+.lv-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.lv-facts dt {
+  color: var(--muted, #5b6770);
+}
+
+.lv-facts dd {
+  margin: 0;
+}
+
+.lv-online {
+  color: #1f7a45;
+  font-weight: 600;
+}
+
+.lv-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 0.75rem;
+  border-left: 2px solid var(--border);
+}
+
+.lv-timeline li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+}
+
+.lv-timeline time {
+  min-width: 4.5rem;
+  color: var(--muted, #5b6770);
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-timeline li.lv-action span {
+  font-weight: 600;
+}
+
+.lv-earlier {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.lv-note {
+  max-width: 60rem;
+}

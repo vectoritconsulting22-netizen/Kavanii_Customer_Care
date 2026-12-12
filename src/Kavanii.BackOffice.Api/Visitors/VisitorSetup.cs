@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace Kavanii.BackOffice.Api.Visitors;
 
 /// <summary>Website visits and website chat intelligence: services, endpoints and the 15-minute loop.</summary>
@@ -8,6 +10,7 @@ public static class VisitorSetup
 
     public static IServiceCollection AddWebsiteIntelligence(this IServiceCollection services, bool background)
     {
+        services.TryAddSingleton<INetworkLookup, MmdbNetworkLookup>();
         services.AddScoped<VisitRecorder>();
         services.AddScoped<VisitorJobs>();
         services.AddScoped<ChatQualifier>();
@@ -20,6 +23,7 @@ public static class VisitorSetup
     {
         app.MapVisitorEndpoints();
         app.MapWebInsightsEndpoints();
+        app.MapLiveVisitorsEndpoints();
     }
 }
 

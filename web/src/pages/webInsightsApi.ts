@@ -205,3 +205,71 @@ export const bandLabel = (band: string | null | undefined) =>
 
 export const bandTone = (band: string | null | undefined) =>
   band === 'hot' ? 'ok' : band === 'warm' ? 'warn' : 'neutral';
+
+// ---------- Live visitors (/api/marketing/visitors) ----------
+
+export interface LiveVisitor {
+  id: string;
+  startedUtc: string;
+  lastSeenUtc: string;
+  online: boolean;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  /** Who runs the network they're on (their internet provider, or an organisation with its own network). */
+  network: string | null;
+  device: string;
+  os: string | null;
+  browser: string | null;
+  channel: string;
+  source: string | null;
+  campaign: string | null;
+  landing: string | null;
+  currentPath: string | null;
+  currentTitle: string | null;
+  pageViews: number;
+  engagedSeconds: number;
+  pricingViews: number;
+  featureViews: number;
+  returning: boolean;
+  /** Visits so far, only for browsers that chose "remember me". */
+  visits: number | null;
+  chatOpened: boolean;
+  bookingClicked: boolean;
+  chatId: string | null;
+  chatState: string | null;
+  name: string | null;
+  email: string | null;
+  leadId: string | null;
+  leadName: string | null;
+  leadBand: string | null;
+  leadScore: number | null;
+}
+
+export interface LiveVisitors {
+  onlineCount: number;
+  todayCount: number;
+  onlineMinutes: number;
+  online: LiveVisitor[];
+  earlier: LiveVisitor[];
+  tracking: boolean;
+  networkNames: boolean;
+}
+
+export interface VisitEvent {
+  atUtc: string;
+  kind: string;
+  path: string | null;
+  title: string | null;
+  group: string | null;
+}
+
+export interface LiveVisitorDetail {
+  visit: LiveVisitor;
+  timeZone: string | null;
+  events: VisitEvent[];
+  earlierVisits: { id: string; startedUtc: string; pageViews: number; engagedSeconds: number; landing: string | null; channel: string }[];
+}
+
+export const getLiveVisitors = (hours = 24) => api<LiveVisitors>(`/api/marketing/visitors/live?hours=${hours}`);
+export const getLiveVisitor = (id: string) => api<LiveVisitorDetail>(`/api/marketing/visitors/${id}`);

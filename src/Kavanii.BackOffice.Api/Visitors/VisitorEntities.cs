@@ -67,6 +67,12 @@ public sealed class WebSession
 
     public string? City { get; set; }
 
+    /// <summary>
+    /// Who runs the network the visit came from (the internet provider, or an organisation with its own network), looked
+    /// up from the IP address in memory. The IP address itself is never stored.
+    /// </summary>
+    public string? Network { get; set; }
+
     /// <summary>The browser's time zone (Australia/Sydney).</summary>
     public string? TimeZone { get; set; }
 
@@ -207,6 +213,7 @@ internal sealed class WebSessionConfiguration : IEntityTypeConfiguration<WebSess
         e.Property(x => x.Country).HasMaxLength(2);
         e.Property(x => x.Region).HasMaxLength(10);
         e.Property(x => x.City).HasMaxLength(100);
+        e.Property(x => x.Network).HasMaxLength(120);
         e.Property(x => x.TimeZone).HasMaxLength(50);
         e.Property(x => x.Device).HasMaxLength(10).IsRequired();
         e.Property(x => x.Os).HasMaxLength(20);

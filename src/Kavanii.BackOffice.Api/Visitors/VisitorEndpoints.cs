@@ -22,7 +22,8 @@ public enum VisitOutcome { Recorded, Ignored, Refused }
 /// approximate location from the hosting edge, the device type, and what they did. A visit is linked to another only
 /// when the browser chose "remember me", and never when it sends Global Privacy Control or Do Not Track.
 /// </summary>
-public sealed class VisitRecorder(BackOfficeDbContext db, IConfiguration configuration, TimeProvider clock)
+public sealed class VisitRecorder(BackOfficeDbContext db, IConfiguration configuration, TimeProvider clock,
+    INetworkLookup? networks = null)
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -52,6 +53,8 @@ public sealed class VisitRecorder(BackOfficeDbContext db, IConfiguration configu
             {
                 Key = post.Session!, StartedUtc = now, LastSeenUtc = now, Device = device, Os = os, Browser = browser,
                 Country = country, Region = region, City = city, TimeZone = VisitorRules.TimeZone(post.TimeZone),
+                // The network's name only: the IP address is read here and never stored.
+                Network = networks?.Find(request.HttpContext.Connection.RemoteIpAddress),
             };
             db.Set<WebSession>().Add(session);
         }
