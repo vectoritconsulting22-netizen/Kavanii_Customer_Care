@@ -207,11 +207,13 @@ public sealed class BillingStaffTests(BackOfficeFactory factory) : IClassFixture
 
         var response = await client.PostAsJsonAsync($"/api/billing/accounts/{account.Id}/extend-trial", new { trialEndsUtc = newEnd });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(newEnd, (await factory.Account(account.PracticeId)).TrialEndsUtc);
+        // A picked date keeps access to the end of that day in Sydney (defect 84), not to 11 am on it.
+        var expectedEnd = TrialDates.EndOfDay(newEnd);
+        Assert.Equal(expectedEnd, (await factory.Account(account.PracticeId)).TrialEndsUtc);
 
         var push = await factory.WithDb(db => db.KavaniiOutbox.SingleAsync(o => o.PracticeId == account.PracticeId));
         Assert.Contains("\"status\":\"trial_extended\"", push.PayloadJson);
-        Assert.Contains($"\"trialEndsAt\":\"{newEnd:yyyy-MM-dd}T00:00:00Z\"", push.PayloadJson);
+        Assert.Contains($"\"trialEndsAt\":\"{expectedEnd:yyyy-MM-ddTHH:mm:ss}Z\"", push.PayloadJson);
 
         var audit = await factory.WithDb(db => db.AuditEvents.SingleAsync(e =>
             e.Action == BillingAuditActions.ExtendTrial && e.Target!.Contains(account.PracticeId.ToString())));

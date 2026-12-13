@@ -858,6 +858,16 @@ export function formatDay(value: string | null, empty = 'None'): string {
   return value ? dayFormat.format(new Date(value)) : empty;
 }
 
+const sydneyDayFormat = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Sydney' });
+
+/**
+ * A trial's last day in Sydney. A trial ends at a moment (often midnight at the end of its last day), so the day shown is
+ * the one just before that moment: "26 Dec" for a trial that ends at 00:00 on 27 December (defect 84).
+ */
+export function formatTrialEnd(value: string | null, empty = 'None'): string {
+  return value ? sydneyDayFormat.format(new Date(Date.parse(value) - 1000)) : empty;
+}
+
 const moneyFormat = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 
 /** Cents to "$85.00". */

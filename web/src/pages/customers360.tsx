@@ -1,6 +1,6 @@
 // Customer 360: one customer organisation with its contacts, subscription, trial, tickets, timeline and notes.
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { api, P, can, errorMessage, formatDate, formatDay, formatMoney, intervalLabel, type Me } from '../api';
+import { api, P, can, errorMessage, formatDate, formatDay, formatMoney, formatTrialEnd, intervalLabel, type Me } from '../api';
 import { StatusBadge } from './Billing';
 import {
   timelineKindLabels,
@@ -443,7 +443,7 @@ function TrialCard({ customer: c }: { customer: CustomerDetail }) {
         <dt>Started</dt>
         <dd>{formatDay(t.trialStartedUtc, 'Not recorded')}</dd>
         <dt>Ends</dt>
-        <dd>{formatDay(t.trialEndsUtc)}</dd>
+        <dd>{formatTrialEnd(t.trialEndsUtc)}</dd>
         <dt>Sales rep</dt>
         <dd>{t.salesRep?.name ?? <span className="muted">No one yet</span>}</dd>
         <dt>Onboarding</dt>

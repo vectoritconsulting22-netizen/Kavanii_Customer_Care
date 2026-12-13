@@ -6,6 +6,7 @@ import {
   errorMessage,
   formatDate,
   formatDay,
+  formatTrialEnd,
   formatMoney,
   intervalLabel,
   isTrialStatus,
@@ -490,7 +491,7 @@ function nextStep(a: AccountRow): { text: string; day: string; when: string | nu
   const when = days < 0 ? `${ago(-days)} ago` : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${ago(days)}`;
   const tone =
     days < 0 ? 'neutral' : a.cancelAtPeriodEnd ? 'bad' : trial ? (days <= 7 ? 'warn' : 'info') : days <= 7 ? 'info' : 'neutral';
-  return { text: label, day: formatDay(date), when, tone };
+  return { text: label, day: trial ? formatTrialEnd(date) : formatDay(date), when, tone };
 }
 
 function AccountRowView({ account: a, maxMrr }: { account: AccountRow; maxMrr: number }) {
