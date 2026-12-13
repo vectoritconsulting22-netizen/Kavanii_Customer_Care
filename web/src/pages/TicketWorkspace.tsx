@@ -952,6 +952,20 @@ export function TicketMain({
               Mark duplicate
             </button>
           )}
+          {canAct && t.status === 'junk' && (
+            <button type="button" className="secondary" onClick={() => act('not-junk', undefined, 'Back in the queue.')}>
+              Not junk
+            </button>
+          )}
+          {canAct && !closed && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => act('junk', undefined, 'Moved to Junk. Nothing was sent to the sender.')}
+            >
+              Mark as junk
+            </button>
+          )}
         </div>
       </header>
 

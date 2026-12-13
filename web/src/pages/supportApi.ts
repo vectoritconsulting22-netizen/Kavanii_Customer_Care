@@ -416,3 +416,29 @@ export function markRead(ticketId: string): Promise<void> {
 export function markUnread(ticketId: string): Promise<unknown> {
   return api<unknown>(`/api/support/tickets/${ticketId}/unread`, { method: 'POST' });
 }
+
+/** Moves a ticket to Junk: it leaves the queues and nothing is sent to the sender. */
+export function markJunk(ticketId: string): Promise<DeskDetail> {
+  return api<DeskDetail>(`/api/support/tickets/${ticketId}/junk`, { method: 'POST' });
+}
+
+/** Takes a ticket out of Junk, back to New (or Assigned when it has an owner). */
+export function notJunk(ticketId: string): Promise<DeskDetail> {
+  return api<DeskDetail>(`/api/support/tickets/${ticketId}/not-junk`, { method: 'POST' });
+}
+
+/** Deletes a junk ticket for good (support.tickets:delete, Platform owner by default). */
+export function deleteJunkTicket(ticketId: string): Promise<unknown> {
+  return api<unknown>(`/api/support/tickets/${ticketId}`, { method: 'DELETE' });
+}
+
+export interface JunkDeleteResult {
+  deleted: number;
+  kept: number;
+  left: number;
+}
+
+/** Deletes junk tickets for good, up to 200 a time; tickets tied to a chat or technical case are kept. */
+export function deleteAllJunk(): Promise<JunkDeleteResult> {
+  return api<JunkDeleteResult>('/api/support/tickets/junk/delete-all', { method: 'POST' });
+}

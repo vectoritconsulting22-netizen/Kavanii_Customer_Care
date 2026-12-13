@@ -36,6 +36,7 @@ export const P = {
   noticesEdit: 'billing.notices:edit',
   ticketsView: 'support.tickets:view',
   ticketsEdit: 'support.tickets:edit',
+  ticketsDelete: 'support.tickets:delete',
   deskSettings: 'support.settings:edit',
   deskSupervise: 'support.supervise:edit',
   accessResets: 'support.access:edit',

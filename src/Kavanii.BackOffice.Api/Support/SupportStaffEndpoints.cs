@@ -39,6 +39,7 @@ public static class SupportStaffEndpoints
         // The chat queue (routing, first-reply timer), customer card, transfer, call-backs and files.
         app.MapSupportChatDeskEndpoints();
         app.MapCommandCentreEndpoints();
+        app.MapSupportJunkEndpoints();
     }
 
     internal static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);

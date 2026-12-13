@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   api,
+  can,
   canActOnSupport,
+  P,
   errorMessage,
   formatDate,
   ticketPriorityLabels,
@@ -16,13 +18,18 @@ import {
 } from '../api';
 import { useLiveState, useSupportLive } from '../live';
 import { ChannelIcon, TimeAgo, quickViewHref, useDeskNotices } from './notifications';
+import { useInlineConfirm } from './coreUi';
 import { Icon, type IconName } from './shellIcons';
 import { PriorityBy, SearchIcon, SeverityTag, TicketStatusBadge, initials, useAgents } from './Support';
 import {
   deskStatuses,
   formatLeft,
+  deleteAllJunk,
+  deleteJunkTicket,
+  markJunk,
   markRead,
   markUnread,
+  notJunk,
   severities,
   severityLabels,
   slaStateLabels,
@@ -203,6 +210,28 @@ export function TicketQueue({ me, openId, presetView }: { me: Me; openId: string
     }, 300);
   }, []);
   useSupportLive((c) => c.kind !== 'presence' && refresh(), refresh, 60000, 15000);
+
+  // Junk: platform owners (support.tickets:delete) clear it out for good.
+  const canDelete = can(me, P.ticketsDelete);
+  const [askJunk, junkConfirmUi] = useInlineConfirm();
+  const [junkMessage, setJunkMessage] = useState<string | null>(null);
+  async function deleteAll() {
+    setJunkMessage(null);
+    if (!(await askJunk('Delete every junk ticket for good?\n\nTheir messages and attachments are removed. This can\'t be undone. ' +
+      'Tickets tied to a chat, a callback or a technical case are kept.', { confirmLabel: 'Delete all junk', danger: true })))
+      return;
+    try {
+      const r = await deleteAllJunk();
+      setJunkMessage(
+        `Deleted ${r.deleted} junk ${r.deleted === 1 ? 'ticket' : 'tickets'}.` +
+          (r.kept ? ` ${r.kept} kept (tied to a chat, callback or technical case).` : '') +
+          (r.left > r.kept ? ` ${r.left - r.kept} more to go: click Delete all junk again.` : ''),
+      );
+      refresh();
+    } catch (e) {
+      setJunkMessage(errorMessage(e));
+    }
+  }
 
   function set<K extends keyof Filters>(key: K, value: Filters[K]) {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -445,6 +474,12 @@ export function TicketQueue({ me, openId, presetView }: { me: Me; openId: string
           </div>
         )}
 
+        {junkConfirmUi}
+        {junkMessage && (
+          <p className="small sq-message" role="status">
+            {junkMessage}
+          </p>
+        )}
         {summary && summary.total > 0 && (
           <>
             <div className="dk-count-row">
@@ -454,6 +489,12 @@ export function TicketQueue({ me, openId, presetView }: { me: Me; openId: string
                 {grouped ? ', by channel.' : '.'}
               </p>
               <div className="dk-group-actions">
+                {filters.status === 'junk' && canDelete && (
+                  <button type="button" className="link sq-danger-link" onClick={deleteAll}>
+                    <Icon name="trash" size={14} />
+                    Delete all junk
+                  </button>
+                )}
                 {grouped && (
                   <>
                     <button type="button" className="link" onClick={() => setCollapsedSaved([])}>
@@ -724,7 +765,10 @@ function TicketTable({
   onRow: (rows: DeskRow[]) => void;
 }) {
   const now = useNow();
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessageState] = useState<{ text: string; undo?: DeskRow } | null>(null);
+  const setMessage = (text: string | null, undo?: DeskRow) => setMessageState(text === null ? null : { text, undo });
+  const canDelete = can(me, P.ticketsDelete);
+  const [ask, confirmUi] = useInlineConfirm();
 
   // Bring the open ticket into view (from a toast, it may be further down).
   useEffect(() => {
@@ -764,11 +808,62 @@ function TicketTable({
     }
   }
 
+  function without(id: string) {
+    onRow(rows.filter((r) => r.id !== id));
+  }
+
+  async function junk(t: DeskRow) {
+    setMessage(null);
+    try {
+      await markJunk(t.id);
+      without(t.id);
+      setMessage(`${t.number} moved to Junk. Nothing was sent to the sender.`, t);
+      onChanged();
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  }
+
+  async function restore(t: DeskRow, undoing = false) {
+    setMessage(null);
+    try {
+      await notJunk(t.id);
+      if (!undoing) without(t.id);
+      setMessage(`${t.number} is back in the queue.`);
+      onChanged();
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  }
+
+  async function remove(t: DeskRow) {
+    setMessage(null);
+    if (!(await ask(`Delete ${t.number} for good?\n\n"${t.subject}" and all its messages and attachments are removed. This can't be undone.`, {
+      confirmLabel: 'Delete for good',
+      danger: true,
+    })))
+      return;
+    try {
+      await deleteJunkTicket(t.id);
+      without(t.id);
+      setMessage(`Deleted ${t.number}.`);
+      onChanged();
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  }
+
   return (
     <>
+      {confirmUi}
       {message && (
-        <p className="small sq-pad" role="status">
-          {message}
+        <p className="small sq-pad sq-message" role="status">
+          {message.text}
+          {message.undo && (
+            <button type="button" className="link" onClick={() => restore(message.undo!, true)}>
+              Undo
+            </button>
+          )}
         </p>
       )}
       <table className={`responsive dk-table sq-table${stale ? ' dk-stale' : ''}`}>
@@ -886,6 +981,24 @@ function TicketTable({
                       <Icon name="window" size={15} />
                       <span className="visually-hidden">Open {t.number} in the full ticket workspace</span>
                     </a>
+                    {canAct && t.status !== 'junk' && (
+                      <button type="button" className="sq-icon" title="Mark as junk" onClick={() => junk(t)}>
+                        <Icon name="junk" size={15} />
+                        <span className="visually-hidden">Mark {t.number} as junk</span>
+                      </button>
+                    )}
+                    {canAct && t.status === 'junk' && (
+                      <button type="button" className="sq-icon" title="Not junk: put it back in the queue" onClick={() => restore(t)}>
+                        <Icon name="restore" size={15} />
+                        <span className="visually-hidden">{t.number} isn't junk: put it back in the queue</span>
+                      </button>
+                    )}
+                    {canDelete && t.status === 'junk' && (
+                      <button type="button" className="sq-icon danger" title="Delete for good" onClick={() => remove(t)}>
+                        <Icon name="trash" size={15} />
+                        <span className="visually-hidden">Delete {t.number} for good</span>
+                      </button>
+                    )}
                   </span>
                 </td>
               </tr>

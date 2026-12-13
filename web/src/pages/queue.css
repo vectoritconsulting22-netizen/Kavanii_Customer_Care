@@ -333,6 +333,27 @@ button.sq-icon {
   background: var(--accent-soft);
 }
 
+.sq-icon.danger:hover,
+.sq-icon.danger:focus-visible {
+  color: var(--bad-text);
+  border-color: var(--bad-border);
+  background: var(--bad-bg);
+}
+
+button.link.sq-danger-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--bad-text);
+}
+
+.sq-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .sq-priority {
   display: inline-flex;
   flex-wrap: wrap;

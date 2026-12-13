@@ -57,6 +57,7 @@ public static class Perms
     // Support desk
     public const string TicketsView = "support.tickets:view";
     public const string TicketsEdit = "support.tickets:edit";
+    public const string TicketsDelete = "support.tickets:delete";
     public const string DeskSettingsEdit = "support.settings:edit";
     public const string DeskSupervise = "support.supervise:edit";
     public const string AccessResetsEdit = "support.access:edit";
@@ -148,8 +149,9 @@ public static class Perms
         new("support", "Support desk", "Helping practices: tickets, chats and practice access.", "support",
         [
             new("support.tickets", "Tickets & chats",
-                "The support desk queues, tickets and live chats. Edit replies, assigns, changes status and takes chats.",
-                [View, Edit]),
+                "The support desk queues, tickets and live chats. Edit replies, assigns, changes status and takes chats. " +
+                "Delete removes junk tickets for good.",
+                [View, Edit, Delete]),
             new("support.settings", "Desk settings",
                 "Assignment rules, SLA policies, categories, the support team and ticket imports.", [Edit]),
             new("support.supervise", "Supervise the desk",
@@ -234,6 +236,7 @@ public static class Perms
         [RetentionView] = [RevenueView, CustomersView],
         [DeskSettingsEdit] = [TicketsView],
         [DeskSupervise] = [TicketsEdit],
+        [TicketsDelete] = [TicketsEdit],
         [AccessResetsEdit] = [CustomersView],
         [AccessResetsApprove] = [AccessResetsEdit],
         [OutboundAiUse] = [CallsUse],
@@ -315,7 +318,7 @@ public static class Perms
     public static string[] Defaults(StaffRole role) => Closure(role switch
     {
         StaffRole.Admin => AdminSet,
-        StaffRole.PlatformOwner => [.. AdminSet, PricesEdit, SelfApprove],
+        StaffRole.PlatformOwner => [.. AdminSet, PricesEdit, SelfApprove, TicketsDelete],
         StaffRole.Billing =>
         [
             CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView, BillingView, BillingEdit,

@@ -52,7 +52,9 @@ export type IconName =
   | 'assign-me'
   | 'sound'
   | 'sound-off'
-  | 'window';
+  | 'window'
+  | 'junk'
+  | 'restore';
 
 const paths: Record<IconName, ReactNode> = {
   bell: (
@@ -104,6 +106,18 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" />
       <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </>
+  ),
+  junk: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M6 6l12 12" />
+    </>
+  ),
+  restore: (
+    <>
+      <path d="M4.5 9.5h10a5 5 0 0 1 0 10H9" />
+      <path d="M8 6 4.5 9.5 8 13" />
     </>
   ),
   window: (
