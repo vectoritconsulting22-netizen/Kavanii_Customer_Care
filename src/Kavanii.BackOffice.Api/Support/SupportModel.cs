@@ -31,6 +31,7 @@ public static class SupportModel
             e.Property(x => x.Browser).HasMaxLength(300);
             e.HasIndex(x => new { x.PracticeId, x.KavaniiUserId });
             e.HasIndex(x => new { x.Status, x.UpdatedUtc });
+            e.HasIndex(x => new { x.Source, x.Status, x.UpdatedUtc });
             e.HasIndex(x => x.AssigneeId);
             e.HasIndex(x => x.RequesterEmail);
             e.Property(x => x.Priority).HasMaxLength(10).IsRequired().HasDefaultValue(TicketPriorities.None);

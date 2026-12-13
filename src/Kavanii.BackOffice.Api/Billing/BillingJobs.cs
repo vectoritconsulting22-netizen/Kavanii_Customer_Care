@@ -261,9 +261,13 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
     private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
 }
 
-/// <summary>Runs the Kavanii practice sync every 15 minutes and the outbox sender every 30 seconds.</summary>
+/// <summary>
+/// Runs the Kavanii practice sync every 15 minutes and the outbox sender every 30 seconds. When nobody is using the
+/// Back Office the loop runs on the shared idle tick instead (<see cref="Infrastructure.IdlePacer"/>), and the timed
+/// jobs run on the first tick after they are due.
+/// </summary>
 public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfiguration configuration,
-    TimeProvider clock, ILogger<BillingBackgroundService> logger) : BackgroundService
+    TimeProvider clock, Infrastructure.IdlePacer pacer, ILogger<BillingBackgroundService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -424,7 +428,7 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
             await RunSafely(stoppingToken, sp => global::Kavanii.BackOffice.Api.Trials.TrialTasks.RunAsync(
                 sp.GetRequiredService<BackOfficeDbContext>(), clock, stoppingToken));
 
-            try { await Task.Delay(outboxEvery, clock, stoppingToken); }
+            try { await pacer.WaitAsync(outboxEvery, stoppingToken); }
             catch (OperationCanceledException) { break; }
         }
     }

@@ -38,6 +38,7 @@ public static class SupportStaffEndpoints
 
         // The chat queue (routing, first-reply timer), customer card, transfer, call-backs and files.
         app.MapSupportChatDeskEndpoints();
+        app.MapCommandCentreEndpoints();
     }
 
     internal static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);
@@ -53,141 +54,39 @@ public static class SupportStaffEndpoints
     // ---------- Tickets ----------
 
     /// <summary>
-    /// The queue. <paramref name="status"/>: active (default), all (every status), a desk status, or Kavanii's open,
-    /// pending or solved (each a group of desk statuses). <paramref name="view"/>: mine, unassigned, overdue, due-soon,
-    /// pending-customer or escalated.
+    /// The queue, filtered by <see cref="TicketFilter"/> (status: active by default, all, a desk status, or Kavanii's
+    /// open, pending or solved; view: mine, unassigned, overdue, due-soon, pending-customer, escalated, priority-check or
+    /// new; channel, severity, priority, SLA state, unread kind, created dates, search). Sorted by
+    /// <paramref name="sort"/> (activity by default, sla, priority or created), unread first when asked. Each row says
+    /// whether it is unread for this agent: new, reply or unread (marked).
     /// </summary>
-    private static async Task<IResult> Tickets(SupportDesk desk, ClaimsPrincipal user, string? status,
-        string? assignee, Guid? practiceId, string? search, string? source, string? priority, string? tag, int? page,
-        int? pageSize, string? view, string? severity, string? category, CancellationToken ct)
+    private static async Task<IResult> Tickets([AsParameters] TicketFilter filter, SupportDesk desk, ClaimsPrincipal user,
+        int? page, int? pageSize, string? sort, bool? unreadFirst, CancellationToken ct)
     {
         var db = desk.Db;
         var now = desk.Now;
         var size = Math.Clamp(pageSize ?? 50, 1, 200);
         var current = Math.Max(page ?? 1, 1);
-        var query = db.SupportTickets.AsNoTracking();
-
-        var wanted = (status ?? "active").Trim().ToLowerInvariant();
-        if (wanted == "active") query = query.Where(t => TicketStatuses.Active.Contains(t.Status));
-        else if (wanted == "all") { }
-        else if (TicketStatuses.IsValid(wanted)) query = query.Where(t => t.Status == wanted);
-        else if (TicketStatuses.KavaniiStatuses.Contains(wanted))
-        {
-            var group = TicketStatuses.FromKavanii(wanted);
-            query = query.Where(t => group.Contains(t.Status));
-        }
-        else return Problem(StatusCodes.Status400BadRequest, "Choose a status from the list, active or all.");
-
-        switch ((view ?? "").Trim().ToLowerInvariant())
-        {
-            case "":
-            case "all":
-                break;
-            case "mine":
-                var mine = Me(user).Id;
-                query = query.Where(t => t.AssigneeId == mine && TicketStatuses.Active.Contains(t.Status));
-                break;
-            case "unassigned":
-                query = query.Where(t => t.AssigneeId == null && TicketStatuses.Active.Contains(t.Status));
-                break;
-            case "overdue":
-                query = SlaEngine.Overdue(query, now);
-                break;
-            case "due-soon":
-                query = SlaEngine.DueSoonQuery(query, now);
-                break;
-            case "pending-customer":
-                query = query.Where(t => t.Status == TicketStatuses.PendingCustomer || t.Status == TicketStatuses.Pending);
-                break;
-            case "escalated":
-                query = query.Where(t => t.Status == TicketStatuses.Escalated);
-                break;
-            case "priority-check":
-                // The AI wasn't sure of the priority: an agent is to set it.
-                query = query.Where(t => t.PriorityCheckNeeded && TicketStatuses.Active.Contains(t.Status));
-                break;
-            default:
-                return Problem(StatusCodes.Status400BadRequest,
-                    "View must be mine, unassigned, overdue, due-soon, pending-customer, escalated or priority-check.");
-        }
-        if (!string.IsNullOrWhiteSpace(severity))
-        {
-            var sev = TicketSeverities.Read(severity);
-            if (sev is null) return Problem(StatusCodes.Status400BadRequest, "Severity must be S1, S2, S3 or S4.");
-            query = query.Where(t => t.Severity == sev);
-        }
-        if (!string.IsNullOrWhiteSpace(category))
-        {
-            var cat = category.Trim().ToLowerInvariant();
-            query = query.Where(t => t.DeskCategory == cat);
-        }
-
-        switch ((assignee ?? "").Trim().ToLowerInvariant())
-        {
-            case "":
-            case "anyone":
-                break;
-            case "me":
-                var me = Me(user).Id;
-                query = query.Where(t => t.AssigneeId == me);
-                break;
-            case "none":
-                query = query.Where(t => t.AssigneeId == null);
-                break;
-            default:
-                if (!Guid.TryParse(assignee, out var assigneeId))
-                    return Problem(StatusCodes.Status400BadRequest, "Choose an assignee from the list.");
-                query = query.Where(t => t.AssigneeId == assigneeId);
-                break;
-        }
-
-        if (practiceId is { } p) query = query.Where(t => t.PracticeId == p);
-        if (!string.IsNullOrWhiteSpace(source))
-        {
-            var s = source.Trim().ToLowerInvariant();
-            if (!TicketSources.All.Contains(s))
-                return Problem(StatusCodes.Status400BadRequest, "Source must be kavanii, chat, email, import or web-chat.");
-            query = query.Where(t => t.Source == s);
-        }
-        if (!string.IsNullOrWhiteSpace(priority))
-        {
-            var pr = priority.Trim().ToLowerInvariant();
-            if (!TicketPriorities.IsValid(pr))
-                return Problem(StatusCodes.Status400BadRequest, "Priority must be none, low, medium, high or urgent.");
-            query = query.Where(t => t.Priority == pr);
-        }
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            // Tags are stored as "a,b,c", so match a whole tag only.
-            var tg = tag.Trim().ToLowerInvariant();
-            query = query.Where(t => t.Tags != null &&
-                                     ("," + t.Tags + ",").Contains("," + tg + ","));
-        }
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            var lower = term.ToLowerInvariant();
-            var number = TicketNumbers.Parse(term) ?? -1;
-            var upper = term.ToUpperInvariant();
-            query = query.Where(t => (t.Reference == null && t.Number == number) ||
-                                     (t.Reference != null && t.Reference.Contains(upper)) || t.Subject.ToLower().Contains(lower) ||
-                                     (t.RequesterEmail != null && t.RequesterEmail.Contains(lower)) ||
-                                     (t.RequesterName != null && t.RequesterName.ToLower().Contains(lower)) ||
-                                     (t.PracticeName != null && t.PracticeName.ToLower().Contains(lower)) ||
-                                     t.ExternalRef == "import:" + term);
-        }
+        var me = Me(user).Id;
+        var since = await TicketReads.SinceAsync(db, me, ct);
+        if (sort is not null && !TicketQueries.Sorts.Contains(sort.Trim().ToLowerInvariant()))
+            return Problem(StatusCodes.Status400BadRequest, "Sort must be activity, sla, priority or created.");
+        var (query, problem) = TicketQueries.Apply(db, filter, me, since, now);
+        if (query is null) return Problem(StatusCodes.Status400BadRequest, problem!);
 
         var total = await query.CountAsync(ct);
-        var rows = await query.OrderByDescending(t => t.UpdatedUtc).ThenByDescending(t => t.Number)
+        var rows = await TicketQueries.Order(query, sort, unreadFirst == true, TicketReads.Of(db, me), since)
             .Skip((current - 1) * size).Take(size).ToListAsync(ct);
         var names = await StaffNamesAsync(db, ct);
         var ids = rows.Select(t => t.Id).ToList();
         var chats = await db.SupportChats.AsNoTracking().Where(c => ids.Contains(c.TicketId))
             .ToDictionaryAsync(c => c.TicketId, c => c.State, ct);
+        var reads = await TicketReads.ForAsync(db, me, ids, ct);
         var items = rows.Select(t => new StaffTicketRowDto(t.Id, t.NumberText, t.Subject, t.Status, t.Source, t.PracticeId,
             t.PracticeName, t.RequesterName, t.RequesterEmail, t.AssigneeId, NameOf(names, t.AssigneeId),
             chats.TryGetValue(t.Id, out var state) ? state : null, t.CreatedUtc, t.UpdatedUtc, t.Priority, t.Severity,
-            t.DeskCategory, t.AssignedTeam, SlaEngine.View(t, now), PriorityInfoDto.Of(t))).ToList();
+            t.DeskCategory, t.AssignedTeam, SlaEngine.View(t, now), PriorityInfoDto.Of(t),
+            TicketReads.Mark(t, reads.GetValueOrDefault(t.Id), since), t.LastCustomerActivityUtc)).ToList();
         return Results.Ok(new StaffTicketPageDto(current, size, total, items));
     }
 
@@ -347,7 +246,7 @@ public static class SupportStaffEndpoints
             AssignmentKinds.Manual);
         t.UpdatedUtc = desk.Now;
         await db.SaveChangesAsync(ct);
-        await live.ChangedAsync(LiveKinds.Ticket, t.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, t.Id, TicketLiveEvents.Assigned, Me(user).Id);
         await audit.WriteStaffAsync(user, SupportAuditActions.Assign, Target(t), AuditStatus.Success, $"Assigned to {who}.");
         return Results.Ok(await DetailAsync(desk, t, ct));
     }

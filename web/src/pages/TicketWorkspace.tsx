@@ -52,6 +52,7 @@ import {
   prioritySourceLabels,
   type Environment,
   type SlaState,
+  markRead,
 } from './supportApi';
 
 type Tab = 'conversations' | 'resolution' | 'time' | 'attachments' | 'history';
@@ -67,6 +68,8 @@ export function TicketWorkspace({ me, id }: { me: Me; id: string }) {
       .then((t) => {
         setTicket(t);
         setError(null);
+        // Shown to the agent: it's read (for them only), including a reply that arrives while it's open.
+        if (document.visibilityState === 'visible') markRead(t.id);
       })
       .catch((e) => setError(errorMessage(e)));
   }, [id]);
@@ -268,7 +271,7 @@ function Empty() {
   return <span className="muted">-</span>;
 }
 
-function PropertiesPanel({
+export function PropertiesPanel({
   ticket: t,
   agents,
   canAct,
@@ -761,7 +764,7 @@ function fillMacro(text: string, t: TicketDetail, me: Me): string {
 
 type ComposerMode = 'reply' | 'replyAll' | 'note';
 
-function TicketMain({
+export function TicketMain({
   me,
   ticket: t,
   canAct,

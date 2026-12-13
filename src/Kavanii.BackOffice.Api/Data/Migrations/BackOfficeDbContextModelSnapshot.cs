@@ -9763,6 +9763,27 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("SupportAgentPresence", (string)null);
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Support.SupportAgentSettings", b =>
+                {
+                    b.Property<Guid>("StaffId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PreferencesJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime>("ReadAllBeforeUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("StaffId");
+
+                    b.ToTable("SupportAgentSettings", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Support.SupportAttachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10250,6 +10271,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("KavaniiUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("LastCustomerActivityUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Module")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -10409,7 +10433,70 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.HasIndex("Status", "UpdatedUtc");
 
+                    b.HasIndex("Source", "Status", "UpdatedUtc");
+
                     b.ToTable("SupportTicket", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Support.SupportTicketEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Utc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Utc");
+
+                    b.HasIndex("TicketId", "Kind");
+
+                    b.ToTable("SupportTicketEvent", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Support.SupportTicketRead", b =>
+                {
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReadUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("StaffId", "TicketId");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("SupportTicketRead", (string)null);
                 });
 
             modelBuilder.Entity("Kavanii.BackOffice.Api.Support.SupportTimeEntry", b =>

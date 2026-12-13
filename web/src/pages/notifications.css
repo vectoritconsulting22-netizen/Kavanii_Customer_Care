@@ -1,0 +1,305 @@
+/* The support desk's notification centre: bell, toasts, settings. Kavanii tokens only. */
+
+/* ---------- Bell ---------- */
+.nc-bell {
+  position: relative;
+}
+
+.nc-bell-count {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.nc-panel {
+  width: min(380px, calc(100vw - 32px));
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.nc-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.nc-panel-sum {
+  margin: 0;
+}
+
+.nc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+.nc-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.nc-list a {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.55rem 0.25rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.nc-list a:hover,
+.nc-list a:focus-visible {
+  background: var(--accent-soft);
+}
+
+.nc-list-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.nc-list-text {
+  display: grid;
+  min-width: 0;
+}
+
+.nc-list-kind {
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.nc-list-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.nc-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+.nc-panel-actions button.small {
+  min-height: 32px;
+  padding: 0.3rem 0.75rem;
+}
+
+/* ---------- Connection pill (also used on the ticket screen) ---------- */
+.nc-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+}
+
+.nc-conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.nc-conn.live {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.nc-conn.reconnecting {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.nc-conn.offline {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nc-conn.reconnecting .nc-conn-dot {
+    animation: nc-blink 1s ease-in-out infinite;
+  }
+}
+
+@keyframes nc-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ---------- Toasts ---------- */
+.nc-toasts {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.6rem;
+  width: min(340px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.nc-toast {
+  pointer-events: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 0.75rem 0.9rem;
+}
+
+.nc-toast.urgent {
+  border-color: var(--bad-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nc-toast {
+    animation: nc-in 0.2s ease-out;
+  }
+}
+
+@keyframes nc-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+.nc-toast-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.nc-toast.urgent .nc-toast-title {
+  color: var(--bad-text);
+}
+
+.nc-toast-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.nc-toast-facts dt {
+  color: var(--muted);
+}
+
+.nc-toast-facts dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.nc-toast-subject {
+  overflow-wrap: anywhere;
+}
+
+.nc-toast-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.nc-toast-actions .secondary.small,
+a.nc-view {
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+}
+
+a.nc-view {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.nc-view:hover {
+  background: var(--accent-hover);
+}
+
+/* ---------- Settings dialog ---------- */
+.nc-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  padding: 1.25rem;
+}
+
+.nc-dialog::backdrop {
+  background: var(--scrim);
+}
+
+.nc-dialog h2 {
+  margin-top: 0;
+}
+
+.nc-dialog fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 0 0 0.85rem;
+  padding: 0.5rem 0.85rem 0.25rem;
+}
+
+.nc-dialog legend {
+  font-weight: 600;
+  padding: 0 0.3rem;
+}
+
+.nc-dialog .field.checkbox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.nc-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0 0.75rem;
+}

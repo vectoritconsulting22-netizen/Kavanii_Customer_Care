@@ -339,19 +339,26 @@ public sealed class SalesCallRunner(BackOfficeDbContext db, ContactCentreService
 
 /// <summary>
 /// Every minute (off when Jobs:SalesCalls is false): settles finished AI sales calls and writes their summaries; in
-/// autopilot mode, also places the next due call when every check passes.
+/// autopilot mode, also places the next due call when every check passes. Outside autopilot it runs on the shared idle
+/// tick when nobody is using the Back Office (<see cref="Infrastructure.IdlePacer"/>); in autopilot it keeps to every
+/// minute, so due calls aren't held back.
 /// </summary>
 public sealed class SalesCallScheduler(IServiceScopeFactory scopes, IConfiguration configuration, TimeProvider clock,
-    ILogger<SalesCallScheduler> logger) : BackgroundService
+    Infrastructure.IdlePacer pacer, ILogger<SalesCallScheduler> logger) : BackgroundService
 {
     public const string Enabled = "Jobs:SalesCalls";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!configuration.GetValue(Enabled, true)) return;
+        var autopilot = false;
         while (!stoppingToken.IsCancellationRequested)
         {
-            try { await Task.Delay(TimeSpan.FromMinutes(1), clock, stoppingToken); }
+            try
+            {
+                if (autopilot) await Task.Delay(TimeSpan.FromMinutes(1), clock, stoppingToken);
+                else await pacer.WaitAsync(TimeSpan.FromMinutes(1), stoppingToken);
+            }
             catch (OperationCanceledException) { break; }
             try
             {
@@ -359,8 +366,9 @@ public sealed class SalesCallScheduler(IServiceScopeFactory scopes, IConfigurati
                 var runner = scope.ServiceProvider.GetRequiredService<SalesCallRunner>();
                 await runner.FinaliseAsync(stoppingToken);
                 var db = scope.ServiceProvider.GetRequiredService<BackOfficeDbContext>();
-                if (await Automation.ModeAsync(db, AutomationActivities.AiSalesCalls, stoppingToken) == AutomationModes.Autopilot)
-                    await runner.PlaceNextAsync(null, scheduled: true, "Autopilot", stoppingToken);
+                autopilot = await Automation.ModeAsync(db, AutomationActivities.AiSalesCalls, stoppingToken)
+                            == AutomationModes.Autopilot;
+                if (autopilot) await runner.PlaceNextAsync(null, scheduled: true, "Autopilot", stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) { logger.LogWarning(e, "The AI sales call scheduler failed; it tries again in a minute."); }

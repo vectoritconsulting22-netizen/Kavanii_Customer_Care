@@ -129,7 +129,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
                 null, reopened: false, ct, leastBusyOnly: true);
         else if (!imported && TicketStatuses.IsActive(ticket.Status) && ticket.AssigneeId is null)
             await AssignNewAsync(ticket, first?.Text, ct);
-        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id, TicketLiveEvents.Created);
         return ticket;
     }
 
@@ -155,6 +155,11 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
     {
         message.TicketId = ticket.Id;
         if (message.CreatedUtc == default) message.CreatedUtc = Now;
+        // Every message goes through here, so this is the one place "the customer wrote" is recorded (for NEW REPLY).
+        if (message.From == MessageFrom.Customer && message.Visibility == MessageVisibility.Public &&
+            ticket.Source != TicketSources.Imported &&
+            (ticket.LastCustomerActivityUtc is null || ticket.LastCustomerActivityUtc < message.CreatedUtc))
+            ticket.LastCustomerActivityUtc = message.CreatedUtc;
         db.SupportMessages.Add(message);
         await db.SaveChangesAsync(ct);
         foreach (var f in files)
@@ -198,7 +203,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             TicketAutoReview.On(configuration))
             await HandToPersonAsync(ticket, text, "The customer replied to the automatic answer, so it needs a person.", null,
                 reopened: true, ct);
-        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id, TicketLiveEvents.CustomerReply);
         return message;
     }
 
@@ -289,7 +294,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             EnqueueEvent(ticket, TicketEventTypes.Status, null, null, now);
         await db.SaveChangesAsync(ct);
         signal.Kick();
-        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id, TicketLiveEvents.ForStatus(status));
         return true;
     }
 
@@ -514,7 +519,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             await tx.CommitAsync(ct);
         }
         signal.Kick();
-        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id, TicketLiveEvents.Assigned);
         return decision;
     }
 
@@ -554,7 +559,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             await audit.WriteAsync(AuditActorTypes.System, "assignment", "Assignment rules", SupportAuditActions.AutoAssign,
                 Target(t), AuditStatus.Success,
                 outcome.StaffId is null ? "Owner away: moved to the Unassigned queue." : $"Owner away: reassigned to {outcome.StaffName}.");
-            await live.ChangedAsync(LiveKinds.Ticket, t.Id);
+            await live.ChangedAsync(LiveKinds.Ticket, t.Id, TicketLiveEvents.Assigned);
             moved++;
         }
         return moved;
@@ -586,7 +591,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             await tx.CommitAsync(ct);
         }
         signal.Kick();
-        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id, TicketLiveEvents.Escalated);
         return outcome;
     }
 
@@ -627,7 +632,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         ticket.UpdatedUtc = now;
         await AddSystemMessageAsync(ticket, "The customer confirmed in Kavanii that this is fixed, so the ticket closed.", false, ct);
         await db.SaveChangesAsync(ct);
-        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id);
+        await live.ChangedAsync(LiveKinds.Ticket, ticket.Id, TicketLiveEvents.Resolved);
         return true;
     }
 
@@ -658,7 +663,7 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
             }
             await audit.WriteAsync(AuditActorTypes.System, "support", "Support desk", SupportAuditActions.AutoClose, Target(t),
                 AuditStatus.Success, "Closed after 7 days in Resolved or Customer confirmation with no reply.");
-            await live.ChangedAsync(LiveKinds.Ticket, t.Id);
+            await live.ChangedAsync(LiveKinds.Ticket, t.Id, TicketLiveEvents.Resolved);
         }
         if (due.Count > 0) signal.Kick();
         return due.Count;

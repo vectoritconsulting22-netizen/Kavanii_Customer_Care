@@ -23,6 +23,7 @@ import { canEditKnowledge } from './knowledgeApi';
 import { Icon, type IconName } from './shellIcons';
 import { GlobalSearch } from './shellSearch';
 import { TopMenu } from './shellMenu';
+import { DeskNoticesProvider, NotificationBell } from './notifications';
 import logoWhite from '../assets/kavanii-logo-white.png';
 import './shell.css';
 
@@ -285,11 +286,14 @@ export function Shell({
     : { label: current.label, href: `#/${page}` };
   const crumbs = area
     ? [marketingTabLabel(firstSegment) ?? area.tabs[0].label, ...otherSegments.map(crumbLabel)]
-    : route.subPath.split('/').filter(Boolean).map(crumbLabel);
+    : route.page === 'support' && /^q\//.test(route.subPath)
+      ? ['Ticket quick view'] // #/support/q/<id>: the panel shows the ticket number itself
+      : route.subPath.split('/').filter(Boolean).map(crumbLabel);
   const firstName = me.name.trim().split(/\s+/)[0] || me.name;
   const wide = page === 'support' && route.subPath.startsWith('tickets/');
 
   return (
+    <DeskNoticesProvider me={me}>
     <div className={`shell${collapsed && !isPhone ? ' collapsed' : ''}${drawerOpen ? ' drawer-open' : ''}`}>
       <a className="skip-link" href="#main">
         Skip to content
@@ -397,6 +401,7 @@ export function Shell({
 
           <div className="topbar-tools">
             <GlobalSearch me={me} />
+            <NotificationBell />
             {newItems.length > 0 && (
               <TopMenu
                 label="New"
@@ -522,6 +527,7 @@ export function Shell({
         </main>
       </div>
     </div>
+    </DeskNoticesProvider>
   );
 }
 

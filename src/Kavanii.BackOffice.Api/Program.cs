@@ -35,6 +35,7 @@ var isCli = args.Length > 0 && args[0] == CreateStaffCommand.Name;
 var builder = WebApplication.CreateBuilder(isCli ? [] : args);
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IdlePacer>(); // background loops slow down when nobody is using the Back Office
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
 builder.Services.AddBackOfficeDatabase();
@@ -99,7 +100,7 @@ if (!isCli) builder.Services.AddHostedService<BillingBackgroundService>();
 // Support desk and live chat (contract 6). Emails go through IEmailSender: Microsoft Graph or SMTP, else logged only.
 builder.Services.AddSignalR();
 builder.Services.AddSupportEmail(builder.Configuration, builder.Environment);
-builder.Services.AddSingleton<SupportLive>();
+builder.Services.AddScoped<SupportLive>(); // records ticket events with the request's database context
 builder.Services.AddSingleton<SupportOutboxSignal>();
 // The AI triage (when the AI module registers one) replaces the keyword triage.
 builder.Services.AddScoped<SupportDesk>(sp =>
@@ -173,6 +174,7 @@ if (await FirstAdminBootstrap.RunAsync(app.Services, app.Configuration) is { } b
     app.Logger.LogWarning("First Admin: {Result}", bootstrapped);
 
 app.UseForwardedHeaders();
+app.UseMiddleware<IdlePacingMiddleware>();
 app.UseMiddleware<VercelClientIpMiddleware>(); // only with ForwardedHeaders:TrustVercel (Dockerfile.vercel)
 app.UseExceptionHandler(); // ProblemDetails, never a stack trace
 app.UseMiddleware<SecurityHeadersMiddleware>();

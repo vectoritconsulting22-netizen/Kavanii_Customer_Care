@@ -113,10 +113,12 @@ public sealed class SupportOutboxSender(BackOfficeDbContext db, KavaniiServiceCl
 /// Runs the support outbox (and the automatic first look at new tickets, <see cref="TicketAutoReview"/>) straight after
 /// something is queued, and every 10 seconds anyway. Once at start it upgrades
 /// rows made before the service desk (<see cref="SupportDataUpgrade"/>); every minute it closes tickets resolved 7 days
-/// ago with no reply, and moves tickets away from owners who are on leave or no longer active.
+/// ago with no reply, and moves tickets away from owners who are on leave or no longer active. When nobody is using
+/// the Back Office it runs on the shared idle tick instead (<see cref="Infrastructure.IdlePacer"/>); something queued
+/// still runs it straight away.
 /// </summary>
 public sealed class SupportBackgroundService(IServiceScopeFactory scopes, IConfiguration configuration,
-    SupportOutboxSignal signal, ILogger<SupportBackgroundService> logger) : BackgroundService
+    SupportOutboxSignal signal, Infrastructure.IdlePacer pacer, ILogger<SupportBackgroundService> logger) : BackgroundService
 {
     public static readonly TimeSpan HousekeepingEvery = TimeSpan.FromMinutes(1);
 
@@ -158,7 +160,7 @@ public sealed class SupportBackgroundService(IServiceScopeFactory scopes, IConfi
                 logger.LogWarning(e, "The support background run failed; it will run again.");
             }
 
-            try { await signal.WaitAsync(every, stoppingToken); }
+            try { await pacer.WaitAsync(every, stoppingToken, (delay, ct) => signal.WaitAsync(delay, ct)); }
             catch (OperationCanceledException) { break; }
         }
     }
@@ -170,5 +172,7 @@ public sealed class SupportBackgroundService(IServiceScopeFactory scopes, IConfi
         await desk.AutoCloseConfirmedAsync(ct);
         await desk.AutoCloseIdleChatsAsync(ct);
         await desk.ReassignFromLeaveAsync(ct);
+        // SLA approaching or breached, said once per deadline, and the event log kept to 14 days (Command Centre).
+        await TicketSlaWatch.RunAsync(services, ct);
     }
 }

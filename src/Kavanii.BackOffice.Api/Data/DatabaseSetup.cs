@@ -63,6 +63,9 @@ public static class DatabaseSetup
             Username = user,
             Password = password,
             SslMode = Npgsql.SslMode.Require,
+            // Close unused connections after a minute, well before Neon stops an idle database (5 minutes), so the
+            // first query after it wakes never gets a connection Neon has already dropped.
+            ConnectionIdleLifetime = 60,
         }.ConnectionString;
     }
 

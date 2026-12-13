@@ -76,7 +76,8 @@ public sealed record StaffChatDto(Guid Id, string State, Guid? AgentId, string? 
 public sealed record StaffTicketRowDto(Guid Id, string Number, string Subject, string Status, string Source,
     Guid? PracticeId, string? PracticeName, string? RequesterName, string? RequesterEmail, Guid? AssigneeId,
     string? AssigneeName, string? ChatState, DateTime CreatedUtc, DateTime UpdatedUtc, string Priority,
-    string Severity, string? DeskCategory, string? AssignedTeam, SlaDto Sla, PriorityInfoDto? PriorityInfo = null);
+    string Severity, string? DeskCategory, string? AssignedTeam, SlaDto Sla, PriorityInfoDto? PriorityInfo = null,
+    string? Unread = null, DateTime? LastCustomerUtc = null);
 
 /// <summary>Who set the priority (ai, rules or agent), how sure the AI was, why, and whether an agent is to set it.</summary>
 public sealed record PriorityInfoDto(string? Source, double? Confidence, IReadOnlyList<string> Reasons, bool CheckNeeded,

@@ -1,0 +1,538 @@
+/* The Support Command Centre's ticket screen. Kavanii tokens only; compact, with words beside every colour. */
+
+/* With the quick view open the page uses the full width, so the list doesn't get squeezed. */
+.content:has(.sq-with-view) {
+  max-width: none;
+}
+
+.cc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.cc.sq-with-view {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 44%);
+}
+
+.sq-queue {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.sq-queue > * {
+  margin: 0;
+}
+
+.sq-head-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+button.sq-small,
+a.sq-small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+button.sq-small.on {
+  background: var(--accent-soft);
+}
+
+.sq-pad {
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+/* ---------- Cards ---------- */
+.sq-cards {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(104px, 1fr));
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scroll-snap-type: x proximity;
+}
+
+button.sq-card {
+  display: grid;
+  gap: 0.1rem;
+  justify-items: start;
+  min-height: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  scroll-snap-align: start;
+  white-space: normal;
+}
+
+button.sq-card:hover:not(:disabled) {
+  border-color: var(--accent-soft-border);
+  background: var(--accent-soft);
+}
+
+button.sq-card.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.sq-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sq-card-count {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.sq-card.new .sq-card-count {
+  color: var(--accent);
+}
+
+.sq-card.bad .sq-card-count {
+  color: var(--bad-text);
+}
+
+.sq-card.warn .sq-card-count {
+  color: var(--warn-text);
+}
+
+/* ---------- Filters ---------- */
+.sq-toolbar {
+  align-items: flex-end;
+}
+
+.sq-more {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+}
+
+/* ---------- Channels ---------- */
+.sq-channels {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.sq-channel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.sq-channel.hot {
+  border-color: var(--accent);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.sq-channel-head {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sq-channel-head button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+}
+
+.sq-channel-head button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.sq-channel.hot .sq-channel-head button {
+  background: var(--accent-soft);
+}
+
+.sq-channel-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+
+.sq-channel-count {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.sq-channel-when {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sq-channel.pulse {
+    animation: sq-pulse 1.5s ease-in-out 3;
+  }
+}
+
+@keyframes sq-pulse {
+  50% {
+    box-shadow:
+      inset 4px 0 0 var(--accent),
+      0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+}
+
+/* ---------- Tags ---------- */
+.sq-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  white-space: nowrap;
+}
+
+.sq-tag.new {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.sq-tag.reply {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.sq-tag.marked {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-soft-border);
+}
+
+.sq-tag.none {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.sq-tag.bad {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+
+.sq-tag.warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+/* ---------- Rows ---------- */
+.sq-table {
+  border-top: 1px solid var(--border);
+}
+
+.sq-table th,
+.sq-table td {
+  padding: 0.55rem 0.6rem;
+}
+
+.sq-table th.sq-col-dot,
+.sq-table td.sq-col-dot {
+  width: 18px;
+  padding-right: 0;
+}
+
+.sq-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-top: 0.35rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.sq-row.unread td {
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
+}
+
+.sq-row.unread .dk-subject {
+  font-weight: 700;
+}
+
+.sq-row.selected td {
+  background: var(--accent-soft);
+}
+
+.sq-row.selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sq-row .dk-ref {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sq-col-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.sq-actions {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.sq-icon,
+button.sq-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.sq-icon:hover,
+.sq-icon:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent-soft-border);
+  background: var(--accent-soft);
+}
+
+.sq-priority {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sq-priority.urgent {
+  color: var(--bad-text);
+}
+
+.sq-priority.high {
+  color: #c2410c;
+}
+
+:root[data-theme='dark'] .sq-priority.high {
+  color: #fdba74;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sq-priority.high {
+    color: #fdba74;
+  }
+}
+
+.sq-priority.medium {
+  color: var(--warn-text);
+}
+
+.sq-priority.low {
+  color: var(--muted);
+}
+
+.sq-priority-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.sq-table .sla-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sq-more-rows {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
+/* ---------- Quick view ---------- */
+.sq-view {
+  position: sticky;
+  top: calc(var(--topbar-height, 56px) + 0.75rem);
+  max-height: calc(100vh - var(--topbar-height, 56px) - 1.5rem);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.sq-view-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sq-view-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+.sq-view-meta .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sq-view-close {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+}
+
+.sq-view-actions,
+.sq-view-tabs,
+.sq-view-head > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.sq-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sq-view-tabs {
+  display: flex;
+  gap: 1rem;
+}
+
+.sq-view-tabs button {
+  min-height: 38px;
+  padding: 0.4rem 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.sq-view-tabs button[aria-selected='true'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.sq-view-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The workspace's panes, laid out to flow inside the panel instead of as full-height columns. */
+.sq-view .desk-main,
+.sq-view .desk-props {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+}
+
+.sq-view .desk-main-head {
+  padding: 0.85rem 0.85rem 0.5rem;
+}
+
+/* Tablets: the quick view slides over the list. Phones: it fills the screen, with Close as the way back. */
+@media (max-width: 1100px) {
+  .cc.sq-with-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sq-view {
+    position: fixed;
+    top: var(--topbar-height, 56px);
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: min(640px, 100vw);
+    max-height: none;
+    border-radius: 0;
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 600px) {
+  .sq-view {
+    top: 0;
+    width: 100vw;
+    z-index: 70;
+  }
+
+  .sq-cards {
+    grid-template-columns: repeat(9, minmax(92px, 1fr));
+  }
+
+  .sq-channel-when {
+    margin-left: 0;
+  }
+}
+
+/* Phones: rows become two-line cards (the shared responsive table), with the dot and actions inline. */
+@media (max-width: 760px) {
+  .sq-table td.sq-col-dot {
+    display: none;
+  }
+
+  .sq-row.unread {
+    border-left: 4px solid var(--accent);
+  }
+
+  .sq-table td.sq-col-actions {
+    width: auto;
+  }
+
+  .sq-table td.sq-col-actions::before {
+    display: none;
+  }
+}

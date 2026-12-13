@@ -29,6 +29,7 @@ public sealed class DatabaseSetupTests
         Assert.Equal("neondb_owner", built.Username);
         Assert.Equal("p;w=\"d", built.Password);
         Assert.Equal(SslMode.Require, built.SslMode);
+        Assert.Equal(60, built.ConnectionIdleLifetime); // closed before Neon stops an idle database
     }
 
     [Fact]
