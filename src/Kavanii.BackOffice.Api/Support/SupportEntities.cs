@@ -110,6 +110,12 @@ public sealed class SupportTicket
     /// <summary>Last activity of any kind (for sorting).</summary>
     public DateTime UpdatedUtc { get; set; }
 
+    /// <summary>
+    /// When the customer last wrote (the first message, then each reply, by any channel). An agent who read the ticket
+    /// before this sees it as a new reply (<see cref="TicketReads"/>).
+    /// </summary>
+    public DateTime? LastCustomerActivityUtc { get; set; }
+
     public DateTime? SolvedUtc { get; set; }
 
     public DateTime? ClosedUtc { get; set; }
@@ -750,6 +756,9 @@ public static class SupportAuditActions
     public const string Duplicate = "support.duplicate";
     public const string AutoAnswer = "support.auto-answer";
     public const string Junk = "support.junk";
+
+    /// <summary>An agent marked every ticket as read for themselves (D7: the only read-state change audited).</summary>
+    public const string ReadAll = "support.read-all";
     public const string Link = "support.link";
     public const string WorkItem = "support.work-item";
     public const string Triage = "support.triage";

@@ -100,7 +100,7 @@ if (!isCli) builder.Services.AddHostedService<BillingBackgroundService>();
 // Support desk and live chat (contract 6). Emails go through IEmailSender: Microsoft Graph or SMTP, else logged only.
 builder.Services.AddSignalR();
 builder.Services.AddSupportEmail(builder.Configuration, builder.Environment);
-builder.Services.AddSingleton<SupportLive>();
+builder.Services.AddScoped<SupportLive>(); // records ticket events with the request's database context
 builder.Services.AddSingleton<SupportOutboxSignal>();
 // The AI triage (when the AI module registers one) replaces the keyword triage.
 builder.Services.AddScoped<SupportDesk>(sp =>

@@ -78,6 +78,12 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
 
     public DbSet<SupportMacro> SupportMacros => Set<SupportMacro>();
 
+    public DbSet<SupportTicketRead> SupportTicketReads => Set<SupportTicketRead>();
+
+    public DbSet<SupportAgentSettings> SupportAgentSettings => Set<SupportAgentSettings>();
+
+    public DbSet<SupportTicketEvent> SupportTicketEvents => Set<SupportTicketEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         SupportModel.Configure(modelBuilder);

@@ -1,6 +1,6 @@
 // Types and labels for the phase 2 service desk (statuses, severity, SLA, assignment, triage, links, work items, CSAT).
 // Kept here rather than in api.ts so the support desk owns them.
-import type { Role, TicketDetail, TicketRow } from '../api';
+import { api, type Role, type TicketDetail, type TicketRow, type TicketSource } from '../api';
 
 export type DeskStatus =
   | 'new'
@@ -159,6 +159,67 @@ export interface DeskRow extends Omit<TicketRow, 'status'> {
   assignedTeam: string | null;
   sla: Sla;
   priorityInfo: PriorityInfo | null;
+  /** For the signed-in agent: never opened (new), the customer wrote since (reply), or marked unread. */
+  unread: UnreadKind | null;
+  lastCustomerUtc: string | null;
+}
+
+export type UnreadKind = 'new' | 'reply' | 'unread';
+
+/** The Command Centre's cards: fixed views, as the pills were. */
+export interface CardCounts {
+  all: number;
+  new: number;
+  mine: number;
+  unassigned: number;
+  priorityCheck: number;
+  overdue: number;
+  dueSoon: number;
+  pendingCustomer: number;
+  escalated: number;
+}
+
+/** One channel's numbers for the list's current filters: every matching ticket, not just a page. */
+export interface ChannelSummary {
+  source: TicketSource;
+  total: number;
+  new: number;
+  replies: number;
+  unread: number;
+  unassigned: number;
+  overdue: number;
+  dueSoon: number;
+  latestUtc: string | null;
+}
+
+export interface TicketSummary {
+  cards: CardCounts;
+  total: number;
+  channels: ChannelSummary[];
+  lastEventId: number;
+}
+
+export type TicketSort = 'activity' | 'sla' | 'priority' | 'created';
+
+/** One agent's notification choices, kept on the server (D4). */
+export interface NotificationPrefs {
+  sound: boolean;
+  desktop: boolean;
+  /** Only these channels pop up; null means every channel. */
+  channels: TicketSource[] | null;
+  assigned: boolean;
+  unassigned: boolean;
+  slaWarnings: boolean;
+  escalations: boolean;
+  replies: boolean;
+  sort: TicketSort;
+}
+
+export interface DeskSettings {
+  notifications: NotificationPrefs;
+  readAllBeforeUtc: string;
+  /** Can act on tickets: only they get pop-ups (D2). */
+  canAct: boolean;
 }
 
 export interface DeskPage {
@@ -342,3 +403,16 @@ export const slaStateLabels: Record<SlaState, string> = {
   met: 'Met',
   breached: 'Missed',
 };
+
+/** Marks a ticket read for the signed-in agent once it has been shown to them. Never changes the ticket itself. */
+export function markRead(ticketId: string): Promise<void> {
+  return api<unknown>(`/api/support/tickets/${ticketId}/read`, { method: 'POST' }).then(
+    () => undefined,
+    () => undefined, // Offline or view-only: it stays unread, nothing else is affected.
+  );
+}
+
+/** Marks a ticket unread again for the signed-in agent. */
+export function markUnread(ticketId: string): Promise<unknown> {
+  return api<unknown>(`/api/support/tickets/${ticketId}/unread`, { method: 'POST' });
+}

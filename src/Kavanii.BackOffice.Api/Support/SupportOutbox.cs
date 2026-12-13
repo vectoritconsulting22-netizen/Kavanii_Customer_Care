@@ -172,5 +172,7 @@ public sealed class SupportBackgroundService(IServiceScopeFactory scopes, IConfi
         await desk.AutoCloseConfirmedAsync(ct);
         await desk.AutoCloseIdleChatsAsync(ct);
         await desk.ReassignFromLeaveAsync(ct);
+        // SLA approaching or breached, said once per deadline, and the event log kept to 14 days (Command Centre).
+        await TicketSlaWatch.RunAsync(services, ct);
     }
 }

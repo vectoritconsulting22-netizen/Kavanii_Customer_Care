@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
-import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketSourceLabels, ticketPriorityLabels, type Agent, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority, type TicketSource } from '../api';
-import { useSupportLive } from '../live';
+import { api, P, can, canActOnSupport, errorMessage, formatDate, ticketPriorityLabels, type Agent, type Macro, type Me, type PracticeOption, type PracticeSummary, type TicketMessage, type TicketPriority } from '../api';
 import { TicketWorkspace } from './TicketWorkspace';
+import { TicketQueue } from './supportQueue';
 import { CategoriesView, RulesView, SlaView, TeamView } from './supportAdmin';
 import {
   deskStatuses,
@@ -12,7 +12,6 @@ import {
   statusLabel,
   statusTone,
   type DeskDetail,
-  type DeskPage,
   type DeskRow,
   prioritySourceLabels,
 } from './supportApi';
@@ -23,6 +22,9 @@ type AdminSection = (typeof adminSections)[number];
 
 export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
   const [section, id] = subPath.split('/');
+  // #/support/q/<id>: the queue with that ticket in the quick view. #/support/new: the queue showing unread tickets.
+  const openId = section === 'q' && id ? id : null;
+  const presetView = section === 'new' ? 'new' : null;
   const view =
     section === 'macros'
       ? 'macros'
@@ -76,7 +78,7 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
       {!canActOnSupport(me) && (
         <p className="notice dk-gap">You can look at tickets. Only Support staff and Admins can reply or make changes.</p>
       )}
-      {view === 'queue' && <TicketQueue />}
+      {view === 'queue' && <TicketQueue me={me} openId={openId} presetView={presetView} />}
       {view === 'macros' && <MacrosView canAct={canActOnSupport(me)} />}
       {view === 'rules' && <RulesView canEdit={isAdmin} />}
       {view === 'team' && <TeamView canEdit={isAdmin} />}
@@ -87,7 +89,7 @@ export function SupportPage({ me, subPath }: { me: Me; subPath: string }) {
 }
 
 const viewPurpose: Record<string, string> = {
-  queue: 'Every ticket from Kavanii, email and chat, newest activity first, with its SLA clock.',
+  queue: 'Every ticket from every channel, live: new ones stand out, unread first, with SLA clocks and quick actions.',
   macros: 'Saved replies the team can drop into a ticket and edit before sending.',
   rules: 'Who new tickets go to, tried in order until one matches.',
   team: 'Who is on the desk, their teams, skills and workload.',
@@ -155,7 +157,7 @@ const priorityTone: Record<TicketPriority, string> = { none: 'neutral', low: 'ne
 
 /** A coloured dot for the priority (nothing for "none"), with the word for screen readers or on request. */
 /** "AI", "agent" or "check" beside the priority in the queue: who set it, and whether an agent still needs to. */
-function PriorityBy({ info }: { info: DeskRow['priorityInfo'] }) {
+export function PriorityBy({ info }: { info: DeskRow['priorityInfo'] }) {
   if (!info?.source) return null;
   if (info.checkNeeded)
     return (
@@ -198,410 +200,6 @@ export function useAgents(): Agent[] {
       .catch(() => setAgents([]));
   }, []);
   return agents;
-}
-
-const pageSize = 50;
-
-// ---------- The queue ----------
-
-const queueViews: { value: string; label: string }[] = [
-  { value: '', label: 'All tickets' },
-  { value: 'mine', label: 'My tickets' },
-  { value: 'unassigned', label: 'Unassigned' },
-  { value: 'priority-check', label: 'AI unsure, agent to set' },
-  { value: 'overdue', label: 'Overdue SLA' },
-  { value: 'due-soon', label: 'Due soon' },
-  { value: 'pending-customer', label: 'Pending customer' },
-  { value: 'escalated', label: 'Escalated' },
-];
-
-const groupedKey = 'kb.support.groupByChannel';
-const collapsedKey = 'kb.support.collapsedChannels';
-
-/** Splits the page into one group per channel, in the order channels are listed; one unnamed group when not grouping. */
-function channelGroups(items: DeskRow[], grouped: boolean): { source: TicketSource | null; items: DeskRow[] }[] {
-  if (!grouped) return [{ source: null, items }];
-  return (Object.keys(ticketSourceLabels) as TicketSource[])
-    .map((source) => ({ source, items: items.filter((t) => t.source === source) }))
-    .filter((g) => g.items.length > 0);
-}
-
-function TicketQueue() {
-  const agents = useAgents();
-  const [data, setData] = useState<DeskPage | null>(null);
-  const [queue, setQueue] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState('active');
-  const [assignee, setAssignee] = useState('anyone');
-  const [priority, setPriority] = useState('');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [reload, setReload] = useState(0);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), status, assignee });
-    if (query) params.set('search', query);
-    if (priority) params.set('priority', priority);
-    if (queue) params.set('view', queue);
-    api<DeskPage>(`/api/support/tickets?${params}`)
-      .then((r) => {
-        if (cancelled) return;
-        setData(r);
-        setError(null);
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [page, status, assignee, priority, query, queue, reload]);
-
-  // How many active tickets sit in each saved view, for the counts on the pills.
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      queueViews.map((v) => {
-        const params = new URLSearchParams({
-          page: '1',
-          pageSize: '1',
-          status: v.value === 'pending-customer' || v.value === 'escalated' ? 'all' : 'active',
-        });
-        if (v.value) params.set('view', v.value);
-        return api<DeskPage>(`/api/support/tickets?${params}`)
-          .then((r) => [v.value, r.total] as [string, number])
-          .catch(() => null);
-      }),
-    ).then((rows) => {
-      if (!cancelled) setCounts(Object.fromEntries(rows.filter((r): r is [string, number] => r !== null)));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [reload]);
-
-  // Search as you type, a moment after the typing stops.
-  useEffect(() => {
-    const q = search.trim();
-    if (q === query) return;
-    const timer = window.setTimeout(() => {
-      setPage(1);
-      setQuery(q);
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [search, query]);
-
-  const refresh = useCallback(() => setReload((r) => r + 1), []);
-  const live = useSupportLive((c) => c.kind !== 'presence' && refresh(), refresh, 60000, 15000);
-
-  function submitSearch(event: FormEvent) {
-    event.preventDefault();
-    setPage(1);
-    setQuery(search.trim());
-  }
-
-  const filtered = query !== '' || status !== 'active' || assignee !== 'anyone' || priority !== '';
-  function clearFilters() {
-    setPage(1);
-    setSearch('');
-    setQuery('');
-    setStatus('active');
-    setAssignee('anyone');
-    setPriority('');
-  }
-
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-
-  // Grouping by channel, and which channel groups are folded away, are remembered on this computer.
-  const [grouped, setGrouped] = useState(() => localStorage.getItem(groupedKey) !== 'off');
-  const [collapsed, setCollapsed] = useState<TicketSource[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(collapsedKey) ?? '[]');
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
-  function setGroupedSaved(on: boolean) {
-    setGrouped(on);
-    localStorage.setItem(groupedKey, on ? 'on' : 'off');
-  }
-  function setCollapsedSaved(next: TicketSource[]) {
-    setCollapsed(next);
-    localStorage.setItem(collapsedKey, JSON.stringify(next));
-  }
-  function toggleGroup(source: TicketSource) {
-    setCollapsedSaved(collapsed.includes(source) ? collapsed.filter((s) => s !== source) : [...collapsed, source]);
-  }
-
-  return (
-    <section className="card dk-queue" aria-labelledby="queue-heading" aria-busy={loading}>
-      <div className="dk-card-head">
-        <h2 id="queue-heading">Tickets</h2>
-        <p className="dk-live small">
-          <span className={`dk-live-dot${live ? ' on' : ''}`} aria-hidden="true" />
-          {live ? 'Updates as they happen.' : 'Checks for updates every 15 seconds.'}
-        </p>
-      </div>
-      <div className="dk-pills" role="group" aria-label="Views">
-        {queueViews.map((v) => (
-          <button
-            key={v.value}
-            type="button"
-            className={`dk-pill${queue === v.value ? ' on' : ''}${v.value === 'overdue' && (counts[v.value] ?? 0) > 0 ? ' alarm' : ''}`}
-            aria-pressed={queue === v.value}
-            onClick={() => {
-              setPage(1);
-              setQueue(v.value);
-            }}
-          >
-            {v.label}
-            {counts[v.value] !== undefined && (
-              <span className="dk-pill-count">
-                {counts[v.value]}
-                <span className="visually-hidden"> active</span>
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-      <form className="dk-toolbar" onSubmit={submitSearch} role="search">
-        <div className="dk-search">
-          <label htmlFor="ticket-search" className="visually-hidden">
-            Search by ticket number, subject, practice, name or email
-          </label>
-          <SearchIcon />
-          <input
-            id="ticket-search"
-            type="search"
-            placeholder="Search KAV-2026-000123, subject, practice or email"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <button type="submit" className="visually-hidden">
-            Search
-          </button>
-        </div>
-        <div className="dk-filter">
-          <label htmlFor="ticket-status">Status</label>
-          <select
-            id="ticket-status"
-            value={status}
-            onChange={(e) => {
-              setPage(1);
-              setStatus(e.target.value);
-            }}
-          >
-            <option value="active">Active (not resolved)</option>
-            {deskStatuses.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel(s)}
-              </option>
-            ))}
-            <option value="all">All</option>
-          </select>
-        </div>
-        <div className="dk-filter">
-          <label htmlFor="ticket-assignee">Assigned to</label>
-          <select
-            id="ticket-assignee"
-            value={assignee}
-            onChange={(e) => {
-              setPage(1);
-              setAssignee(e.target.value);
-            }}
-          >
-            <option value="anyone">Anyone</option>
-            <option value="me">Me</option>
-            <option value="none">Nobody yet</option>
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="dk-filter">
-          <label htmlFor="ticket-priority">Priority</label>
-          <select
-            id="ticket-priority"
-            value={priority}
-            onChange={(e) => {
-              setPage(1);
-              setPriority(e.target.value);
-            }}
-          >
-            <option value="">Any</option>
-            {(Object.keys(ticketPriorityLabels) as TicketPriority[]).map((p) => (
-              <option key={p} value={p}>
-                {ticketPriorityLabels[p]}
-              </option>
-            ))}
-          </select>
-        </div>
-        {filtered && (
-          <button type="button" className="link dk-clear" onClick={clearFilters}>
-            Clear filters
-          </button>
-        )}
-      </form>
-
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {loading && !data && <p className="dk-loading">Loading tickets…</p>}
-      {data && data.items.length === 0 && (
-        <div className="dk-empty">
-          <p className="dk-empty-title">No tickets match</p>
-          <p className="muted small">
-            {filtered ? 'Try another view, or clear the search and filters.' : 'Nothing in this view right now.'}
-          </p>
-          {filtered && (
-            <button type="button" className="secondary" onClick={clearFilters}>
-              Clear filters
-            </button>
-          )}
-        </div>
-      )}
-      {data && data.items.length > 0 && (
-        <>
-          <div className="dk-count-row">
-            <p className="muted small dk-count" role="status">
-              {data.total} {data.total === 1 ? 'ticket' : 'tickets'}, latest activity first
-              {grouped ? ', grouped by channel.' : '.'}
-            </p>
-            <div className="dk-group-actions">
-              {grouped && (
-                <>
-                  <button type="button" className="link" onClick={() => setCollapsedSaved([])}>
-                    Expand all
-                  </button>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => setCollapsedSaved([...new Set(data.items.map((t) => t.source))])}
-                  >
-                    Collapse all
-                  </button>
-                </>
-              )}
-              <label className="dk-group-switch">
-                <input type="checkbox" checked={grouped} onChange={(e) => setGroupedSaved(e.target.checked)} />
-                Group by channel
-              </label>
-            </div>
-          </div>
-          <table className={`responsive dk-table${loading ? ' dk-stale' : ''}`}>
-            <thead>
-              <tr>
-                <th scope="col">Ticket</th>
-                <th scope="col">Status</th>
-                <th scope="col">Severity</th>
-                <th scope="col">Priority</th>
-                <th scope="col">SLA</th>
-                <th scope="col">Assigned to</th>
-                <th scope="col">Last activity</th>
-              </tr>
-            </thead>
-            {channelGroups(data.items, grouped).map((g) => {
-              const shut = g.source !== null && collapsed.includes(g.source);
-              return (
-            <tbody key={g.source ?? 'all'}>
-              {g.source !== null && (
-                <tr className="dk-group">
-                  <th scope="rowgroup" colSpan={7}>
-                    <button
-                      type="button"
-                      className="dk-group-toggle"
-                      aria-expanded={!shut}
-                      onClick={() => toggleGroup(g.source!)}
-                    >
-                      <span className={`dk-chevron${shut ? '' : ' open'}`} aria-hidden="true" />
-                      {ticketSourceLabels[g.source]}
-                      <span className="dk-group-count">
-                        {g.items.length} {g.items.length === 1 ? 'ticket' : 'tickets'}
-                        {pages > 1 && ' on this page'}
-                      </span>
-                    </button>
-                  </th>
-                </tr>
-              )}
-              {!shut && g.items.map((t) => (
-                <tr key={t.id} className="dk-row" onClick={rowOpens(`#/support/tickets/${t.id}`)}>
-                  <td data-label="Ticket" className="dk-ticket-cell">
-                    <span className="dk-ref">{t.number}</span>
-                    <a href={`#/support/tickets/${t.id}`} className="dk-subject">
-                      {t.subject}
-                    </a>
-                    <span className="dk-requester">
-                      {t.requesterName ?? t.requesterEmail ?? 'Unknown requester'}
-                      <span className="muted">
-                        {' · '}
-                        {t.practiceName ?? 'No practice linked'}
-                        {' · '}
-                        {ticketSourceLabels[t.source]}
-                        {t.chatState === 'waiting' && ' · chat waiting'}
-                        {t.chatState === 'active' && ' · chat in progress'}
-                      </span>
-                    </span>
-                  </td>
-                  <td data-label="Status">
-                    <TicketStatusBadge status={t.status} />
-                  </td>
-                  <td data-label="Severity">
-                    <SeverityTag severity={t.severity} />
-                  </td>
-                  <td data-label="Priority">
-                    <PriorityMark priority={t.priority} badge />
-                    <PriorityBy info={t.priorityInfo} />
-                  </td>
-                  <td data-label="SLA">
-                    <SlaMark row={t} />
-                  </td>
-                  <td data-label="Assigned to">
-                    {t.assigneeName ? (
-                      <span className="dk-person">
-                        <span className="dk-avatar sm" aria-hidden="true">
-                          {initials(t.assigneeName)}
-                        </span>
-                        {t.assigneeName}
-                      </span>
-                    ) : (
-                      <span className="muted">Nobody</span>
-                    )}
-                  </td>
-                  <td data-label="Last activity" className="dk-when">
-                    {formatDate(t.updatedUtc)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-              );
-            })}
-          </table>
-        </>
-      )}
-      {data && pages > 1 && (
-        <div className="row pager">
-          <button type="button" className="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Previous
-          </button>
-          <span>
-            Page {page} of {pages}
-          </span>
-          <button type="button" className="secondary" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-            Next
-          </button>
-        </div>
-      )}
-    </section>
-  );
 }
 
 export function SearchIcon() {
