@@ -6,6 +6,7 @@ import {
   errorMessage,
   formatDate,
   formatDay,
+  formatTrialEnd,
   formatMoney,
   gstOf,
   intervalLabel,
@@ -156,7 +157,7 @@ function AccountHeader({
         {trial && (
           <div>
             <dt>Trial ends</dt>
-            <dd>{formatDay(a.trialEndsUtc)}</dd>
+            <dd>{formatTrialEnd(a.trialEndsUtc)}</dd>
           </div>
         )}
         <div>
@@ -237,7 +238,7 @@ function SubscriptionCard({ account: a }: { account: AccountDetail }) {
             {a.status === 'grace_period' && (
               <Fact label="Last day to pay">{formatDay(a.graceEndsUtc ?? null, 'Not set')}. Suspended after that if still unpaid.</Fact>
             )}
-            <Fact label="Trial ends">{formatDay(a.trialEndsUtc)}</Fact>
+            <Fact label="Trial ends">{formatTrialEnd(a.trialEndsUtc)}</Fact>
             <Fact label="Current period ends">
               {formatDay(a.currentPeriodEndUtc)}
               {a.cancelAtPeriodEnd && <span className="badge warn"> Cancels then</span>}
@@ -620,7 +621,7 @@ function Actions({ me, account: a, onDone }: { me: Me; account: AccountDetail; o
           item(
             'extend',
             'Extend trial',
-            a.hasLiveSubscription ? 'Set in Stripe' : trialOpen ? `Ends ${formatDay(a.trialEndsUtc)}` : 'Only for trials',
+            a.hasLiveSubscription ? 'Set in Stripe' : trialOpen ? `Ends ${formatTrialEnd(a.trialEndsUtc)}` : 'Only for trials',
             <ExtendTrial account={a} onDone={onDone} />,
           ),
           item('credits', 'Add trial credits', 'More AI credits to try AI features', <TrialCreditsAction account={a} />),
@@ -713,7 +714,7 @@ function ExtendTrial({ account: a, onDone }: { account: AccountDetail; onDone: D
     if (!date) return;
     const shown = formatDay(`${date}T00:00:00Z`);
     const ok = await ask(
-      `Extend ${a.practiceName}'s trial to ${shown}?\n\nThis changes Kavanii only: the practice keeps full access until that day. Nothing is charged and nothing changes in Stripe.`,
+      `Extend ${a.practiceName}'s trial to ${shown}?\n\nThis changes Kavanii only: the practice keeps full access to the end of that day (Sydney time). Nothing is charged and nothing changes in Stripe.`,
     );
     if (!ok) return;
     setBusy(true);

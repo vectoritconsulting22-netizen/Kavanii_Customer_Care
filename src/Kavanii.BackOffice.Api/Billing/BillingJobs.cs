@@ -94,7 +94,7 @@ public sealed record KavaniiSyncResult(int Seen, int Created, int Renamed, int T
 /// every trial is sent to Kavanii once so both show the same days left.
 /// </summary>
 public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceClient kavanii, BillingService billing,
-    TimeProvider clock, ILogger<KavaniiPracticeSync> logger)
+    TimeProvider clock, ILogger<KavaniiPracticeSync> logger, AuditLog audit)
 {
     /// <summary>A trial end filled in now is never sooner than this, so nobody is locked out without the reminders.</summary>
     public const int MinimumDaysWhenFilled = 7;
@@ -125,6 +125,8 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                 var everSent = (await db.KavaniiOutbox.Where(o => ids.Contains(o.PracticeId)).Select(o => o.PracticeId)
                     .Distinct().ToListAsync(ct)).ToHashSet();
                 var now = clock.GetUtcNow().UtcDateTime;
+                // Trial ends set here, for the audit log once the page is saved (defect 84).
+                var trialEndsSet = new List<(BillingAccount Account, DateTime? FromKavanii)>();
 
                 foreach (var practice in result.Items.DistinctBy(p => p.PracticeId))
                 {
@@ -147,6 +149,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                             db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.System, null, "Trial end filled in for Kavanii.");
                             account.TrialEndsUtc = FilledTrialEnd(account, kavaniiSummary?.Subscription?.TrialEndsAt, trialDays, now);
                             account.UpdatedUtc = now;
+                            trialEndsSet.Add((account, kavaniiSummary?.Subscription?.TrialEndsAt));
                             await billing.EnqueuePushAsync(account, ct);
                             trialsSent++;
                         }
@@ -171,7 +174,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                         Status = status,
                         Places = 1,
                         Interval = BillingIntervals.Month,
-                        TrialEndsUtc = summary?.Subscription?.TrialEndsAt is { } t ? AsUtc(t) : null,
+                        TrialEndsUtc = summary?.Subscription?.TrialEndsAt is { } t && t.Year > 2000 ? TrialDates.FromKavanii(t) : null,
                         // A practice that was on Zoho Billing: kept for the Zoho imports and the owner's "add your card" note.
                         ZohoSubscriptionId = ZohoMove.ZohoId(summary?.Subscription?.Id),
                         MovedFromZohoUtc = ZohoMove.ZohoId(summary?.Subscription?.Id) is null ? null : now,
@@ -185,6 +188,7 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                     if (BillingStatuses.IsTrial(added.Status))
                     {
                         added.TrialEndsUtc = FilledTrialEnd(added, summary?.Subscription?.TrialEndsAt, trialDays, now);
+                        trialEndsSet.Add((added, summary?.Subscription?.TrialEndsAt));
                         await billing.EnqueuePushAsync(added, ct);
                         trialsSent++;
                     }
@@ -195,6 +199,9 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                 }
 
                 await db.SaveChangesAsync(ct);
+                foreach (var (account, fromKavanii) in trialEndsSet)
+                    await audit.WriteAsync(AuditActorTypes.System, "billing-sync", "Kavanii sync", BillingAuditActions.TrialEnd,
+                        $"{account.PracticeName} ({account.PracticeId})", AuditStatus.Success, TrialEndDetail(account.TrialEndsUtc, fromKavanii));
                 if (page * result.PageSize >= result.Total || result.PageSize <= 0) break;
             }
 
@@ -228,12 +235,24 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
     public static DateTime FilledTrialEnd(BillingAccount account, DateTime? kavaniiTrialEnd, int trialDays, DateTime now)
     {
         if (account.TrialEndsUtc is { } existing) return existing;
-        if (kavaniiTrialEnd is { } k && k.Year > 2000) return AsUtc(k);
+        // Kavanii's value is the exact end, or (older Kavanii) the last day, which runs to the end of that day (defect 84).
+        if (kavaniiTrialEnd is { } k && k.Year > 2000) return TrialDates.FromKavanii(k);
         var start = account.TrialStartedUtc ?? account.RegisteredUtc ?? account.CreatedUtc;
         if (start == default) start = now;
         var ends = start.AddDays(trialDays);
         var earliest = now.AddDays(MinimumDaysWhenFilled);
         return ends < earliest ? earliest : ends;
+    }
+
+    /// <summary>"Trial end set to 2026-12-26 13:00 UTC (last day 26 Dec 2026 in Sydney); Kavanii sent 2026-12-26 00:00."</summary>
+    public static string TrialEndDetail(DateTime? endsUtc, DateTime? fromKavanii)
+    {
+        if (endsUtc is not { } ends) return "No trial end set.";
+        var lastDay = TimeZoneInfo.ConvertTimeFromUtc(ends.AddSeconds(-1), TrialDates.Zone);
+        var text = $"Trial end set to {ends:yyyy-MM-dd HH:mm} UTC (last day {lastDay:d MMM yyyy} in Sydney)";
+        return fromKavanii is { } k && k.Year > 2000
+            ? $"{text}; Kavanii sent {k:yyyy-MM-dd HH:mm}{(k.Kind == DateTimeKind.Utc ? " UTC" : "")}."
+            : $"{text}; worked out from the trial start and length.";
     }
 
     private static DateTime AsUtc(DateTime t) =>
@@ -434,6 +453,8 @@ public static class BillingAuditActions
     public const string KavaniiRefresh = "billing.kavanii-refresh";
     public const string Webhook = "billing.stripe-webhook";
     public const string ExtendTrial = "billing.extend-trial";
+    /// <summary>A trial end set by the Kavanii sync (defect 84).</summary>
+    public const string TrialEnd = "billing.trial-end";
     public const string LegacyPrice = "billing.legacy-price";
     public const string CancelAtPeriodEnd = "billing.cancel-at-period-end";
     public const string Resume = "billing.resume";

@@ -398,7 +398,8 @@ public static class BillingStaffEndpoints
         var now = clock.GetUtcNow().UtcDateTime;
         if (request?.TrialEndsUtc is not { } wanted)
             return Problem(StatusCodes.Status400BadRequest, "Choose the date the trial should end.");
-        var ends = wanted.Kind == DateTimeKind.Local ? wanted.ToUniversalTime() : DateTime.SpecifyKind(wanted, DateTimeKind.Utc);
+        // A picked date keeps access to the end of that day in Sydney, not to 11 am on it (defect 84).
+        var ends = TrialDates.FromStaffChoice(wanted);
         if (ends <= now) return Problem(StatusCodes.Status400BadRequest, "The new trial end must be in the future.");
         if (ends - now > LongestTrialExtension)
             return Problem(StatusCodes.Status400BadRequest, "A trial can be extended by up to a year from today.");

@@ -64,7 +64,7 @@ public sealed class ZohoMove(BackOfficeDbContext db, KavaniiServiceClient kavani
             var before = Snapshot(account);
             account.Status = BillingStatuses.FromKavanii(sub.Status);
             await PlanAlignment.AlignAsync(db, account, summary, ct);
-            if (sub.TrialEndsAt is { } t && t.Year > 2000) account.TrialEndsUtc = AsUtc(t);
+            if (sub.TrialEndsAt is { } t && t.Year > 2000) account.TrialEndsUtc = TrialDates.FromKavanii(t);
             if (ZohoId(sub.Id) is { } zohoId)
             {
                 account.ZohoSubscriptionId = zohoId;
@@ -610,9 +610,6 @@ public sealed class ZohoMove(BackOfficeDbContext db, KavaniiServiceClient kavani
         if (problems.Count < MaxProblems) problems.Add(text);
         else if (problems.Count == MaxProblems) problems.Add("…and more. Fix the lines above and run it again to see the rest.");
     }
-
-    private static DateTime AsUtc(DateTime t) =>
-        t.Kind == DateTimeKind.Local ? t.ToUniversalTime() : DateTime.SpecifyKind(t, DateTimeKind.Utc);
 
     private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
 }
