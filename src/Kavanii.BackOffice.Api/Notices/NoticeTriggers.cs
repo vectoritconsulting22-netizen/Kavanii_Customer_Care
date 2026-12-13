@@ -224,9 +224,9 @@ public static partial class NoticeText
 
     public static string Cut(string value, int max) => value.Length <= max ? value : value[..(max - 1)] + "…";
 
-    public static string Day(DateTime value) => value.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("en-AU"));
+    public static string Day(DateTime value) => Infrastructure.AuCulture.Day(value);
 
-    public static string Month(DateTime value) => value.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("en-AU"));
+    public static string Month(DateTime value) => Infrastructure.AuCulture.Month(value);
 
     public static string Money(long cents) => (cents / 100m).ToString("$#,##0.00", CultureInfo.InvariantCulture);
 

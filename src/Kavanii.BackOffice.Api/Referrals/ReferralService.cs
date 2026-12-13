@@ -526,6 +526,6 @@ public sealed class ReferralService(
 
     private static string? Cut(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 
-    /// <summary>"13 December 2026". The server runs with invariant globalization, so en-AU can't be loaded there.</summary>
-    private static string Day(DateTime value) => value.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>"13 December 2026".</summary>
+    private static string Day(DateTime value) => Infrastructure.AuCulture.Day(value);
 }

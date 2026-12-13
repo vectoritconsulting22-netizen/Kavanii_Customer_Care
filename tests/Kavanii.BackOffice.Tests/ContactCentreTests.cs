@@ -802,7 +802,7 @@ public sealed class ContactCentreOutboundGateTests
 
     private static DateTime SydneyToUtc(int year, int month, int day, int hour) =>
         TimeZoneInfo.ConvertTimeToUtc(new DateTime(year, month, day, hour, 0, 0, DateTimeKind.Unspecified),
-            TimeZoneInfo.FindSystemTimeZoneById("Australia/Sydney"));
+            SupportHours.FindZone("Australia/Sydney")!);
 
     [Fact]
     public void Allowed_only_with_consent_not_DNC_and_within_hours_where_the_callee_is()
@@ -824,7 +824,7 @@ public sealed class ContactCentreOutboundGateTests
 
         // 9:30am in Sydney is 6:30am in Perth: a mobile (any zone) or an 08 number can't be called yet.
         var sydney930 = TimeZoneInfo.ConvertTimeToUtc(new DateTime(2026, 12, 8, 9, 30, 0),
-            TimeZoneInfo.FindSystemTimeZoneById("Australia/Sydney"));
+            SupportHours.FindZone("Australia/Sydney")!);
         Assert.False(OutboundAiGate.Check(true, Consented, "+61412345678", null, sydney930, NoHolidays).Allowed);
         Assert.False(OutboundAiGate.Check(true, Consented, "+61890001234", null, sydney930, NoHolidays).Allowed);
         Assert.True(OutboundAiGate.Check(true, Consented, "+61412345678", "Australia/Sydney", sydney930, NoHolidays).Allowed);

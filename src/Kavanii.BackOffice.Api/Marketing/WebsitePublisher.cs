@@ -121,12 +121,31 @@ public sealed partial class WebsitePublisher(IHttpClientFactory http, ILogger<We
 
     public static string Slug(string text)
     {
-        var plain = new string(text.ToLowerInvariant().Normalize(NormalizationForm.FormKD)
-            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()); // é -> e
+        var plain = Fold(text.ToLowerInvariant()); // é -> e
         var s = SlugChars().Replace(plain, "-").Trim('-');
         s = Regex.Replace(s, "-{2,}", "-");
         if (s.Length > 80) s = s[..80].TrimEnd('-');
         return s.Length == 0 ? "post" : s;
+    }
+
+    // The server runs without ICU, where Normalize can't split é into e + accent, so common accented letters
+    // are mapped by hand.
+    private const string Accented = "àáâãäåāăąçćčďđèéêëēėęěìíîïīįłñńňòóôõöøōőŕřśšşťţùúûüūůűųýÿźżž";
+    private const string Plain = "aaaaaaaaacccddeeeeeeeeiiiiiilnnnoooooooorrsssttuuuuuuuuyyzzz";
+
+    private static string Fold(string text)
+    {
+        var sb = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            var i = Accented.IndexOf(c);
+            if (i >= 0) sb.Append(Plain[i]);
+            else if (c == 'ß') sb.Append("ss");
+            else if (c == 'æ') sb.Append("ae");
+            else if (c == 'œ') sb.Append("oe");
+            else sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     /// <summary>The Markdown file: YAML front matter then the body. Strings are quoted so nothing in them breaks the YAML.</summary>

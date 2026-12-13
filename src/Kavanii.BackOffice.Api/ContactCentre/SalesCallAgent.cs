@@ -342,7 +342,7 @@ public static partial class SalesCallAgent
         var tz = SupportHours.FindZone(zone)!;
         var local = TimeZoneInfo.ConvertTimeFromUtc(atUtc, tz);
         var city = zone.Split('/').Last().Replace('_', ' ');
-        return $"{local.ToString("dddd d MMMM 'at' h:mm tt", CultureInfo.GetCultureInfo("en-AU"))} {city} time";
+        return $"{local.ToString("dddd d MMMM 'at' h:mm tt", Infrastructure.AuCulture.Culture)} {city} time";
     }
 
     // ---------- What people say ----------

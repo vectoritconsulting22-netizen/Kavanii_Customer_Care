@@ -212,7 +212,7 @@ public sealed class BillingReminderService(
     private static string Where(Notices.NoticeSend send, string? to) =>
         send.Route == Notices.NoticeRoutes.Email ? $"by email to {to}" : "through Kavanii to the practice owners";
 
-    private static string Day(DateTime value) => value.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("en-AU"));
+    private static string Day(DateTime value) => value.ToString("d MMMM yyyy", Infrastructure.AuCulture.Culture);
 
     private static string? Cut(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 }

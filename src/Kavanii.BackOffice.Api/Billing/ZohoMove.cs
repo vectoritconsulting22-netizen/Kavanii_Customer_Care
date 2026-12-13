@@ -722,7 +722,7 @@ public sealed class ZohoCsv
     {
         var v = (value ?? "").Trim();
         if (v.Length == 0) return null;
-        if (DateTime.TryParseExact(v, DateFormats, CultureInfo.GetCultureInfo("en-AU"), DateTimeStyles.AllowWhiteSpaces, out var d))
+        if (DateTime.TryParseExact(v, DateFormats, Infrastructure.AuCulture.Culture, DateTimeStyles.AllowWhiteSpaces, out var d))
             return DateTime.SpecifyKind(d.Date, DateTimeKind.Utc);
         return null;
     }

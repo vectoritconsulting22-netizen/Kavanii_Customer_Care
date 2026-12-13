@@ -429,5 +429,5 @@ public static partial class MarketingEndpoints
         return added;
     }
 
-    internal static string Money(long cents) => (cents / 100m).ToString("C0", CultureInfo.GetCultureInfo("en-AU"));
+    internal static string Money(long cents) => (cents / 100m).ToString("C0", Infrastructure.AuCulture.Culture);
 }

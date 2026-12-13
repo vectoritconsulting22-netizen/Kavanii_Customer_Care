@@ -7,7 +7,7 @@ namespace Kavanii.BackOffice.Api.Analytics;
 /// <summary>Revenue analytics as CSV, Excel and a printable HTML report (print to PDF from the browser).</summary>
 public static class RevenueExports
 {
-    private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
+    private static readonly CultureInfo Au = Infrastructure.AuCulture.Culture;
 
     public static string Dollars(long cents) => (cents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
 

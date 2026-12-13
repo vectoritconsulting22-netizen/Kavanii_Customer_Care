@@ -50,7 +50,7 @@ public static class PromotionCodes
 {
     public const int MaxCodeLength = 40;
     public const string InvalidCode = "invalid_promotion_code";
-    private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
+    private static readonly CultureInfo Au = Infrastructure.AuCulture.Culture;
 
     /// <summary>The live promotion for <paramref name="code"/> if this practice can use it on this plan, or a plain reason why not.</summary>
     public static async Task<(Promotion? Promotion, string? Error)> CheckAsync(BackOfficeDbContext db, BillingAccount account,
