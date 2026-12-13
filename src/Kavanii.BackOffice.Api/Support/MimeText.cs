@@ -3,7 +3,7 @@ using System.Text;
 namespace Kavanii.BackOffice.Api.Support;
 
 /// <summary>
-/// A plain-text email as MIME (RFC 5322), for sending through Microsoft Graph with the desk's own threading headers.
+/// An email (plain text, or plain text and HTML as multipart/alternative) as MIME (RFC 5322), for sending through Microsoft Graph with the desk's own threading headers.
 /// Header values never carry line breaks (a subject typed by a customer can't add headers); anything outside plain
 /// ASCII is sent as UTF-8 encoded words, and the body as base64.
 /// </summary>
@@ -26,15 +26,61 @@ public static class MimeText
             Header("References", Bare(email.InReplyTo));
         }
         Header("MIME-Version", "1.0");
-        Header("Content-Type", "text/plain; charset=utf-8");
-        Header("Content-Transfer-Encoding", "base64");
-        sb.Append("\r\n");
+        if (email.Html is null)
+        {
+            Part(sb, "text/plain", email.Text);
+            return sb.ToString();
+        }
 
-        var body = email.Text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
-        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(body));
+        // Plain text first, HTML last: mail apps show the last part they can. When the HTML shows the logo, the
+        // alternatives and the logo travel together as multipart/related.
+        var withLogo = SupportEmailBody.UsesLogo(email.Html);
+        var related = "kav-rel-" + Guid.NewGuid().ToString("N");
+        var alternative = "kav-alt-" + Guid.NewGuid().ToString("N");
+        if (withLogo)
+        {
+            Header("Content-Type", $"multipart/related; type=\"multipart/alternative\"; boundary=\"{related}\"");
+            sb.Append("\r\n");
+            sb.Append("--").Append(related).Append("\r\n");
+            sb.Append("Content-Type: multipart/alternative; boundary=\"").Append(alternative).Append("\"\r\n\r\n");
+        }
+        else
+        {
+            Header("Content-Type", $"multipart/alternative; boundary=\"{alternative}\"");
+            sb.Append("\r\n");
+        }
+        sb.Append("--").Append(alternative).Append("\r\n");
+        Part(sb, "text/plain", email.Text);
+        sb.Append("--").Append(alternative).Append("\r\n");
+        Part(sb, "text/html", email.Html);
+        sb.Append("--").Append(alternative).Append("--\r\n");
+        if (withLogo)
+        {
+            sb.Append("--").Append(related).Append("\r\n");
+            sb.Append("Content-Type: image/png; name=\"kavanii-logo.png\"\r\n");
+            sb.Append("Content-ID: <").Append(SupportEmailBody.LogoCid).Append(">\r\n");
+            sb.Append("Content-Disposition: inline; filename=\"kavanii-logo.png\"\r\n");
+            Base64(sb, SupportEmailBody.Logo);
+            sb.Append("--").Append(related).Append("--\r\n");
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>A text body part's headers, a blank line, then its content as base64 (CRLF line ends).</summary>
+    private static void Part(StringBuilder sb, string type, string content)
+    {
+        sb.Append("Content-Type: ").Append(type).Append("; charset=utf-8\r\n");
+        var body = content.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", "\r\n");
+        Base64(sb, Encoding.UTF8.GetBytes(body));
+    }
+
+    /// <summary>The transfer-encoding header, a blank line, then the bytes as base64 in 76-character lines.</summary>
+    private static void Base64(StringBuilder sb, byte[] bytes)
+    {
+        sb.Append("Content-Transfer-Encoding: base64\r\n\r\n");
+        var encoded = Convert.ToBase64String(bytes);
         for (var i = 0; i < encoded.Length; i += 76)
             sb.Append(encoded, i, Math.Min(76, encoded.Length - i)).Append("\r\n");
-        return sb.ToString();
     }
 
     /// <summary>"Name" &lt;address&gt;, or just the address.</summary>

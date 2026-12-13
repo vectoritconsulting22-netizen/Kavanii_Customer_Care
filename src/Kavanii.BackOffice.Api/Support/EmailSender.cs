@@ -32,11 +32,12 @@ public sealed class SmtpOptions
 }
 
 /// <summary>
-/// An email to a customer. Text only: the agent's words, the ticket number and a footer. <see cref="Cc"/> holds the
+/// An email to a customer: the agent's words, who sent it and the ticket block (<see cref="SupportEmailBody"/>), as
+/// plain text and, when set, as <see cref="Html"/> too (sent as multipart/alternative). <see cref="Cc"/> holds the
 /// ticket's secondary contacts on a "Reply all".
 /// </summary>
 public sealed record OutboundEmail(string To, string? ToName, string Subject, string Text, string MessageId, string? InReplyTo,
-    IReadOnlyList<string>? Cc = null);
+    IReadOnlyList<string>? Cc = null, string? Html = null);
 
 public interface IEmailSender
 {
@@ -83,6 +84,17 @@ public sealed class SmtpEmailSender(Microsoft.Extensions.Options.IOptionsMonitor
             Body = email.Text,
             IsBodyHtml = false,
         };
+        if (email.Html is not null)
+        {
+            var html = AlternateView.CreateAlternateViewFromString(email.Html, System.Text.Encoding.UTF8,
+                System.Net.Mime.MediaTypeNames.Text.Html);
+            if (SupportEmailBody.UsesLogo(email.Html))
+                html.LinkedResources.Add(new LinkedResource(new MemoryStream(SupportEmailBody.Logo), "image/png")
+                {
+                    ContentId = SupportEmailBody.LogoCid,
+                });
+            message.AlternateViews.Add(html);
+        }
         message.To.Add(new MailAddress(email.To, email.ToName));
         // Replies go to the support mailbox the desk reads (when it's a different address), so they thread onto the ticket.
         var mailbox = MailboxSettings.From(configuration).Address;

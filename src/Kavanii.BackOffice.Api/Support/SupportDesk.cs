@@ -870,17 +870,14 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
         var lastInbound = db.SupportMessages.AsNoTracking()
             .Where(m => m.TicketId == ticket.Id && m.Channel == MessageChannels.Email && m.EmailMessageId != null)
             .OrderByDescending(m => m.Id).Select(m => m.EmailMessageId).FirstOrDefault();
-        var text = message.Text.TrimEnd() + "\n\n" +
-                   (message.From == MessageFrom.Support ? $"{FirstName(message.AuthorName)}, Kavanii support"
-                       : message.AuthorName == "Kavanii support" ? "Kavanii support" : $"{message.AuthorName}, Kavanii support") +
-                   "\n\n" +
-                   $"Ticket {ticket.NumberText}. Reply to this email to add to your ticket, or see it in Kavanii under " +
-                   "Support, My support tickets.\nPlease don't include patient names or health details.";
+        var signer = SupportEmailBody.Signer(message.From, message.AuthorName);
+        var text = SupportEmailBody.Text(message.Text, signer, ticket.NumberText, ticket.Subject);
+        var html = SupportEmailBody.Html(message.Text, signer, ticket.NumberText, ticket.Subject);
         var cc = replyAll
             ? SupportText.SplitList(ticket.CcEmails).Where(e => e != ticket.RequesterEmail).ToList()
             : [];
         var outbound = new OutboundEmail(ticket.RequesterEmail!, ticket.RequesterName,
-            $"[{ticket.NumberText}] {ticket.Subject}", text, messageId, lastInbound, cc.Count > 0 ? cc : null);
+            $"[{ticket.NumberText}] {ticket.Subject}", text, messageId, lastInbound, cc.Count > 0 ? cc : null, html);
         db.SupportOutbox.Add(new SupportOutbox
         {
             Kind = OutboxKinds.Email, PracticeId = ticket.PracticeId, TicketId = ticket.Id,

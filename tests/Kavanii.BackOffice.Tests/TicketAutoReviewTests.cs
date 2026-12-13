@@ -106,7 +106,8 @@ public sealed class TicketAutoReviewTests
         Assert.Contains($"Changing {word} reminder times", answer.Text);
         var email = Assert.Single(await Emails(host, t.Id));
         Assert.Equal("jo@clinic.test", email.To);
-        Assert.Contains($"{ChatAssistant.Name}, Kavanii support", email.Text);
+        Assert.Contains($"{ChatAssistant.Name}\n{SupportEmailBody.Team}\n", email.Text);
+        Assert.Contains("<html", email.Html);
         // Customer-sensitive: only ever the Australian-hosted provider, at the ticket-answer purpose.
         Assert.Contains(au.Requests, r => r.System.Contains("first look at a new support ticket"));
 
@@ -155,7 +156,8 @@ public sealed class TicketAutoReviewTests
         Assert.Contains(messages, m => m.Visibility == MessageVisibility.Internal && m.Text.Contains("It's a fault"));
         var email = Assert.Single(await Emails(host, t.Id));
         Assert.Contains("has been assigned to Sam", email.Text);
-        Assert.Contains("\nKavanii support\n", email.Text); // not "Kavanii, Kavanii support"
+        Assert.Contains("\n\n" + SupportEmailBody.Team + "\n", email.Text); // the team signs, not "Kavanii, Kavanii support"
+        Assert.DoesNotContain("Kavanii,", email.Text);
         var decision = await host.WithDb(db => db.Set<AssignmentDecision>().AsNoTracking().SingleAsync(d => d.TicketId == t.Id));
         Assert.Contains("least busy", decision.Reason);
         Assert.Contains("Busy Bee (3 open)", decision.Candidates);
