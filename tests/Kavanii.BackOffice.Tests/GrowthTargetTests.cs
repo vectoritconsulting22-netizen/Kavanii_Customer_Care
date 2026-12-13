@@ -105,7 +105,7 @@ public sealed class GrowthTargetTests(BackOfficeFactory factory) : IClassFixture
         var marketing = await factory.SignedInClient(StaffRole.Marketing);
 
         var first = await Json(await sales.GetAsync("/api/marketing/target"));
-        Assert.Equal(100, first.GetProperty("targetCustomers").GetInt32());
+        Assert.Equal(GrowthTargetRules.DefaultCustomers, first.GetProperty("targetCustomers").GetInt32());
         Assert.Equal("2027-12-31", first.GetProperty("targetDate").GetString());
         Assert.Equal(5, first.GetProperty("rates").GetArrayLength());
         Assert.Equal(GrowthTargetService.HistoryMonths + 1, first.GetProperty("months").GetArrayLength());

@@ -79,7 +79,7 @@ public sealed record GrowthTargetDto(
 /// </summary>
 public static class GrowthTargetRules
 {
-    public const int DefaultCustomers = 100;
+    public const int DefaultCustomers = 300;
     public static readonly DateOnly DefaultDate = new(2027, 12, 31);
 
     /// <summary>Planning estimates used until there's enough data (and nobody has set a rate). Shown as estimates.</summary>

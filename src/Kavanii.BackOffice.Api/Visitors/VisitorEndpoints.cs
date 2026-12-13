@@ -88,6 +88,9 @@ public sealed class VisitRecorder(BackOfficeDbContext db, IConfiguration configu
                         session.UtmCampaign = page.UtmCampaign;
                         session.UtmTerm = page.UtmTerm;
                         session.UtmContent = page.UtmContent;
+                        session.Gclid = page.Gclid;
+                        session.Fbclid = page.Fbclid;
+                        session.ClickAtUtc = page.Gclid is not null || page.Fbclid is not null ? now : null;
                         session.Channel = page.Channel(session.ReferrerHost);
                     }
                     session.PageViews++;

@@ -59,6 +59,15 @@ public sealed class WebSession
     public string? UtmTerm { get; set; }
     public string? UtmContent { get; set; }
 
+    /// <summary>Google Ads click id from the landing page (gclid), for reporting trials and paying practices back to Google Ads.</summary>
+    public string? Gclid { get; set; }
+
+    /// <summary>Meta click id from the landing page (fbclid), for the Meta Conversions API.</summary>
+    public string? Fbclid { get; set; }
+
+    /// <summary>When the ad click landed (the first page view carrying a click id).</summary>
+    public DateTime? ClickAtUtc { get; set; }
+
     /// <summary>ISO country code (AU), from the hosting edge's location headers.</summary>
     public string? Country { get; set; }
 
@@ -210,6 +219,8 @@ internal sealed class WebSessionConfiguration : IEntityTypeConfiguration<WebSess
         e.Property(x => x.UtmCampaign).HasMaxLength(200);
         e.Property(x => x.UtmTerm).HasMaxLength(200);
         e.Property(x => x.UtmContent).HasMaxLength(200);
+        e.Property(x => x.Gclid).HasMaxLength(200);
+        e.Property(x => x.Fbclid).HasMaxLength(300);
         e.Property(x => x.Country).HasMaxLength(2);
         e.Property(x => x.Region).HasMaxLength(10);
         e.Property(x => x.City).HasMaxLength(100);

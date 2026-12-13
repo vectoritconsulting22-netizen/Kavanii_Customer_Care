@@ -193,7 +193,8 @@ public static partial class VisitorRules
             medium = "cpc";
             source ??= "google";
         }
-        return new PageAddress(Cut(path, 300), source, medium, Q("utm_campaign", 200), Q("utm_term", 200), Q("utm_content", 200));
+        return new PageAddress(Cut(path, 300), source, medium, Q("utm_campaign", 200), Q("utm_term", 200), Q("utm_content", 200),
+            Q("gclid", 200), Q("fbclid", 300));
     }
 
     /// <summary>The referring site's host, or null when there's none or it's the same website (an internal link).</summary>
@@ -279,8 +280,10 @@ public static partial class VisitorRules
 }
 
 /// <summary>A page address as kept: path and UTM tags only.</summary>
+/// <param name="Gclid">Google Ads click id, kept so a trial or paying practice can be reported back to Google Ads.</param>
+/// <param name="Fbclid">Meta click id, kept for the same reason (sent to Meta as fbc).</param>
 public sealed record PageAddress(string? Path, string? UtmSource, string? UtmMedium, string? UtmCampaign, string? UtmTerm,
-    string? UtmContent)
+    string? UtmContent, string? Gclid = null, string? Fbclid = null)
 {
     public bool HasUtm => UtmSource is not null || UtmMedium is not null || UtmCampaign is not null;
 

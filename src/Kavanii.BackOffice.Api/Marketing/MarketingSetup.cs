@@ -20,6 +20,7 @@ public static class MarketingSetup
         services.AddSingleton<PlacesClient>();
         services.AddSingleton<GoogleReportsClient>();
         services.AddSingleton<GoogleAdsManager>();
+        services.AddScoped<AdConversionService>();
         services.AddSingleton<AdSpendApis>();
         services.AddSingleton<UnsubscribeTokens>();
         services.AddScoped<MarketingAudience>();

@@ -160,6 +160,11 @@ public static partial class MarketingEndpoints
         MapAdsManagerEndpoints(view, manage);
         MapAbTestEndpoints(app, view, manage);
         MapStrategyEndpoints(view);
+        MapScorecardEndpoints(view, manage);
+        MapSatisfactionEndpoints(app, view);
+        MapPartnerEndpoints(view, manage);
+        MapMigrationEndpoints(view, manage);
+        MapConversionEndpoints(view, manage);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>

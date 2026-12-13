@@ -28,6 +28,23 @@ export const marketingAreas: MarketingArea[] = [
     ],
   },
   {
+    id: 'strategy',
+    label: 'Strategy scorecard',
+    icon: 'flag',
+    purpose:
+      'The marketing strategy’s KPIs against target, the go/no-go checks and roadmap, what marketing costs, and the programmes behind it.',
+    tabs: [
+      { id: 'scorecard', label: 'Scorecard' },
+      { id: 'roadmap', label: 'Roadmap & checks' },
+      { id: 'costs', label: 'Costs & channels' },
+      { id: 'strategy', label: 'Budget suggestions' },
+      { id: 'satisfaction', label: 'Satisfaction (NPS)' },
+      { id: 'partners', label: 'Partners' },
+      { id: 'migrations', label: 'Migrations' },
+      { id: 'conversions', label: 'Conversion feedback' },
+    ],
+  },
+  {
     id: 'pipeline',
     label: 'Leads & prospects',
     icon: 'funnel',
@@ -95,7 +112,6 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'analytics', label: 'Analytics' },
       { id: 'ads', label: 'Ads' },
       { id: 'ad-changes', label: 'Ad changes' },
-      { id: 'strategy', label: 'Strategy' },
     ],
   },
 ];

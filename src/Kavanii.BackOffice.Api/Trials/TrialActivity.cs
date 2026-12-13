@@ -108,6 +108,12 @@ public sealed class TrialActivitySync(BackOfficeDbContext db, KavaniiServiceClie
                       (last is not null && (a.LastActiveUtc is null || last > a.LastActiveUtc));
         a.OnboardingPercent = pct;
         a.OnboardingSteps = done;
+        // The first time every step is done: the trial is activated (strategy KPI: 60% within 7 days of starting).
+        if (a.ActivatedUtc is null && steps.Count > 0 && steps.All(s => s.Done))
+        {
+            a.ActivatedUtc = now;
+            changed = true;
+        }
         if (last is not null && (a.LastActiveUtc is null || last > a.LastActiveUtc)) a.LastActiveUtc = last;
         a.ActivitySyncedUtc = now;
         // The owner has confirmed their email (contract 7.5): the trial proper starts.

@@ -53,6 +53,7 @@ public static class MarketingJobs
         }
         await SeoDataRules.DailyAsync(sp, now, ct);
         await AdsManager.DailyAsync(sp, now, ct);
+        await AdConversionService.DailyAsync(sp, ct);
         await MarketingEndpoints.RefreshCommandAsync(db, now, ct);
         return new MarketingDailyResult(refreshed, cleared, snapshots, linked, rescored, scError);
     }

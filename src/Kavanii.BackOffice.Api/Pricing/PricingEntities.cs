@@ -129,6 +129,9 @@ public sealed class Promotion
     /// <summary>The live promotion this one replaced, when a live code was edited.</summary>
     public Guid? ReplacesId { get; set; }
 
+    /// <summary>The marketing partner (association, consultant, accountant) this code belongs to, for partner reporting.</summary>
+    public Guid? PartnerId { get; set; }
+
     /// <summary>Times used, from Stripe when known; 0 otherwise.</summary>
     public int Redemptions { get; set; }
 

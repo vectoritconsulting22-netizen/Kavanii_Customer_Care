@@ -191,6 +191,21 @@ public static class GrowthSettingsCatalog
             new("LinkedInAds:ApiVersion", "API version", "text", "YYYYMM. Default 202510. LinkedIn retires versions after a year.", "202510"),
         ], Testable: true, Note: "Spend must be in A$; an account billed in another currency is refused. The CSV import still works."),
 
+        new("conversions", "Conversion feedback",
+            "Tells GA4, Google Ads and Meta which visits became trials and paying practices, so ads optimise for customers.",
+        [
+            new(ConversionSettings.Ga4MeasurementIdKey, "GA4 measurement ID", "text", "GA4 → Admin → Data streams → the web stream.", "G-XXXXXXX"),
+            new(ConversionSettings.Ga4ApiSecretKey, "GA4 Measurement Protocol API secret", "secret",
+                "GA4 → Admin → Data streams → Measurement Protocol API secrets."),
+            new(ConversionSettings.GoogleAdsTrialActionKey, "Google Ads trial conversion action ID", "text",
+                "Google Ads → Goals → Conversions: an \"Import, other data sources (clicks)\" action. Numbers only.", "123456789"),
+            new(ConversionSettings.GoogleAdsPaidActionKey, "Google Ads paying-practice conversion action ID", "text", null, "123456789"),
+            new(ConversionSettings.MetaPixelIdKey, "Meta pixel (dataset) ID", "text", "Events Manager → Data sources.", "1234567890"),
+            new(ConversionSettings.MetaAccessTokenKey, "Meta Conversions API token", "secret", "Falls back to the Meta Ads access token."),
+            new(ConversionSettings.MetaHashedEmailKey, "Send the owner's hashed email to Meta", "bool",
+                "Off by default. Only turn on if the privacy policy says practice contact details are shared, hashed, with ad platforms."),
+        ], Note: "Google Ads uses the Google Ads connection above. Platforms not set up record events as simulated; nothing is sent."),
+
         new("identity", "Sender details and reviews", "Who marketing messages come from (Spam Act) and where review requests point.",
         [
             new("Marketing:SenderName", "Sender name", "text", null, "Kavanii Pty Ltd"),

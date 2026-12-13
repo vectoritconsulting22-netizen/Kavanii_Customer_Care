@@ -1,4 +1,4 @@
-# Kavanii ↔ Back Office API contract (v11)
+# Kavanii ↔ Back Office API contract (v12)
 
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
@@ -20,6 +20,9 @@ Neither app reads the other's database.
   Office decides grace and suspension. 5.9: promotion codes on Kavanii's Plan page.
 - v11: the practice referral program (section 12; approved 13 Dec 2026, decisions D1 to D8). 11.1 takes an optional
   `referralCode`; two new notice triggers (9.2).
+- v12: the in-app satisfaction rating (section 13; strategy tracking approved 13 Dec 2026). Optional for Kavanii: the
+  Back Office's NPS, promoter referral asks and detractor calls start when ratings arrive. The onboarding steps in 7.5
+  now also mark a trial "activated" the first time all of them are done.
 
 ## 1. Authentication (both directions, same rules)
 
@@ -844,3 +847,33 @@ of it (the existing "a discount is already waiting" answer).
 Two notices arrive through 9.1 like any other: `referral_joined` ("Bayview Physio joined with your link") when a practice
 joins with the code, and `referral_rewarded` ("You've earned $100.00 off") when the referrer's discount is on its next
 invoice. Both link to `/settings/subscription`.
+
+## 13. Satisfaction rating (v12)
+
+Kavanii asks practice users "How likely are you to recommend Kavanii to another practice?" (0 to 10) in the app, at
+moments it chooses (for example 30 days after the first paid invoice, then every 6 months), and sends each answer here.
+The Back Office works out NPS from each practice's latest rating, asks promoters (9 to 10) for a referral and a review,
+and asks staff to call detractors (0 to 6). Practices never see the score from the Back Office.
+
+### 13.1 Kavanii: send a rating
+
+`POST {backoffice}/api/v1/practices/{practiceId}/satisfaction` (scope `subscriptions.write`)
+
+```json
+{ "score": 9, "comment": "Claims are so much faster", "ratedUtc": "2026-12-14T03:00:00Z",
+  "ratingId": "rt_8f2c…", "role": "owner" }
+```
+
+Only `score` (whole number 0 to 10) is required. `comment` is cut to 1,000 characters. `ratedUtc` defaults to now and
+is ignored if it's in the future or more than a year ago. `ratingId` (up to 100 characters) makes retries safe: the same
+id for the same practice is recorded once. `role` is the rater's role in the practice (`owner`, `practice-manager`,
+`practitioner`, `reception`; up to 40 characters).
+
+200 `{ "recorded": true, "duplicate": false, "band": "promoter" | "passive" | "detractor" }`. 400 `invalid_request`
+(no score, out of range, or `ratingId` too long). 404 `not_found` for an unknown practice.
+
+### 13.2 Activation (7.5)
+
+No new call. When the onboarding steps Kavanii reports in the practice summary (7.5) are all done for the first time,
+the Back Office records the trial as activated. The strategy's target is 60% of trials activated within 7 days of
+starting, so report a step as done as soon as it happens. Trials that started before 14 Dec 2026 count as unknown.

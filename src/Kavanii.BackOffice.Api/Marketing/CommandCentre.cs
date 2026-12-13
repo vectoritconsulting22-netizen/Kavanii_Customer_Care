@@ -40,6 +40,10 @@ public static class RecommendationSources
     public const string ReviewAlert = "review-alert";
     public const string HotLead = Visitors.ChatIntelligenceCandidates.HotLeadSource;
     public const string WebsiteChat = Visitors.ChatIntelligenceCandidates.WebsiteChatSource;
+    public const string StrategyGate = "strategy-gate";
+    public const string StrategyRoadmap = "strategy-roadmap";
+    public const string StrategyKpi = "strategy-kpi";
+    public const string PromoterAsk = "promoter-ask";
 }
 
 public static class RecommendationImpacts
@@ -258,6 +262,8 @@ public sealed class CommandCentre(BackOfficeDbContext db)
         list.AddRange(await AdsManager.CandidatesAsync(db, now, ct));
         list.AddRange(await AbTests.CandidatesAsync(db, now, ct));
         list.AddRange(await StrategyPlanner.CandidatesAsync(db, now, ct));
+        list.AddRange(await ScorecardService.CandidatesAsync(db, now, ct));
+        list.AddRange(await SatisfactionRules.CandidatesAsync(db, now, ct));
         list.AddRange(await Visitors.ChatIntelligenceCandidates.CandidatesAsync(db, now, ct));
         return list;
     }

@@ -118,6 +118,12 @@ public sealed class BillingAccount
     /// <summary>Onboarding steps done, as Kavanii reports them (comma-separated keys from TrialOnboarding).</summary>
     public string? OnboardingSteps { get; set; }
 
+    /// <summary>
+    /// When Kavanii first reported every onboarding step done (the strategy's "activated trial"). Recorded from 14 Dec 2026;
+    /// trials before that have no value and count as unknown.
+    /// </summary>
+    public DateTime? ActivatedUtc { get; set; }
+
     /// <summary>When onboarding and last-active were last read from Kavanii (null: typed in by staff, or never).</summary>
     public DateTime? ActivitySyncedUtc { get; set; }
 

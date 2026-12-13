@@ -248,6 +248,34 @@ public sealed class GoogleAdsManager(IHttpClientFactory http, GoogleAuth auth)
             ["updateMask"] = "status",
         }, ct);
 
+    /// <summary>
+    /// Reports one ad click that became a trial or a paying practice (offline click conversion). Returns null when Google took
+    /// it, or Google's partial-failure message.
+    /// </summary>
+    public async Task<string?> UploadClickConversionAsync(MarketingSettings s, string conversionActionId, string gclid, DateTime atUtc,
+        decimal? valueDollars, string orderId, CancellationToken ct)
+    {
+        if (!s.Ads.Connected) throw new NotConnectedException(s.Ads);
+        var token = await auth.AdsTokenAsync(s, ct);
+        var conversion = new JsonObject
+        {
+            ["gclid"] = gclid,
+            ["conversionAction"] = $"customers/{s.AdsCustomerId}/conversionActions/{conversionActionId}",
+            ["conversionDateTime"] = atUtc.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "+00:00",
+            ["orderId"] = orderId,
+        };
+        if (valueDollars is { } v)
+        {
+            conversion["conversionValue"] = (double)v;
+            conversion["currencyCode"] = "AUD";
+        }
+        var text = await PostAsync(s, $"{Customer(s)}:uploadClickConversions", token,
+            new JsonObject { ["conversions"] = new JsonArray(conversion), ["partialFailure"] = true }, ct);
+        using var doc = JsonDocument.Parse(text);
+        return doc.RootElement.TryGetProperty("partialFailureError", out var err) && err.ValueKind == JsonValueKind.Object &&
+               err.TryGetProperty("message", out var m) ? m.GetString() : null;
+    }
+
     private async Task<string?> MutateAsync(MarketingSettings s, string service, JsonObject operation, CancellationToken ct)
     {
         if (!s.Ads.Connected) throw new NotConnectedException(s.Ads);

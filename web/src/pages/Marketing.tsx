@@ -20,6 +20,8 @@ import { AiSignalsTab, LocalTab, SocialTab } from './marketingSocial';
 import { AdChangesTab } from './marketingAdChanges';
 import { AbTestsTab } from './marketingAbTests';
 import { StrategyTab } from './marketingStrategy';
+import { CostsTab, RoadmapTab, ScorecardTab } from './marketingScorecard';
+import { ConversionsTab, MigrationsTab, PartnersTab, SatisfactionTab } from './marketingStrategyOps';
 import { ScoringTab, WebInsightsTab } from './marketingWebInsights';
 import { LiveVisitorsTab } from './marketingLiveVisitors';
 import { ErrorText, PageHeader, Skeleton } from './marketingShared';
@@ -126,6 +128,13 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'ad-changes' && <AdChangesTab manage={manage} />}
           {tab === 'ab-tests' && <AbTestsTab manage={manage} id={id} />}
           {tab === 'strategy' && <StrategyTab />}
+          {tab === 'scorecard' && <ScorecardTab manage={manage} />}
+          {tab === 'roadmap' && <RoadmapTab manage={manage} />}
+          {tab === 'costs' && <CostsTab manage={manage} />}
+          {tab === 'satisfaction' && <SatisfactionTab />}
+          {tab === 'partners' && <PartnersTab />}
+          {tab === 'migrations' && <MigrationsTab canDelete={manageAll} />}
+          {tab === 'conversions' && <ConversionsTab manage={manage} />}
           {tab === 'web-insights' && <WebInsightsTab me={me} />}
           {tab === 'visitors' && <LiveVisitorsTab me={me} />}
           {tab === 'scoring' && <ScoringTab me={me} />}

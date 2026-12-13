@@ -40,9 +40,14 @@ public static class StrategyRules
     /// <paramref name="neededPerMonth"/> and <paramref name="atPacePerMonth"/> come from the growth target.
     /// </summary>
     public static List<StrategySuggestion> Suggestions(AttributionReport report, int days, decimal? neededPerMonth,
-        decimal? atPacePerMonth)
+        decimal? atPacePerMonth, ScorecardHold? hold = null)
     {
         var list = new List<StrategySuggestion>();
+
+        // A failed go/no-go check holds spend: no suggestion to add budget until it's fixed (moving budget is still fine).
+        if (hold is { Holding: true })
+            list.Add(new("hold", "Hold spend: a go/no-go check failed", hold.Reason ?? "A strategy check failed.",
+                $"Failing: {string.Join(", ", hold.Gates)}. See the Scorecard tab.", null, "high"));
         var perMonth = 30.4m / Math.Max(1, days);
         var totals = report.Totals;
         var avgMrr = totals.Customers > 0 ? totals.MrrCents / 100m / totals.Customers : (decimal?)null;
@@ -84,7 +89,7 @@ public static class StrategyRules
                 Math.Round(paid.AdSpend * perMonth * ShiftShare, 0), "medium"));
 
         // The growth target: is there a gap, and what would closing it with paid ads cost at today's CAC?
-        if (neededPerMonth is { } need && atPacePerMonth is { } pace && need > pace)
+        if (neededPerMonth is { } need && atPacePerMonth is { } pace && need > pace && hold is not { Holding: true })
         {
             var gap = need - pace;
             if (paid?.CacDollars is { } cac && paid.RoiPercent is >= 0)
@@ -133,7 +138,8 @@ public static class StrategyPlanner
         GrowthTargetDto? target = null;
         try { target = await new GrowthTargetService(db).BuildAsync(now, ct); }
         catch (InvalidOperationException) { /* no forecast yet: plan without the target */ }
-        var suggestions = StrategyRules.Suggestions(report, days, target?.PerMonth.Customers, target?.NewCustomersPerMonthAtPace);
+        var hold = await new ScorecardService(db).HoldAsync(now, ct);
+        var suggestions = StrategyRules.Suggestions(report, days, target?.PerMonth.Customers, target?.NewCustomersPerMonthAtPace, hold);
         return (report, suggestions, target, days);
     }
 
@@ -174,6 +180,15 @@ public static class StrategyPlanner
             if (t.EndedUtc is { } e && e >= startUtc && e < endUtc)
                 list.Add(new(DateOnly.FromDateTime(e), "ab-test", $"A/B test “{t.Name}” ends", null, t.Status, $"#/marketing/ab-tests/{t.Id}"));
         }
+        // The strategy roadmap's due dates and go/no-go checks.
+        var roadmap = await db.Set<RoadmapItem>().AsNoTracking().Where(r => r.DueDate >= first && r.DueDate <= last)
+            .Select(r => new { r.DueDate, r.Title, r.Status }).ToListAsync(ct);
+        foreach (var r in roadmap)
+            list.Add(new(r.DueDate!.Value, "roadmap", $"Due: {r.Title}", null, r.Status, "#/marketing/scorecard"));
+        var gates = await db.Set<StrategyGate>().AsNoTracking().Where(g => g.CheckDate >= first && g.CheckDate <= last)
+            .Select(g => new { g.CheckDate, g.Name, g.Decision }).ToListAsync(ct);
+        foreach (var g in gates)
+            list.Add(new(g.CheckDate, "gate", $"Go/no-go: {g.Name}", null, g.Decision ?? "scheduled", "#/marketing/scorecard"));
         return list.OrderBy(e => e.Date).ThenBy(e => e.Kind).ThenBy(e => e.Title).ToList();
     }
 
