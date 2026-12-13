@@ -153,10 +153,11 @@ public static class EngageSetup
 
 /// <summary>
 /// Every 15 minutes (Jobs:EngageMinutes): enrols and sends due nurture steps, and refreshes Google reviews once a day.
-/// Off when Jobs:Engage is false (tests).
+/// On the shared idle tick when nobody is using the Back Office (<see cref="Infrastructure.IdlePacer"/>). Off when
+/// Jobs:Engage is false (tests).
 /// </summary>
 public sealed class EngageJobsService(IServiceProvider services, IConfiguration configuration, TimeProvider clock,
-    ILogger<EngageJobsService> logger) : BackgroundService
+    Infrastructure.IdlePacer pacer, ILogger<EngageJobsService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -174,7 +175,7 @@ public sealed class EngageJobsService(IServiceProvider services, IConfiguration 
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) { logger.LogWarning(e, "The nurture job failed; it runs again in {Minutes} minutes.", minutes); }
-            try { await Task.Delay(TimeSpan.FromMinutes(minutes), clock, stoppingToken); }
+            try { await pacer.WaitAsync(TimeSpan.FromMinutes(minutes), stoppingToken); }
             catch (OperationCanceledException) { break; }
         }
     }

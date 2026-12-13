@@ -27,9 +27,12 @@ public static class VisitorSetup
     }
 }
 
-/// <summary>Every 15 minutes (Jobs:ChatIntelligenceMinutes): website chat summaries, chat leads and hot-lead emails.</summary>
+/// <summary>
+/// Every 15 minutes (Jobs:ChatIntelligenceMinutes): website chat summaries, chat leads and hot-lead emails. On the
+/// shared idle tick when nobody is using the Back Office (<see cref="Infrastructure.IdlePacer"/>).
+/// </summary>
 public sealed class ChatIntelligenceService(IServiceProvider services, IConfiguration configuration, TimeProvider clock,
-    ILogger<ChatIntelligenceService> logger) : BackgroundService
+    Infrastructure.IdlePacer pacer, ILogger<ChatIntelligenceService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -46,7 +49,7 @@ public sealed class ChatIntelligenceService(IServiceProvider services, IConfigur
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) { logger.LogWarning(e, "Website chat intelligence failed; it runs again in {Minutes} minutes.", minutes); }
-            try { await Task.Delay(TimeSpan.FromMinutes(minutes), clock, stoppingToken); }
+            try { await pacer.WaitAsync(TimeSpan.FromMinutes(minutes), stoppingToken); }
             catch (OperationCanceledException) { break; }
         }
     }

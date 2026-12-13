@@ -104,18 +104,21 @@ public sealed class StoredSettingsStore : IConfigurationSource
 
 /// <summary>
 /// Picks up settings saved on another server (several containers can run at once): checks every
-/// <c>Settings:RefreshSeconds</c> (default 60; 0 = off) and reloads when something changed.
+/// <c>Settings:RefreshSeconds</c> (default 60; 0 = off) and reloads when something changed. Slower when nobody is
+/// using the Back Office (<see cref="Infrastructure.IdlePacer"/>).
 /// </summary>
 public sealed class StoredSettingsRefresher(StoredSettingsStore store, IServiceProvider services, IConfiguration config,
-    ILogger<StoredSettingsRefresher> logger) : BackgroundService
+    Infrastructure.IdlePacer pacer, ILogger<StoredSettingsRefresher> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var seconds = config.GetValue("Settings:RefreshSeconds", 60);
         if (seconds <= 0) return;
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(10, seconds)));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        var every = TimeSpan.FromSeconds(Math.Max(10, seconds));
+        while (!stoppingToken.IsCancellationRequested)
         {
+            try { await pacer.WaitAsync(every, stoppingToken); }
+            catch (OperationCanceledException) { break; }
             try
             {
                 await using var scope = services.CreateAsyncScope();

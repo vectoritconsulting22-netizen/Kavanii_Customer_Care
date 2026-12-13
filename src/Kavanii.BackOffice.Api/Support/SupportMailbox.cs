@@ -374,9 +374,12 @@ public static class SupportMailboxReader
     }
 }
 
-/// <summary>Checks the support mailbox every <c>Email:Mailbox:PollSeconds</c> (default 60, at least 30).</summary>
+/// <summary>
+/// Checks the support mailbox every <c>Email:Mailbox:PollSeconds</c> (default 60, at least 30); on the shared idle
+/// tick when nobody is using the Back Office (<see cref="Infrastructure.IdlePacer"/>).
+/// </summary>
 public sealed class SupportMailboxService(IServiceScopeFactory scopes, IConfiguration configuration,
-    ILogger<SupportMailboxService> logger) : BackgroundService
+    Infrastructure.IdlePacer pacer, ILogger<SupportMailboxService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -396,7 +399,7 @@ public sealed class SupportMailboxService(IServiceScopeFactory scopes, IConfigur
             {
                 logger.LogWarning(e, "The support mailbox check failed; it will run again.");
             }
-            try { await Task.Delay(TimeSpan.FromSeconds(MailboxSettings.From(configuration).PollSeconds), stoppingToken); }
+            try { await pacer.WaitAsync(TimeSpan.FromSeconds(MailboxSettings.From(configuration).PollSeconds), stoppingToken); }
             catch (OperationCanceledException) { break; }
         }
     }

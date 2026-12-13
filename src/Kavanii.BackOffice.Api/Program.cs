@@ -35,6 +35,7 @@ var isCli = args.Length > 0 && args[0] == CreateStaffCommand.Name;
 var builder = WebApplication.CreateBuilder(isCli ? [] : args);
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IdlePacer>(); // background loops slow down when nobody is using the Back Office
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
 builder.Services.AddBackOfficeDatabase();
@@ -173,6 +174,7 @@ if (await FirstAdminBootstrap.RunAsync(app.Services, app.Configuration) is { } b
     app.Logger.LogWarning("First Admin: {Result}", bootstrapped);
 
 app.UseForwardedHeaders();
+app.UseMiddleware<IdlePacingMiddleware>();
 app.UseMiddleware<VercelClientIpMiddleware>(); // only with ForwardedHeaders:TrustVercel (Dockerfile.vercel)
 app.UseExceptionHandler(); // ProblemDetails, never a stack trace
 app.UseMiddleware<SecurityHeadersMiddleware>();
