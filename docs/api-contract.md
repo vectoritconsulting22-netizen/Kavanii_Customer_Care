@@ -1,4 +1,4 @@
-# Kavanii ↔ Back Office API contract (v10)
+# Kavanii ↔ Back Office API contract (v11)
 
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
@@ -18,6 +18,8 @@ Neither app reads the other's database.
 - v10: subscription review fixes (8 Dec 2026). 7.2: `trialEndsAt` is the exact moment the trial ends and `paymentSetUp`
   says a plan is paid for, so Kavanii never pauses a trial that chose a plan; `past_due` is a warning only, the Back
   Office decides grace and suspension. 5.9: promotion codes on Kavanii's Plan page.
+- v11: the practice referral program (section 12; approved 13 Dec 2026, decisions D1 to D8). 11.1 takes an optional
+  `referralCode`; two new notice triggers (9.2).
 
 ## 1. Authentication (both directions, same rules)
 
@@ -661,7 +663,7 @@ and email to the practice's owners, and by SMS only when the notice is critical 
 Notice ids are `bo-<trigger>-<accountId>-<period>`, so each notice is made once. Triggers: `trial_ending_7`,
 `trial_ending_3`, `trial_ending_1`, `trial_ending_0`, `trial_ended`, `payment_failed`, `payment_overdue`, `grace_ending`,
 `suspended`, `renewal_reminder`, `card_expiring`, `card_update_request`, `cancellation_scheduled`, `cancellation_confirmed`,
-`reactivated`, `price_change`. Only `grace_ending` and `suspended` are critical (with SMS) by default. Staff can change
+`reactivated`, `price_change`, `referral_joined`, `referral_rewarded` (v11). Only `grace_ending` and `suspended` are critical (with SMS) by default. Staff can change
 the wording, timing and channels.
 
 The Back Office only uses Kavanii when the practice summary (section 4) lists at least one owner. With no owner to reach
@@ -755,9 +757,12 @@ couldn't be asked; the sign-up checks again. 400 `invalid_email`.
 
 ```json
 { "firstName": "Sam", "lastName": "Lee", "practiceName": "Lee Physio", "email": "sam@example.com",
-  "planCode": "KAV102", "emailConsent": true,
+  "planCode": "KAV102", "emailConsent": true, "referralCode": "HARBOURS-7K2",
   "attribution": { "landingPage", "referrer", "utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent" } }
 ```
+
+`referralCode` (optional, v11): the `?ref=` code the visitor arrived with. Keep it from the landing page through to the
+sign-up. A code that can't be used is ignored and the trial still starts (see 12.1).
 
 202 `{ "signupId", "status": "queued" | "created", "email", "trialDays" }`. The same key again answers the same (409
 `idempotency_key_reused` if the email differs). 400 `invalid_request`, `invalid_email`, `email_too_long` (over 50
@@ -788,3 +793,54 @@ exists (a retry). 409 `email_registered`. 400 `invalid_request` or `email_too_lo
 
 `POST {kavanii}/service/v1/practices/{practiceId}/owner-invite` (scope `practices.write`) → 200 `{ "sent", "alreadyActive" }`;
 nothing is sent when the owner has already confirmed. 404 when the practice isn't found.
+
+## 12. Referral program (v11)
+
+A paying practice shares its referral code or link. A new practice that joins with it gets a one-off discount on its first
+invoice (the welcome discount). Once that practice has paid its first invoice and stayed the set days (30 to start), the
+referrer gets the same off its next invoice. Both are one-off Stripe discounts taken off before GST. The amounts, days and
+a yearly cap are Back Office settings (A$100 each side, 30 days, 10 a year to start). Only practices on a paid plan
+(`active`, `past_due`, `grace_period`, `cancellation_scheduled`, `reactivated`) can refer; a code stops working when the
+practice stops paying. Practices see only the names of practices that joined with their link, never contact details.
+
+### 12.1 Website
+
+`GET {backoffice}/api/v1/referrals/{code}` (scope `trials.create`, from the website's server)
+
+200 `{ "valid": true|false, "practiceName": "Harbourside Dental" | null, "welcomeRewardCents": 10000 }`. Codes aren't
+case sensitive. Use it to show "You were referred by Harbourside Dental: $100 off your first invoice". `valid` is false
+for an unknown code, a practice that no longer pays, or when the program is off.
+
+Then send the code as `referralCode` on `POST /api/v1/trials` (11.1).
+
+### 12.2 Kavanii: the "Refer a practice" card (Settings, Subscription)
+
+`GET {backoffice}/api/v1/practices/{practiceId}/referral` (scope `subscriptions.read`)
+
+```json
+{ "enabled": true, "canRefer": true, "code": "HARBOURS-7K2", "link": "https://kavanii.com.au/?ref=HARBOURS-7K2",
+  "referrerRewardCents": 10000, "welcomeRewardCents": 10000, "daysToWait": 30,
+  "referred": [ { "practiceName": "Bayview Physio", "status": "joined" | "paying" | "rewarded" | "not_rewarded",
+                  "joinedUtc": "2026-12-13T09:00:00Z" } ],
+  "counts": { "joined": 3, "paying": 2, "rewarded": 1 },
+  "earnedCents": 10000 }
+```
+
+`code` and `link` are null when `canRefer` is false (not on a paid plan, or the program is off): show why instead of a
+link. Amounts are cents before GST. 404 `not_found` for an unknown practice.
+
+`POST {backoffice}/api/v1/practices/{practiceId}/referral` (scope `subscriptions.write`) `{ "code" }`
+
+For a practice that signed up on Kavanii's own page with a code. 200 `{ "linked": true, "referredBy": "Harbourside Dental" }`.
+404 `invalid_code` (unknown or no longer active), 409 `not_allowed` (already referred, a practice referring itself, the
+program is off, or it first paid too long ago), 400 `invalid_request` (no code).
+
+The welcome discount goes on the practice's first subscription automatically (5.2 checkout, or subscribing inside
+Kavanii); nothing else is needed. Because Stripe takes one discount per checkout, a promotion code can't be added on top
+of it (the existing "a discount is already waiting" answer).
+
+### 12.3 Notices
+
+Two notices arrive through 9.1 like any other: `referral_joined` ("Bayview Physio joined with your link") when a practice
+joins with the code, and `referral_rewarded` ("You've earned $100.00 off") when the referrer's discount is on its next
+invoice. Both link to `/settings/subscription`.

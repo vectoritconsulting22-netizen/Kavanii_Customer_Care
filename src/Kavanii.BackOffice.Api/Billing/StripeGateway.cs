@@ -914,11 +914,14 @@ public sealed class StripeGateway(IOptionsMonitor<StripeOptions> options, ILogge
             AmountOff = r.AmountOffCents,
             Currency = r.AmountOffCents is null ? null : "aud",
             PercentOff = r.PercentOff,
-            Duration = "repeating",
-            DurationInMonths = r.DurationInMonths,
+            Duration = r.Duration,
+            DurationInMonths = r.Duration == StripeCouponDurations.Repeating ? r.DurationInMonths : null,
         }, Idempotent(idempotencyKey), ct));
         return coupon.Id;
     }
+
+    public Task RemoveSubscriptionDiscountAsync(string subscriptionId, CancellationToken ct) =>
+        Call(() => new DiscountService(Client()).DeleteSubscriptionDiscountAsync(subscriptionId, null, ct));
 
     public Task ApplyDiscountCouponAsync(string subscriptionId, string couponId, string idempotencyKey, CancellationToken ct) =>
         Call(() => new SubscriptionService(Client()).UpdateAsync(subscriptionId,

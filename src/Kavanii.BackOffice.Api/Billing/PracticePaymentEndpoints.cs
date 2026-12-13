@@ -251,7 +251,8 @@ public static class PracticePaymentEndpoints
             }
             var coupon = a.LegacyCouponId is not null && a.LegacyPriceUntilUtc > now
                 ? a.LegacyCouponId
-                : await Pricing.PricingEndpoints.PendingDiscountCouponAsync(db, a.Id, ct);
+                : await Pricing.PricingEndpoints.PendingDiscountCouponAsync(db, a.Id, ct)
+                  ?? await Referrals.ReferralRewards.WelcomeCouponAsync(db, a, ct);
             if (coupon is not null && promotion is not null)
                 return Message(StatusCodes.Status400BadRequest,
                     "Your account already has a discount waiting for your first payment, so a code can't be added as well.", Pricing.PromotionCodes.InvalidCode);
@@ -265,6 +266,12 @@ public static class PracticePaymentEndpoints
                 taxRateId, trialEnd, card.Id, coupon, promotion?.StripePromotionCodeId, Key(http, "subscribe", a)), ct);
 
             var target = Target(a);
+            if (outcome.Payment != "failed" && coupon is not null)
+            {
+                // Saved now: a payment the bank must approve returns before the save below.
+                await Referrals.ReferralRewards.MarkCheckoutAsync(db, a.Id, coupon, now, ct);
+                await db.SaveChangesAsync(ct);
+            }
             if (outcome.Payment == "failed")
             {
                 // Nothing changes for the practice; Stripe lets the unfinished subscription expire on its own.

@@ -32,6 +32,7 @@ const areaIcons: Record<string, IconName> = {
   technical: 'technical',
   knowledge: 'knowledge',
   marketing: 'marketing',
+  gift: 'gift',
   admin: 'admin',
 };
 

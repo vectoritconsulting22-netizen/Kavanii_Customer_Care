@@ -89,6 +89,13 @@ public static class Perms
     /// <summary>Lead scoring weights, Hot and Warm bands and hot-lead alerts. Marketing oversight also allows it.</summary>
     public const string ScoringEdit = "marketing.scoring:edit";
 
+    // Growth
+    /// <summary>The referral program (D7): Growth → Referrals and the Customer 360 card.</summary>
+    public const string ReferralsView = "growth.referrals:view";
+
+    /// <summary>Review, link and reject referrals, and reverse rewards. The program settings need prices and promotions.</summary>
+    public const string ReferralsEdit = "growth.referrals:edit";
+
     // Administration
     public const string StaffView = "admin.staff:view";
     public const string StaffCreate = "admin.staff:create";
@@ -200,6 +207,13 @@ public static class Perms
                 "Change lead score weights, the Hot and Warm bands and hot-lead alerts. (Marketing oversight includes this.)",
                 [Edit]),
         ]),
+        new("growth", "Growth", "Bringing in new practices through the ones already using Kavanii.", "gift",
+        [
+            new("growth.referrals", "Referral program",
+                "View opens Growth → Referrals and the Referrals card on a customer. Edit reviews, links and rejects referrals " +
+                "and reverses rewards. The program's amounts and switch need Prices & plans.",
+                [View, Edit]),
+        ]),
         new("admin", "Administration", "Running the Back Office itself.", "admin",
         [
             new("admin.staff", "Staff",
@@ -247,6 +261,8 @@ public static class Perms
         [MarketingSeoEdit] = [MarketingView],
         [MarketingContentEdit] = [MarketingView],
         [ScoringEdit] = [MarketingView],
+        [ReferralsView] = [CustomersView],
+        [ReferralsEdit] = [ReferralsView],
         [StaffCreate] = [RolesView],
         [StaffEdit] = [RolesView],
         [RolesView] = [StaffView],
@@ -312,7 +328,7 @@ public static class Perms
         AccessResetsApprove, CallsUse, OutboundAiUse, TechnicalUse, KnowledgePublishedView, KnowledgeDraftsView,
         KnowledgeEdit, KnowledgeOversight, MarketingView, MarketingEdit, MarketingOversight, WebInsightsView, ScoringEdit, StaffView, StaffCreate, StaffEdit, RolesView,
         RolesCreate, RolesEdit, RolesDelete, AuditView, ConnectionsView, AiAdminView, MoneyEdit, MoneyApprove,
-        OutstandingEdit, ExportView, NoticesEdit,
+        OutstandingEdit, ExportView, NoticesEdit, ReferralsView, ReferralsEdit,
     ];
 
     public static string[] Defaults(StaffRole role) => Closure(role switch
@@ -323,23 +339,24 @@ public static class Perms
         [
             CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView, BillingView, BillingEdit,
             ForecastEdit, TicketsView, KnowledgePublishedView, KnowledgeDraftsView, MoneyEdit, OutstandingEdit, ExportView,
-            NoticesEdit,
+            NoticesEdit, ReferralsView,
         ],
         StaffRole.Support =>
         [
             CustomersView, CustomersEdit, DashboardView, InsightsView, TrialsView, BillingView, TicketsView, TicketsEdit,
-            AccessResetsEdit, CallsUse, TechnicalUse, KnowledgePublishedView, KnowledgeDraftsView, KnowledgeEdit,
+            AccessResetsEdit, CallsUse, TechnicalUse, KnowledgePublishedView, KnowledgeDraftsView, KnowledgeEdit, ReferralsView,
         ],
         StaffRole.Sales =>
         [
             CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, TrialsView, TrialsEdit, BillingView,
-            CallsUse, OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView, WebInsightsView,
+            CallsUse, OutboundAiUse, KnowledgePublishedView, KnowledgeDraftsView, MarketingView, WebInsightsView, ReferralsView,
+            ReferralsEdit,
         ],
         StaffRole.Technical => [TechnicalUse, KnowledgePublishedView],
         StaffRole.Marketing =>
         [
             CustomersView, CustomersEdit, DashboardView, InsightsView, TrialsView, KnowledgePublishedView,
-            KnowledgeDraftsView, MarketingView, MarketingEdit, WebInsightsView,
+            KnowledgeDraftsView, MarketingView, MarketingEdit, WebInsightsView, ReferralsView, ReferralsEdit,
         ],
         _ => [],
     });

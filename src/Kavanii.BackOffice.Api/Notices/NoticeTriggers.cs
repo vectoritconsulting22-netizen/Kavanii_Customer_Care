@@ -54,6 +54,12 @@ public static class NoticeTriggers
     public const string Reactivated = "reactivated";
     public const string PriceChange = "price_change";
 
+    /// <summary>Referral program (D8): a practice joined with this practice's referral link or code.</summary>
+    public const string ReferralJoined = "referral_joined";
+
+    /// <summary>Referral program (D8): the referrer's discount is on its next invoice.</summary>
+    public const string ReferralRewarded = "referral_rewarded";
+
     /// <summary>Trial reminder steps, by days left.</summary>
     public static readonly (string Trigger, int DaysLeft)[] TrialSteps =
         [(TrialEnding7, 7), (TrialEnding3, 3), (TrialEnding1, 1), (TrialEnding0, 0)];
@@ -143,6 +149,15 @@ public static class NoticeTriggers
             "Your price is changing",
             "From {date}, your {planName} plan will cost {amount} (now {oldAmount}). You don't need to do anything.",
             MoneyRelated: true),
+        new(ReferralJoined, "A practice joined with your link", "When a practice joins Kavanii with this practice's referral link or code.",
+            NoticeSeverities.Info, "bell,email", true, null,
+            "{referredPractice} joined with your link",
+            "Thanks for recommending Kavanii. {referredPractice} has joined with your referral link. Once they've paid and stayed {days} days, you'll get {amount} off your next invoice."),
+        new(ReferralRewarded, "Referral reward earned", "When a referral reward goes onto this practice's next invoice.",
+            NoticeSeverities.Info, "bell,email", true, null,
+            "You've earned {amount} off",
+            "Thanks for referring {referredPractice}. {amount} comes off your next Kavanii invoice. Refer another practice from Settings, Subscription.",
+            MoneyRelated: true),
     ];
 
     public static NoticeTriggerInfo? Find(string? key) => All.FirstOrDefault(t => t.Key == key);
@@ -150,7 +165,7 @@ public static class NoticeTriggers
 
 /// <summary>The values a template's placeholders are filled with. Missing ones are left blank.</summary>
 public sealed record NoticeValues(string PracticeName, string? PlanName = null, string? Amount = null,
-    string? OldAmount = null, string? Date = null, string? Link = null);
+    string? OldAmount = null, string? Date = null, string? Link = null, string? ReferredPractice = null, string? Days = null);
 
 /// <summary>Filling in, checking and naming notices.</summary>
 public static partial class NoticeText
@@ -160,7 +175,8 @@ public static partial class NoticeText
     public const int MaxLink = 200;
     public const int MaxNoticeId = 80;
 
-    public static readonly string[] Placeholders = ["practiceName", "planName", "amount", "oldAmount", "date", "link"];
+    public static readonly string[] Placeholders =
+        ["practiceName", "planName", "amount", "oldAmount", "date", "link", "referredPractice", "days"];
 
     [GeneratedRegex(@"\{([A-Za-z]+)\}")]
     private static partial Regex Placeholder();
@@ -173,6 +189,8 @@ public static partial class NoticeText
         "oldAmount" => v.OldAmount ?? "",
         "date" => v.Date ?? "",
         "link" => v.Link ?? "",
+        "referredPractice" => v.ReferredPractice ?? "A practice",
+        "days" => v.Days ?? "30",
         _ => m.Value,
     });
 
@@ -216,5 +234,6 @@ public static partial class NoticeText
     public static NoticeValues Sample(string trigger) => new("City Physio", "Up to 5 practitioners",
         trigger == NoticeTriggers.PriceChange ? "$104.50 a month (inc GST)" : "$93.50",
         trigger == NoticeTriggers.PriceChange ? "$93.50 a month (inc GST)" : null,
-        trigger == NoticeTriggers.CardExpiring ? "January 2027" : "14 January 2027", NoticeTriggers.DefaultLink);
+        trigger == NoticeTriggers.CardExpiring ? "January 2027" : "14 January 2027", NoticeTriggers.DefaultLink,
+        "Harbourside Dental", "30");
 }

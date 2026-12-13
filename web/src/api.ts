@@ -53,6 +53,8 @@ export const P = {
   marketingOversight: 'marketing.oversight:edit',
   webInsightsView: 'marketing.web-insights:view',
   scoringEdit: 'marketing.scoring:edit',
+  referralsView: 'growth.referrals:view',
+  referralsEdit: 'growth.referrals:edit',
   marketingSeoEdit: 'marketing.seo:edit',
   marketingContentEdit: 'marketing.content:edit',
   staffView: 'admin.staff:view',

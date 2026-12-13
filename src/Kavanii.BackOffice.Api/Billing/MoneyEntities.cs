@@ -330,6 +330,12 @@ public static class MoneyRequestKinds
     public const string CreditAdjustment = "credit_adjustment";
     public const string Discount = "discount";
 
+    /// <summary>
+    /// A referral program reward (D6): a one-off amount off, made by the program itself, never asked for by staff. Not in
+    /// <see cref="All"/>, which lists what staff can ask for.
+    /// </summary>
+    public const string ReferralReward = "referral_reward";
+
     public static readonly string[] All = [Refund, CreditNote, OneOffCharge, CreditAdjustment, Discount];
 
     public static string Label(string kind) => kind switch
@@ -339,6 +345,7 @@ public static class MoneyRequestKinds
         OneOffCharge => "One-off charge",
         CreditAdjustment => "Credit adjustment",
         Discount => "Discount",
+        ReferralReward => "Referral reward",
         _ => kind,
     };
 }

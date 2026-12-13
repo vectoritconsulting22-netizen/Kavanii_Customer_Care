@@ -1,7 +1,7 @@
 // Results: per campaign (leads, MQL or better, content, email and SMS, ad spend, cost per lead), leads by source, spend
 // by platform, and ad spend imports from Google Ads, LinkedIn and Meta exports.
 import { useState, type FormEvent } from 'react';
-import { errorMessage, formatDay } from '../api';
+import { errorMessage, formatDay, formatMoney } from '../api';
 import {
   addAdSpend,
   adPlatformLabels,
@@ -158,6 +158,33 @@ export function ResultsTab({ manage }: { manage: boolean }) {
                 />
               )}
             </div>
+            {r.referrals && (
+              <div className="card eng-card">
+                <h3 className="eng-h3">Referral program</h3>
+                {r.referrals.referred === 0 ? (
+                  <p className="muted">No practices joined with a referral code in this period.</p>
+                ) : (
+                  <dl className="facts">
+                    <dt>Practices referred</dt>
+                    <dd>{r.referrals.referred}</dd>
+                    <dt>Went on to pay</dt>
+                    <dd>{r.referrals.paying}</dd>
+                    <dt>Referrer rewarded</dt>
+                    <dd>{r.referrals.rewarded}</dd>
+                    <dt>Rewards (ex GST)</dt>
+                    <dd>
+                      {formatMoney(r.referrals.rewardCostCents)}
+                      {r.referrals.costPerPayingCents != null && (
+                        <span className="muted small"> · {formatMoney(r.referrals.costPerPayingCents)} per paying practice</span>
+                      )}
+                    </dd>
+                  </dl>
+                )}
+                <p className="small">
+                  <a href="#/referrals">Open Referrals</a>
+                </p>
+              </div>
+            )}
             <div className="card eng-card">
               <h3 className="eng-h3">Spend by platform</h3>
               {r.spendByPlatform.length === 0 ? (

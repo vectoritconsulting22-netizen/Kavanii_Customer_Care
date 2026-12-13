@@ -117,6 +117,93 @@ public sealed class MoneyOperations(
             request.Status == MoneyRequestStatuses.Done ? StatusCodes.Status200OK : StatusCodes.Status502BadGateway);
     }
 
+    // ---------- Referral rewards (D6) ----------
+
+    /// <summary>The referral program, as the person asking for its rewards. Nobody can be it, so any staff member with
+    /// billing.approve:edit can approve one over the limit.</summary>
+    public const string ReferralProgramId = "system:referrals";
+
+    public const string ReferralProgramName = "Referral program";
+
+    public static readonly ClaimsPrincipal ReferralProgram = new(new ClaimsIdentity(
+    [
+        new Claim(StaffClaims.Subject, ReferralProgramId),
+        new Claim(StaffClaims.Name, ReferralProgramName),
+        new Claim(SystemClaim, "true"),
+    ], "system"));
+
+    private const string SystemClaim = "kbo:system";
+
+    private static bool IsSystem(ClaimsPrincipal user) => user.HasClaim(SystemClaim, "true");
+
+    /// <summary>
+    /// Makes the money request for a referral reward and, at or under the approval limit, runs it straight away. The
+    /// reward's MoneyRequestId is set and saved. Over the limit it waits for a person with billing.approve:edit.
+    /// </summary>
+    public async Task<MoneyRequest> CreateReferralRewardAsync(BillingAccount account, Referrals.ReferralReward reward, string reason,
+        CancellationToken ct)
+    {
+        var settings = await MoneySettings.ReadAsync(db, ct);
+        var request = new MoneyRequest
+        {
+            AccountId = account.Id,
+            Kind = MoneyRequestKinds.ReferralReward,
+            AmountExGstCents = reward.AmountCents,
+            AmountCents = BillingMath.IncGst(reward.AmountCents),
+            Description = Cut(Referrals.ReferralRewardSides.Label(reward.Side), MaxDescription),
+            Reason = Cut(reason, MaxReason)!,
+            RequestedById = ReferralProgramId,
+            RequestedByName = ReferralProgramName,
+            RequestedUtc = Now,
+            UpdatedUtc = Now,
+        };
+        request.NeedsApproval = settings.NeedsApproval(request.AmountCents);
+        request.Status = request.NeedsApproval || !stripe.IsConfigured ? MoneyRequestStatuses.PendingApproval : MoneyRequestStatuses.Approved;
+        db.MoneyRequests.Add(request);
+        await db.SaveChangesAsync(ct);
+        reward.MoneyRequestId = request.Id;
+        reward.UpdatedUtc = Now;
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(AuditActorTypes.System, ReferralProgramId, ReferralProgramName, MoneyAuditActions.Request, Target(account),
+            AuditStatus.Success, $"Asked for request {request.Id}: {Describe(request)}. " +
+            (request.NeedsApproval
+                ? $"Over the {Money(settings.ApprovalThresholdCents)} approval limit, so it needs a person to approve it."
+                : request.Status == MoneyRequestStatuses.Approved
+                    ? "At or under the approval limit, so it goes ahead now."
+                    : "Stripe isn't connected, so it waits until someone approves it.") + $" Reason: {reason}");
+        if (request.Status == MoneyRequestStatuses.Approved) await ExecuteAsync(request, account, ReferralProgram, ct);
+        return request;
+    }
+
+    private async Task<string> ReferralRewardAsync(MoneyRequest r, BillingAccount a, CancellationToken ct)
+    {
+        var reward = await db.Set<Referrals.ReferralReward>().FirstOrDefaultAsync(x => x.MoneyRequestId == r.Id, ct)
+                     ?? throw new MoneyCheckException("The referral this reward is for wasn't found.");
+        if (reward.Status == Referrals.ReferralRewardStatuses.Reversed)
+            throw new MoneyCheckException("This reward was reversed, so no discount was made.");
+        var couponId = reward.StripeCouponId ?? await stripe.CreateDiscountCouponAsync(
+            new StripeCouponRequest($"Referral {a.PracticeName}", reward.AmountCents, null, 0, StripeCouponDurations.Once),
+            Key(r, "coupon"), ct);
+        reward.StripeCouponId = couponId;
+        if (reward.Status is Referrals.ReferralRewardStatuses.Pending or Referrals.ReferralRewardStatuses.Rejected)
+            reward.Status = Referrals.ReferralRewardStatuses.Ready;
+        reward.UpdatedUtc = Now;
+        r.Reference = couponId;
+        await db.SaveChangesAsync(ct);
+        var applied = await Referrals.ReferralRewards.TryApplyAsync(db, stripe, reward, a, Now, ct);
+        var what = $"{Money(reward.AmountCents)} off (before GST), once";
+        return applied
+            ? $"Referral discount made: {what}. Applied to the Stripe subscription, so it comes off the next invoice."
+            : reward.Side == Referrals.ReferralRewardSides.Referred
+                ? $"Welcome discount made: {what}. It goes on their first checkout."
+                : $"Referral discount made: {what}. It goes on the next invoice that has no other discount.";
+    }
+
+    private Task AuditAsync(ClaimsPrincipal user, string action, string target, string status, string detail) =>
+        IsSystem(user)
+            ? audit.WriteAsync(AuditActorTypes.System, StaffId(user), StaffName(user), action, target, status, detail)
+            : audit.WriteStaffAsync(user, action, target, status, detail);
+
     private MoneyOutcome? NotConnected(string kind)
     {
         if (kind == MoneyRequestKinds.CreditAdjustment)
@@ -348,6 +435,11 @@ public sealed class MoneyOperations(
         var account = await db.BillingAccounts.AsNoTracking().FirstAsync(a => a.Id == r.AccountId, ct);
         await audit.WriteStaffAsync(user, MoneyAuditActions.Reject, Target(account), AuditStatus.Success,
             $"Rejected request {id} from {r.RequestedByName}: {Describe(r)}. Why: {reason}");
+        if (r.Kind == MoneyRequestKinds.ReferralReward)
+            await db.Set<Referrals.ReferralReward>()
+                .Where(x => x.MoneyRequestId == id && x.Status == Referrals.ReferralRewardStatuses.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, Referrals.ReferralRewardStatuses.Rejected)
+                    .SetProperty(x => x.UpdatedUtc, now), ct);
         return new MoneyOutcome(r, "Rejected. Nothing was changed.");
     }
 
@@ -429,6 +521,7 @@ public sealed class MoneyOperations(
                 MoneyRequestKinds.OneOffCharge => await OneOffAsync(r, account, ct),
                 MoneyRequestKinds.CreditAdjustment => await AdjustCreditsAsync(r, account, ct),
                 MoneyRequestKinds.Discount => await DiscountAsync(r, account, user, ct),
+                MoneyRequestKinds.ReferralReward => await ReferralRewardAsync(r, account, ct),
                 _ => throw new MoneyCheckException("This kind of request can't be run."),
             };
         }
@@ -460,7 +553,7 @@ public sealed class MoneyOperations(
         r.UpdatedUtc = Now;
         await db.SaveChangesAsync(ct);
         if (!ok) logger.LogWarning("Money request {Id} ({Kind}) didn't go through: {Outcome}", r.Id, r.Kind, outcome);
-        await audit.WriteStaffAsync(user, MoneyAuditActions.Execute, Target(account), ok ? AuditStatus.Success : AuditStatus.Failure,
+        await AuditAsync(user, MoneyAuditActions.Execute, Target(account), ok ? AuditStatus.Success : AuditStatus.Failure,
             $"Request {r.Id} ({Describe(r)}): {outcome}");
     }
 
@@ -618,6 +711,7 @@ public sealed class MoneyOperations(
         MoneyRequestKinds.CreditAdjustment => (r.Credits > 0 ? "add " : "take away ") +
                                               $"{Math.Abs(r.Credits ?? 0):N0} {CreditLabel(r.CreditType)} credits (worth {Money(r.AmountCents)})",
         MoneyRequestKinds.Discount => $"discount {r.PercentOff:0.##}% for {r.Months} months (worth about {Money(r.AmountCents)})",
+        MoneyRequestKinds.ReferralReward => $"{(r.Description ?? "referral reward").ToLowerInvariant()}: {Money(r.AmountExGstCents ?? 0)} off once, before GST (worth {Money(r.AmountCents)} inc GST)",
         _ => r.Kind,
     };
 

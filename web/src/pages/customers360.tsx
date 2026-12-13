@@ -12,6 +12,7 @@ import {
 } from './customersApi';
 import { ContactsTab } from './customersContacts';
 import { NotesTab } from './customersNotes';
+import { ReferralsCard } from './customersReferrals';
 import { PracticePasswordReset } from './practiceAccess';
 import { statusLabel, statusTone } from './supportApi';
 import { EmptyState, Skeleton, rowLink } from './coreUi';
@@ -119,6 +120,7 @@ export function Customer360({ me, id, initialTab }: { me: Me; id: string; initia
               <div className="core-grid">
                 <SubscriptionCard customer={customer} />
                 <SupportCard customer={customer} />
+                {can(me, P.referralsView) && <ReferralsCard accountId={customer.id} />}
                 <div className="core-span">
                   <TimelineCard items={customer.timeline} limit={15} onMore={() => setTab('timeline')} />
                 </div>

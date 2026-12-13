@@ -18,6 +18,7 @@ import { InsightsPage } from './Insights';
 import { RevenuePage } from './Revenue';
 import { RetentionPage } from './Retention';
 import { SettingsPage } from './Settings';
+import { ReferralsPage } from './Referrals';
 import { marketingAreaHref, marketingAreaOf, marketingAreas, marketingTabLabel } from './marketingAreas';
 import { canEditKnowledge } from './knowledgeApi';
 import { Icon, type IconName } from './shellIcons';
@@ -41,6 +42,7 @@ type PageId =
   | 'technical'
   | 'calls'
   | 'marketing'
+  | 'referrals'
   | 'insights'
   | 'staff'
   | 'audit'
@@ -80,6 +82,7 @@ const pages: {
   { id: 'technical', label: 'Tech workspace', icon: 'technical', group: 'support', perm: [P.technical] },
   { id: 'knowledge', label: 'Knowledge base', icon: 'knowledge', group: 'support', perm: [P.knowledgePublished] },
   { id: 'marketing', label: 'Marketing', icon: 'marketing', group: 'growth', perm: [P.marketingView] },
+  { id: 'referrals', label: 'Referrals', icon: 'gift', group: 'growth', perm: [P.referralsView] },
   { id: 'staff', label: 'Staff', icon: 'staff', group: 'admin', perm: [P.staffView, P.rolesView] },
   { id: 'audit', label: 'Audit log', icon: 'audit', group: 'admin', perm: [P.auditView] },
   { id: 'settings', label: 'Settings', icon: 'key', group: 'admin', perm: [P.marketingView] },
@@ -288,7 +291,7 @@ export function Shell({
     ? [marketingTabLabel(firstSegment) ?? area.tabs[0].label, ...otherSegments.map(crumbLabel)]
     : route.page === 'support' && /^q\//.test(route.subPath)
       ? ['Ticket quick view'] // #/support/q/<id>: the panel shows the ticket number itself
-      : route.subPath.split('/').filter(Boolean).map(crumbLabel);
+      : route.subPath.split('?')[0].split('/').filter(Boolean).map((s) => (page === 'referrals' && s === 'all' ? 'All referrals' : crumbLabel(s)));
   const firstName = me.name.trim().split(/\s+/)[0] || me.name;
   const wide = page === 'support' && route.subPath.startsWith('tickets/');
 
@@ -490,6 +493,7 @@ export function Shell({
           {page === 'technical' && <TechnicalPage me={me} subPath={route.subPath} />}
           {page === 'calls' && <ContactCentrePage me={me} subPath={route.subPath} />}
           {page === 'marketing' && <MarketingPage me={me} subPath={route.subPath} />}
+          {page === 'referrals' && <ReferralsPage me={me} subPath={route.subPath} />}
           {page === 'insights' && <InsightsPage me={me} subPath={route.subPath} />}
           {page === 'staff' &&
             (can(me, P.staffView, P.rolesView) ? (

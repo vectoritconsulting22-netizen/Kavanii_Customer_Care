@@ -2513,7 +2513,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Runs the Back Office: adds staff, sets up roles and can work every area except prices.",
                             IsBuiltIn = true,
                             Name = "Admin",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,growth.referrals:view,growth.referrals:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2524,7 +2524,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Everything an Admin can do, plus prices, plans and promotions.",
                             IsBuiltIn = true,
                             Name = "Platform owner",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.prices:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.tickets:delete,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,admin.self-approve:edit,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.approve:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.prices:edit,billing.forecast:edit,support.tickets:view,support.tickets:edit,support.tickets:delete,support.settings:edit,support.supervise:edit,support.access:edit,support.access-approve:edit,calls.calls:edit,calls.outbound-ai:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,knowledge.oversight:edit,marketing.marketing:view,marketing.marketing:edit,marketing.oversight:edit,marketing.web-insights:view,marketing.scoring:edit,growth.referrals:view,growth.referrals:edit,admin.staff:view,admin.staff:create,admin.staff:edit,admin.roles:view,admin.roles:create,admin.roles:edit,admin.roles:delete,admin.audit:view,admin.integrations:view,admin.ai:view,admin.self-approve:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2535,7 +2535,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Looks after practices: tickets, chats, calls and the knowledge base.",
                             IsBuiltIn = true,
                             Name = "Support team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,billing.accounts:view,support.tickets:view,support.tickets:edit,support.access:edit,calls.calls:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,billing.accounts:view,support.tickets:view,support.tickets:edit,support.access:edit,calls.calls:edit,technical.workspace:edit,knowledge.published:view,knowledge.articles:view,knowledge.articles:edit,growth.referrals:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2546,7 +2546,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Finds and nurtures new practices: research, leads, content and campaigns.",
                             IsBuiltIn = true,
                             Name = "Marketing team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.marketing:edit,marketing.web-insights:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.insights:view,trials.trials:view,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.marketing:edit,marketing.web-insights:view,growth.referrals:view,growth.referrals:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2557,7 +2557,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Keeps subscriptions paid: invoices, refunds and failed payments.",
                             IsBuiltIn = true,
                             Name = "Billing team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,knowledge.published:view,knowledge.articles:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.retention:edit,customers.insights:view,trials.trials:view,billing.accounts:view,billing.accounts:edit,billing.money:edit,billing.outstanding:view,billing.outstanding:edit,billing.notices:view,billing.notices:edit,billing.export:view,billing.forecast:edit,support.tickets:view,knowledge.published:view,knowledge.articles:view,growth.referrals:view,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -2568,7 +2568,7 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                             Description = "Turns trials into customers: trials, follow-ups and sales calls.",
                             IsBuiltIn = true,
                             Name = "Sales team",
-                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.web-insights:view,",
+                            Permissions = ",customers.records:view,customers.records:edit,customers.dashboard:view,customers.revenue:view,customers.retention:view,customers.insights:view,trials.trials:view,trials.trials:edit,billing.accounts:view,calls.calls:edit,calls.outbound-ai:edit,knowledge.published:view,knowledge.articles:view,marketing.marketing:view,marketing.web-insights:view,growth.referrals:view,growth.referrals:edit,",
                             UpdatedUtc = new DateTime(2026, 12, 2, 0, 0, 0, 0, DateTimeKind.Utc)
                         },
                         new
@@ -9175,6 +9175,189 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.ToTable("PromotionRedemption");
                 });
 
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Referrals.Referral", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FirstPaidUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("QualifiesUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReferredAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReferrerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ReviewApproved")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReviewedById")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("ReviewedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RewardedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferredAccountId")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("ReferrerAccountId", "CreatedUtc");
+
+                    b.ToTable("Referral", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Referrals.ReferralCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisabledReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("DisabledUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique();
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("ReferralCode", (string)null);
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Referrals.ReferralReward", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("AppliedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("MoneyRequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ReferralId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReversedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReversedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StripeCouponId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UsedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MoneyRequestId");
+
+                    b.HasIndex("AccountId", "Status");
+
+                    b.HasIndex("ReferralId", "Side")
+                        .IsUnique();
+
+                    b.ToTable("ReferralReward", (string)null);
+                });
+
             modelBuilder.Entity("Kavanii.BackOffice.Api.Retention.RetentionOffer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11541,6 +11724,45 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.HasOne("Kavanii.BackOffice.Api.Pricing.PriceMove", null)
                         .WithMany()
                         .HasForeignKey("MoveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Referrals.Referral", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReferredAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReferrerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Referrals.ReferralCode", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavanii.BackOffice.Api.Referrals.ReferralReward", b =>
+                {
+                    b.HasOne("Kavanii.BackOffice.Api.Billing.BillingAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Kavanii.BackOffice.Api.Referrals.Referral", null)
+                        .WithMany()
+                        .HasForeignKey("ReferralId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

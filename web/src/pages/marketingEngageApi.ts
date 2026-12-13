@@ -379,6 +379,8 @@ export interface ResultsView {
   opensNote: string;
   campaigns: CampaignResult[];
   leadsBySource: { source: string; leads: number; qualified: number }[];
+  /** The referral program as a channel: practices referred in the period and the rewards (cents, ex GST). */
+  referrals?: { referred: number; paying: number; rewarded: number; rewardCostCents: number; costPerPayingCents: number | null };
   spendByPlatform: { platform: string; spend: number }[];
   unmatchedAdCampaigns: { platform: string; adCampaign: string; spend: number }[];
 }

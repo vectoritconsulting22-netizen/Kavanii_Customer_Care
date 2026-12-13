@@ -100,6 +100,23 @@ public static partial class MarketingEndpoints
                 money, ResultsRules.CostPer(money, ls.Count), ResultsRules.CostPer(money, qualified));
         }).OrderBy(c => c.CampaignId is null).ThenByDescending(c => c.AdSpend).ThenByDescending(c => c.Leads).ToList();
 
+        // The referral program as its own channel: practices referred in the period, how many went on to pay, the rewards.
+        var referred = await db.Set<Referrals.Referral>().AsNoTracking().Where(r => r.CreatedUtc >= startUtc && r.CreatedUtc < endUtc)
+            .Select(r => new { r.Id, r.FirstPaidUtc, r.Status }).ToListAsync(ct);
+        var referralIds = referred.Select(r => r.Id).ToList();
+        var referralCost = await db.Set<Referrals.ReferralReward>().AsNoTracking()
+            .Where(x => referralIds.Contains(x.ReferralId) && x.Status != Referrals.ReferralRewardStatuses.Reversed &&
+                        x.Status != Referrals.ReferralRewardStatuses.Rejected)
+            .SumAsync(x => x.AmountCents, ct);
+        var referralChannel = new
+        {
+            referred = referred.Count,
+            paying = referred.Count(r => r.FirstPaidUtc != null),
+            rewarded = referred.Count(r => r.Status == Referrals.ReferralStatuses.Rewarded),
+            rewardCostCents = referralCost,
+            costPerPayingCents = referred.Count(r => r.FirstPaidUtc != null) is var p and > 0 ? referralCost / p : (long?)null,
+        };
+
         var totalSpend = spend.Sum(s => s.Spend);
         var totalQualified = leads.Count(l => l.Stage != LeadStages.New || ResultsRules.IsQualified(l.Stage, l.Status, l.LinkedAccountId));
         var unmatched = spend.Where(s => CampaignOf(s.Platform, s.AdCampaign) is null)
@@ -119,6 +136,7 @@ public static partial class MarketingEndpoints
             qualifiedMeans = "MQL or better: leads scored as marketing-qualified or handed to Sales, plus any that reached demo booked, trial or won.",
             opensNote = "Opens are counted from a tracking image, which many mail apps block or load automatically, so treat open rates as rough. Clicks are reliable.",
             campaigns,
+            referrals = referralChannel,
             leadsBySource = leads.GroupBy(l => l.Source).Select(g => new { source = g.Key, leads = g.Count(),
                 qualified = g.Count(l => l.Stage != LeadStages.New || ResultsRules.IsQualified(l.Stage, l.Status, l.LinkedAccountId)) })
                 .OrderByDescending(x => x.leads).ToList(),

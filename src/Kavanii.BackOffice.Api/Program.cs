@@ -87,6 +87,7 @@ builder.Services.AddScoped<SubscriptionPolicyService>();
 builder.Services.AddScoped<TrialCreditService>();
 builder.Services.AddScoped<MoneyMirror>();
 builder.Services.AddScoped<MoneyOperations>();
+builder.Services.AddScoped<global::Kavanii.BackOffice.Api.Referrals.ReferralService>();
 builder.Services.AddScoped<BillingReminderService>();
 builder.Services.AddScoped<PriceMoveJob>();
 // Billing notices (Phase 4): rules, templates, the engine and the one sender.
@@ -241,6 +242,7 @@ app.MapWebsiteIntelligenceEndpoints();
 app.MapInsightsEndpoints();
 app.MapRevenueEndpoints();
 app.MapRetentionEndpoints();
+global::Kavanii.BackOffice.Api.Referrals.ReferralEndpoints.MapReferralEndpoints(app);
 app.MapEmailInbound();
 app.MapHub<SupportHub>(SupportHub.Path).RequireAuthorization(Policies.SupportView);
 

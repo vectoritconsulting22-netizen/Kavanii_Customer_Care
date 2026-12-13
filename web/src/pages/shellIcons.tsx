@@ -54,7 +54,8 @@ export type IconName =
   | 'sound-off'
   | 'window'
   | 'junk'
-  | 'restore';
+  | 'restore'
+  | 'gift';
 
 const paths: Record<IconName, ReactNode> = {
   bell: (
@@ -106,6 +107,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" />
       <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </>
+  ),
+  gift: (
+    <>
+      <rect x="4" y="9" width="16" height="11" rx="1.5" />
+      <path d="M3.5 9h17M12 9v11" />
+      <path d="M12 9c-1.5-3.5-5.5-4-5.5-1.5S10 9 12 9zM12 9c1.5-3.5 5.5-4 5.5-1.5S14 9 12 9z" />
     </>
   ),
   junk: (

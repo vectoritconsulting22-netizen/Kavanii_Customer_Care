@@ -286,6 +286,7 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
         var nextPriceMoves = clock.GetUtcNow() + TimeSpan.FromMinutes(6);
         var nextNotices = clock.GetUtcNow() + TimeSpan.FromMinutes(4);
         var nextChainCheck = clock.GetUtcNow() + TimeSpan.FromMinutes(15);
+        var nextReferrals = clock.GetUtcNow() + TimeSpan.FromMinutes(25);
         var usageEvery = TimeSpan.FromHours(Math.Max(1,
             configuration.GetValue(BillingJobSettings.UsagePullHours, BillingJobSettings.DefaultUsagePullHours)));
         var noticesEvery = TimeSpan.FromMinutes(Math.Max(5,
@@ -389,6 +390,21 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
             {
                 nextChainCheck = clock.GetUtcNow() + TimeSpan.FromHours(24);
                 await RunSafely(stoppingToken, sp => sp.GetRequiredService<AuditChain>().VerifyAsync(alert: true, stoppingToken));
+            }
+
+            // The referral program: each referral moved along from billing status, rewards onto invoices. Daily.
+            if (clock.GetUtcNow() >= nextReferrals)
+            {
+                nextReferrals = clock.GetUtcNow() + TimeSpan.FromHours(24);
+                await RunSafely(stoppingToken, async sp =>
+                {
+                    var result = await sp.GetRequiredService<global::Kavanii.BackOffice.Api.Referrals.ReferralService>().RunAsync(stoppingToken);
+                    if (result.Moved > 0 || result.Applied > 0)
+                        await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "referrals", "Referral program",
+                            global::Kavanii.BackOffice.Api.Referrals.ReferralAuditActions.Run, "Referral program", AuditStatus.Success,
+                            $"Checked {result.Checked} open referrals: {result.Moved} moved, {result.Rewarded} rewarded, " +
+                            $"{result.NeedsReview} need review, {result.Lapsed} lapsed; {result.Applied} discounts put on invoices.");
+                });
             }
 
             // Usage from Kavanii (the last few days again, as AI holds settle late): daily by default.

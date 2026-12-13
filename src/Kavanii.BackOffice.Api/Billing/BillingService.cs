@@ -166,13 +166,17 @@ public sealed class BillingService(
         var coupon = account.LegacyCouponId is not null && account.LegacyPriceUntilUtc > Now
             ? account.LegacyCouponId
             // A one-off discount given before the practice subscribed goes on its first Checkout.
-            : await global::Kavanii.BackOffice.Api.Pricing.PricingEndpoints.PendingDiscountCouponAsync(db, account.Id, ct);
+            : await global::Kavanii.BackOffice.Api.Pricing.PricingEndpoints.PendingDiscountCouponAsync(db, account.Id, ct)
+              // A practice that joined with a referral code gets its welcome discount on the first checkout.
+              ?? await Referrals.ReferralRewards.WelcomeCouponAsync(db, account, ct);
         // Stripe Checkout takes one discount: a code can't be added to one that's already waiting.
         if (coupon is not null && promotion is not null) return new CheckoutOutcome.DiscountClash();
 
         var url = await stripe.CreateCheckoutSessionAsync(new CheckoutSessionRequest(account.PracticeId,
             account.StripeCustomerId, priceId, taxRateId, returnUrl, returnUrl, trialEnd, coupon,
             promotion?.StripePromotionCodeId, promotion?.Id), ct);
+        await Referrals.ReferralRewards.MarkCheckoutAsync(db, account.Id, coupon, Now, ct);
+        await db.SaveChangesAsync(ct);
         return new CheckoutOutcome.Url(url);
     }
 

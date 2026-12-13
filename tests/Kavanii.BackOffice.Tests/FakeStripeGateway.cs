@@ -489,6 +489,15 @@ public sealed class FakeStripeGateway : IStripeGateway
         return Task.FromResult(id);
     }
 
+    public ConcurrentQueue<string> RemovedDiscounts { get; } = new();
+
+    public Task RemoveSubscriptionDiscountAsync(string subscriptionId, CancellationToken ct)
+    {
+        Calls.Enqueue("RemoveDiscount");
+        RemovedDiscounts.Enqueue(subscriptionId);
+        return Task.CompletedTask;
+    }
+
     public Task ApplyDiscountCouponAsync(string subscriptionId, string couponId, string idempotencyKey, CancellationToken ct)
     {
         Calls.Enqueue("ApplyCoupon");

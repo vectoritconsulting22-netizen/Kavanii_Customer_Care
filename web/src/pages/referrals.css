@@ -1,0 +1,452 @@
+/* Growth → Referrals and the Customer 360 Referrals card. All classes start with "rf-". */
+
+.rf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  margin: 0.25rem 0 1.25rem;
+}
+
+.rf-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.rf-tabs a:hover {
+  color: var(--heading);
+  background: var(--accent-soft);
+}
+
+.rf-tabs a[aria-current='page'] {
+  color: var(--heading);
+  font-weight: 600;
+  border-bottom-color: var(--accent-strong);
+}
+
+.rf-msg {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius);
+  border: 1px solid;
+  font-size: 0.875rem;
+}
+
+.rf-msg.ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: var(--ok-border);
+}
+
+.rf-msg.bad {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  border-color: var(--bad-border);
+}
+
+.rf-program {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* ---------- Tiles ---------- */
+
+.rf-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.rf-page .card.rf-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  border-top: 3px solid var(--accent-soft-border);
+}
+
+.rf-page a.card.rf-tile:hover {
+  border-color: var(--accent-soft-border);
+  border-top-color: var(--accent-strong);
+}
+
+.rf-page .card.rf-tile.warn {
+  border-top-color: var(--warn-text);
+}
+
+.rf-tile-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.rf-tile-value {
+  margin-top: auto;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 650;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-tile-note {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.rf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.rf-grid > .card {
+  margin: 0;
+}
+
+.rf-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.rf-card-head h2 {
+  margin: 0;
+}
+
+/* ---------- Funnel ---------- */
+
+.rf-funnel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.rf-funnel li {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.rf-funnel-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--heading);
+  display: flex;
+  flex-direction: column;
+}
+
+.rf-funnel-label .small {
+  font-weight: 400;
+}
+
+.rf-funnel-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--kv-marble);
+  overflow: hidden;
+}
+
+.rf-funnel-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  transition: width 0.3s ease;
+}
+
+.rf-funnel-value {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- All referrals ---------- */
+
+.rf-list-card {
+  padding-bottom: 0.5rem;
+}
+
+.rf-filterbar {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.rf-filterbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.rf-select {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.rf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rf-stale {
+  opacity: 0.55;
+}
+
+.rf-row {
+  border-top: 1px solid var(--border);
+  padding: 0.85rem 0;
+}
+
+.rf-row.rf-attn {
+  box-shadow: inset 3px 0 0 var(--warn-text);
+  padding-left: 0.75rem;
+}
+
+.rf-row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1.6fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.rf-who,
+.rf-state {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.rf-state .badge {
+  align-self: flex-start;
+}
+
+.rf-name {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rf-dates {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.rf-dates div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.rf-dates dt {
+  color: var(--muted);
+}
+
+.rf-dates dd {
+  margin: 0;
+}
+
+.rf-rewards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.rf-reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rf-act {
+  white-space: nowrap;
+}
+
+.rf-flags {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.rf-flags li {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+}
+
+.rf-flags li.cleared {
+  background: var(--neutral-bg);
+  color: var(--neutral-text);
+  border-color: var(--border);
+}
+
+.rf-review {
+  margin: 0.4rem 0 0;
+}
+
+.rf-panel {
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius);
+  background: var(--kv-platinum);
+  border: 1px solid var(--border);
+}
+
+.rf-panel textarea {
+  width: 100%;
+}
+
+/* ---------- Settings ---------- */
+
+.rf-settings {
+  max-width: 46rem;
+}
+
+.rf-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.rf-settings input:not([type='checkbox']) {
+  width: 100%;
+}
+
+.rf-table td,
+.rf-table th {
+  padding-left: 0;
+}
+
+/* ---------- Customer 360 card ---------- */
+
+.rf-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.rf-code {
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--heading);
+}
+
+.rf-card-list {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+
+.rf-card-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.rf-link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.rf-link-form .field {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+
+@media (max-width: 1100px) {
+  .rf-row-main {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.6fr) auto;
+  }
+
+  .rf-dates {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .rf-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .rf-row-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rf-dates {
+    display: grid;
+  }
+
+  .rf-act {
+    justify-self: start;
+  }
+
+  .rf-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rf-funnel li {
+    grid-template-columns: minmax(0, 1fr) 3.5rem;
+  }
+
+  .rf-funnel-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

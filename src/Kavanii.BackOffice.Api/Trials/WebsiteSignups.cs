@@ -127,8 +127,9 @@ public sealed class WebsiteSignupConfiguration : IEntityTypeConfiguration<Websit
 public sealed record TrialSignupAttribution(string? LandingPage, string? Referrer, string? UtmSource, string? UtmMedium,
     string? UtmCampaign, string? UtmTerm, string? UtmContent);
 
+/// <summary>ReferralCode (optional): the ?ref= code the visitor arrived with. A code that can't be used is ignored.</summary>
 public sealed record TrialSignupRequest(string? FirstName, string? LastName, string? PracticeName, string? Email,
-    string? PlanCode, bool? EmailConsent, TrialSignupAttribution? Attribution);
+    string? PlanCode, bool? EmailConsent, TrialSignupAttribution? Attribution, string? ReferralCode = null);
 
 public sealed record TrialEmailCheckRequest(string? Email);
 
@@ -224,8 +225,8 @@ public static partial class WebsiteSignupEndpoints
     /// the Trial stage, and the request for Kavanii to make the practice. The same Idempotency-Key answers the same.
     /// </summary>
     private static async Task<IResult> StartTrial(HttpRequest http, TrialSignupRequest? r, BackOfficeDbContext db,
-        KavaniiServiceClient kavanii, WebsiteSignupSender sender, AuditLog audit, TimeProvider clock, ILoggerFactory logs,
-        CancellationToken ct)
+        KavaniiServiceClient kavanii, WebsiteSignupSender sender, AuditLog audit, Referrals.ReferralService referrals, TimeProvider clock,
+        ILoggerFactory logs, CancellationToken ct)
     {
         var key = http.Headers[IdempotencyHeader].ToString().Trim();
         if (!IdempotencyKeyShape().IsMatch(key))
@@ -338,6 +339,23 @@ public static partial class WebsiteSignupEndpoints
         }
         await audit.WriteAsync(AuditActorTypes.System, "website", "Website sign-up", WebsiteSignupAuditActions.Start,
             $"account {account.Id}", AuditStatus.Success, planCode is null ? "No plan chosen." : $"Plan chosen: {planCode}.");
+
+        // Joined with a referral code (D8): linked to the referrer, with the welcome discount for the first checkout.
+        if (!string.IsNullOrWhiteSpace(r.ReferralCode))
+        {
+            try
+            {
+                var outcome = await referrals.LinkAsync(account, r.ReferralCode, Referrals.ReferralSources.Website, null, ct);
+                if (outcome.Referral is null)
+                    logs.CreateLogger("Kavanii.WebsiteSignup").LogInformation("Referral code on sign-up {SignupId} not used: {Problem}",
+                        signup.Id, outcome.Problem);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // The trial matters more than the referral; staff can link it by hand.
+                logs.CreateLogger("Kavanii.WebsiteSignup").LogWarning(e, "Couldn't link the referral for website sign-up {SignupId}.", signup.Id);
+            }
+        }
 
         // Asked straight away so the owner's email arrives in seconds; the job retries anything that doesn't work.
         if (kavanii.IsConfigured) await sender.SendAsync(signup, ct);

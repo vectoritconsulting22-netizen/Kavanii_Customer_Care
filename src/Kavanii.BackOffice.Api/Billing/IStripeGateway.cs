@@ -172,7 +172,15 @@ public sealed record StripeWebhookEvent(
 
 public sealed record StripeProductResult(string ProductId);
 
-public sealed record StripeCouponRequest(string Name, long? AmountOffCents, decimal? PercentOff, int DurationInMonths);
+/// <summary>A discount coupon. Duration is repeating (for DurationInMonths) or once (the next invoice only).</summary>
+public sealed record StripeCouponRequest(string Name, long? AmountOffCents, decimal? PercentOff, int DurationInMonths,
+    string Duration = StripeCouponDurations.Repeating);
+
+public static class StripeCouponDurations
+{
+    public const string Repeating = "repeating";
+    public const string Once = "once";
+}
 
 /// <summary>A promotion's coupon. Duration is once, repeating (with months) or forever. ProductIds limits it to those products.</summary>
 public sealed record StripePromotionCouponRequest(string Name, decimal? PercentOff, long? AmountOffCents, string Duration,
@@ -290,6 +298,9 @@ public interface IStripeGateway
 
     /// <summary>Puts the coupon on the subscription, once per key.</summary>
     Task ApplyDiscountCouponAsync(string subscriptionId, string couponId, string idempotencyKey, CancellationToken ct);
+
+    /// <summary>Takes the discount off a subscription before an invoice uses it (a reversed referral reward).</summary>
+    Task RemoveSubscriptionDiscountAsync(string subscriptionId, CancellationToken ct);
 
     // ---------- Cards and subscriptions made inside Kavanii (Billing & subscription, 2026-12-08) ----------
 
