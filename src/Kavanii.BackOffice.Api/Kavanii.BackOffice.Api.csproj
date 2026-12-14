@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -35,6 +35,8 @@
   <ItemGroup>
     <!-- Ask Kavanii's help catalogue (copied from Kavanii.Services/Help in the Kavanii backend), imported into the knowledge base. -->
     <EmbeddedResource Include="Knowledge\AskKavanii\help-articles.json" LogicalName="AskKavanii.help-articles.json" />
+    <!-- Back Office Help: one guide file per area (Help/Catalogue/README.md), merged by HelpCatalogue. -->
+    <EmbeddedResource Include="Help\Catalogue\*.json" LogicalName="Help.Catalogue.%(Filename)%(Extension)" />
     <!-- The logo inside support emails (sent inline, so mail apps show it without downloading pictures). -->
     <EmbeddedResource Include="Support\Email\kavanii-logo-white.png" LogicalName="Email.kavanii-logo-white.png" />
   </ItemGroup>

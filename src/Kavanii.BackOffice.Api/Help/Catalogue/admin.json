@@ -1,0 +1,1177 @@
+{
+  "area": "Admin & basics",
+  "screens": [
+    {
+      "route": "staff",
+      "label": "Staff",
+      "purpose": "Everyone who can sign in to the Back Office, their role and status. Admins add people, change roles, and give new passwords or reset MFA.",
+      "permissions": [
+        "admin.staff:view",
+        "admin.roles:view"
+      ],
+      "guides": [
+        "adm-add-staff",
+        "adm-staff-edit",
+        "adm-staff-new-password",
+        "adm-reset-mfa",
+        "adm-staff-statuses"
+      ]
+    },
+    {
+      "route": "staff/roles",
+      "label": "Roles and Permissions",
+      "purpose": "What each role can see and do. Change permissions, preview a role's menu, compare roles and read their history.",
+      "permissions": [
+        "admin.roles:view"
+      ],
+      "guides": [
+        "adm-roles-change-permissions",
+        "adm-role-new",
+        "adm-role-preview",
+        "adm-role-compare",
+        "adm-role-members-history",
+        "adm-role-reset-remove"
+      ]
+    },
+    {
+      "route": "audit",
+      "label": "Audit log",
+      "purpose": "A record of every sign-in, MFA change, staff change and service call, with a tamper check.",
+      "permissions": [
+        "admin.audit:view"
+      ],
+      "guides": [
+        "adm-audit-read",
+        "adm-audit-tamper"
+      ]
+    },
+    {
+      "route": "settings",
+      "label": "Settings",
+      "purpose": "Connections to OpenAI, the website, Twilio, email, Google and others, saved encrypted.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "adm-connections-save",
+        "adm-connections-test"
+      ]
+    },
+    {
+      "route": "settings/brand",
+      "label": "Brand & product",
+      "purpose": "The approved facts about Kavanii that marketing AI writes from.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "adm-brand-profile"
+      ]
+    },
+    {
+      "route": "password",
+      "label": "Change password",
+      "purpose": "Change your own password. Open it from your name at the top right.",
+      "permissions": [],
+      "guides": [
+        "adm-change-password",
+        "adm-first-sign-in"
+      ]
+    },
+    {
+      "route": "basics",
+      "label": "Using the Back Office",
+      "purpose": "The menu, top bar, search, notifications, the New menu, and signing in with MFA and out.",
+      "permissions": [],
+      "guides": [
+        "adm-use-help",
+        "adm-signin-mfa",
+        "adm-menu-navigation",
+        "adm-global-search",
+        "adm-notifications",
+        "adm-quick-create",
+        "adm-locked-out",
+        "adm-sign-out"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "adm-add-staff",
+      "title": "Add a staff member",
+      "screen": "staff",
+      "permissions": [
+        "admin.staff:create"
+      ],
+      "starter": true,
+      "summary": "Give a new person access with a temporary password.",
+      "steps": [
+        "Open **Staff** in the Admin menu.",
+        "Select **Add a staff member**.",
+        "Type their **Full name** and **Work email**.",
+        "Pick their **Role**. The text under the box says what the role can do.",
+        "Select **Add and create a temporary password**.",
+        "Copy the password with **Copy password** and give it to them in a safe way, not by email.",
+        "Select **I've saved it, hide the password**."
+      ],
+      "tips": [
+        "The temporary password is shown only once and works for 72 hours. If it is lost or expires, use **New password** on their row.",
+        "They choose their own password after signing in, then set up MFA the first time.",
+        "You can only give a role whose permissions you have yourself.",
+        "The form starts on the Support team role. Check it before you add."
+      ],
+      "faqs": [
+        {
+          "q": "Why is the Add a staff member button missing?",
+          "a": "It needs permission to create staff. Ask an Admin."
+        },
+        {
+          "q": "Can I email them the password?",
+          "a": "No. Give it to them another way. It is shown only once."
+        }
+      ],
+      "questions": [
+        "how do i add a new staff member",
+        "how do i give someone access to the back office",
+        "create a new user"
+      ],
+      "keywords": [
+        "new user",
+        "invite",
+        "onboard",
+        "new starter",
+        "temporary password"
+      ],
+      "related": [
+        "adm-staff-new-password",
+        "adm-first-sign-in",
+        "adm-roles-change-permissions"
+      ]
+    },
+    {
+      "key": "adm-staff-edit",
+      "title": "Change someone's name, role or access",
+      "screen": "staff",
+      "permissions": [
+        "admin.staff:edit"
+      ],
+      "starter": false,
+      "summary": "Rename a person, move them to another role, or stop them signing in.",
+      "steps": [
+        "Open **Staff**.",
+        "Find the person. Use the filter box, the **Role** list or the **Status** chips if the list is long.",
+        "Select **Edit** on their row.",
+        "Change **Full name**, **Role**, or untick **Can sign in (active)**.",
+        "Select **Save changes**."
+      ],
+      "tips": [
+        "Changing the role or the active box signs that person out straight away so the change takes effect. If it is you, you are signed out too.",
+        "There must always be at least one active person who can manage staff and roles. The Back Office refuses a change that would leave nobody.",
+        "To remove someone's access, untick **Can sign in (active)**. The person stays in the list as Inactive.",
+        "You can only give a role whose permissions you have yourself."
+      ],
+      "faqs": [
+        {
+          "q": "Can I delete a staff member?",
+          "a": "No. Untick Can sign in (active) so they are Inactive. Their history stays in the audit log."
+        }
+      ],
+      "questions": [
+        "how do i change someone's role",
+        "how do i remove a staff member",
+        "how do i deactivate a user"
+      ],
+      "keywords": [
+        "deactivate",
+        "offboard",
+        "leaver",
+        "disable",
+        "rename",
+        "move role"
+      ],
+      "related": [
+        "adm-add-staff",
+        "adm-staff-statuses",
+        "adm-roles-change-permissions"
+      ]
+    },
+    {
+      "key": "adm-staff-new-password",
+      "title": "Give someone a new temporary password",
+      "screen": "staff",
+      "permissions": [
+        "admin.staff:edit"
+      ],
+      "starter": false,
+      "summary": "Use this when someone forgot their password or their temporary one expired.",
+      "steps": [
+        "Open **Staff** and find the person.",
+        "Select **New password** on their row.",
+        "Read the question, then select **Make a new password**.",
+        "Copy the password with **Copy password** and pass it on in a safe way.",
+        "Select **I've saved it, hide the password**."
+      ],
+      "tips": [
+        "Their old password stops working and they are signed out everywhere.",
+        "The new password is shown only once and works for 72 hours. They must choose their own after signing in.",
+        "It also unlocks the account if it was locked after too many wrong tries."
+      ],
+      "faqs": [
+        {
+          "q": "The status says Temporary password expired. What now?",
+          "a": "Select New password on their row to make another one."
+        }
+      ],
+      "questions": [
+        "how do i reset someone's password",
+        "staff forgot their password",
+        "temporary password expired"
+      ],
+      "keywords": [
+        "reset password",
+        "forgot password",
+        "locked out",
+        "unlock"
+      ],
+      "related": [
+        "adm-reset-mfa",
+        "adm-staff-statuses",
+        "adm-change-password"
+      ]
+    },
+    {
+      "key": "adm-reset-mfa",
+      "title": "Reset someone's MFA",
+      "screen": "staff",
+      "permissions": [
+        "admin.staff:edit"
+      ],
+      "starter": false,
+      "summary": "Use this when someone loses or changes their phone and cannot give a code.",
+      "steps": [
+        "Open **Staff** and find the person.",
+        "Select **Reset MFA** on their row.",
+        "Read the question, then select **Reset MFA** to confirm.",
+        "Tell them to sign in as usual. They will scan a new QR code in their authenticator app."
+      ],
+      "tips": [
+        "They are signed out everywhere and the account is unlocked.",
+        "Everyone must use MFA. There is no way to turn it off for a person."
+      ],
+      "faqs": [
+        {
+          "q": "Does reset MFA change their password?",
+          "a": "No. Use New password for that."
+        }
+      ],
+      "questions": [
+        "how do i reset mfa for someone",
+        "staff lost their phone",
+        "authenticator not working"
+      ],
+      "keywords": [
+        "mfa",
+        "authenticator",
+        "2fa",
+        "lost phone",
+        "new phone",
+        "code"
+      ],
+      "related": [
+        "adm-first-sign-in",
+        "adm-staff-new-password",
+        "adm-locked-out"
+      ]
+    },
+    {
+      "key": "adm-staff-statuses",
+      "title": "What the staff statuses mean",
+      "screen": "staff",
+      "permissions": [
+        "admin.staff:view"
+      ],
+      "starter": false,
+      "summary": "Read the Status column and filter chips on the Staff page.",
+      "steps": [
+        "Open **Staff**.",
+        "Look at the **Status** column, or use the **Status** chips: **All**, **Active**, **Needs set-up**, **Inactive or locked**."
+      ],
+      "tips": [
+        "**Active**: MFA is set up and they have chosen their own password.",
+        "**New password needed**: they have MFA but still use a temporary password.",
+        "**MFA not set up**: they have not yet scanned the QR code.",
+        "**Temporary password expired**: ask for **New password**.",
+        "**Locked**: too many wrong tries. It clears after 15 minutes, or at once when you use New password or Reset MFA.",
+        "**Inactive**: **Can sign in (active)** is off.",
+        "**Last sign-in** shows Never for someone who has not signed in yet."
+      ],
+      "faqs": [],
+      "questions": [
+        "what does locked mean for staff",
+        "what does mfa not set up mean",
+        "why can't this person sign in"
+      ],
+      "keywords": [
+        "status",
+        "locked",
+        "inactive",
+        "needs set-up"
+      ],
+      "related": [
+        "adm-staff-new-password",
+        "adm-reset-mfa",
+        "adm-staff-edit"
+      ]
+    },
+    {
+      "key": "adm-roles-change-permissions",
+      "title": "Change what a role can do",
+      "screen": "staff/roles",
+      "permissions": [
+        "admin.roles:edit"
+      ],
+      "starter": true,
+      "summary": "Switch permissions on or off for a role. It applies to everyone who has that role.",
+      "steps": [
+        "Open **Staff**, then the **Roles and Permissions** tab.",
+        "Pick the role in the list on the left. Use **Search roles** if needed.",
+        "On the **Permissions** tab, open an area and select the buttons for what the role may do (such as View, Edit).",
+        "Use **Search permissions** to find one, for example \"invoices\". The **Allowed** and **Changed** buttons narrow the list.",
+        "Check the bar at the bottom that says how many changes are not saved.",
+        "Select **Save changes**, then confirm."
+      ],
+      "tips": [
+        "The change reaches everyone who has the role straight away. The bar shows how many people are affected.",
+        "Some permissions need others. Turning one on also turns on what it needs, and turning one off also turns off what depends on it. After saving you see \"Also turned on ...\" when that happened.",
+        "A permission with a padlock is one the role always keeps, so nobody is locked out.",
+        "You can only turn on permissions you have yourself. Others are greyed out.",
+        "Use **Discard** to throw away unsaved changes."
+      ],
+      "faqs": [
+        {
+          "q": "Does a change apply to people already in the role?",
+          "a": "Yes. It applies to all of them straight away."
+        },
+        {
+          "q": "Why is a permission button greyed out?",
+          "a": "Either you do not have that permission yourself, the role always keeps it (padlock), or you cannot edit roles."
+        }
+      ],
+      "questions": [
+        "how do i change what a role can do",
+        "how do i give a role a permission",
+        "how do i add a permission to a role"
+      ],
+      "keywords": [
+        "permissions",
+        "role",
+        "access",
+        "grant",
+        "turn off",
+        "allow"
+      ],
+      "related": [
+        "adm-role-preview",
+        "adm-role-new",
+        "adm-role-members-history"
+      ]
+    },
+    {
+      "key": "adm-role-new",
+      "title": "Create a new role",
+      "screen": "staff/roles",
+      "permissions": [
+        "admin.roles:create"
+      ],
+      "starter": false,
+      "summary": "Make a custom role, from scratch or as a copy of another.",
+      "steps": [
+        "Open **Staff**, then **Roles and Permissions**.",
+        "Select **New role**.",
+        "Type the **Role name** and **What this role is for**.",
+        "In **Start from**, choose **Nothing switched on** or **A copy of** an existing role.",
+        "Create the role, then switch on what it may do on the **Permissions** tab and select **Save changes**.",
+        "Give people the role from **Staff**, using **Edit**."
+      ],
+      "tips": [
+        "Role names must be different from each other.",
+        "You can only copy or turn on permissions you have yourself.",
+        "A custom role shows a **Custom** badge. The built-in ones show **Standard**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i make a custom role",
+        "how do i create a new role"
+      ],
+      "keywords": [
+        "custom role",
+        "copy role",
+        "new role"
+      ],
+      "related": [
+        "adm-roles-change-permissions",
+        "adm-staff-edit",
+        "adm-role-reset-remove"
+      ]
+    },
+    {
+      "key": "adm-role-preview",
+      "title": "Preview what a role sees",
+      "screen": "staff/roles",
+      "permissions": [
+        "admin.roles:view"
+      ],
+      "starter": false,
+      "summary": "See the menu a role gets, and the pages it will not see, before you save.",
+      "steps": [
+        "Open **Staff**, then **Roles and Permissions**.",
+        "Pick the role.",
+        "Select the **Preview** tab.",
+        "Read the menu on the left, and the **They won't see** list on the right."
+      ],
+      "tips": [
+        "The preview includes your unsaved changes, so you can check before you select **Save changes**.",
+        "Inside a page, buttons they cannot use are hidden or read-only, and the server refuses them too."
+      ],
+      "faqs": [],
+      "questions": [
+        "what will this role see",
+        "how do i check what a role can see",
+        "what does the menu look like for a role"
+      ],
+      "keywords": [
+        "preview",
+        "menu",
+        "hidden pages"
+      ],
+      "related": [
+        "adm-roles-change-permissions",
+        "adm-role-compare"
+      ]
+    },
+    {
+      "key": "adm-role-compare",
+      "title": "Compare roles side by side",
+      "screen": "staff/roles",
+      "permissions": [
+        "admin.roles:view"
+      ],
+      "starter": false,
+      "summary": "Line roles up to see where they differ.",
+      "steps": [
+        "Open **Staff**, then **Roles and Permissions**.",
+        "Select **Compare roles**.",
+        "Choose a role in each of the **Role 1** and **Role 2** lists.",
+        "Tick **Only show differences** to hide permissions they share.",
+        "Select **Close** when finished."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "how do i compare roles",
+        "what is the difference between two roles"
+      ],
+      "keywords": [
+        "compare",
+        "difference"
+      ],
+      "related": [
+        "adm-role-preview",
+        "adm-roles-change-permissions"
+      ]
+    },
+    {
+      "key": "adm-role-members-history",
+      "title": "See who has a role and what changed",
+      "screen": "staff/roles",
+      "permissions": [
+        "admin.roles:view"
+      ],
+      "starter": false,
+      "summary": "Check the people in a role and the history of changes to it.",
+      "steps": [
+        "Open **Staff**, then **Roles and Permissions**, and pick the role.",
+        "Select **Who has it** for the people in the role.",
+        "Select **History** for every change to its name or permissions, with who made it and when."
+      ],
+      "tips": [
+        "The number next to **Who has it** is the head count."
+      ],
+      "faqs": [],
+      "questions": [
+        "who has this role",
+        "who changed this role",
+        "history of role changes"
+      ],
+      "keywords": [
+        "members",
+        "history",
+        "who changed"
+      ],
+      "related": [
+        "adm-roles-change-permissions",
+        "adm-audit-read"
+      ]
+    },
+    {
+      "key": "adm-role-reset-remove",
+      "title": "Reset, rename or remove a role",
+      "screen": "staff/roles",
+      "permissions": [
+        "admin.roles:edit",
+        "admin.roles:delete"
+      ],
+      "starter": false,
+      "summary": "Put a standard role back to its original permissions, rename a role, or delete a custom role nobody uses.",
+      "steps": [
+        "Open **Staff**, then **Roles and Permissions**, and pick the role.",
+        "For a standard role you changed, select **Reset to standard** and confirm.",
+        "For a custom role, select **Remove** and confirm.",
+        "To change the name or description, select **Rename**."
+      ],
+      "tips": [
+        "**Reset to standard** appears only on standard roles that have been changed. It undoes your changes for everyone in the role.",
+        "**Remove** appears only for custom roles and is greyed out while anyone has the role. Give those people another role first.",
+        "Standard roles cannot be removed.",
+        "There must always be someone active who can manage staff and roles, so a reset that would leave nobody is refused."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i delete a role",
+        "how do i reset a role to standard"
+      ],
+      "keywords": [
+        "delete role",
+        "remove role",
+        "reset role",
+        "rename role"
+      ],
+      "related": [
+        "adm-staff-edit",
+        "adm-roles-change-permissions"
+      ]
+    },
+    {
+      "key": "adm-audit-read",
+      "title": "Read the audit log",
+      "screen": "audit",
+      "permissions": [
+        "admin.audit:view"
+      ],
+      "starter": true,
+      "summary": "See who did what, when, and from where.",
+      "steps": [
+        "Open **Audit log** in the Admin menu.",
+        "Use the **Show** chips to pick **Everything**, **Staff actions**, **Service API calls** or **System actions**.",
+        "Type in **Find on this page** to look for a person, action, target or IP.",
+        "Select **Older** and **Newer** to move through pages. Select **Show the latest** to refresh."
+      ],
+      "tips": [
+        "Newest events are first.",
+        "The search looks only at the events on the page you are viewing.",
+        "Each row shows When, Who, What, Result and IP.",
+        "Passwords, codes and secrets are never recorded."
+      ],
+      "faqs": [
+        {
+          "q": "Can I change or delete an audit event?",
+          "a": "No. The log is read-only and protected by the tamper check."
+        }
+      ],
+      "questions": [
+        "how do i see who changed something",
+        "where is the audit log",
+        "how do i find out who did this"
+      ],
+      "keywords": [
+        "audit",
+        "log",
+        "history",
+        "who did"
+      ],
+      "related": [
+        "adm-audit-tamper",
+        "adm-role-members-history"
+      ]
+    },
+    {
+      "key": "adm-audit-tamper",
+      "title": "Run the audit tamper check",
+      "screen": "audit",
+      "permissions": [
+        "admin.audit:view"
+      ],
+      "starter": false,
+      "summary": "Confirm that no audit row has been changed or removed.",
+      "steps": [
+        "Open **Audit log**.",
+        "Find the **Tamper check** card at the top.",
+        "Select **Check now**.",
+        "Read the result: **Chain intact**, or **Broken** with the first broken row number."
+      ],
+      "tips": [
+        "It also runs once a day by itself.",
+        "If it says Broken, Admins are emailed. Tell a developer."
+      ],
+      "faqs": [],
+      "questions": [
+        "has the audit log been tampered with",
+        "how do i verify the audit log"
+      ],
+      "keywords": [
+        "tamper",
+        "chain",
+        "verify",
+        "integrity"
+      ],
+      "related": [
+        "adm-audit-read"
+      ]
+    },
+    {
+      "key": "adm-connections-save",
+      "title": "Add or change a connection",
+      "screen": "settings",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Save keys and details for OpenAI, the website, Twilio, email and Google.",
+      "steps": [
+        "Open **Settings** in the Admin menu. Stay on the **Connections** tab.",
+        "Use the links at the top to jump to a group, or scroll to it.",
+        "Fill in the fields you need. A secret box shows \"Saved\" when a key is already stored. Type a new one to replace it.",
+        "Select **Save**. It applies straight away.",
+        "To remove a saved value, select **Remove saved value** under it, then **Save**.",
+        "Select **Undo changes** to drop edits you have not saved."
+      ],
+      "tips": [
+        "Only Admins and Platform Owners can change these. Others can see what is connected.",
+        "Values are saved encrypted and override the server's own settings. Keys and passwords are never shown again.",
+        "The badge on each field shows **Saved here**, **From the server** or **Not set**.",
+        "The badge on each group shows **Connected** or **Not connected**."
+      ],
+      "faqs": [
+        {
+          "q": "Why are the fields greyed out?",
+          "a": "Only Admins and Platform Owners can change connections."
+        }
+      ],
+      "questions": [
+        "how do i connect openai",
+        "where do i put an api key",
+        "how do i change the twilio settings"
+      ],
+      "keywords": [
+        "api key",
+        "integration",
+        "connect",
+        "openai",
+        "twilio",
+        "google",
+        "github",
+        "email"
+      ],
+      "related": [
+        "adm-connections-test",
+        "cust-ai-usage"
+      ]
+    },
+    {
+      "key": "adm-connections-test",
+      "title": "Test a connection",
+      "screen": "settings",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Check that a group of settings really works.",
+      "steps": [
+        "Open **Settings**, **Connections**.",
+        "Save any changes first. **Test connection** is greyed out while edits are unsaved.",
+        "Find the group and select **Test connection**.",
+        "Read the result under the buttons."
+      ],
+      "tips": [
+        "Only groups that can be tested show the button."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i test the connection",
+        "is openai connected"
+      ],
+      "keywords": [
+        "test",
+        "check connection"
+      ],
+      "related": [
+        "adm-connections-save"
+      ]
+    },
+    {
+      "key": "adm-brand-profile",
+      "title": "Edit the brand and product profile",
+      "screen": "settings/brand",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "The approved facts about Kavanii that marketing AI writes from.",
+      "steps": [
+        "Open **Settings**, then the **Brand & product** tab.",
+        "Fill in the cards, such as **What it is**, **Who it's for**, **Voice**, **Approved claims** and **Restricted words**.",
+        "Select **Save changes** (or **Save profile** the first time)."
+      ],
+      "tips": [
+        "New drafts and AI copy use it straight away.",
+        "Only Marketing staff and Admins can change it. Others can read it.",
+        "Select **Discard changes** to go back to the last saved version."
+      ],
+      "faqs": [],
+      "questions": [
+        "where do i set approved claims",
+        "how do i change the brand voice"
+      ],
+      "keywords": [
+        "brand",
+        "claims",
+        "voice",
+        "product profile"
+      ],
+      "related": [
+        "adm-connections-save"
+      ]
+    },
+    {
+      "key": "adm-change-password",
+      "title": "Change your password",
+      "screen": "password",
+      "permissions": [],
+      "starter": true,
+      "summary": "Choose a new password for your own account.",
+      "steps": [
+        "Select your name at the top right.",
+        "Select **Change password**.",
+        "Type your **Current password**.",
+        "Type a **New password** (at least 12 characters), then type it again.",
+        "Select **Save new password**."
+      ],
+      "tips": [
+        "Use **Show passwords** to check what you typed.",
+        "You are signed out everywhere else after changing it.",
+        "A short sentence is a good password."
+      ],
+      "faqs": [
+        {
+          "q": "I forgot my password.",
+          "a": "Ask an Admin to give you a new temporary password from the Staff page."
+        }
+      ],
+      "questions": [
+        "how do i change my password",
+        "how do i update my password"
+      ],
+      "keywords": [
+        "password",
+        "reset",
+        "security"
+      ],
+      "related": [
+        "adm-first-sign-in",
+        "adm-locked-out"
+      ]
+    },
+    {
+      "key": "adm-first-sign-in",
+      "title": "Sign in for the first time",
+      "screen": "password",
+      "permissions": [],
+      "starter": false,
+      "summary": "Use a temporary password, choose your own, and set up MFA.",
+      "steps": [
+        "Sign in with your work email and the temporary password an Admin gave you.",
+        "On **Choose your own password**, type the temporary password, then your new password twice and select **Save new password**.",
+        "Set up your authenticator app (see the MFA guide)."
+      ],
+      "tips": [
+        "Temporary passwords work for 72 hours. If it has expired, ask an Admin for a new one."
+      ],
+      "faqs": [],
+      "questions": [
+        "i have a temporary password",
+        "what do i do on my first day signing in"
+      ],
+      "keywords": [
+        "temporary password",
+        "first time",
+        "new starter"
+      ],
+      "related": [
+        "adm-signin-mfa",
+        "adm-change-password"
+      ]
+    },
+    {
+      "key": "adm-signin-mfa",
+      "title": "Sign in with your authenticator code",
+      "screen": "basics",
+      "permissions": [],
+      "starter": true,
+      "summary": "Sign in with your email, password and a 6-digit code.",
+      "steps": [
+        "Type your **Email** and **Password**, then select **Continue**.",
+        "Open your authenticator app and type the 6-digit code for Kavanii Back Office.",
+        "Select **Sign in**.",
+        "The first time, scan the QR code with an app such as Microsoft Authenticator or Google Authenticator, type the code, and select **Finish set-up and sign in**. If you cannot scan it, type the key shown instead."
+      ],
+      "tips": [
+        "Everyone must use MFA.",
+        "Select **Start again** to go back to the first step.",
+        "After 5 wrong tries the account is locked for 15 minutes."
+      ],
+      "faqs": [
+        {
+          "q": "I got a new phone.",
+          "a": "Ask an Admin to reset your MFA, then scan the new QR code."
+        }
+      ],
+      "questions": [
+        "how do i sign in",
+        "how do i set up mfa",
+        "where do i get my code"
+      ],
+      "keywords": [
+        "login",
+        "mfa",
+        "authenticator",
+        "qr code",
+        "2fa"
+      ],
+      "related": [
+        "adm-locked-out",
+        "adm-sign-out",
+        "adm-first-sign-in"
+      ]
+    },
+    {
+      "key": "adm-locked-out",
+      "title": "I am locked out or cannot sign in",
+      "screen": "basics",
+      "permissions": [],
+      "starter": false,
+      "summary": "What to do when sign-in is refused.",
+      "steps": [
+        "If it says the account is locked, wait 15 minutes and try again.",
+        "If your code is not accepted, check your phone's clock and that you are using the right account in the app.",
+        "If you cannot get in at all, ask an Admin to give you a **New password** or **Reset MFA** from the Staff page."
+      ],
+      "tips": [
+        "Admins doing either of those also unlocks the account.",
+        "The sign-in page says: \"Trouble signing in? Ask an Admin to reset your password or MFA.\""
+      ],
+      "faqs": [],
+      "questions": [
+        "account locked",
+        "i cannot sign in",
+        "too many tries"
+      ],
+      "keywords": [
+        "locked",
+        "forgot password",
+        "lost phone"
+      ],
+      "related": [
+        "adm-staff-new-password",
+        "adm-reset-mfa"
+      ]
+    },
+    {
+      "key": "adm-sign-out",
+      "title": "Sign out",
+      "screen": "basics",
+      "permissions": [],
+      "starter": false,
+      "summary": "End your session.",
+      "steps": [
+        "Select your name at the top right.",
+        "Select **Sign out**."
+      ],
+      "tips": [
+        "Changing your password signs you out everywhere else."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i sign out",
+        "how do i log out"
+      ],
+      "keywords": [
+        "logout",
+        "log off"
+      ],
+      "related": [
+        "adm-change-password"
+      ]
+    },
+    {
+      "key": "adm-menu-navigation",
+      "title": "Find your way around the menu and top bar",
+      "screen": "basics",
+      "permissions": [],
+      "starter": true,
+      "summary": "The menu on the left holds the pages you can open. The top bar has search, notifications and your account.",
+      "steps": [
+        "Use the menu on the left. It is grouped as **Overview**, **Customers**, **Support**, **Growth** and **Admin**. Select a group name to fold it.",
+        "Select the menu button at the top left to shrink the menu to icons (on a phone it opens the menu).",
+        "Read the breadcrumbs at the top to see where you are, and select the first one to go back up.",
+        "Select **Help** in the top bar to open the knowledge base.",
+        "Select your name for **Change password** and **Sign out**."
+      ],
+      "tips": [
+        "You only see pages your role allows. An Admin can check this under **Staff**, **Roles and Permissions**, **Preview**.",
+        "The menu and fold state are remembered on your computer.",
+        "Every page has its own web address after #/, so you can bookmark it."
+      ],
+      "faqs": [
+        {
+          "q": "A page is missing from my menu.",
+          "a": "Your role does not include it. Ask an Admin."
+        }
+      ],
+      "questions": [
+        "where is the menu",
+        "how do i find a page",
+        "a page is missing from my menu"
+      ],
+      "keywords": [
+        "navigation",
+        "sidebar",
+        "breadcrumb",
+        "top bar",
+        "menu"
+      ],
+      "related": [
+        "adm-global-search",
+        "adm-quick-create"
+      ]
+    },
+    {
+      "key": "adm-global-search",
+      "title": "Search for a customer or ticket from anywhere",
+      "screen": "basics",
+      "permissions": [],
+      "starter": false,
+      "summary": "The search box in the top bar finds customers and tickets.",
+      "steps": [
+        "Press **/** on your keyboard, or select the search box at the top.",
+        "Type at least 2 letters.",
+        "Use the arrow keys and **Enter**, or select a result.",
+        "Press **Escape** to close it."
+      ],
+      "tips": [
+        "The **/** key works only when you are not typing in a box.",
+        "It searches customers if you can see customers, and tickets if you can see tickets. If you can see neither, the box is not shown."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i search",
+        "keyboard shortcut for search",
+        "how do i find a customer quickly"
+      ],
+      "keywords": [
+        "search",
+        "find",
+        "shortcut",
+        "slash"
+      ],
+      "related": [
+        "adm-menu-navigation"
+      ]
+    },
+    {
+      "key": "adm-notifications",
+      "title": "Use the notification bell",
+      "screen": "basics",
+      "permissions": [],
+      "starter": false,
+      "summary": "The bell shows unread tickets and new ones as they arrive.",
+      "steps": [
+        "Select the bell at the top.",
+        "Select a ticket to open its quick view, or the unread count to see new tickets.",
+        "Select **Mark all as read** to clear the count (only for you).",
+        "Select **Notification settings** to choose sound, desktop notifications, what to be told about and which channels.",
+        "Select **Save settings**."
+      ],
+      "tips": [
+        "The bell shows **Live**, **Reconnecting** or **Offline**.",
+        "Pop-up settings are for staff who work tickets. Everyone else still gets the bell and count.",
+        "The unread count also appears in the browser tab title."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i turn off notification sounds",
+        "how do i mark all tickets read",
+        "what is the bell"
+      ],
+      "keywords": [
+        "bell",
+        "alerts",
+        "sound",
+        "desktop notification"
+      ],
+      "related": [
+        "adm-menu-navigation"
+      ]
+    },
+    {
+      "key": "adm-quick-create",
+      "title": "Start something new from the New menu",
+      "screen": "basics",
+      "permissions": [],
+      "starter": false,
+      "summary": "The New button in the top bar jumps straight to creating common items.",
+      "steps": [
+        "Select **New** in the top bar.",
+        "Pick what you need, such as **New lead**, **New article**, **New macro** or **Promotions**."
+      ],
+      "tips": [
+        "You only see the choices your role allows. If none apply, the button is not shown."
+      ],
+      "faqs": [],
+      "questions": [
+        "where is the new button",
+        "how do i create a new lead quickly"
+      ],
+      "keywords": [
+        "new",
+        "create",
+        "shortcut"
+      ],
+      "related": [
+        "adm-menu-navigation"
+      ]
+    },
+    {
+      "key": "adm-use-help",
+      "title": "Get help with the Back Office",
+      "screen": "basics",
+      "permissions": [],
+      "starter": true,
+      "summary": "The Help panel explains the screen you are on, searches the guide as you type, and answers questions from the guide.",
+      "steps": [
+        "Select **Help** in the top bar, or press **?** anywhere outside a text box.",
+        "Read **On this screen** for what the page is for and its common tasks.",
+        "Type what you want to do in the search box. Matching guides appear as you type.",
+        "If no guide fits, select **Ask**. The answer comes from the guide only, with the steps and an **Open** link to the screen.",
+        "Select 👍 or 👎 under an answer. A 👎 with a short note tells the admins what to fix."
+      ],
+      "tips": [
+        "Help answers only from the guide. If the guide doesn't cover something, it says so instead of guessing, and the question is passed on as a gap.",
+        "For live figures such as MRR, use **Ask & insights**. For how the Kavanii practice app works, use the **Knowledge base**.",
+        "Help still explains screens you can't open, and tells you which access you need. An Admin or Platform owner can give it.",
+        "Don't type patient or personal details into a question. Questions are kept for 90 days with personal details removed."
+      ],
+      "faqs": [
+        {
+          "q": "Why is Ask greyed out?",
+          "a": "Ask needs the Australian-hosted AI service. When it isn't set up, search and the screen help still work."
+        },
+        {
+          "q": "Who sees the questions I ask?",
+          "a": "People with **AI status and usage** access see questions the guide couldn't answer, or that were marked 👎, in **Help gaps**. Personal details are removed first."
+        }
+      ],
+      "questions": [
+        "how do i use help",
+        "where is the help",
+        "what does the help button do",
+        "who sees my help questions"
+      ],
+      "keywords": [
+        "help",
+        "guide",
+        "ask",
+        "question",
+        "support",
+        "how to"
+      ],
+      "related": []
+    }
+  ],
+  "terms": [
+    {
+      "term": "MFA",
+      "meaning": "Multi-factor authentication. After your password you type a 6-digit code from an authenticator app. Everyone must use it.",
+      "screen": "basics"
+    },
+    {
+      "term": "Temporary password",
+      "meaning": "A one-time password an Admin gives you. It works for 72 hours and you must replace it when you first sign in.",
+      "screen": "staff"
+    },
+    {
+      "term": "Role",
+      "meaning": "A named set of permissions. Everyone has one role, and changes to a role apply to everyone who holds it.",
+      "screen": "staff/roles"
+    },
+    {
+      "term": "Standard role",
+      "meaning": "A built-in role. It can be changed and reset to standard, but not removed. A custom role is one your team made.",
+      "screen": "staff/roles"
+    },
+    {
+      "term": "Permission",
+      "meaning": "One thing a role may do, such as View or Edit on a feature. You can only give permissions you hold yourself.",
+      "screen": "staff/roles"
+    },
+    {
+      "term": "Tamper check",
+      "meaning": "A check that no audit row was changed or removed. Each row holds a fingerprint of the one before it.",
+      "screen": "audit"
+    },
+    {
+      "term": "Service API call",
+      "meaning": "An audit event made by another Kavanii system calling the Back Office, rather than a person.",
+      "screen": "audit"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "delete a staff member",
+        "remove a user permanently"
+      ],
+      "reply": "Staff are not deleted. Untick Can sign in (active) on Staff, Edit so they become Inactive. Their history stays in the audit log."
+    },
+    {
+      "words": [
+        "turn off mfa",
+        "disable mfa",
+        "skip mfa"
+      ],
+      "reply": "Everyone must use MFA. An Admin can reset it with Reset MFA so you set up the app again."
+    },
+    {
+      "words": [
+        "edit the audit log",
+        "delete audit events",
+        "clear the audit log"
+      ],
+      "reply": "The audit log is read-only and has a tamper check. Events cannot be edited or removed."
+    },
+    {
+      "words": [
+        "change ai model",
+        "change ai settings",
+        "switch ai provider"
+      ],
+      "reply": "AI settings come from the server configuration and are read-only under Ask & insights, AI settings & usage. Ask a developer to change them."
+    },
+    {
+      "words": [
+        "see a saved api key",
+        "show saved password"
+      ],
+      "reply": "Saved keys and passwords are never shown again. Type a new value to replace one."
+    }
+  ]
+}

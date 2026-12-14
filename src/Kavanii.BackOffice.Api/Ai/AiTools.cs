@@ -59,6 +59,9 @@ public static class AiPurposes
     /// <summary>The first look at a new ticket: answer a simple question from the knowledge base, or hand it to a person.</summary>
     public const string TicketAnswer = "ticket-answer";
     public const string InsightsAsk = "insights-ask";
+
+    /// <summary>Back Office Help: answers staff questions about using the Back Office from the help catalogue.</summary>
+    public const string BackofficeHelp = "backoffice-help";
     public const string CustomerHealth = "customer-health";
     public const string SalesFollowUp = "sales-follow-up";
     public const string MarketingStudio = "marketing-studio";

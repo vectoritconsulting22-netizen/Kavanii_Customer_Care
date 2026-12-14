@@ -1,0 +1,350 @@
+/* Back Office Help: a panel on the right over the page (HelpPanel.tsx). Every class starts with "help-". */
+
+.help-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(25, 30, 87, 0.12);
+}
+
+.help-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  width: min(440px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  animation: help-slide 0.18s ease-out;
+}
+
+@keyframes help-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-panel {
+    animation: none;
+  }
+}
+
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.help-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--heading);
+}
+
+.help-close {
+  background: none;
+  border: 0;
+  padding: 0.35rem;
+  color: var(--muted);
+  min-height: 0;
+}
+
+.help-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.help-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.help-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.help-foot {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.help-foot kbd {
+  font: inherit;
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.help-section {
+  margin-bottom: 1.25rem;
+}
+
+.help-section h3,
+.help-guide h3,
+.help-gaps h3 {
+  font-size: 0.95rem;
+  margin: 0 0 0.4rem;
+  color: var(--heading);
+}
+
+.help-section > p {
+  margin: 0 0 0.6rem;
+}
+
+.help-guide h4,
+.help-answer h4 {
+  font-size: 0.85rem;
+  margin: 1rem 0 0.3rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.help-guides {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.help-guide-row {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 1.75rem 0.5rem 0.65rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: normal;
+  white-space: normal;
+  min-height: 0;
+}
+
+.help-guide-row:hover {
+  border-color: var(--accent-soft-border);
+  background: var(--accent-soft);
+}
+
+.help-guide-title {
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.help-guide-sub {
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.help-lock {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  color: var(--muted);
+}
+
+.help-needs {
+  display: block;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.9rem;
+}
+
+.help-steps {
+  padding-left: 1.4rem;
+  margin: 0.5rem 0;
+}
+
+.help-steps li {
+  margin-bottom: 0.35rem;
+}
+
+.help-tip {
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.9rem;
+}
+
+.help-faqs details {
+  border-top: 1px solid var(--border);
+  padding: 0.4rem 0;
+}
+
+.help-faqs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.help-faqs p {
+  margin: 0.35rem 0 0;
+}
+
+.help-back {
+  margin-bottom: 0.5rem;
+}
+
+.help-open {
+  font-weight: 600;
+}
+
+.help-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.help-related {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.help-terms {
+  margin: 0;
+}
+
+.help-terms div {
+  margin-bottom: 0.45rem;
+}
+
+.help-terms dt {
+  font-weight: 600;
+}
+
+.help-terms dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.help-term-card {
+  padding: 0.5rem 0.65rem;
+  margin-bottom: 0.6rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.help-ask-hint {
+  margin-top: 0.9rem;
+}
+
+.help-elsewhere ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.help-elsewhere li {
+  margin-bottom: 0.3rem;
+}
+
+.help-asked {
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+}
+
+.help-answer-card {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--accent-soft-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.help-answer-card > p:first-child {
+  margin-top: 0;
+}
+
+.help-not-covered {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.help-error {
+  color: var(--danger, #b42318);
+}
+
+.help-rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.help-rate button {
+  min-height: 0;
+  padding: 0.2rem 0.55rem;
+}
+
+.help-note {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.help-gap-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.help-gaps details {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+
+.help-gaps summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.help-gap-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.help-gap-list li {
+  display: grid;
+}
+
+@media (max-width: 600px) {
+  .help-panel {
+    width: 100vw;
+    border-left: 0;
+  }
+}

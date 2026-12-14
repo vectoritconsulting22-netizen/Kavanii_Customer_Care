@@ -1,0 +1,1877 @@
+{
+  "area": "Billing",
+  "screens": [
+    {
+      "route": "billing",
+      "label": "Subscriptions & billing",
+      "purpose": "Every practice's subscription, what it pays each month and what needs a look. Open an account to act on it.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-find-account",
+        "bill-read-status-tiles",
+        "bill-sync-kavanii",
+        "bill-stripe-check",
+        "bill-subscription-rules",
+        "bill-zoho-move"
+      ]
+    },
+    {
+      "route": "billing/accounts",
+      "label": "Billing account",
+      "purpose": "One practice's subscription, money, usage and the actions you can take for it.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-checkout-link",
+        "bill-extend-trial",
+        "bill-trial-credits",
+        "bill-legacy-price",
+        "bill-give-discount",
+        "bill-cancel-resume",
+        "bill-billing-details",
+        "bill-hold-notices",
+        "bill-refund",
+        "bill-credit-note",
+        "bill-one-off-charge",
+        "bill-adjust-credits",
+        "bill-ask-new-card",
+        "bill-refresh-stripe",
+        "bill-account-usage",
+        "bill-refresh-from-kavanii"
+      ]
+    },
+    {
+      "route": "billing/invoices",
+      "label": "Invoices",
+      "purpose": "Every invoice, from Stripe and from Zoho, in one place.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-find-invoice"
+      ]
+    },
+    {
+      "route": "billing/payments",
+      "label": "Payments & refunds",
+      "purpose": "Money in, money paid back and credit notes for the last 90 days.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-view-payments"
+      ]
+    },
+    {
+      "route": "billing/outstanding",
+      "label": "Unpaid",
+      "purpose": "Invoices still owed, how late they are, and reminders.",
+      "permissions": [
+        "billing.outstanding:view",
+        "billing.outstanding:edit"
+      ],
+      "guides": [
+        "bill-chase-unpaid"
+      ]
+    },
+    {
+      "route": "billing/approvals",
+      "label": "Approvals",
+      "purpose": "Refunds, credits, charges and discounts waiting for a second person, plus the money rules.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-approve-request",
+        "bill-request-actions",
+        "bill-approval-limit"
+      ]
+    },
+    {
+      "route": "billing/disputes",
+      "label": "Disputes",
+      "purpose": "Payments a practice's bank is reversing.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-handle-dispute"
+      ]
+    },
+    {
+      "route": "billing/export",
+      "label": "Export",
+      "purpose": "CSV files for the accountant and Xero.",
+      "permissions": [
+        "billing.export:view"
+      ],
+      "guides": [
+        "bill-export-accounting"
+      ]
+    },
+    {
+      "route": "billing/notices",
+      "label": "Notices",
+      "purpose": "What practices are told about their plan and payments, and whether it reached them.",
+      "permissions": [
+        "billing.notices:view",
+        "billing.notices:edit"
+      ],
+      "guides": [
+        "bill-notice-log",
+        "bill-resend-notice",
+        "bill-edit-notice"
+      ]
+    },
+    {
+      "route": "billing/margin",
+      "label": "Costs and margin",
+      "purpose": "What each practice brings in, less what Kavanii pays to serve it.",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "guides": [
+        "bill-margin-report",
+        "bill-add-unit-cost"
+      ]
+    },
+    {
+      "route": "billing/plans",
+      "label": "Plans",
+      "purpose": "Plans, add-ons, promotions, price changes, features and policies that every subscription follows.",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "guides": [
+        "bill-edit-plan",
+        "bill-sync-plans",
+        "bill-plan-features",
+        "bill-book-price-change",
+        "bill-approve-price-change",
+        "bill-addons",
+        "bill-promotion-draft",
+        "bill-promotion-approve",
+        "bill-price-versions",
+        "bill-pricing-policies"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "bill-find-account",
+      "title": "Find a practice's billing account",
+      "screen": "billing",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": true,
+      "summary": "Search or filter the Accounts list, then open the practice.",
+      "steps": [
+        "Open **Subscriptions & billing**. The **Accounts** tab opens first.",
+        "Type in the search box. It matches practice name, owner name or email, practice id and Stripe customer id.",
+        "Select a status chip (or a status tile near the top) to show only that status. Select a tile again to clear it.",
+        "Use **Sort** to order by name, registered date, highest MRR or next date soonest.",
+        "Select the practice row to open its account page."
+      ],
+      "tips": [
+        "Your filters are remembered for this browser tab, so **Back to all accounts** returns you to the same list.",
+        "The list shows 50 accounts a page."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find a practice in billing",
+        "how do i look up a subscription",
+        "where is a practice's billing account"
+      ],
+      "keywords": [
+        "search",
+        "account",
+        "practice",
+        "subscription",
+        "filter",
+        "status"
+      ],
+      "related": [
+        "bill-read-status-tiles",
+        "bill-refund"
+      ]
+    },
+    {
+      "key": "bill-read-status-tiles",
+      "title": "What the billing statuses mean",
+      "screen": "billing",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "The tiles above the list count accounts by status; select one to filter.",
+      "steps": [
+        "Open the **Accounts** tab. The tiles show Paying, On trial, Payment overdue, Last days to pay, Suspended, Trial ended and Cancelled (this month).",
+        "Select a tile to filter the list to that status.",
+        "Under the search box, **Coming up** shows past-due payments, renewals in the next 30 days, accounts set to cancel at period end and trials ending within 7 days. Select one to jump to those accounts."
+      ],
+      "tips": [
+        "Payment overdue means a payment failed and Stripe is retrying. Last days to pay is the grace period; the account is suspended if still unpaid after it.",
+        "MRR is the monthly amount excluding GST. Annual plans are divided by 12."
+      ],
+      "faqs": [
+        {
+          "q": "What does Trial ended mean?",
+          "a": "The practice did not subscribe before its trial finished."
+        }
+      ],
+      "questions": [
+        "what does past due mean",
+        "what is grace period status",
+        "what do the billing tiles mean"
+      ],
+      "keywords": [
+        "status",
+        "past due",
+        "grace",
+        "suspended",
+        "trial ended",
+        "mrr"
+      ],
+      "related": [
+        "bill-find-account",
+        "bill-chase-unpaid"
+      ]
+    },
+    {
+      "key": "bill-sync-kavanii",
+      "title": "Check for new practices from Kavanii",
+      "screen": "billing",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Pull the latest practice list from Kavanii without waiting for the 15-minute check.",
+      "steps": [
+        "On the **Accounts** tab, select **Sync now** in the line under the status tiles (or open **Stripe and Kavanii connections** under **Connections and checks**).",
+        "Wait for the message, for example \"Checked 40 practices in Kavanii: 2 new, 1 renamed. Nothing was removed.\""
+      ],
+      "tips": [
+        "Kavanii is checked automatically every 15 minutes.",
+        "If Kavanii or Stripe shows \"not connected\", the connection is not set up on this server. Tell an Admin.",
+        "Sync now only appears when the Kavanii connection is set up and you can edit billing."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i sync practices from kavanii",
+        "new practice not showing in billing",
+        "why is a practice missing from billing"
+      ],
+      "keywords": [
+        "sync",
+        "new practice",
+        "missing",
+        "refresh"
+      ],
+      "related": [
+        "bill-find-account"
+      ]
+    },
+    {
+      "key": "bill-stripe-check",
+      "title": "Review differences found by the Stripe check",
+      "screen": "billing",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "Each day the Back Office compares every account with Stripe and lists differences for a person to look into.",
+      "steps": [
+        "On the **Accounts** tab, open **Stripe check** under **Connections and checks**.",
+        "Read each row: the practice, what differs, the Back Office value, the Stripe value and since when.",
+        "Look into the cause (open the account and Stripe if needed).",
+        "Type what you found or did in **What you found or did**, then select **Mark reviewed**.",
+        "To run the check straight away, select **Check now**."
+      ],
+      "tips": [
+        "The check changes nothing and moves no money.",
+        "**Mark reviewed** and **Check now** need billing edit access and a Stripe connection."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is the stripe check",
+        "how do i clear a stripe difference",
+        "back office and stripe do not match"
+      ],
+      "keywords": [
+        "mismatch",
+        "reconciliation",
+        "differences",
+        "stripe"
+      ],
+      "related": [
+        "bill-find-account"
+      ]
+    },
+    {
+      "key": "bill-subscription-rules",
+      "title": "Change trial length, grace days and trial credits",
+      "screen": "billing",
+      "permissions": [
+        "billing.accounts:view",
+        "admin.staff:edit"
+      ],
+      "starter": false,
+      "summary": "The Subscription rules are shared with Kavanii. Only Admins can change them.",
+      "steps": [
+        "On the **Accounts** tab, open **Subscription rules** under **Connections and checks**.",
+        "Change **Trial length (days)** (1 to 90), **Days to pay after retries (grace)** (0 to 60), **AI credits for a new trial** (0 to 100,000) or **Keep unused trials (days)** (7 to 365).",
+        "Select **Save rules**."
+      ],
+      "tips": [
+        "Changes are sent to Kavanii straight away and again every day. The line under the fields shows when Kavanii last got them.",
+        "If you cannot edit, the fields are greyed out and it says \"Only Admins can change these.\"",
+        "Unused trials are never erased automatically."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the trial length",
+        "how do i change the grace period",
+        "how many days do practices have to pay"
+      ],
+      "keywords": [
+        "trial days",
+        "grace",
+        "policy",
+        "rules",
+        "trial credits"
+      ],
+      "related": [
+        "bill-pricing-policies"
+      ]
+    },
+    {
+      "key": "bill-zoho-move",
+      "title": "Move practices from Zoho Billing",
+      "screen": "billing",
+      "permissions": [
+        "admin.staff:edit"
+      ],
+      "starter": false,
+      "summary": "Admins import Zoho exports in six previewed steps, then check the money before cut-over.",
+      "steps": [
+        "On the **Accounts** tab, open **Move practices from Zoho** under **Connections and checks**. It is only shown to Admins.",
+        "Do the steps in order: **1. Refresh from Kavanii**, **2. Zoho subscriptions**, **3. Zoho invoices**, **4. Zoho customers**, **5. Zoho credit notes**, **6. Zoho payments**.",
+        "For steps 2 to 6, choose the CSV exported from Zoho Billing (under 20 MB).",
+        "Select **Preview** and read the counts and any \"things to check\".",
+        "Select **Save** (only enabled after a preview).",
+        "In **7. Check the money**, fix any practice listed under \"To check\". Use **Download for finance (CSV)** for finance sign-off."
+      ],
+      "tips": [
+        "Nothing is saved until you choose Save. Running a step again is safe: it only fills in what is new.",
+        "Import a fresh invoices export just before cut-over, because balances are updated.",
+        "Zoho invoices show to owners as \"From Zoho\". Nothing is charged.",
+        "Step 1 needs the Kavanii connection."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i import from zoho",
+        "how do i migrate practices from zoho billing"
+      ],
+      "keywords": [
+        "zoho",
+        "import",
+        "migration",
+        "cut-over",
+        "csv"
+      ],
+      "related": [
+        "bill-legacy-price"
+      ]
+    },
+    {
+      "key": "bill-checkout-link",
+      "title": "Make a Stripe checkout link for a practice",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Make a page where the practice pays by card or direct debit to start its plan.",
+      "steps": [
+        "Open the practice's account and find **Actions**. Open **Copy a checkout link**.",
+        "Choose the **Plan** and **Billing** (Monthly or Yearly). The price with and without GST is shown.",
+        "Select **Make a checkout link** and confirm.",
+        "Select **Copy link** and send it to the practice."
+      ],
+      "tips": [
+        "Nothing is charged until the practice opens the link and pays.",
+        "Stripe links stop working after 24 hours. Make a new one if it expires.",
+        "If the practice already has a Stripe subscription, this is not offered: it changes plan in Kavanii, Settings, Subscription.",
+        "A discount waiting for checkout, or a legacy price, is added to the next checkout."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i send a practice a payment link",
+        "how do i start a subscription for a practice",
+        "how do i get a practice to pay"
+      ],
+      "keywords": [
+        "checkout",
+        "payment link",
+        "subscribe",
+        "stripe link"
+      ],
+      "related": [
+        "bill-legacy-price",
+        "bill-give-discount"
+      ]
+    },
+    {
+      "key": "bill-extend-trial",
+      "title": "Extend a practice's trial",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Give a trial practice longer. This changes Kavanii only.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Extend trial**.",
+        "Choose **New trial end** (tomorrow or later).",
+        "Select **Extend trial** and confirm."
+      ],
+      "tips": [
+        "The practice keeps full access to the end of that day (Sydney time). Nothing is charged and nothing changes in Stripe.",
+        "Only for practices on a trial, or whose trial has ended, with no Stripe subscription. Practices paying through Stripe have their trial set in Stripe.",
+        "Kavanii is told within a minute."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i extend a trial",
+        "practice needs more trial time",
+        "change trial end date"
+      ],
+      "keywords": [
+        "trial",
+        "extend",
+        "more time"
+      ],
+      "related": [
+        "bill-trial-credits"
+      ]
+    },
+    {
+      "key": "bill-trial-credits",
+      "title": "Add AI credits to a trial",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Give a trial practice more AI credits to try the AI features.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Add trial credits**.",
+        "Enter **Credits** (1 to 10,000) and a **Reason**.",
+        "Select **Add credits** and confirm."
+      ],
+      "tips": [
+        "Nothing is charged. It only works while the practice is on a trial.",
+        "Trying again after an error does not add the credits twice.",
+        "Recent grants are listed under the form. To change credits for a paying practice, use **Adjust credits** in the Money section."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i give a trial more ai credits",
+        "add credits to a trial"
+      ],
+      "keywords": [
+        "trial credits",
+        "ai credits",
+        "grant"
+      ],
+      "related": [
+        "bill-adjust-credits",
+        "bill-extend-trial"
+      ]
+    },
+    {
+      "key": "bill-legacy-price",
+      "title": "Apply a legacy price",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Keep a customer moved from Zoho on its old price for 12 months.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Apply a legacy price**.",
+        "Choose **Dollars off (ex GST)** or **Percent off** and enter the value.",
+        "Select **Apply legacy price** and confirm."
+      ],
+      "tips": [
+        "It lasts 12 months from today. Stripe applies it from the next invoice, or when the practice subscribes.",
+        "It replaces any legacy price the practice has now.",
+        "Needs the Stripe connection."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i keep a zoho customer on their old price",
+        "how do i set a legacy price"
+      ],
+      "keywords": [
+        "legacy",
+        "old price",
+        "zoho customer",
+        "grandfather"
+      ],
+      "related": [
+        "bill-give-discount"
+      ]
+    },
+    {
+      "key": "bill-give-discount",
+      "title": "Give a practice a discount",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Give a percentage off, before GST, for a number of months.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Give a discount**.",
+        "Enter **Percent off**, **Months** (1 to 36) and a **Reason**.",
+        "Select **Give discount** and confirm."
+      ],
+      "tips": [
+        "Billing staff can give up to 20%. Over 20% needs a Platform Owner.",
+        "A discount worth more than the approval limit (including GST) waits for a second person with Approve money requests. You will see \"Needs a second person to approve\" and it shows in **Approvals**.",
+        "It goes on the Stripe subscription straight away, or applies when the practice subscribes. Past discounts are listed under **Discounts given**."
+      ],
+      "faqs": [
+        {
+          "q": "How is a discount valued against the limit?",
+          "a": "As the percentage of the plan price for each invoice in the period (one a month, or one a year for annual plans), including GST."
+        }
+      ],
+      "questions": [
+        "how do i give a discount",
+        "how do i give a practice a percentage off",
+        "discount over 20 percent"
+      ],
+      "keywords": [
+        "discount",
+        "percent off",
+        "coupon",
+        "concession"
+      ],
+      "related": [
+        "bill-approve-request",
+        "bill-promotion-draft"
+      ]
+    },
+    {
+      "key": "bill-cancel-resume",
+      "title": "Cancel a subscription at period end, or resume it",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Stop a subscription renewing, or undo that before the period ends.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Cancel at period end** (it reads **Resume** if cancellation is already booked).",
+        "Select **Cancel at period end** and confirm. Or select **Resume subscription** to keep it going."
+      ],
+      "tips": [
+        "They keep access until the period ends and are not charged again. There is no refund. If a refund is owed, ask for one separately in the Money section.",
+        "You can resume any time before the end date.",
+        "Needs a live Stripe subscription."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i cancel a practice's subscription",
+        "how do i undo a cancellation",
+        "practice wants to stop paying"
+      ],
+      "keywords": [
+        "cancel",
+        "resume",
+        "stop",
+        "end subscription"
+      ],
+      "related": [
+        "bill-refund"
+      ]
+    },
+    {
+      "key": "bill-billing-details",
+      "title": "Edit a practice's ABN, address and billing email",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Details shown on invoices.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Billing details**.",
+        "Edit **ABN**, **Billing address** and **Billing email**. Leave a box empty to clear it.",
+        "Select **Save details**."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "how do i change the abn on an invoice",
+        "change billing email"
+      ],
+      "keywords": [
+        "abn",
+        "address",
+        "billing email",
+        "invoice details"
+      ],
+      "related": []
+    },
+    {
+      "key": "bill-hold-notices",
+      "title": "Hold billing notices back for a test practice",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.notices:view",
+        "billing.notices:edit"
+      ],
+      "starter": false,
+      "summary": "Stop billing notices going to a QA or test practice.",
+      "steps": [
+        "Open the practice's account. In **Actions**, open **Billing notices**.",
+        "Enter **Why hold them back**, for example \"QA test practice\".",
+        "Select **Hold notices back**. To undo, select **Turn notices back on**."
+      ],
+      "tips": [
+        "While held, no billing notices are sent and reminders are held back. The account shows a **Notices held back** badge.",
+        "You need billing notices edit access to change it. **See what was sent** opens the notice log."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i stop notices going to a test practice",
+        "turn off billing emails for a practice"
+      ],
+      "keywords": [
+        "hold",
+        "notices",
+        "test practice",
+        "qa"
+      ],
+      "related": [
+        "bill-notice-log"
+      ]
+    },
+    {
+      "key": "bill-refund",
+      "title": "Refund a payment",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.money:edit"
+      ],
+      "starter": true,
+      "summary": "Ask for money back on a paid Stripe invoice. Over the approval limit it needs a second person.",
+      "steps": [
+        "Open the practice's account and go to **Money**.",
+        "On the paid invoice, select **Refund**.",
+        "Check **Invoice**, enter **Amount ($, including GST)** (up to the amount shown) and a **Reason**.",
+        "Select **Refund** (or **Ask for approval** if it shows \"Needs a second person to approve\"), then confirm with **Go ahead**."
+      ],
+      "tips": [
+        "The approval limit is set under **Approvals** (default $200 including GST). At or under it, the refund happens straight away. Over it, the request is Waiting for approval until a different person with Approve money requests approves it.",
+        "Nobody can approve their own request, whatever else they hold. You can cancel your own waiting request.",
+        "The amount cannot be more than what is still refundable. Waiting and failed requests on the invoice hold their amount, and earlier refunds and credits are taken off.",
+        "Only Stripe invoices can be refunded here. Invoices \"From Zoho\" must be refunded outside the Back Office, for example by bank transfer.",
+        "If it fails, the request shows \"Didn't go through\" and can be tried again from **Approvals**."
+      ],
+      "faqs": [
+        {
+          "q": "Does the refund limit include GST?",
+          "a": "Yes. The limit and the amount you enter both include GST."
+        },
+        {
+          "q": "Why is there no Refund button?",
+          "a": "You need Refunds, credits and charges (billing.money:edit), and the invoice must be a paid Stripe invoice with something left to refund. Staff with look-only access cannot ask."
+        }
+      ],
+      "questions": [
+        "how do i refund a practice",
+        "how do i give money back",
+        "refund over 200 dollars",
+        "who can approve a refund"
+      ],
+      "keywords": [
+        "refund",
+        "money back",
+        "reverse payment",
+        "return"
+      ],
+      "related": [
+        "bill-approve-request",
+        "bill-credit-note",
+        "bill-approval-limit"
+      ]
+    },
+    {
+      "key": "bill-credit-note",
+      "title": "Make a credit note",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.money:edit"
+      ],
+      "starter": false,
+      "summary": "Lower an unpaid invoice, or credit or refund a paid one.",
+      "steps": [
+        "Open the practice's account and go to **Money**.",
+        "On the invoice, select **Credit note**.",
+        "Enter **Amount ($, including GST)** and a **Reason**.",
+        "For a paid invoice, choose **What happens**: **Credit for their next invoice** or **Pay it back to them**.",
+        "Select **Credit note** (or **Ask for approval**) and confirm."
+      ],
+      "tips": [
+        "On an unpaid invoice a credit note lowers what they owe. On a paid invoice you must choose credit or pay back.",
+        "Same approval rule as a refund: over the approval limit it waits for a second person; nobody approves their own.",
+        "Zoho invoices cannot be credited here."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i credit an invoice",
+        "how do i reduce an invoice",
+        "how do i make a credit note"
+      ],
+      "keywords": [
+        "credit note",
+        "reduce invoice",
+        "credit",
+        "adjust invoice"
+      ],
+      "related": [
+        "bill-refund",
+        "bill-approve-request"
+      ]
+    },
+    {
+      "key": "bill-one-off-charge",
+      "title": "Charge a practice a one-off amount",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.money:edit"
+      ],
+      "starter": false,
+      "summary": "Bill an extra amount, by saved card or by emailed invoice.",
+      "steps": [
+        "Open the practice's account and go to **Money**, then select **One-off charge**.",
+        "Enter **Amount ($, before GST)** (up to $100,000) and **What it's for (shown on the invoice)**. The amount with GST is shown.",
+        "Keep **Charge their saved card or bank account now** ticked, or untick it to email an invoice due in 14 days.",
+        "Enter a **Reason**, then select **One-off charge** (or **Ask for approval**) and confirm."
+      ],
+      "tips": [
+        "The approval limit is checked against the amount including GST (10%).",
+        "Over the limit it waits for a second person to approve."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i charge a practice extra",
+        "how do i bill a one off fee"
+      ],
+      "keywords": [
+        "one-off",
+        "charge",
+        "extra fee",
+        "invoice"
+      ],
+      "related": [
+        "bill-approve-request"
+      ]
+    },
+    {
+      "key": "bill-adjust-credits",
+      "title": "Add or take away a practice's AI or SMS credits",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.money:edit"
+      ],
+      "starter": false,
+      "summary": "Change a practice's credit balance in Kavanii.",
+      "steps": [
+        "Open the practice's account and go to **Money**, then select **Adjust credits**.",
+        "Choose **Credits** (AI or SMS) and enter **How many**. Use a minus number to take credits away.",
+        "Enter a **Reason**, then select **Adjust credits** (or **Ask for approval**) and confirm."
+      ],
+      "tips": [
+        "For the approval limit, credits are valued at the cents set under **Money rules** (defaults: 2 cents an AI credit, 19 cents an SMS credit). Large adjustments need a second person.",
+        "Up to 1,000,000 credits at a time. Needs the Kavanii connection."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add sms credits to a practice",
+        "how do i remove ai credits",
+        "adjust credits"
+      ],
+      "keywords": [
+        "credits",
+        "sms",
+        "ai",
+        "adjust",
+        "balance"
+      ],
+      "related": [
+        "bill-trial-credits",
+        "bill-account-usage"
+      ]
+    },
+    {
+      "key": "bill-ask-new-card",
+      "title": "Ask a practice for new card details",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.outstanding:edit"
+      ],
+      "starter": false,
+      "summary": "Send the practice a notice asking it to update its card.",
+      "steps": [
+        "Open the practice's account and go to **Money**.",
+        "Select **Ask for new card details**."
+      ],
+      "tips": [
+        "The practice gets the \"New card details asked for\" notice. It is listed under **Reminders sent** on the account.",
+        "If the practice's notices are held back, it is held, not sent."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i ask for a new card",
+        "card declined what do i do"
+      ],
+      "keywords": [
+        "card",
+        "update card",
+        "payment method"
+      ],
+      "related": [
+        "bill-chase-unpaid"
+      ]
+    },
+    {
+      "key": "bill-refresh-stripe",
+      "title": "Refresh a practice's invoices from Stripe",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "Read the latest invoices from Stripe for one practice.",
+      "steps": [
+        "Open the practice's account and go to **Money**.",
+        "Select **Refresh from Stripe**."
+      ],
+      "tips": [
+        "Use this when an invoice you expect is missing, for example before a refund. The line under the heading shows when Stripe invoices were last updated.",
+        "Disabled if Stripe is not connected."
+      ],
+      "faqs": [],
+      "questions": [
+        "invoice missing from account",
+        "how do i refresh invoices"
+      ],
+      "keywords": [
+        "refresh",
+        "stripe",
+        "invoice missing"
+      ],
+      "related": [
+        "bill-refund"
+      ]
+    },
+    {
+      "key": "bill-account-usage",
+      "title": "See a practice's credits and usage",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "Credits left, usage this and last month and credit notices.",
+      "steps": [
+        "Open the practice's account and scroll to **Usage and credits**.",
+        "Read **SMS credits left** and **AI credits left**, then the month-by-month table.",
+        "To fetch fresh figures, select **Read again from Kavanii**."
+      ],
+      "tips": [
+        "The practice is told when it has used 50%, 75% and 90% of its credits, and when it runs out. These are listed under **Credit notices sent**.",
+        "Phone and video minutes are paid with AI credits."
+      ],
+      "faqs": [],
+      "questions": [
+        "how many credits has a practice used",
+        "when did a practice run out of credits"
+      ],
+      "keywords": [
+        "usage",
+        "credits",
+        "sms",
+        "ai",
+        "minutes"
+      ],
+      "related": [
+        "bill-adjust-credits"
+      ]
+    },
+    {
+      "key": "bill-refresh-from-kavanii",
+      "title": "Refresh one practice from Kavanii",
+      "screen": "billing/accounts",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Re-read the practitioner count and plan for one practice.",
+      "steps": [
+        "Open the practice's account. In the **Kavanii sync** panel, select **Refresh from Kavanii**."
+      ],
+      "tips": [
+        "Until the practice subscribes, its plan is the one that covers its practitioners. If it pays through Stripe, its plan is changed in Stripe, not here.",
+        "The panel shows whether the last update to Kavanii was sent, is waiting or is failing and retrying."
+      ],
+      "faqs": [],
+      "questions": [
+        "practitioner count wrong",
+        "how do i refresh a practice"
+      ],
+      "keywords": [
+        "refresh",
+        "kavanii sync",
+        "practitioners"
+      ],
+      "related": [
+        "bill-sync-kavanii"
+      ]
+    },
+    {
+      "key": "bill-find-invoice",
+      "title": "Find an invoice",
+      "screen": "billing/invoices",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "One list of Stripe and Zoho invoices.",
+      "steps": [
+        "Open the **Invoices** tab.",
+        "Search by practice or invoice number.",
+        "Use the **Status** chips (Unpaid, Paid, Cancelled, Written off) and **Where from** chips (Stripe, Zoho).",
+        "Select the invoice number to open it in a new tab."
+      ],
+      "tips": [
+        "A \"Disputed\" badge means the bank is reversing the payment. A \"refunded\" badge shows the amount already paid back.",
+        "To refund or credit it, open the practice's account."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find an invoice",
+        "where are the invoices"
+      ],
+      "keywords": [
+        "invoice",
+        "search",
+        "zoho invoice"
+      ],
+      "related": [
+        "bill-refund"
+      ]
+    },
+    {
+      "key": "bill-view-payments",
+      "title": "See payments, refunds and credit notes",
+      "screen": "billing/payments",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "Money in, money paid back and credit notes for the last 90 days.",
+      "steps": [
+        "Open the **Payments & refunds** tab.",
+        "Read **Payments**, **Refunds** and **Credit notes**. Each lists the last 90 days.",
+        "Select a practice name to open its account."
+      ],
+      "tips": [
+        "Credit note types: \"Lowers what they owe\", \"Paid back\", \"Credit for next invoice\".",
+        "To ask for a refund or credit note, use the Money section on the practice's account."
+      ],
+      "faqs": [],
+      "questions": [
+        "where can i see refunds",
+        "how do i see payments received"
+      ],
+      "keywords": [
+        "payments",
+        "refunds",
+        "credit notes",
+        "received"
+      ],
+      "related": [
+        "bill-refund",
+        "bill-export-accounting"
+      ]
+    },
+    {
+      "key": "bill-chase-unpaid",
+      "title": "Chase unpaid invoices",
+      "screen": "billing/outstanding",
+      "permissions": [
+        "billing.outstanding:view",
+        "billing.outstanding:edit"
+      ],
+      "starter": true,
+      "summary": "See what is owed and how late, and send reminders.",
+      "steps": [
+        "Open the **Unpaid** tab.",
+        "Check the totals by how late: Not yet due, 1 to 30 days late and so on.",
+        "Filter with the **How late** chips or the search box.",
+        "On a row, select **Send reminder** to remind that practice now.",
+        "To send every reminder that is due, select **Send due reminders now**.",
+        "Select **Download as CSV** for a spreadsheet."
+      ],
+      "tips": [
+        "Automatic reminders go out on the days set under Money rules on **Approvals** (default 1, 7 and 14 days after the due date).",
+        "Disputed invoices get no reminders and no Send reminder button.",
+        "Zoho invoices say \"collect it by hand\": reminders are not sent for them.",
+        "Viewing needs Unpaid invoices view; sending needs edit."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i chase unpaid invoices",
+        "how do i send a payment reminder",
+        "who owes us money"
+      ],
+      "keywords": [
+        "overdue",
+        "reminder",
+        "unpaid",
+        "owed",
+        "late"
+      ],
+      "related": [
+        "bill-ask-new-card",
+        "bill-approval-limit"
+      ]
+    },
+    {
+      "key": "bill-approve-request",
+      "title": "Approve or reject a money request",
+      "screen": "billing/approvals",
+      "permissions": [
+        "billing.approve:edit"
+      ],
+      "starter": true,
+      "summary": "A second person decides refunds, credits, charges and discounts over the approval limit.",
+      "steps": [
+        "Open the **Approvals** tab. It opens on **Waiting for approval**.",
+        "Read the request: who asked, the practice, what and the reason.",
+        "Select **Approve** and confirm. It runs straight away.",
+        "Or select **Reject**, enter **Why are you rejecting it?** (required) and select **Reject**."
+      ],
+      "tips": [
+        "You cannot approve or reject your own request, even if you hold every permission. Cancel it instead.",
+        "The number on the tab counts requests waiting for you plus those that did not go through.",
+        "Approval needs Approve money requests. By default that is Admins, Platform Owners and the Finance admin role, not the Billing role.",
+        "The person who asked sees your reject reason.",
+        "If the action fails after approval, it shows as \"Didn't go through\"."
+      ],
+      "faqs": [
+        {
+          "q": "Two people tried to approve the same request",
+          "a": "Only the first one counts. The other sees \"Someone else has already dealt with this request.\""
+        }
+      ],
+      "questions": [
+        "how do i approve a refund",
+        "how do i reject a refund",
+        "why can i not approve my own refund",
+        "where do i approve money requests"
+      ],
+      "keywords": [
+        "approve",
+        "second person",
+        "two-person",
+        "reject",
+        "approval"
+      ],
+      "related": [
+        "bill-request-actions",
+        "bill-refund",
+        "bill-approval-limit"
+      ]
+    },
+    {
+      "key": "bill-request-actions",
+      "title": "Cancel a request or try a failed one again",
+      "screen": "billing/approvals",
+      "permissions": [
+        "billing.money:edit",
+        "billing.approve:edit"
+      ],
+      "starter": false,
+      "summary": "Handle requests you asked for, and ones that did not go through.",
+      "steps": [
+        "Open the **Approvals** tab and choose **Asked for by me** or **Didn't go through**.",
+        "To withdraw your own request while it is waiting (or failed), select **Cancel request**.",
+        "To run a failed request again, select **Try again**."
+      ],
+      "tips": [
+        "Only the person who asked can cancel.",
+        "Try again for a request that needed approval can only be done by an approver who is not the person who asked.",
+        "Trying again will not double up: Stripe and Kavanii calls carry the request's id.",
+        "A request still being sent can be tried again after about 10 minutes."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i cancel a refund request",
+        "a refund failed what now",
+        "how do i retry a money request"
+      ],
+      "keywords": [
+        "cancel",
+        "retry",
+        "failed",
+        "try again"
+      ],
+      "related": [
+        "bill-approve-request"
+      ]
+    },
+    {
+      "key": "bill-approval-limit",
+      "title": "Change the approval limit and money rules",
+      "screen": "billing/approvals",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Platform Owners set the limit above which a second person must approve.",
+      "steps": [
+        "Open the **Approvals** tab. At the top is **Money rules** (everyone else sees a one-line note of the limit).",
+        "Change **Approval limit ($, including GST)**, **Value of 1 AI credit (cents)**, **Value of 1 SMS credit (cents)**, **Reminder days after due date** (for example 1, 7, 14) or the three **Xero account code** boxes.",
+        "Select **Save money rules**."
+      ],
+      "tips": [
+        "The default limit is $200 including GST. A request over the limit needs a second person; a request exactly at the limit does not. The limit can be $0 to $100,000.",
+        "Credit values must be 1 cent to $100. Up to 6 reminder days, each 1 to 365. Leave empty to send none.",
+        "Xero codes are 1 to 10 letters or numbers.",
+        "Only Platform Owners can save these."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the refund approval limit",
+        "change reminder days",
+        "what is the approval limit"
+      ],
+      "keywords": [
+        "limit",
+        "threshold",
+        "money rules",
+        "reminder days",
+        "xero code"
+      ],
+      "related": [
+        "bill-approve-request",
+        "bill-refund"
+      ]
+    },
+    {
+      "key": "bill-handle-dispute",
+      "title": "Respond to a dispute",
+      "screen": "billing/disputes",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "See payments a practice's bank is reversing, and answer in Stripe.",
+      "steps": [
+        "Open the **Disputes** tab. **Open** disputes show first.",
+        "Note the **Evidence due** date.",
+        "Select **Open in Stripe** and submit the evidence there before that date."
+      ],
+      "tips": [
+        "Disputes are answered in Stripe, not in the Back Office.",
+        "No reminders go out while a payment is disputed.",
+        "Use the **Closed** or **All** chips to see won and lost disputes."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i handle a chargeback",
+        "what is a dispute",
+        "bank reversed a payment"
+      ],
+      "keywords": [
+        "dispute",
+        "chargeback",
+        "bank",
+        "evidence"
+      ],
+      "related": [
+        "bill-chase-unpaid"
+      ]
+    },
+    {
+      "key": "bill-export-accounting",
+      "title": "Download CSV files for the accountant or Xero",
+      "screen": "billing/export",
+      "permissions": [
+        "billing.export:view"
+      ],
+      "starter": true,
+      "summary": "Choose a date range and download invoices, payments, refunds, credit notes or the Xero import file.",
+      "steps": [
+        "Open the **Export** tab.",
+        "Set **From** and **To** (it starts with last month).",
+        "Select **Download** under the file you want: Invoices, Payments, Refunds, Credit notes, Xero sales invoices or All transactions."
+      ],
+      "tips": [
+        "Each download is recorded in the audit log.",
+        "For the Xero file, choose \"Tax exclusive\" when importing in Xero.",
+        "The end date must be on or after the start date.",
+        "Xero account codes are set under Money rules on **Approvals**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i export for xero",
+        "how do i get invoices for the accountant",
+        "download billing csv"
+      ],
+      "keywords": [
+        "export",
+        "xero",
+        "csv",
+        "accountant",
+        "download"
+      ],
+      "related": [
+        "bill-approval-limit"
+      ]
+    },
+    {
+      "key": "bill-notice-log",
+      "title": "See what billing notices were sent",
+      "screen": "billing/notices",
+      "permissions": [
+        "billing.notices:view"
+      ],
+      "starter": false,
+      "summary": "The log of every notice, with how it went.",
+      "steps": [
+        "Open the **Notices** tab and choose **What was sent**.",
+        "Search or filter by **Notice** and by **Status** (Needs a look, Sent, Waiting to send, Trying again, Not sent, Held back).",
+        "Select **Show message** to read the wording sent. **Check again** re-reads the latest from Kavanii."
+      ],
+      "tips": [
+        "Notices go through Kavanii to the practice owners (bell and email, and a text for critical ones). A practice with no owner in Kavanii gets an email at its billing email instead.",
+        "Failed ones are tried again for about two days, then show Not sent."
+      ],
+      "faqs": [],
+      "questions": [
+        "did the practice get the notice",
+        "how do i see billing emails sent",
+        "why did a notice fail"
+      ],
+      "keywords": [
+        "notice",
+        "log",
+        "email",
+        "sent",
+        "failed"
+      ],
+      "related": [
+        "bill-resend-notice",
+        "bill-edit-notice"
+      ]
+    },
+    {
+      "key": "bill-resend-notice",
+      "title": "Send a notice again or run the notice check",
+      "screen": "billing/notices",
+      "permissions": [
+        "billing.notices:edit"
+      ],
+      "starter": false,
+      "summary": "Resend a failed notice, or make the Back Office check for due notices now.",
+      "steps": [
+        "Open the **Notices** tab and choose **What was sent**.",
+        "On a row that allows it, select **Send again**.",
+        "To check for due notices straight away, select **Check and send now**."
+      ],
+      "tips": [
+        "A practice with notices held back gets nothing until you turn them back on."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i resend a notice",
+        "how do i send notices now"
+      ],
+      "keywords": [
+        "resend",
+        "send again",
+        "notice"
+      ],
+      "related": [
+        "bill-hold-notices",
+        "bill-notice-log"
+      ]
+    },
+    {
+      "key": "bill-edit-notice",
+      "title": "Change a billing notice's wording, timing or channels",
+      "screen": "billing/notices",
+      "permissions": [
+        "billing.notices:edit"
+      ],
+      "starter": false,
+      "summary": "Turn a notice on or off and edit its words.",
+      "steps": [
+        "Open the **Notices** tab and choose **Rules and wording**.",
+        "On the notice, select **Change**.",
+        "Tick or untick **Send this notice**, choose **How important** and tick **Send by** (Bell, Email, Text (SMS)). Set the days box if it has one.",
+        "Edit **Title**, **Message** and **Kavanii page to open**. Placeholders such as {practiceName}, {planName}, {amount}, {oldAmount}, {date} and {link} are filled in. A preview shows below.",
+        "Select **Save**."
+      ],
+      "tips": [
+        "Text messages are only for Critical notices.",
+        "Changing the words makes a new version; each notice records the version it used.",
+        "Only the Back Office sends these notices: Kavanii does not send its own."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the trial ending email",
+        "how do i turn off a billing notice"
+      ],
+      "keywords": [
+        "wording",
+        "template",
+        "notice rules",
+        "sms"
+      ],
+      "related": [
+        "bill-notice-log"
+      ]
+    },
+    {
+      "key": "bill-margin-report",
+      "title": "See costs and margin",
+      "screen": "billing/margin",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": false,
+      "summary": "Revenue less estimated costs by practice, plan and month.",
+      "steps": [
+        "Open the **Costs and margin** tab.",
+        "Choose the **Month**.",
+        "Read the totals, **Where the money goes**, **By plan** and **By practice**.",
+        "Select **Download CSV** for a copy."
+      ],
+      "tips": [
+        "Costs are estimates from the unit costs entered on this page. A cost with no entry counts as free; a note lists any missing.",
+        "All amounts exclude GST."
+      ],
+      "faqs": [],
+      "questions": [
+        "how profitable is a practice",
+        "where do i see margin",
+        "how much does a practice cost us"
+      ],
+      "keywords": [
+        "margin",
+        "profit",
+        "cost",
+        "revenue by plan"
+      ],
+      "related": [
+        "bill-add-unit-cost"
+      ]
+    },
+    {
+      "key": "bill-add-unit-cost",
+      "title": "Add a unit cost",
+      "screen": "billing/margin",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Record what Kavanii pays for SMS, AI, phone or video minutes and Stripe fees.",
+      "steps": [
+        "Open the **Costs and margin** tab and scroll to **Unit costs**.",
+        "Under **Add a cost**, choose **Cost for**, enter **Amount**, **Starts on** and an optional **Note**.",
+        "Select **Add cost**."
+      ],
+      "tips": [
+        "Costs cannot be changed. To change one, add a new cost that starts on a later date.",
+        "Each day uses the cost in force that day."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the sms cost",
+        "how do i add a unit cost"
+      ],
+      "keywords": [
+        "unit cost",
+        "sms cost",
+        "ai cost",
+        "stripe fee"
+      ],
+      "related": [
+        "bill-margin-report"
+      ]
+    },
+    {
+      "key": "bill-edit-plan",
+      "title": "Change a plan's price",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Platform Owners edit a plan; a price change makes a new version.",
+      "steps": [
+        "Open the **Plans** tab, then the **Plans** sub-tab.",
+        "Select **Edit** on the plan.",
+        "Change **Monthly price, $ ex GST**, **Annual price, $ ex GST**, **Practitioners included**, **Extra practitioner, $ a month ex GST**, or **Offered to practices (active)**.",
+        "Select **Save plan** and confirm.",
+        "Then select **Sync plans to Stripe** so new checkouts use the change."
+      ],
+      "tips": [
+        "Prices exclude GST. Annual is usually 10 times monthly (two months free).",
+        "Existing customers keep their current price until they are moved. To move paying customers on a date, use **Price changes** instead.",
+        "Only Platform Owners see **Edit**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change plan price",
+        "how do i change the price of a plan",
+        "how do i hide a plan"
+      ],
+      "keywords": [
+        "plan",
+        "price",
+        "version",
+        "active",
+        "practitioners"
+      ],
+      "related": [
+        "bill-sync-plans",
+        "bill-book-price-change"
+      ]
+    },
+    {
+      "key": "bill-sync-plans",
+      "title": "Sync plans or add-ons to Stripe",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.accounts:edit",
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Send plan and add-on changes to Stripe so new checkouts use them.",
+      "steps": [
+        "Open the **Plans** tab. Look for a \"Needs syncing\" badge.",
+        "On **Plans**, select **Sync plans to Stripe** and confirm. (Billing staff can do this.)",
+        "On **Add-ons & credits**, a Platform Owner selects **Sync add-ons to Stripe**."
+      ],
+      "tips": [
+        "A changed price becomes a new Stripe price and the old one is archived. Practices already paying stay on their price until their plan is changed.",
+        "Disabled if Stripe is not connected on this server."
+      ],
+      "faqs": [],
+      "questions": [
+        "plan needs syncing",
+        "how do i push prices to stripe"
+      ],
+      "keywords": [
+        "sync",
+        "stripe",
+        "needs syncing"
+      ],
+      "related": [
+        "bill-edit-plan"
+      ]
+    },
+    {
+      "key": "bill-plan-features",
+      "title": "Choose which plan includes which feature",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.accounts:view",
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "The Features tab shows the plan matrix; Platform Owners edit it.",
+      "steps": [
+        "Open the **Plans** tab, then **Features**.",
+        "As a Platform Owner, select **Add** or **Remove** next to a feature on a plan.",
+        "When removing from a plan with customers, enter why it is leaving, then select **Remove from plan**.",
+        "To create one, use **Add a feature**: name, short key, group and kind."
+      ],
+      "tips": [
+        "Customers never lose a feature they already have: existing customers keep it and the matrix shows \"keep it\".",
+        "A feature key cannot be changed later."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a feature to a plan",
+        "how do i remove a feature from a plan"
+      ],
+      "keywords": [
+        "features",
+        "matrix",
+        "grandfathered",
+        "plan includes"
+      ],
+      "related": [
+        "bill-edit-plan"
+      ]
+    },
+    {
+      "key": "bill-book-price-change",
+      "title": "Book a price change for a date",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Schedule a new plan price. Paying customers move at their next renewal.",
+      "steps": [
+        "Open the **Plans** tab, then **Price changes**.",
+        "Under **Book a price change**, choose **Plan**, **Billing**, **New price, $ ex GST** and **Starts on**.",
+        "Add a **Note** if useful, then select **Book price change** and confirm."
+      ],
+      "tips": [
+        "The start date must be at least the notice days ahead (set under **Notice** on the same tab) so customers can be told.",
+        "A price rise needs a second person to approve; a drop is scheduled straight away.",
+        "New sign-ups get the new price from the start day. Paying customers move at their first renewal on or after it, with no part-period charge.",
+        "To see who must be told, select **Who to tell**. Kavanii sends the price change notice when it is scheduled.",
+        "Only Platform Owners can book or cancel (**Cancel**)."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i raise prices",
+        "how do i schedule a price change",
+        "how much notice for a price rise"
+      ],
+      "keywords": [
+        "price rise",
+        "price increase",
+        "schedule",
+        "notice days"
+      ],
+      "related": [
+        "bill-approve-price-change",
+        "bill-edit-plan"
+      ]
+    },
+    {
+      "key": "bill-approve-price-change",
+      "title": "Approve or turn down a price rise",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.prices:edit",
+        "billing.approve:edit"
+      ],
+      "starter": false,
+      "summary": "A second person decides a booked price rise.",
+      "steps": [
+        "Open the **Plans** tab, then **Price changes**.",
+        "On a row waiting for approval, read the change, the start date and the customers affected.",
+        "Select **Approve** and confirm, or **Turn down**, enter **Why?** and select **Turn down**."
+      ],
+      "tips": [
+        "Only a Platform Owner or someone with Approve money requests can. The person who booked the rise cannot approve it (\"Someone else must approve this\")."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve a price rise",
+        "who approves a price increase"
+      ],
+      "keywords": [
+        "approve",
+        "price rise",
+        "turn down"
+      ],
+      "related": [
+        "bill-book-price-change"
+      ]
+    },
+    {
+      "key": "bill-addons",
+      "title": "Add or edit an add-on or credit pack",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Platform Owners manage add-ons and credit packs.",
+      "steps": [
+        "Open the **Plans** tab, then **Add-ons & credits**.",
+        "Select **New add-on**, or **Edit** on a row.",
+        "Fill **Code**, **Name**, **Kind**, **Credits in the pack**, **Price, $ ex GST**, and tick **Charged every month** or **Active (on sale)** as needed.",
+        "Select **Save add-on**, then **Sync add-ons to Stripe**."
+      ],
+      "tips": [
+        "The code cannot be changed after saving.",
+        "Add-ons are never deleted: untick **Active (on sale)** to stop selling one."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a credit pack",
+        "how do i stop selling an add-on"
+      ],
+      "keywords": [
+        "add-on",
+        "credit pack",
+        "sms pack",
+        "ai pack"
+      ],
+      "related": [
+        "bill-sync-plans"
+      ]
+    },
+    {
+      "key": "bill-promotion-draft",
+      "title": "Draft a promotion code and send it for approval",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.accounts:edit"
+      ],
+      "starter": false,
+      "summary": "Billing staff draft; a Platform Owner makes it live.",
+      "steps": [
+        "Open the **Plans** tab, then **Promotions & codes**.",
+        "Select **New promotion**.",
+        "Enter the **Code**, **Discount type** (Percent off, Dollars off, Free months, Free credits), the value, **Applies to**, **Audience** and **Duration**. Optionally set **Starts**, **Valid to**, **Most uses in total** and **One use per customer**.",
+        "Select **Save as draft**, or **Send for approval**."
+      ],
+      "tips": [
+        "Discounts apply before GST.",
+        "A live code cannot be edited: **Change** makes a new code and ends the old one; customers already on it keep it."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i make a promo code",
+        "how do i create a discount code"
+      ],
+      "keywords": [
+        "promotion",
+        "promo code",
+        "coupon",
+        "discount code"
+      ],
+      "related": [
+        "bill-promotion-approve",
+        "bill-give-discount"
+      ]
+    },
+    {
+      "key": "bill-promotion-approve",
+      "title": "Make a promotion live or end it",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Platform Owners approve promotions and end them.",
+      "steps": [
+        "Open the **Plans** tab, then **Promotions & codes**.",
+        "On a draft or Waiting for approval promotion, select **Approve and make live** and confirm. This creates the coupon and code in Stripe.",
+        "To stop a live code, select **End** and confirm."
+      ],
+      "tips": [
+        "An ended code stops working for new customers. Customers already on it keep their discount."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve a promo code",
+        "how do i end a promotion"
+      ],
+      "keywords": [
+        "live",
+        "end promotion",
+        "approve promotion"
+      ],
+      "related": [
+        "bill-promotion-draft"
+      ]
+    },
+    {
+      "key": "bill-price-versions",
+      "title": "See a plan's price history",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.accounts:view"
+      ],
+      "starter": false,
+      "summary": "Every price change is a new version.",
+      "steps": [
+        "Open the **Plans** tab, then **Price versions**.",
+        "Read each plan's versions, who made them, and which is Current."
+      ],
+      "tips": [
+        "Stripe keeps customers on the price they signed up at, so older versions stay in use until the customer's plan is changed."
+      ],
+      "faqs": [],
+      "questions": [
+        "what was the old price of a plan",
+        "plan price history"
+      ],
+      "keywords": [
+        "versions",
+        "history",
+        "old price"
+      ],
+      "related": [
+        "bill-edit-plan"
+      ]
+    },
+    {
+      "key": "bill-pricing-policies",
+      "title": "Change trial and grace policies",
+      "screen": "billing/plans",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Platform Owners set trial length, payment grace and cancellation timing.",
+      "steps": [
+        "Open the **Plans** tab, then **Policies**.",
+        "Change **Trial length, days**, **Payment grace, days** or the cancelling tick-box.",
+        "Select **Save policies**."
+      ],
+      "tips": [
+        "Trials already running keep their end date.",
+        "Cancelling takes effect at the end of the paid period, with no refunds.",
+        "Admins also have Subscription rules on the Accounts tab."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the grace period",
+        "how long is the trial"
+      ],
+      "keywords": [
+        "policy",
+        "trial length",
+        "grace",
+        "cancellation"
+      ],
+      "related": [
+        "bill-subscription-rules"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "GST",
+      "meaning": "Goods and services tax, 10%. Prices are set excluding GST; refunds and approval amounts are worked out including it.",
+      "screen": "billing/plans"
+    },
+    {
+      "term": "Approval limit",
+      "meaning": "The amount (including GST, default $200) above which a refund, credit, charge, credit adjustment or discount needs a second person. An amount exactly at the limit does not.",
+      "screen": "billing/approvals"
+    },
+    {
+      "term": "Money request",
+      "meaning": "A refund, credit note, one-off charge, credit adjustment or discount. It runs straight away at or under the limit, or waits for approval.",
+      "screen": "billing/approvals"
+    },
+    {
+      "term": "Grace period",
+      "meaning": "The days a practice keeps access after payment retries fail. The status is \"Last days to pay\"; if still unpaid it is suspended.",
+      "screen": "billing"
+    },
+    {
+      "term": "Past due",
+      "meaning": "A payment failed and Stripe is trying again. Shown as \"Payment overdue\".",
+      "screen": "billing"
+    },
+    {
+      "term": "Legacy price",
+      "meaning": "A discount that keeps a customer moved from Zoho on its old price for 12 months.",
+      "screen": "billing/accounts"
+    },
+    {
+      "term": "Credit note",
+      "meaning": "A document that lowers an unpaid invoice, or credits or refunds a paid one.",
+      "screen": "billing/accounts"
+    },
+    {
+      "term": "Dispute",
+      "meaning": "A practice asks its bank to reverse a payment. Answered in Stripe by the evidence due date.",
+      "screen": "billing/disputes"
+    },
+    {
+      "term": "Price version",
+      "meaning": "Each price change to a plan is a new version. Existing customers stay on theirs until moved.",
+      "screen": "billing/plans"
+    },
+    {
+      "term": "Unit cost",
+      "meaning": "What Kavanii pays for one SMS, AI credit, phone minute or video minute, used for the margin report.",
+      "screen": "billing/margin"
+    },
+    {
+      "term": "Notices held back",
+      "meaning": "A setting on a test practice that stops billing notices being sent to it.",
+      "screen": "billing/accounts"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "approve my own refund",
+        "approve my own request",
+        "self approve refund"
+      ],
+      "reply": "Nobody can approve their own money request, whatever permissions they hold. Ask another person with Approve money requests, or cancel your request."
+    },
+    {
+      "words": [
+        "refund a zoho invoice",
+        "credit a zoho invoice"
+      ],
+      "reply": "Invoices from Zoho are not in Stripe, so the Back Office cannot refund or credit them. Refund them outside the Back Office, for example by bank transfer."
+    },
+    {
+      "words": [
+        "cancel with a refund",
+        "cancel and refund"
+      ],
+      "reply": "Cancelling takes effect at the end of the paid period and does not refund. If a refund is owed, ask for one separately in the Money section of the account."
+    },
+    {
+      "words": [
+        "edit a live promotion",
+        "change a live promo code"
+      ],
+      "reply": "A live code cannot be edited. Use Change to save a new code; the old one ends and customers already on it keep it."
+    },
+    {
+      "words": [
+        "delete an add-on",
+        "delete a plan"
+      ],
+      "reply": "Add-ons are never deleted. Untick Active (on sale) to stop selling one. Plans are hidden by unticking Offered to practices (active)."
+    },
+    {
+      "words": [
+        "change a unit cost",
+        "edit a cost"
+      ],
+      "reply": "Costs cannot be changed. Add a new cost that starts on a later date."
+    },
+    {
+      "words": [
+        "change a paying practice's plan",
+        "move practice to another plan"
+      ],
+      "reply": "A practice paying through Stripe changes its own plan in Kavanii, Settings, Subscription. The Back Office does not change the plan for it."
+    }
+  ]
+}

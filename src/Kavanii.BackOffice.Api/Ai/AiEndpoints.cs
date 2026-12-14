@@ -34,7 +34,7 @@ public static class AiEndpoints
     public static readonly HashSet<string> SensitivePurposes =
     [
         AiPurposes.Triage, AiPurposes.KnowledgeDraft, AiPurposes.ChatAgent, AiPurposes.TicketAnswer, AiPurposes.InsightsAsk,
-        AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp,
+        AiPurposes.CustomerHealth, AiPurposes.SalesFollowUp, AiPurposes.BackofficeHelp,
     ];
 
     public static void MapAiEndpoints(this IEndpointRouteBuilder app)

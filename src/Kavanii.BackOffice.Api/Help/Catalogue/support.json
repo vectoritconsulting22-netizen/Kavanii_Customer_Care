@@ -1,0 +1,1821 @@
+{
+  "area": "Support",
+  "screens": [
+    {
+      "route": "support",
+      "label": "Support desk",
+      "purpose": "Every ticket from every channel in one live queue, with SLA clocks, unread markers and quick actions. Open a ticket in the quick view on the right, or in full.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-work-queue",
+        "sup-find-tickets",
+        "sup-quick-actions",
+        "sup-notifications",
+        "sup-junk"
+      ]
+    },
+    {
+      "route": "support/tickets",
+      "label": "Ticket",
+      "purpose": "One ticket: the conversation, replies and notes, resolution, time, attachments, history, and the properties on the right.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-reply-ticket",
+        "sup-change-status",
+        "sup-assign-ticket",
+        "sup-escalate",
+        "sup-duplicate",
+        "sup-link-practice",
+        "sup-log-time",
+        "sup-resolve-ticket",
+        "sup-apply-macro",
+        "sup-junk"
+      ]
+    },
+    {
+      "route": "support/macros",
+      "label": "Macros",
+      "purpose": "Saved replies the team can drop into a ticket and edit before sending.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-make-macro",
+        "sup-apply-macro"
+      ]
+    },
+    {
+      "route": "support/rules",
+      "label": "Assignment rules",
+      "purpose": "Who new tickets go to, tried in order from the top until one rule matches and finds someone available.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-assignment-rules"
+      ]
+    },
+    {
+      "route": "support/team",
+      "label": "Team",
+      "purpose": "Who is on the desk: their team, skills, workload limit, leave and whether they are a team lead.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-team-member",
+        "sup-assignment-rules"
+      ]
+    },
+    {
+      "route": "support/sla",
+      "label": "SLA targets",
+      "purpose": "How quickly each severity must get a first reply and be resolved, by plan.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-sla-targets"
+      ]
+    },
+    {
+      "route": "support/categories",
+      "label": "Categories",
+      "purpose": "The desk's own ticket categories and the keywords that make triage suggest them.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-categories"
+      ]
+    },
+    {
+      "route": "chats",
+      "label": "Chats",
+      "purpose": "Live chats from Kavanii and the website. Every chat is also a ticket.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-take-chat",
+        "sup-chat-available",
+        "sup-chat-reply-tools",
+        "sup-chat-callback",
+        "sup-chat-transfer",
+        "sup-chat-link-customer",
+        "sup-wc-journey"
+      ]
+    },
+    {
+      "route": "website-chat",
+      "label": "Website chat",
+      "purpose": "The chat button on the Kavanii website: set it up, preview it, and publish it. Visitors talk to the assistant first and a person can take over.",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "guides": [
+        "sup-wc-setup",
+        "sup-wc-publish",
+        "sup-wc-journey"
+      ]
+    },
+    {
+      "route": "calls",
+      "label": "Contact centre",
+      "purpose": "Answer and make phone calls in the browser, see who might be calling, and follow up call-backs and missed calls.",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "guides": [
+        "sup-answer-call",
+        "sup-make-call",
+        "sup-verify-caller",
+        "sup-call-ticket",
+        "sup-call-outcome",
+        "sup-callbacks-missed",
+        "sup-call-transfer"
+      ]
+    },
+    {
+      "route": "technical",
+      "label": "Tech workspace",
+      "purpose": "Defects, incidents and feature requests that need the technical team. Customer details are hidden and the text is sanitised.",
+      "permissions": [
+        "technical.workspace:edit"
+      ],
+      "guides": [
+        "sup-tech-work",
+        "sup-tech-ask-support",
+        "sup-tech-resolve",
+        "sup-tech-link"
+      ]
+    },
+    {
+      "route": "knowledge",
+      "label": "Knowledge base",
+      "purpose": "Help articles, FAQs, known issues and release notes for the team, customers and the AI support agent.",
+      "permissions": [
+        "knowledge.published:view"
+      ],
+      "guides": [
+        "sup-kb-find",
+        "sup-kb-write",
+        "sup-kb-review",
+        "sup-kb-draft-ai",
+        "sup-kb-import",
+        "sup-kb-known-issue",
+        "sup-kb-archive"
+      ]
+    },
+    {
+      "route": "knowledge/new",
+      "label": "New article",
+      "purpose": "Write a new article. It is saved as a draft and the owner approves it before readers or the AI agent see it.",
+      "permissions": [
+        "knowledge.articles:edit"
+      ],
+      "guides": [
+        "sup-kb-write"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "sup-work-queue",
+      "title": "Work the ticket queue",
+      "screen": "support",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "starter": true,
+      "summary": "Find the tickets that need you, then open one.",
+      "steps": [
+        "Open **Support desk**. Tickets show by channel, unread first.",
+        "Select a card under **Views** to narrow the list: **New**, **My tickets**, **Unassigned**, **Overdue SLA**, **Due soon**, **Pending customer**, **Escalated** or **AI unsure**. Select it again to go back.",
+        "Select a ticket to open the quick view on the right, or its full-ticket link to open the whole ticket.",
+        "Use **Assign to me** in the quick view (or the person icon on the row) to take an unassigned ticket."
+      ],
+      "tips": [
+        "Your filters are remembered in this browser. Use **Clear all filters** if the list looks short.",
+        "Turn off **Group by channel** to see one flat list. **Expand all** and **Collapse all** open and close the channel sections.",
+        "Anyone with view access can read tickets. Only Support staff and Admins can reply or change them."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find my tickets",
+        "how do i see unassigned tickets",
+        "where are overdue tickets"
+      ],
+      "keywords": [
+        "queue",
+        "tickets",
+        "views",
+        "unread",
+        "channel"
+      ],
+      "related": [
+        "sup-find-tickets",
+        "sup-quick-actions",
+        "sup-reply-ticket"
+      ]
+    },
+    {
+      "key": "sup-find-tickets",
+      "title": "Search and filter tickets",
+      "screen": "support",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "starter": false,
+      "summary": "Search by ticket number, subject, practice or email, and filter by status, owner, priority and more.",
+      "steps": [
+        "Open **Support desk**.",
+        "Type in the search box, for example a ticket number like KAV-2026-000123, a subject, a practice or an email. Results update a moment after you stop typing.",
+        "Pick a status (the default is **Active (not resolved)**), an owner (**Anyone**, **Me** or **Nobody yet**) and a priority.",
+        "Select **More filters** for **Channel**, **Severity**, **SLA**, read or unread, and **Created from** and **to** dates.",
+        "Select **Clear all filters** to start again."
+      ],
+      "tips": [
+        "Choose the **Junk** status to see tickets marked as junk.",
+        "Sort options are **Latest activity**, **SLA due first**, **Priority** and **Newest created**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i search for a ticket",
+        "how do i filter tickets by status",
+        "find a ticket by practice"
+      ],
+      "keywords": [
+        "search",
+        "filter",
+        "status",
+        "ticket number"
+      ],
+      "related": [
+        "sup-work-queue"
+      ]
+    },
+    {
+      "key": "sup-quick-actions",
+      "title": "Use the quick view and row actions",
+      "screen": "support",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Act on a ticket without leaving the queue.",
+      "steps": [
+        "Select a ticket row to open the quick view on the right.",
+        "Switch between the **Conversation** and **Details** tabs.",
+        "Select **Assign to me** to take it, or **Mark unread** to flag it as unread again.",
+        "On a row, use the icons to assign to yourself, open the full ticket, or mark as junk.",
+        "Use the close button at the top of the quick view to go back to the queue."
+      ],
+      "tips": [
+        "Hold Ctrl (or Cmd on a Mac) while selecting a ticket to open it in a new tab."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i open a ticket quick view",
+        "how do i mark a ticket unread"
+      ],
+      "keywords": [
+        "quick view",
+        "unread",
+        "assign to me"
+      ],
+      "related": [
+        "sup-work-queue",
+        "sup-junk"
+      ]
+    },
+    {
+      "key": "sup-notifications",
+      "title": "Set desk notifications and sound",
+      "screen": "support",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "starter": false,
+      "summary": "Choose how the desk tells you about new tickets and customer replies.",
+      "steps": [
+        "Open **Support desk**.",
+        "Select **Notifications** at the top of the ticket list.",
+        "Change the options in the panel that opens, such as the sound.",
+        "Save your changes."
+      ],
+      "tips": [
+        "The **Live** marker beside **Tickets** shows the page is receiving updates. If it says **Reconnecting** or **Offline**, the list checks again every 15 seconds.",
+        "The **Notifications** button only shows when notifications are turned on for the desk."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i turn off ticket sounds",
+        "how do i get notified about new tickets"
+      ],
+      "keywords": [
+        "notifications",
+        "sound",
+        "alerts",
+        "live"
+      ],
+      "related": [
+        "sup-work-queue"
+      ]
+    },
+    {
+      "key": "sup-reply-ticket",
+      "title": "Reply to a customer or add an internal note",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": true,
+      "summary": "Send a reply the customer will see, or a staff-only note.",
+      "steps": [
+        "Open the ticket and stay on the **Conversations** tab.",
+        "Select **Reply** (or **Reply all** when the ticket has people in copy). For a staff-only note, select **Add note**.",
+        "You can switch between **Reply**, **Reply all** and **Internal note** at the top of the box. The line under it shows who the reply goes to.",
+        "Write your text. Choose **Then set status** if the ticket should change status when you send.",
+        "Select **Send** for a reply, or **Add note** for a note."
+      ],
+      "tips": [
+        "Internal notes are for staff only and are never sent to the customer.",
+        "If the box warns there is no email address or Kavanii person on the ticket, the reply will not reach anyone. Link the person or add an email first.",
+        "You cannot reply to a closed ticket. Select **Reopen ticket** first.",
+        "Do not put patient details in replies or notes."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i reply to a ticket",
+        "how do i add an internal note",
+        "how do i reply all"
+      ],
+      "keywords": [
+        "reply",
+        "note",
+        "respond",
+        "email customer"
+      ],
+      "related": [
+        "sup-apply-macro",
+        "sup-change-status"
+      ]
+    },
+    {
+      "key": "sup-apply-macro",
+      "title": "Use a macro in a reply",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Drop a saved reply into the reply box and edit it before sending.",
+      "steps": [
+        "Open the ticket. Under the conversation, find **Apply macro**.",
+        "Choose a macro. Its text goes into the reply box.",
+        "Check and edit the text. Names and the ticket number are already filled in.",
+        "If the macro sets a status, it is chosen under **Then set status**. Change it if you need to.",
+        "Select **Send**."
+      ],
+      "tips": [
+        "Select **Manage** next to **Apply macro** to edit the macros.",
+        "If you already have text in the box, the macro is added below it."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i use a saved reply",
+        "how do i apply a macro"
+      ],
+      "keywords": [
+        "macro",
+        "saved reply",
+        "canned response",
+        "template"
+      ],
+      "related": [
+        "sup-make-macro",
+        "sup-reply-ticket"
+      ]
+    },
+    {
+      "key": "sup-change-status",
+      "title": "Change a ticket's status",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Move a ticket through its life, from New to Closed.",
+      "steps": [
+        "Open the ticket.",
+        "In **Ticket properties**, under **Key information**, choose a new **Status**.",
+        "Or choose **Then set status** when you send a reply.",
+        "To bring a finished ticket back, select **Reopen ticket**."
+      ],
+      "tips": [
+        "Kavanii shows the customer only four statuses: Open, Waiting on the customer, Solved and Closed. The **Kavanii shows** line in **Key information** says which one they see.",
+        "The SLA clock stops while a ticket is **Pending customer** or **Pending third party**.",
+        "Statuses are New, Assigned, Acknowledged, In progress, Pending customer, Pending technical team, Pending third party, Resolved, Customer confirmation, Closed, Reopened, Escalated, Duplicate and Junk."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i close a ticket",
+        "how do i reopen a ticket",
+        "what do the ticket statuses mean"
+      ],
+      "keywords": [
+        "status",
+        "close",
+        "reopen",
+        "pending"
+      ],
+      "related": [
+        "sup-resolve-ticket",
+        "sup-escalate"
+      ]
+    },
+    {
+      "key": "sup-assign-ticket",
+      "title": "Assign or reassign a ticket",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Change who owns a ticket.",
+      "steps": [
+        "Open the ticket.",
+        "In **Ticket properties**, under **Key information**, choose a person in **Ticket owner**. Choose **Unassigned** to remove the owner.",
+        "Check the **History** tab to see who was assigned and why."
+      ],
+      "tips": [
+        "New tickets are assigned automatically by the **Assignment rules**. Every automatic decision shows in the ticket's **History**.",
+        "In the queue you can also use **Assign to me**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i assign a ticket",
+        "how do i change the ticket owner"
+      ],
+      "keywords": [
+        "assign",
+        "owner",
+        "reassign"
+      ],
+      "related": [
+        "sup-assignment-rules"
+      ]
+    },
+    {
+      "key": "sup-escalate",
+      "title": "Escalate a ticket to the team lead",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Hand a ticket to the team lead with a note.",
+      "steps": [
+        "Open the ticket and select **Escalate**.",
+        "Optionally write a note for the team lead. It is staff only.",
+        "Select **Escalate** again to confirm."
+      ],
+      "tips": [
+        "The status becomes **Escalated** and the **Escalated** card in the queue counts it.",
+        "The **Escalate** button is hidden once a ticket is finished or already escalated.",
+        "Escalations go to the team lead set on the **Team** tab."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i escalate a ticket",
+        "how do i send a ticket to the team lead"
+      ],
+      "keywords": [
+        "escalate",
+        "team lead",
+        "urgent"
+      ],
+      "related": [
+        "sup-team-member"
+      ]
+    },
+    {
+      "key": "sup-duplicate",
+      "title": "Mark a ticket as a duplicate",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Close a ticket that repeats another one.",
+      "steps": [
+        "Open the duplicate ticket and select **Mark duplicate**.",
+        "Enter the original ticket number in **Duplicate of ticket**, for example KAV-2026-000123.",
+        "Confirm."
+      ],
+      "tips": [
+        "Kavanii will show this ticket as closed."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i mark a ticket as duplicate",
+        "how do i merge tickets"
+      ],
+      "keywords": [
+        "duplicate",
+        "merge",
+        "repeat"
+      ],
+      "related": [
+        "sup-change-status"
+      ]
+    },
+    {
+      "key": "sup-link-practice",
+      "title": "Link a ticket to a practice",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Connect a ticket to the practice in Kavanii so you can see who they are.",
+      "steps": [
+        "Open the ticket and find the **Practice** card.",
+        "Under **Link to a practice**, type the practice name or id and select **Find**.",
+        "Choose the practice and select **Link this practice**.",
+        "Select **Show the practice in Kavanii** to see owners, staff counts, locations and subscription."
+      ],
+      "tips": [
+        "Tickets raised from inside Kavanii are already linked. You cannot change or remove that link.",
+        "Select **Remove the practice link** if you linked the wrong practice."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i link a ticket to a customer",
+        "how do i see which practice a ticket is from"
+      ],
+      "keywords": [
+        "practice",
+        "link",
+        "customer",
+        "account"
+      ],
+      "related": [
+        "sup-reply-ticket"
+      ]
+    },
+    {
+      "key": "sup-log-time",
+      "title": "Log time on a ticket",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Record how long you spent, with the timer or by hand.",
+      "steps": [
+        "Open the ticket.",
+        "To use the timer, select the play button at the top, then **Log time** when you finish.",
+        "To enter it by hand, open the **Time entry** tab, fill in **Hours**, **Minutes**, **Day** and an optional **Note**, then select **Log time**.",
+        "To remove an entry, use the remove link on its row and confirm."
+      ],
+      "tips": [
+        "Removing other people's time entries needs the supervise permission."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i log time on a ticket",
+        "how do i use the ticket timer"
+      ],
+      "keywords": [
+        "time",
+        "timer",
+        "hours",
+        "timesheet"
+      ],
+      "related": []
+    },
+    {
+      "key": "sup-resolve-ticket",
+      "title": "Write the resolution and resolve a ticket",
+      "screen": "support/tickets",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Record what fixed the problem, then move the ticket to Resolved.",
+      "steps": [
+        "Open the ticket and select the **Resolution** tab.",
+        "Write the **Resolution** and save it. This is staff only.",
+        "Set the **Status** to **Resolved**, or **Customer confirmation** if you are waiting for the customer to agree."
+      ],
+      "tips": [
+        "Good resolutions help later: the AI draft in the Knowledge base uses them."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i resolve a ticket",
+        "where do i write the resolution"
+      ],
+      "keywords": [
+        "resolution",
+        "resolve",
+        "solved"
+      ],
+      "related": [
+        "sup-change-status",
+        "sup-kb-draft-ai"
+      ]
+    },
+    {
+      "key": "sup-junk",
+      "title": "Mark a ticket as junk, restore it or delete it",
+      "screen": "support",
+      "permissions": [
+        "support.tickets:edit",
+        "support.tickets:delete"
+      ],
+      "starter": false,
+      "summary": "Clear spam out of the queue.",
+      "steps": [
+        "To mark junk, open the ticket and select **Mark as junk**, or use the mark as junk icon on the row. Nothing is sent to the sender.",
+        "To see junk, choose **Junk** in the status filter.",
+        "To put one back, select **Not junk** on the ticket (or the row icon).",
+        "To delete for good (Platform owners only), use the **Delete for good** icon on a junk row, or select **Delete all junk** while the filter is **Junk**, then confirm."
+      ],
+      "tips": [
+        "Deleting removes messages and attachments and cannot be undone.",
+        "Tickets tied to a chat, a call-back or a technical case are kept. If more are waiting after a batch, select **Delete all junk** again.",
+        "Only people with the delete permission (Platform owner by default) can delete."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i mark spam",
+        "how do i delete junk tickets",
+        "how do i restore a junk ticket"
+      ],
+      "keywords": [
+        "junk",
+        "spam",
+        "delete",
+        "not junk"
+      ],
+      "related": [
+        "sup-work-queue"
+      ]
+    },
+    {
+      "key": "sup-make-macro",
+      "title": "Create or edit a macro",
+      "screen": "support/macros",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Save a reply for questions that come up again and again.",
+      "steps": [
+        "Open **Support desk** and select the **Macros** tab.",
+        "Select **New macro**, or **Edit** on an existing one.",
+        "Enter a **Name** and the **Reply**. You can use {{requester.firstName}}, {{requester.name}}, {{ticket.number}}, {{ticket.subject}} and {{agent.name}}.",
+        "Choose what **Then set the status to** should be, or **Leave the status**.",
+        "Keep **In use (shown under Apply macro)** ticked, then select **Save macro**."
+      ],
+      "tips": [
+        "Untick **In use** to hide a macro without deleting it. It then shows as **Turned off**.",
+        "Macros cannot set the status to Closed, Duplicate or Junk.",
+        "Everyone with view access can read macros. Only Support staff and Admins can change them."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i create a macro",
+        "how do i edit a saved reply"
+      ],
+      "keywords": [
+        "macro",
+        "saved reply",
+        "template"
+      ],
+      "related": [
+        "sup-apply-macro"
+      ]
+    },
+    {
+      "key": "sup-assignment-rules",
+      "title": "Set up assignment rules",
+      "screen": "support/rules",
+      "permissions": [
+        "support.settings:edit"
+      ],
+      "starter": false,
+      "summary": "Decide who new tickets go to.",
+      "steps": [
+        "Open **Support desk** and select **Assignment rules**.",
+        "Select **New rule** and give it a **Name**.",
+        "Set the conditions: **Severity**, **Category**, **Module**, **Plan** and **Source**. Leave **Any** to ignore a condition.",
+        "Under **Assign to**, choose **Who**: **Team or skill group**, **A named person** or **Previous owner**, then fill in the person, team, skill and **Method**.",
+        "Save the rule. Use the arrows to reorder rules, **Edit** to change one, and **Turn off** or **Turn on** to pause it."
+      ],
+      "tips": [
+        "Rules run from the top. The first rule whose conditions all match and that finds someone available assigns the ticket.",
+        "People on leave, not active or at their limit are skipped.",
+        "If no rule finds anyone, the ticket waits in **Unassigned**.",
+        "Only Admins and Platform Owners can change rules. Others can read them.",
+        "Methods are Round robin, Skill and workload, Ownership (previous owner first) and Team lead on duty."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i set up auto assignment",
+        "how are tickets assigned",
+        "change assignment rules"
+      ],
+      "keywords": [
+        "assignment",
+        "routing",
+        "rules",
+        "round robin"
+      ],
+      "related": [
+        "sup-team-member",
+        "sup-assign-ticket"
+      ]
+    },
+    {
+      "key": "sup-team-member",
+      "title": "Edit a support team member",
+      "screen": "support/team",
+      "permissions": [
+        "support.settings:edit"
+      ],
+      "starter": false,
+      "summary": "Set a person's team, skills, workload limit and leave.",
+      "steps": [
+        "Open **Support desk** and select **Team**.",
+        "Select **Edit** on the person.",
+        "Set **Team**, **Skills (comma separated)**, **Most open tickets** and **On leave until** as needed.",
+        "Tick **Team lead (escalations go to them)** if they lead the team.",
+        "Save."
+      ],
+      "tips": [
+        "Saving a leave date moves their active tickets to someone else straight away.",
+        "**Most open tickets** limits automatic assignment only. You can still assign by hand.",
+        "Only Admins and Platform Owners can edit the team."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i put someone on leave",
+        "how do i set a team lead",
+        "how do i change skills"
+      ],
+      "keywords": [
+        "team",
+        "skills",
+        "leave",
+        "workload",
+        "team lead"
+      ],
+      "related": [
+        "sup-assignment-rules",
+        "sup-escalate"
+      ]
+    },
+    {
+      "key": "sup-sla-targets",
+      "title": "Change SLA targets",
+      "screen": "support/sla",
+      "permissions": [
+        "support.settings:edit"
+      ],
+      "starter": false,
+      "summary": "Set how fast each severity must be answered and resolved.",
+      "steps": [
+        "Open **Support desk** and select **SLA targets**.",
+        "Select **Add targets for a plan**, or **Edit** on an existing row.",
+        "Choose the **Severity** and optionally a **Plan code**.",
+        "Enter **Respond within (minutes)** and **Resolve within (minutes)**.",
+        "Tick **Count business hours only (untick for 24x7)** if it applies, then save."
+      ],
+      "tips": [
+        "Changes apply to new tickets and when a ticket's severity changes.",
+        "The clock stops while a ticket is Pending customer or Pending third party.",
+        "Only Admins and Platform Owners can change targets."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the sla",
+        "what are the response times"
+      ],
+      "keywords": [
+        "sla",
+        "response time",
+        "resolution time",
+        "severity"
+      ],
+      "related": []
+    },
+    {
+      "key": "sup-categories",
+      "title": "Manage ticket categories",
+      "screen": "support/categories",
+      "permissions": [
+        "support.settings:edit"
+      ],
+      "starter": false,
+      "summary": "Add or edit the categories and the words that suggest them.",
+      "steps": [
+        "Open **Support desk** and select **Categories**.",
+        "Select **New category**, or **Edit**.",
+        "Enter the **Name**, the **Order** and the **Keywords (comma separated)**.",
+        "Keep **In use** ticked and save."
+      ],
+      "tips": [
+        "Keywords drive the suggested category on each ticket, and assignment rules can use the category.",
+        "These are the desk's own categories. They are separate from the category the customer picks in Kavanii."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a ticket category"
+      ],
+      "keywords": [
+        "category",
+        "keywords",
+        "triage"
+      ],
+      "related": [
+        "sup-assignment-rules"
+      ]
+    },
+    {
+      "key": "sup-chat-available",
+      "title": "Go available to receive chats",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Turn on the switch so new chats can come to you.",
+      "steps": [
+        "Open **Chats**.",
+        "Select the switch at the top right so it reads **Available for chats**.",
+        "Select it again to go **Away** when you are on a break."
+      ],
+      "tips": [
+        "While you are away it says **Turn on to receive chats**.",
+        "You have a chat limit. **My chats** shows how many you have against it."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i get chats",
+        "how do i go away"
+      ],
+      "keywords": [
+        "available",
+        "away",
+        "presence",
+        "status"
+      ],
+      "related": [
+        "sup-take-chat"
+      ]
+    },
+    {
+      "key": "sup-take-chat",
+      "title": "Take and handle a chat",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": true,
+      "summary": "Pick up a waiting chat and reply to the customer.",
+      "steps": [
+        "Open **Chats**. The **Waiting for a person** tile shows the count and the longest wait.",
+        "Select the chat in the list, or select **Take** beside it (**Step in** if the AI agent is answering).",
+        "Select **Take this chat** (or **Take over from the assistant**).",
+        "Type in the box and select **Send**. Press Shift+Enter for a new line.",
+        "When finished, select **End the chat**."
+      ],
+      "tips": [
+        "Use the chips (**All open**, **Waiting**, **Mine**, **AI agent**, **Others**, **Ended today**) to filter the list. Use **Search chats** to find one.",
+        "If you are at your limit you cannot take another. End one first.",
+        "Press J and K to move between chats.",
+        "Every chat is also a ticket, so it shows in the **Support desk** too."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i take a chat",
+        "how do i take over from the ai",
+        "how do i end a chat"
+      ],
+      "keywords": [
+        "chat",
+        "take",
+        "live chat",
+        "assistant"
+      ],
+      "related": [
+        "sup-chat-available",
+        "sup-chat-reply-tools"
+      ]
+    },
+    {
+      "key": "sup-chat-reply-tools",
+      "title": "Insert an article, saved reply or file in a chat",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Reply faster with articles and macros.",
+      "steps": [
+        "In an open chat, select **Article** or **Saved reply** above the reply box.",
+        "For **Article**, search the published articles and select one to put its title and link in your reply.",
+        "For **Saved reply**, choose a macro from the list.",
+        "Select **Attach** to send a PNG, JPEG or PDF file."
+      ],
+      "tips": [
+        "When the assistant has a draft it shows as an AI draft from an article. Send it as it is or insert it and edit it first.",
+        "Add saved replies under **Macros** on the **Support desk**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i send a knowledge article in chat",
+        "how do i use a macro in a chat"
+      ],
+      "keywords": [
+        "article",
+        "macro",
+        "file",
+        "ai draft"
+      ],
+      "related": [
+        "sup-take-chat",
+        "sup-make-macro"
+      ]
+    },
+    {
+      "key": "sup-chat-callback",
+      "title": "Ask for a call back from a chat",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Record that the customer wants a phone call.",
+      "steps": [
+        "Open the chat and, on the right, select **Call back**.",
+        "Enter the **Phone**, **When suits them** and a **Note (no patient details)**.",
+        "Select **Create call-back task**."
+      ],
+      "tips": [
+        "Call-backs show on the Contact centre under **Call-backs to do**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i book a call back from chat"
+      ],
+      "keywords": [
+        "callback",
+        "call back",
+        "phone"
+      ],
+      "related": [
+        "sup-callbacks-missed"
+      ]
+    },
+    {
+      "key": "sup-chat-transfer",
+      "title": "Transfer a chat to a colleague",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Hand a chat to someone who is available.",
+      "steps": [
+        "Open the chat and select **Transfer chat**.",
+        "Choose the person in **Transfer to**. Only available colleagues show.",
+        "Add a **Note for them (staff only)** if useful, then select **Transfer**."
+      ],
+      "tips": [
+        "The **Transfer chat** button shows on your own chats and on waiting chats."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i transfer a chat"
+      ],
+      "keywords": [
+        "transfer",
+        "hand over"
+      ],
+      "related": [
+        "sup-take-chat"
+      ]
+    },
+    {
+      "key": "sup-chat-link-customer",
+      "title": "Link a chat to a customer and open their record",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:edit"
+      ],
+      "starter": false,
+      "summary": "Connect the person you are chatting to with their practice.",
+      "steps": [
+        "In the **Customer** panel, select **Link to customer**.",
+        "Search by practice name or id with **Find** and choose the practice.",
+        "Select **Open Customer 360** to see their full record."
+      ],
+      "tips": [
+        "**Make ticket** just opens the chat's ticket, because every chat already is a ticket.",
+        "**Open Customer 360** is disabled until the chat is linked."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find which practice a chat is from"
+      ],
+      "keywords": [
+        "link",
+        "customer 360",
+        "practice"
+      ],
+      "related": [
+        "sup-take-chat"
+      ]
+    },
+    {
+      "key": "sup-wc-setup",
+      "title": "Change the website chat settings",
+      "screen": "website-chat",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "starter": false,
+      "summary": "Change how the chat button looks and behaves on the website.",
+      "steps": [
+        "Open **Website chat**.",
+        "Under **Set up**, change what you need: **Show the chat on the website**, **Button and window title**, **Colour**, **Greeting** and **Welcome message**.",
+        "Edit **Question buttons** (up to 8) with **Add a button**.",
+        "Set **Corner of the page** and **Websites allowed to show the chat**.",
+        "Open **Privacy and tracking** or **Sales questions, summaries and leads** if you need them.",
+        "Select **Save**. Use **Undo changes** to go back."
+      ],
+      "tips": [
+        "Only an Admin can change these. Others can preview and try the chat.",
+        "The **Checklist** shows what is still to do before it is ready.",
+        "**Try a real chat here** opens a test chat. It needs the chat to be switched on.",
+        "Patient or clinical details are never used. Those messages are skipped and removed before any summary."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the website chat",
+        "how do i turn off the website chat"
+      ],
+      "keywords": [
+        "website chat",
+        "widget",
+        "greeting",
+        "colour",
+        "question buttons"
+      ],
+      "related": [
+        "sup-wc-publish"
+      ]
+    },
+    {
+      "key": "sup-wc-publish",
+      "title": "Put the chat on the website",
+      "screen": "website-chat",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "starter": false,
+      "summary": "Publish the chat script to the website.",
+      "steps": [
+        "Open **Website chat** and save any changes first.",
+        "Under **Put it on the website**, select **Publish to website**.",
+        "Open the link it gives you (**Open the pull request** or **See the change**).",
+        "If the repository is not connected, select **Copy the code**, paste it before the closing body tag on every page, and add the site to the allowed websites."
+      ],
+      "tips": [
+        "**Publish to website** is disabled while you have unsaved changes or when the website is not connected.",
+        "Only an Admin sees the publish button."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i publish the website chat"
+      ],
+      "keywords": [
+        "publish",
+        "pull request",
+        "script",
+        "snippet"
+      ],
+      "related": [
+        "sup-wc-setup"
+      ]
+    },
+    {
+      "key": "sup-wc-journey",
+      "title": "Read a website visitor's journey in a chat",
+      "screen": "chats",
+      "permissions": [
+        "support.tickets:view"
+      ],
+      "starter": false,
+      "summary": "See where the visitor came from and what the chat learned.",
+      "steps": [
+        "Open the website chat in **Chats**.",
+        "In the panel on the right, read **Website visit** (where they came from and the pages they saw) and **What we learned** (practice type, size, software, timing).",
+        "Read **Next:** for the suggested next step."
+      ],
+      "tips": [
+        "Only website chats have this card."
+      ],
+      "faqs": [],
+      "questions": [
+        "where did this website visitor come from"
+      ],
+      "keywords": [
+        "journey",
+        "visit",
+        "lead",
+        "insights"
+      ],
+      "related": [
+        "sup-take-chat"
+      ]
+    },
+    {
+      "key": "sup-answer-call",
+      "title": "Answer a call",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": true,
+      "summary": "Take an incoming phone call in the browser.",
+      "steps": [
+        "Open **Contact centre**.",
+        "Select **Start softphone** at the top right until it shows ready.",
+        "Select **Set available** so calls ring to you.",
+        "When a call comes in, select **Answer**. The caller panel opens.",
+        "Use **Hold**, **Mute** and **Transfer** as needed, and **Hang up** to finish."
+      ],
+      "tips": [
+        "Caller ID never counts as identity. A number match only suggests who might be calling.",
+        "Never take patient details on a call.",
+        "Select **Send to AI agent** to hand a waiting caller to the AI agent, when it is connected.",
+        "If Twilio is not connected, the page shows a setup card. Call history and call-backs still work."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i answer a call",
+        "how do i start the softphone"
+      ],
+      "keywords": [
+        "softphone",
+        "answer",
+        "incoming",
+        "twilio"
+      ],
+      "related": [
+        "sup-verify-caller",
+        "sup-call-outcome"
+      ]
+    },
+    {
+      "key": "sup-make-call",
+      "title": "Make a call",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": false,
+      "summary": "Dial a number from the browser.",
+      "steps": [
+        "Start the softphone.",
+        "Under **Call a number**, enter the number.",
+        "Select **Call**."
+      ],
+      "tips": [
+        "The caller ID shown under the box is the number the person will see."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i call a number",
+        "how do i ring a customer"
+      ],
+      "keywords": [
+        "dial",
+        "outgoing",
+        "call"
+      ],
+      "related": [
+        "sup-answer-call"
+      ]
+    },
+    {
+      "key": "sup-verify-caller",
+      "title": "Verify a caller",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": false,
+      "summary": "Confirm who they are before you discuss or change their account.",
+      "steps": [
+        "Select the call to open the caller panel, then select **Verify caller**.",
+        "Tick that they told you the name on the account.",
+        "Enter the **Last 3 digits of the ABN (as they say it)**, then select **Save checks**.",
+        "Select **Email a code to the owner**. Ask the caller to read out the 6-digit code.",
+        "Enter it and select **Check code**."
+      ],
+      "tips": [
+        "All checks must pass. Never read out the ABN or the owner's email.",
+        "You get a limited number of tries for the code."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i verify a caller",
+        "how do i check who is calling"
+      ],
+      "keywords": [
+        "verify",
+        "identity",
+        "code",
+        "abn"
+      ],
+      "related": [
+        "sup-answer-call"
+      ]
+    },
+    {
+      "key": "sup-call-ticket",
+      "title": "Make a ticket from a call",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": false,
+      "summary": "Log the call as a ticket.",
+      "steps": [
+        "Select the call and then **Ticket from this call**.",
+        "Choose the **Customer** if more than one matches, and enter the **Module**.",
+        "Write the **Summary (no patient details)**.",
+        "Tick **Text the ticket reference to the caller (mobiles only)** if you want to.",
+        "Select **Make ticket**."
+      ],
+      "tips": [
+        "Once a ticket exists, the call shows a link to it."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i create a ticket from a phone call"
+      ],
+      "keywords": [
+        "ticket",
+        "call",
+        "sms"
+      ],
+      "related": [
+        "sup-call-outcome"
+      ]
+    },
+    {
+      "key": "sup-call-outcome",
+      "title": "Save a call outcome",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": false,
+      "summary": "Record how the call ended.",
+      "steps": [
+        "Select the call.",
+        "Under **Call outcome**, choose **Answered**, **Voicemail**, **No answer**, **Wrong number** or **Follow-up needed**.",
+        "Add **Notes (no patient details)** and select **Save outcome**."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "how do i set a call outcome"
+      ],
+      "keywords": [
+        "outcome",
+        "notes",
+        "call log"
+      ],
+      "related": [
+        "sup-call-ticket"
+      ]
+    },
+    {
+      "key": "sup-callbacks-missed",
+      "title": "Follow up call-backs and missed calls",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": false,
+      "summary": "Work through the lists under the softphone.",
+      "steps": [
+        "On **Contact centre**, scroll to the lists: **Call history**, **Call-backs to do** and **Missed calls**.",
+        "In **Call-backs to do**, select **Call back** to dial, then **Mark done**.",
+        "In **Missed calls**, select **Open** to see the caller, or **Dismiss** once dealt with.",
+        "In **Call history**, filter by direction, state and outcome, or tick **Only mine**."
+      ],
+      "tips": [
+        "A banner at the top counts missed calls to follow up."
+      ],
+      "faqs": [],
+      "questions": [
+        "where are missed calls",
+        "how do i do a call back"
+      ],
+      "keywords": [
+        "missed",
+        "callback",
+        "history"
+      ],
+      "related": [
+        "sup-chat-callback"
+      ]
+    },
+    {
+      "key": "sup-call-transfer",
+      "title": "Transfer a call",
+      "screen": "calls",
+      "permissions": [
+        "calls.calls:edit"
+      ],
+      "starter": false,
+      "summary": "Pass the call to the support or sales queue, or a person.",
+      "steps": [
+        "During an incoming call, select **Transfer**.",
+        "Choose **Support queue**, **Sales queue** or a person under **Transfer to**.",
+        "Select **Transfer**."
+      ],
+      "tips": [
+        "Hold and Transfer work on incoming calls only."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i transfer a call"
+      ],
+      "keywords": [
+        "transfer",
+        "queue"
+      ],
+      "related": [
+        "sup-answer-call"
+      ]
+    },
+    {
+      "key": "sup-tech-work",
+      "title": "Pick up a technical ticket",
+      "screen": "technical",
+      "permissions": [
+        "technical.workspace:edit"
+      ],
+      "starter": true,
+      "summary": "Find a ticket in a view and work on its technical record.",
+      "steps": [
+        "Open **Tech workspace**.",
+        "Choose a view on the left, such as **My assigned**, **Unassigned**, **Critical incidents**, **Overdue**, **Needs investigation**, **Defects**, **Feature requests**, **Release-related** or **Recently resolved**.",
+        "Select a ticket. Read **What the customer sent (sanitised)** and the diagnostics.",
+        "Fill in **Reproduction steps**, **Investigation notes**, **Root cause** and **Permanent fix**, then select **Save technical record**.",
+        "Set the status with **In progress**, **Pending technical** or **Pending third party**."
+      ],
+      "tips": [
+        "You do not see practice databases, patient information, or the customer's name, email or phone. Text is sanitised.",
+        "Search by ticket number or subject.",
+        "The workspace remembers your last view."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i work a technical ticket",
+        "what is the technical record"
+      ],
+      "keywords": [
+        "technical",
+        "defect",
+        "investigation",
+        "root cause"
+      ],
+      "related": [
+        "sup-tech-ask-support",
+        "sup-tech-resolve"
+      ]
+    },
+    {
+      "key": "sup-tech-ask-support",
+      "title": "Ask Support for customer information",
+      "screen": "technical",
+      "permissions": [
+        "technical.workspace:edit"
+      ],
+      "starter": false,
+      "summary": "Get answers from the customer through Support.",
+      "steps": [
+        "Open the ticket and select **Ask Support for customer info**.",
+        "Write what you need under **What do you need from the customer?**.",
+        "Select **Send to Support**."
+      ],
+      "tips": [
+        "It goes to the ticket owner as an internal note and the ticket moves to Pending customer. If Support does not own it, it is posted as an internal note for Support to send.",
+        "The technical team never writes to the customer."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i ask the customer a question"
+      ],
+      "keywords": [
+        "ask support",
+        "question",
+        "customer info"
+      ],
+      "related": [
+        "sup-tech-work"
+      ]
+    },
+    {
+      "key": "sup-tech-resolve",
+      "title": "Resolve a technical ticket",
+      "screen": "technical",
+      "permissions": [
+        "technical.workspace:edit"
+      ],
+      "starter": false,
+      "summary": "Close off the technical work.",
+      "steps": [
+        "Record the **Root cause** and **Permanent fix**, or be ready to write a resolution.",
+        "Select **Resolve**.",
+        "Add an optional **Resolution** and select **Mark resolved**."
+      ],
+      "tips": [
+        "If you have not recorded a fix, you must write a resolution to resolve.",
+        "The root cause and permanent fix are saved as the staff-only resolution unless you write one."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i resolve a technical ticket"
+      ],
+      "keywords": [
+        "resolve",
+        "fix"
+      ],
+      "related": [
+        "sup-tech-work"
+      ]
+    },
+    {
+      "key": "sup-tech-link",
+      "title": "Link work items, a release and related tickets",
+      "screen": "technical",
+      "permissions": [
+        "technical.workspace:edit"
+      ],
+      "starter": false,
+      "summary": "Tie the ticket to development work.",
+      "steps": [
+        "In the ticket, find **Linked work items and release**.",
+        "Enter a **Release** if one applies.",
+        "Fill in the work item reference, title, link and release, then select **Link work item**.",
+        "To link a related ticket, enter its number and select **Link ticket**."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "how do i link a work item",
+        "how do i set a release"
+      ],
+      "keywords": [
+        "work item",
+        "release",
+        "link"
+      ],
+      "related": [
+        "sup-tech-work"
+      ]
+    },
+    {
+      "key": "sup-kb-find",
+      "title": "Find and read articles",
+      "screen": "knowledge",
+      "permissions": [
+        "knowledge.published:view"
+      ],
+      "starter": true,
+      "summary": "Search help articles, FAQs, known issues and release notes.",
+      "steps": [
+        "Open **Knowledge base**.",
+        "Type in the search box and select the search button.",
+        "Filter by **Kind**, **Status**, **Audience**, **Module**, **Owner** and **Review**.",
+        "Select an article to read it."
+      ],
+      "tips": [
+        "Technical staff see published articles only.",
+        "Use the clear filters link to reset the list."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find an article",
+        "how do i search the knowledge base"
+      ],
+      "keywords": [
+        "search",
+        "article",
+        "faq"
+      ],
+      "related": [
+        "sup-kb-write"
+      ]
+    },
+    {
+      "key": "sup-kb-write",
+      "title": "Write or edit an article",
+      "screen": "knowledge/new",
+      "permissions": [
+        "knowledge.articles:edit"
+      ],
+      "starter": true,
+      "summary": "Create an article as a draft, or change an existing one.",
+      "steps": [
+        "In **Knowledge base**, select **New article** (or open an article and select **Edit**).",
+        "Enter a **Title**, then choose **Kind**, **Audience**, **Module**, **Owner** and **Review due**.",
+        "Add **Tags**, a **Link to existing Kavanii help** if there is one, and a **Summary**.",
+        "Write the body in the editor. Use the write and preview buttons to check it.",
+        "Tick **The AI support agent may use this once it's published** if it should.",
+        "Enter **What changed**, then save."
+      ],
+      "tips": [
+        "New articles are drafts. The owner approves them before readers or the AI agent see them.",
+        "Editing a published article makes a new version and sets it back to draft until approved.",
+        "Use **Staff only** for internal content. Do not include patient details."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i write an article",
+        "how do i edit a knowledge article"
+      ],
+      "keywords": [
+        "article",
+        "draft",
+        "new article"
+      ],
+      "related": [
+        "sup-kb-review"
+      ]
+    },
+    {
+      "key": "sup-kb-review",
+      "title": "Submit, approve or send back an article",
+      "screen": "knowledge",
+      "permissions": [
+        "knowledge.articles:edit"
+      ],
+      "starter": false,
+      "summary": "Get a draft reviewed and published.",
+      "steps": [
+        "Open the draft and select **Submit for review**.",
+        "The reviewer opens the article. Under **Actions**, add a **Comment**.",
+        "Select **Approve and publish**, or **Request changes** (a comment is required)."
+      ],
+      "tips": [
+        "Only the article's owner or an Admin can approve.",
+        "Nobody approves their own version unless they are a Platform Owner. The page explains why when **Approve and publish** is disabled.",
+        "**Version history** and **Approvals** on the article show what happened."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i publish an article",
+        "who can approve an article"
+      ],
+      "keywords": [
+        "approve",
+        "publish",
+        "review",
+        "submit"
+      ],
+      "related": [
+        "sup-kb-write"
+      ]
+    },
+    {
+      "key": "sup-kb-draft-ai",
+      "title": "Draft an article from resolved tickets",
+      "screen": "knowledge",
+      "permissions": [
+        "knowledge.articles:edit"
+      ],
+      "starter": false,
+      "summary": "Let the AI write a first draft from tickets you pick.",
+      "steps": [
+        "In **Knowledge base**, select **AI draft from tickets**.",
+        "Type a ticket number or subject and select **Find tickets**.",
+        "Tick 2 to 20 solved or closed tickets about the same problem.",
+        "Select the **Draft from** button."
+      ],
+      "tips": [
+        "Names, email addresses and phone numbers are removed before drafting.",
+        "It stays a draft until the owner approves it, and the AI support agent cannot use it before then."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i make an article from tickets"
+      ],
+      "keywords": [
+        "ai draft",
+        "tickets",
+        "generate"
+      ],
+      "related": [
+        "sup-kb-review",
+        "sup-resolve-ticket"
+      ]
+    },
+    {
+      "key": "sup-kb-import",
+      "title": "Import articles from Ask Kavanii",
+      "screen": "knowledge",
+      "permissions": [
+        "knowledge.oversight:edit"
+      ],
+      "starter": false,
+      "summary": "Bring in the customer help guides as articles.",
+      "steps": [
+        "In **Knowledge base**, select **Import from Ask Kavanii**.",
+        "Decide whether to tick **Publish them straight away**.",
+        "Optionally choose a newer file under **Use a newer help-articles.json (optional)**.",
+        "Read what the import would change, then select the **Import** button."
+      ],
+      "tips": [
+        "Unticked, they arrive as drafts that each need approving.",
+        "Articles your team has edited are never overwritten.",
+        "The button shows **Already up to date** when there is nothing to change."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i import ask kavanii guides"
+      ],
+      "keywords": [
+        "import",
+        "ask kavanii",
+        "help articles"
+      ],
+      "related": [
+        "sup-kb-review"
+      ]
+    },
+    {
+      "key": "sup-kb-known-issue",
+      "title": "Track a known issue",
+      "screen": "knowledge",
+      "permissions": [
+        "knowledge.articles:edit"
+      ],
+      "starter": false,
+      "summary": "Mark an issue active or resolved.",
+      "steps": [
+        "Create an article and set **Kind** to **Known issue**.",
+        "Set **Affects module** and **Issue** to **Active**.",
+        "When it is fixed, open the article and select **Mark resolved**. Use **Mark active again** if it comes back."
+      ],
+      "tips": [
+        "Known issues for the customer's modules show in chats and calls."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i record a known issue"
+      ],
+      "keywords": [
+        "known issue",
+        "incident",
+        "outage"
+      ],
+      "related": [
+        "sup-kb-write"
+      ]
+    },
+    {
+      "key": "sup-kb-archive",
+      "title": "Archive an article",
+      "screen": "knowledge",
+      "permissions": [
+        "knowledge.articles:edit"
+      ],
+      "starter": false,
+      "summary": "Take an article out of search and away from the AI agent.",
+      "steps": [
+        "Open the article.",
+        "Under **Actions**, select **Archive**.",
+        "Confirm with **Archive**, or select **Keep**."
+      ],
+      "tips": [
+        "Archived articles stop showing in search and to the AI agent. Choose the **Archived** status filter to find them."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i remove an article"
+      ],
+      "keywords": [
+        "archive",
+        "retire"
+      ],
+      "related": [
+        "sup-kb-find"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "SLA",
+      "meaning": "Service level agreement: the time a ticket has for a first reply and for resolution, set by severity and plan.",
+      "screen": "support/sla"
+    },
+    {
+      "term": "Severity",
+      "meaning": "How serious a ticket is: S1 Critical, S2 Major, S3 Moderate, S4 Minor.",
+      "screen": "support/tickets"
+    },
+    {
+      "term": "Pending customer",
+      "meaning": "A ticket waiting for the customer to reply. The SLA clock stops.",
+      "screen": "support/tickets"
+    },
+    {
+      "term": "Macro",
+      "meaning": "A saved reply you can put in a ticket or chat and edit before sending.",
+      "screen": "support/macros"
+    },
+    {
+      "term": "Junk",
+      "meaning": "A ticket that is spam. It leaves the queue and nothing is sent to the sender.",
+      "screen": "support"
+    },
+    {
+      "term": "AI unsure",
+      "meaning": "A ticket where the AI was not sure how urgent it is, so an agent needs to set the priority.",
+      "screen": "support"
+    },
+    {
+      "term": "Triage",
+      "meaning": "The suggested category and priority on a new ticket, from keywords and the AI.",
+      "screen": "support/categories"
+    },
+    {
+      "term": "Softphone",
+      "meaning": "The phone in your browser for taking and making calls.",
+      "screen": "calls"
+    },
+    {
+      "term": "Sanitised",
+      "meaning": "Text with customer names, contact details and similar removed before the technical team sees it.",
+      "screen": "technical"
+    },
+    {
+      "term": "Known issue",
+      "meaning": "A knowledge article about a current problem, marked Active or Resolved.",
+      "screen": "knowledge"
+    },
+    {
+      "term": "Ask Kavanii",
+      "meaning": "The help panel inside Kavanii used by customers. Its guides can be imported as articles.",
+      "screen": "knowledge"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "reply to a closed ticket",
+        "reply closed ticket"
+      ],
+      "reply": "A closed ticket cannot be replied to. Select **Reopen ticket** first."
+    },
+    {
+      "words": [
+        "technical team email customer",
+        "technical write to customer"
+      ],
+      "reply": "The technical team never writes to the customer. Use **Ask Support for customer info** and Support sends it."
+    },
+    {
+      "words": [
+        "see patient details",
+        "patient information in tickets"
+      ],
+      "reply": "The Back Office has no access to practice databases or patient information, and calls and chats should never include patient details."
+    },
+    {
+      "words": [
+        "recover deleted ticket",
+        "undo delete junk"
+      ],
+      "reply": "Deleting junk is permanent. Until it is deleted you can select **Not junk** to put a ticket back."
+    }
+  ]
+}

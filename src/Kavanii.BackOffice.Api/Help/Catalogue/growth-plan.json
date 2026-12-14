@@ -1,0 +1,2203 @@
+{
+  "area": "Growth: plan & pipeline",
+  "screens": [
+    {
+      "route": "marketing",
+      "label": "Marketing",
+      "purpose": "The Marketing page is split into areas, and each area is its own item under Growth in the sidebar. Each area shows its own row of tabs, so you only see the tabs for the area you are in.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-find-area",
+        "grow-run-upkeep"
+      ]
+    },
+    {
+      "route": "marketing/command",
+      "label": "What to do next",
+      "purpose": "One list of every marketing and sales suggestion, highest priority first, with the reason and the evidence. You can approve, schedule, reject or mark each one done.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-command-work-list",
+        "grow-command-decide",
+        "grow-command-check-new"
+      ]
+    },
+    {
+      "route": "marketing/automation",
+      "label": "Automation",
+      "purpose": "How much each marketing activity runs on its own, the emergency stops, and the background jobs with their run history.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-emergency-stop",
+        "grow-automation-mode",
+        "grow-run-job",
+        "grow-alert-email"
+      ]
+    },
+    {
+      "route": "marketing/usage",
+      "label": "Usage and cost",
+      "purpose": "What AI, images, SMS and email have used and cost this month, with the monthly caps and prices that control it.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-usage-read",
+        "grow-usage-caps"
+      ]
+    },
+    {
+      "route": "marketing/scorecard",
+      "label": "Scorecard",
+      "purpose": "The marketing strategy's KPIs against their targets, this month's funnel against the pace needed, and the targets themselves.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-scorecard-read",
+        "grow-scorecard-targets"
+      ]
+    },
+    {
+      "route": "marketing/roadmap",
+      "label": "Roadmap & checks",
+      "purpose": "The go/no-go checks that release each phase's budget, and the roadmap checklist of work by phase.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-gate-decide",
+        "grow-roadmap-manage",
+        "grow-roadmap-seed"
+      ]
+    },
+    {
+      "route": "marketing/costs",
+      "label": "Costs & channels",
+      "purpose": "The planned channel mix against what was spent, and the ledger of marketing costs that are not imported ad spend.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-add-cost",
+        "grow-channel-plan"
+      ]
+    },
+    {
+      "route": "marketing/strategy",
+      "label": "Budget suggestions",
+      "purpose": "Where new customers came from and what they cost, rule-based budget suggestions, and a month calendar of scheduled content, campaigns and A/B tests.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-budget-suggestions"
+      ]
+    },
+    {
+      "route": "marketing/satisfaction",
+      "label": "Satisfaction (NPS)",
+      "purpose": "The Net Promoter Score from the in-app rating, with the split of promoters, passives and detractors and the recent ratings.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-nps-read"
+      ]
+    },
+    {
+      "route": "marketing/partners",
+      "label": "Partners",
+      "purpose": "Associations, consultants and accountants who refer practices, each with a tracking code, and the leads, trials and paying practices they bring in.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-partner-add",
+        "grow-partner-edit"
+      ]
+    },
+    {
+      "route": "marketing/migrations",
+      "label": "Migrations",
+      "purpose": "Practices moving to Kavanii from another system, each with a contact, a target go-live date and a checklist. The aim is live within two weeks.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-migration-start",
+        "grow-migration-progress"
+      ]
+    },
+    {
+      "route": "marketing/conversions",
+      "label": "Conversion feedback",
+      "purpose": "Tells GA4, Google Ads and Meta which ad visits became trials and paying practices, so ad bidding aims at real customers.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-conversions-check"
+      ]
+    },
+    {
+      "route": "marketing/today",
+      "label": "Today",
+      "purpose": "The daily follow-up list: demos today, overdue and due follow-ups, and trials that need a call.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-today-list"
+      ]
+    },
+    {
+      "route": "marketing/leads",
+      "label": "Leads",
+      "purpose": "Practices we could talk to, from first look to signed up. Open a lead to change its status and owner, book a demo, record consent and hand it to Sales.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-lead-add",
+        "grow-lead-status",
+        "grow-lead-lost",
+        "grow-lead-demo",
+        "grow-lead-consent",
+        "grow-lead-handover",
+        "grow-lead-won",
+        "grow-lead-import-zoho"
+      ]
+    },
+    {
+      "route": "marketing/prospects",
+      "label": "Prospects",
+      "purpose": "Research practices for a campaign, check each one, then push the approved ones to Leads.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-prospect-research",
+        "grow-prospect-review",
+        "grow-prospect-push"
+      ]
+    },
+    {
+      "route": "marketing/research",
+      "label": "Market research",
+      "purpose": "Find practices by specialty and area using Google Places, and add the ones you want as leads.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-research-search"
+      ]
+    },
+    {
+      "route": "marketing/sales-calls",
+      "label": "AI sales calls",
+      "purpose": "Campaigns where an AI phones leads who have agreed to calls. Locked until a compliance sign-off, and every call still passes the consent and Do Not Call checks.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-calls-signoff",
+        "grow-calls-campaign",
+        "grow-calls-why-locked"
+      ]
+    },
+    {
+      "route": "marketing/scoring",
+      "label": "Scoring",
+      "purpose": "How leads are scored from 0 to 100: the points for each signal, the Hot and Warm bands, and the hot-lead alerts.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-scoring-change"
+      ]
+    },
+    {
+      "route": "referrals",
+      "label": "Referrals",
+      "purpose": "The practice referral program: practices that recommend Kavanii to other practices. Both sides get money off; the referrer once the new practice has paid and stayed. Tabs are Overview, All referrals and Settings.",
+      "permissions": [
+        "growth.referrals:view"
+      ],
+      "guides": [
+        "grow-referral-overview",
+        "grow-referral-check-now"
+      ]
+    },
+    {
+      "route": "referrals/all",
+      "label": "All referrals",
+      "purpose": "Every referral with its status, checks raised and rewards. Staff with edit access approve, reject or reverse rewards here.",
+      "permissions": [
+        "growth.referrals:view"
+      ],
+      "guides": [
+        "grow-referral-find",
+        "grow-referral-review",
+        "grow-referral-reject",
+        "grow-referral-reverse"
+      ]
+    },
+    {
+      "route": "referrals/settings",
+      "label": "Settings",
+      "purpose": "The program's on/off switch, reward amounts, waiting days, yearly cap and referral link.",
+      "permissions": [
+        "growth.referrals:view"
+      ],
+      "guides": [
+        "grow-referral-settings"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "grow-find-area",
+      "title": "Find the Marketing area and tab you need",
+      "screen": "marketing",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Marketing is split into areas, each its own item under Growth in the sidebar.",
+      "steps": [
+        "Open the sidebar and find the **Growth** group.",
+        "Select the area you want: **Command centre**, **Strategy scorecard**, **Leads & prospects**, **Campaigns & content**, **Email, SMS & reviews**, **SEO & visibility** or **Results & analytics**.",
+        "Use the row of tabs under the heading to move inside the area. For example, **Leads & prospects** has **Today**, **Leads**, **Prospects**, **Market research**, **AI sales calls** and **Scoring**."
+      ],
+      "tips": [
+        "Old links and bookmarks still work: the address is always marketing followed by the tab name, and the area is worked out from the tab.",
+        "An area with only one tab shows no tab row."
+      ],
+      "faqs": [
+        {
+          "q": "Where is the Scorecard?",
+          "a": "Under **Strategy scorecard** in the Growth group. Its tabs are Scorecard, Roadmap & checks, Costs & channels, Budget suggestions, Satisfaction (NPS), Partners, Migrations and Conversion feedback."
+        }
+      ],
+      "questions": [
+        "where do i find leads",
+        "where is the marketing scorecard",
+        "how is marketing organised",
+        "which tab has what"
+      ],
+      "keywords": [
+        "marketing",
+        "growth",
+        "areas",
+        "tabs",
+        "sidebar",
+        "menu"
+      ],
+      "related": []
+    },
+    {
+      "key": "grow-run-upkeep",
+      "title": "Run the daily marketing upkeep now",
+      "screen": "marketing",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Runs the daily marketing jobs straight away instead of waiting for tonight.",
+      "steps": [
+        "Open any Marketing area.",
+        "Select **Run daily upkeep now** at the top right.",
+        "Read the message that appears. It lists the places refreshed, expired places cleared, keyword snapshots, won leads linked to customers and leads re-scored."
+      ],
+      "tips": [
+        "The button only shows for people who can edit Marketing.",
+        "If Search Console fails, the message says so at the end."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i run the daily upkeep",
+        "refresh marketing data now"
+      ],
+      "keywords": [
+        "upkeep",
+        "daily",
+        "refresh",
+        "re-score"
+      ],
+      "related": [
+        "grow-run-job"
+      ]
+    },
+    {
+      "key": "grow-command-work-list",
+      "title": "Work through the What to do next list",
+      "screen": "marketing/command",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Every marketing and sales suggestion is in one list, highest priority first.",
+      "steps": [
+        "Open **Command centre** under Growth. The **What to do next** tab opens first.",
+        "Use the **Status** chips (**To do**, **Open**, **Approved**, **Scheduled**, **Closed**) and the **Area** chips to narrow the list.",
+        "Read each card: the impact badge, the action, the reason, the evidence and the cost to do it.",
+        "Select **Open** on a card to go to the screen where you act on it."
+      ],
+      "tips": [
+        "**To do** is the default and shows everything still active.",
+        "The list is checked again every 10 minutes when opened, and every night.",
+        "Suggestions come from audits, due follow-ups, trials needing attention and failed jobs."
+      ],
+      "faqs": [
+        {
+          "q": "The list says Nothing to do right now.",
+          "a": "That is good news. New suggestions appear as audits run, follow-ups fall due, trials need attention or jobs fail."
+        }
+      ],
+      "questions": [
+        "what should i do next in marketing",
+        "where are the marketing recommendations",
+        "command centre list"
+      ],
+      "keywords": [
+        "recommendations",
+        "suggestions",
+        "priority",
+        "command centre",
+        "to do"
+      ],
+      "related": [
+        "grow-command-decide",
+        "grow-command-check-new"
+      ]
+    },
+    {
+      "key": "grow-command-decide",
+      "title": "Approve, schedule, reject or finish a suggestion",
+      "screen": "marketing/command",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Each suggestion card has buttons to decide what happens to it.",
+      "steps": [
+        "Find the suggestion on **What to do next**.",
+        "To approve it, select **Approve**.",
+        "To do it later, select **Schedule**, choose **When**, then select **Schedule**.",
+        "When it is done, select **Mark done**, add what came of it (optional), then select **Mark done**.",
+        "To dismiss it, select **Reject**, add **Why not?** (optional), then select **Reject**.",
+        "To bring a closed one back, select **Reopen**."
+      ],
+      "tips": [
+        "**Approve** and **Reject** need the right access for the suggestion's area: SEO and Content staff for their own areas, Marketing edit for everything else. Anyone can decide Sales and Trials suggestions.",
+        "Failed background jobs also have **Run again now**.",
+        "A card marked Can run automatically can be done by the system when its automation mode allows it."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve a recommendation",
+        "how do i dismiss a suggestion",
+        "schedule a marketing task"
+      ],
+      "keywords": [
+        "approve",
+        "reject",
+        "schedule",
+        "mark done",
+        "reopen",
+        "recommendation"
+      ],
+      "related": [
+        "grow-command-work-list",
+        "grow-automation-mode"
+      ]
+    },
+    {
+      "key": "grow-command-check-new",
+      "title": "Check for new suggestions",
+      "screen": "marketing/command",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Refreshes the list without waiting for the 10-minute or nightly check.",
+      "steps": [
+        "Open **What to do next**.",
+        "Select **Check for new**.",
+        "Read the message: either Up to date, or how many were added and resolved."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "refresh the recommendations",
+        "check for new marketing suggestions"
+      ],
+      "keywords": [
+        "refresh",
+        "check",
+        "new"
+      ],
+      "related": [
+        "grow-command-work-list"
+      ]
+    },
+    {
+      "key": "grow-emergency-stop",
+      "title": "Stop publishing, outbound messages or ads in an emergency",
+      "screen": "marketing/automation",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Three emergency stops halt website publishing, outbound messages and calls, or ad automation at once.",
+      "steps": [
+        "Open **Automation** under Command centre.",
+        "In the **Emergency stop** card, type a **Reason (shown to everyone while stopped)**.",
+        "Next to what you want to halt (**Website publishing**, **Outbound messages and calls** or **Ads**), select **Stop**.",
+        "Select **Stop now** to confirm.",
+        "To restart, select **Resume** next to the same line."
+      ],
+      "tips": [
+        "Outbound messages and calls covers all marketing email and SMS and every AI outbound call.",
+        "While stopped, the card shows who stopped it, when, and the reason.",
+        "To change the reason later, edit it and select **Update reason**.",
+        "Only people who can edit Marketing see **Stop** and **Resume**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i stop all marketing emails",
+        "emergency stop for ai calls",
+        "how do i pause publishing"
+      ],
+      "keywords": [
+        "emergency stop",
+        "kill switch",
+        "halt",
+        "pause",
+        "resume"
+      ],
+      "related": [
+        "grow-automation-mode"
+      ]
+    },
+    {
+      "key": "grow-automation-mode",
+      "title": "Change how much an activity runs on its own",
+      "screen": "marketing/automation",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Each activity has a mode: Advisory, Approval or Autopilot.",
+      "steps": [
+        "Open **Automation**.",
+        "In **How much runs on its own**, find the activity (for example **Email sequences**, **SEO agent**, **Social publishing** or **Ad changes**).",
+        "Pick a mode from the list beside it: **Advisory (suggest only)**, **Approval (runs after a person approves)** or **Autopilot (runs on its own within the rules)**."
+      ],
+      "tips": [
+        "The grey text under each activity explains exactly what each mode does for it.",
+        "**AI sales calls** stays locked until the compliance sign-off, whatever the mode.",
+        "For backlink outreach, the first email to a site always needs a person, even on Autopilot.",
+        "On Autopilot, ads only add negative keywords for wasted search terms; budgets and pauses still need a person.",
+        "The page shows who last changed a mode and when."
+      ],
+      "faqs": [
+        {
+          "q": "Why can't I change the dropdowns?",
+          "a": "Only people who can edit Marketing can. Everyone else sees the modes read-only."
+        }
+      ],
+      "questions": [
+        "how do i turn on autopilot",
+        "what does advisory mean",
+        "make email sequences run automatically"
+      ],
+      "keywords": [
+        "advisory",
+        "approval",
+        "autopilot",
+        "mode",
+        "automation"
+      ],
+      "related": [
+        "grow-emergency-stop"
+      ]
+    },
+    {
+      "key": "grow-run-job",
+      "title": "See a background job's history or run it now",
+      "screen": "marketing/automation",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "The Background jobs table shows each job's last run, last success and failures in the last 30 days.",
+      "steps": [
+        "Open **Automation** and scroll to **Background jobs**.",
+        "Read **Last run**, **Last success** and **Failures (30 days)** for the job.",
+        "Select **Runs** to see recent runs, and **Hide runs** to close them.",
+        "To run the job straight away, select **Run now**."
+      ],
+      "tips": [
+        "Scheduled runs that fail are retried once. If they still fail, the alert address is emailed and the failure appears in What to do next.",
+        "**Run now** only shows for people who can edit Marketing."
+      ],
+      "faqs": [],
+      "questions": [
+        "a background job failed",
+        "how do i run a job manually",
+        "check if the nightly job ran"
+      ],
+      "keywords": [
+        "job",
+        "run now",
+        "failure",
+        "retry",
+        "history"
+      ],
+      "related": [
+        "grow-alert-email",
+        "grow-command-decide"
+      ]
+    },
+    {
+      "key": "grow-alert-email",
+      "title": "Set who gets failure and usage alert emails",
+      "screen": "marketing/automation",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "One address receives emails about failed jobs and usage alerts.",
+      "steps": [
+        "Open **Automation** and go to **Background jobs**.",
+        "Type the address in **Email failures and usage alerts to**.",
+        "Select **Save**."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "who gets job failure emails",
+        "change the alert email"
+      ],
+      "keywords": [
+        "alert",
+        "email",
+        "failure"
+      ],
+      "related": [
+        "grow-run-job",
+        "grow-usage-caps"
+      ]
+    },
+    {
+      "key": "grow-usage-read",
+      "title": "See this month's AI, SMS and email usage and cost",
+      "screen": "marketing/usage",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "A table of what was used this month, its estimated cost and progress against any cap.",
+      "steps": [
+        "Open **Usage and cost** under Command centre.",
+        "Read the table: **What**, **Used this month**, **Estimated cost** and **Monthly cap**.",
+        "Check the **Total (priced items)** row at the bottom."
+      ],
+      "tips": [
+        "Items with no unit price show No price set. Nothing is guessed, so add a price under **Prices and caps** to get an estimate.",
+        "The bar turns amber near the alert level and red at 100% of a cap."
+      ],
+      "faqs": [],
+      "questions": [
+        "how much have we spent on ai this month",
+        "how many sms have we sent",
+        "marketing usage cost"
+      ],
+      "keywords": [
+        "usage",
+        "cost",
+        "ai",
+        "sms",
+        "email",
+        "spend"
+      ],
+      "related": [
+        "grow-usage-caps"
+      ]
+    },
+    {
+      "key": "grow-usage-caps",
+      "title": "Set unit prices and monthly caps",
+      "screen": "marketing/usage",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Prices drive the cost estimates; caps limit spend and trigger alerts.",
+      "steps": [
+        "Open **Usage and cost** and scroll to **Prices and caps (AUD, excluding GST)**.",
+        "Under **Unit prices**, fill in the AI input and output price per million tokens, **AI image, each**, **SMS, per part** and **Email, per thousand**.",
+        "Under **Monthly caps**, fill in the caps for **AI text**, **AI images**, **SMS** and **Email**. Leave a cap blank for no cap.",
+        "Set **Alert at (% of a cap)**.",
+        "Select **Save prices and caps**."
+      ],
+      "tips": [
+        "SMS and email sends stop when they reach their cap.",
+        "Alerts go to the address set on the Automation tab.",
+        "Only people who can edit Marketing can save; everyone else sees a note saying so."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i set a spending cap on sms",
+        "change ai prices",
+        "set a usage alert"
+      ],
+      "keywords": [
+        "cap",
+        "limit",
+        "price",
+        "alert",
+        "budget"
+      ],
+      "related": [
+        "grow-usage-read",
+        "grow-alert-email"
+      ]
+    },
+    {
+      "key": "grow-scorecard-read",
+      "title": "Read the strategy scorecard",
+      "screen": "marketing/scorecard",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Shows each KPI against its target, with a trend and how it is measured.",
+      "steps": [
+        "Open **Strategy scorecard** under Growth. **Scorecard** opens first.",
+        "Check the headline for the customer and MRR target and date, and the counts of KPIs **On target**, **Close**, **Off target** and **No data yet**.",
+        "Read each KPI card: the actual figure, the target, the trend line and any detail.",
+        "Open **How it's measured** on a card to see how the number is worked out.",
+        "Check **This month's funnel** to see which stages are **Behind** or **On pace**."
+      ],
+      "tips": [
+        "If a go/no-go check has been missed, a red banner says to hold marketing spend at its current level.",
+        "The customer count and date are set on the Growth target tab, not here."
+      ],
+      "faqs": [
+        {
+          "q": "A KPI says No data yet.",
+          "a": "There is not enough history to measure it. It fills in as data arrives."
+        }
+      ],
+      "questions": [
+        "how is marketing tracking against the strategy",
+        "what are our kpis",
+        "are we on target"
+      ],
+      "keywords": [
+        "kpi",
+        "scorecard",
+        "target",
+        "funnel",
+        "cac",
+        "payback"
+      ],
+      "related": [
+        "grow-scorecard-targets",
+        "grow-gate-decide"
+      ]
+    },
+    {
+      "key": "grow-scorecard-targets",
+      "title": "Change the scorecard targets",
+      "screen": "marketing/scorecard",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "The targets start as the strategy document's numbers and can be changed if the plan changes.",
+      "steps": [
+        "Open the **Scorecard** tab and find the **Targets** card.",
+        "Select **Change targets**.",
+        "Edit the numbers, for example **MRR target**, **CAC, at most** or **Monthly churn, at most**.",
+        "Select **Save targets**."
+      ],
+      "tips": [
+        "Every field needs a number of 0 or more.",
+        "The card shows who last set the targets and when."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the mrr target",
+        "edit kpi targets"
+      ],
+      "keywords": [
+        "targets",
+        "kpi",
+        "mrr",
+        "cac",
+        "churn"
+      ],
+      "related": [
+        "grow-scorecard-read"
+      ]
+    },
+    {
+      "key": "grow-gate-decide",
+      "title": "Record a go or hold decision on a go/no-go check",
+      "screen": "marketing/roadmap",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Each check decides whether the next phase gets its budget.",
+      "steps": [
+        "Open **Roadmap & checks** and find the check under **Go/no-go checks**.",
+        "Compare **Needs** with **Now** and read the **Status**.",
+        "Select **Go** or **Hold**.",
+        "Add a reason under **Why (optional)**.",
+        "Select **Record go** or **Record hold**.",
+        "To undo a decision, select **Clear decision**."
+      ],
+      "tips": [
+        "If a check is missed or on hold, the strategy says to hold spend at its current level and fix that stage first. A banner shows this on the Scorecard and Roadmap tabs.",
+        "Statuses: Go: passed, Met so far, Not met yet, Missed, On hold.",
+        "The decision shows who made it and when."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is a go no go check",
+        "how do i release the next phase budget",
+        "hold marketing spend"
+      ],
+      "keywords": [
+        "gate",
+        "go",
+        "hold",
+        "phase",
+        "budget"
+      ],
+      "related": [
+        "grow-roadmap-manage"
+      ]
+    },
+    {
+      "key": "grow-roadmap-manage",
+      "title": "Add, update or remove roadmap items",
+      "screen": "marketing/roadmap",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "The roadmap is a checklist of work by phase, with owner and due date.",
+      "steps": [
+        "Open **Roadmap & checks** and find **Roadmap**.",
+        "To add one, select **Add an item**, fill in **What needs doing**, **Phase**, **Owner**, **Due** and **Note**, then select **Add**.",
+        "To change progress, use the status list on the item: **Not started**, **In progress**, **Done** or **Blocked**.",
+        "To edit, select **Edit**, change it and select **Save**.",
+        "To delete, select **Remove**, then **Remove** again to confirm."
+      ],
+      "tips": [
+        "Overdue items are flagged.",
+        "Removing an item cannot be undone."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a roadmap task",
+        "mark a roadmap item done"
+      ],
+      "keywords": [
+        "roadmap",
+        "phase",
+        "task",
+        "checklist"
+      ],
+      "related": [
+        "grow-roadmap-seed"
+      ]
+    },
+    {
+      "key": "grow-roadmap-seed",
+      "title": "Start the roadmap from the strategy",
+      "screen": "marketing/roadmap",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "When there is no roadmap yet, one button adds the strategy's 90-day plan and phase checks.",
+      "steps": [
+        "Open **Roadmap & checks**.",
+        "On the No roadmap yet screen, select **Add the strategy's roadmap and checks**."
+      ],
+      "tips": [
+        "You can change, add or remove items afterwards."
+      ],
+      "faqs": [],
+      "questions": [
+        "roadmap is empty",
+        "load the strategy roadmap"
+      ],
+      "keywords": [
+        "seed",
+        "roadmap",
+        "checks",
+        "start"
+      ],
+      "related": [
+        "grow-roadmap-manage",
+        "grow-gate-decide"
+      ]
+    },
+    {
+      "key": "grow-add-cost",
+      "title": "Add a marketing cost to the ledger",
+      "screen": "marketing/costs",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": true,
+      "summary": "The ledger holds costs that are not imported ad spend, such as agency fees, tools, events and sponsorships.",
+      "steps": [
+        "Open **Costs & channels** under Strategy scorecard.",
+        "In the **Marketing cost ledger**, find the **Add a cost** form.",
+        "Choose the **Month**, **Channel** and **Kind**.",
+        "Enter the **Amount ($, ex GST)** and an optional **Note**.",
+        "Select **Add cost**.",
+        "To delete a mistake, select **Remove** on its row and confirm."
+      ],
+      "tips": [
+        "Enter amounts excluding GST and above 0.",
+        "Ledger costs count towards CAC. Agency and unimported ad costs also count towards cost per trial.",
+        "Ad spend from imported platforms is already counted; do not add it again."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i record an agency fee",
+        "add a marketing expense",
+        "log a sponsorship cost"
+      ],
+      "keywords": [
+        "cost",
+        "ledger",
+        "expense",
+        "agency",
+        "cac"
+      ],
+      "related": [
+        "grow-channel-plan"
+      ]
+    },
+    {
+      "key": "grow-channel-plan",
+      "title": "Change the planned channel mix",
+      "screen": "marketing/costs",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "The channel plan shows each channel's planned share of budget against what was actually spent.",
+      "steps": [
+        "Open **Costs & channels** and find **Channel plan against spend**.",
+        "Select **Change the plan**.",
+        "Edit each channel's name, **Share (%)** and **Monthly budget**. Select **Add a channel** or **Remove** as needed.",
+        "Check the shares add up to 100%.",
+        "Select **Save the plan**."
+      ],
+      "tips": [
+        "Until you save a plan, the strategy's starting mix is shown."
+      ],
+      "faqs": [],
+      "questions": [
+        "change channel budget split",
+        "edit planned share of marketing budget"
+      ],
+      "keywords": [
+        "channel",
+        "plan",
+        "share",
+        "budget",
+        "mix"
+      ],
+      "related": [
+        "grow-add-cost",
+        "grow-budget-suggestions"
+      ]
+    },
+    {
+      "key": "grow-budget-suggestions",
+      "title": "Read budget suggestions and the marketing calendar",
+      "screen": "marketing/strategy",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Shows where customers came from and what they cost, with rule-based suggestions and a calendar.",
+      "steps": [
+        "Open **Budget suggestions** under Strategy scorecard.",
+        "Read **Suggestions**. Each shows a confidence level and its evidence.",
+        "Check the **Channel mix** table for leads, customers, MRR won, ad spend and cost per customer.",
+        "In **Marketing calendar**, use **Previous month** and **Next month** to move around."
+      ],
+      "tips": [
+        "Nothing moves money on its own. Suggestions are advice only.",
+        "No suggestions appear until there is enough spend or attributed customers."
+      ],
+      "faqs": [],
+      "questions": [
+        "where should we spend more",
+        "which channel is cheapest per customer",
+        "marketing calendar"
+      ],
+      "keywords": [
+        "strategy",
+        "suggestions",
+        "channel mix",
+        "calendar",
+        "cost per customer"
+      ],
+      "related": [
+        "grow-channel-plan"
+      ]
+    },
+    {
+      "key": "grow-nps-read",
+      "title": "See the Net Promoter Score",
+      "screen": "marketing/satisfaction",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "NPS comes from the in-app rating where practices score 0 to 10 how likely they are to recommend Kavanii.",
+      "steps": [
+        "Open **Satisfaction (NPS)** under Strategy scorecard.",
+        "Choose a **Period**: **Last 30 days**, **Last 90 days** or **Last 12 months**.",
+        "Read the score, the split of promoters, passives and detractors, and the monthly trend.",
+        "Scroll to **Recent ratings** for each practice's score and comment."
+      ],
+      "tips": [
+        "Promoters score 9 to 10, passives 7 to 8, detractors 0 to 6.",
+        "Promoters get a referral ask and detractors a call in the Command centre.",
+        "You cannot enter ratings here. They arrive from Kavanii itself."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is our nps",
+        "who gave a low score",
+        "customer satisfaction score"
+      ],
+      "keywords": [
+        "nps",
+        "promoter",
+        "detractor",
+        "satisfaction",
+        "rating"
+      ],
+      "related": []
+    },
+    {
+      "key": "grow-partner-add",
+      "title": "Add a referral partner",
+      "screen": "marketing/partners",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "A partner gets a tracking code so the leads, trials and paying practices they bring in can be counted.",
+      "steps": [
+        "Open **Partners** under Strategy scorecard.",
+        "Select **Add a partner**.",
+        "Enter the **Name**, choose the **Kind** (Association, Practice consultant, Accountant or Other) and **Status**.",
+        "Leave **Tracking code** blank to make one from the name, or type your own using lowercase letters, numbers and hyphens.",
+        "Fill in contact, **Payout per paying practice**, agreement dates, **Terms** and **Notes** as needed.",
+        "Tick any **Promotion codes for this partner**.",
+        "Select **Add partner**."
+      ],
+      "tips": [
+        "The tracking code is used as utm_source on the partner's links.",
+        "Payouts owed are worked out as the agreed amount times the practices that became paying in the period.",
+        "Only people who can edit Marketing see the add, edit and delete buttons."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a partner",
+        "create a tracking code for an association",
+        "set a partner payout"
+      ],
+      "keywords": [
+        "partner",
+        "tracking code",
+        "utm",
+        "payout",
+        "association",
+        "accountant"
+      ],
+      "related": [
+        "grow-partner-edit"
+      ]
+    },
+    {
+      "key": "grow-partner-edit",
+      "title": "Edit or delete a partner",
+      "screen": "marketing/partners",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Change a partner's details or status, or remove them.",
+      "steps": [
+        "Open **Partners**.",
+        "On the partner's card, select **Edit**.",
+        "Change the details, for example set **Status** to Paused or Ended.",
+        "Select **Save**.",
+        "To remove a partner, select **Delete** and confirm."
+      ],
+      "tips": [
+        "Use Paused or Ended rather than deleting if you want to keep the history."
+      ],
+      "faqs": [
+        {
+          "q": "How do I copy the partner's code?",
+          "a": "Select **Copy** next to the tracking code on their card."
+        }
+      ],
+      "questions": [
+        "pause a partner",
+        "delete a partner",
+        "copy partner tracking code"
+      ],
+      "keywords": [
+        "partner",
+        "edit",
+        "delete",
+        "copy code"
+      ],
+      "related": [
+        "grow-partner-add"
+      ]
+    },
+    {
+      "key": "grow-migration-start",
+      "title": "Start a practice migration",
+      "screen": "marketing/migrations",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Tracks a practice moving to Kavanii from another system, with a target go-live and a checklist.",
+      "steps": [
+        "Open **Migrations** under Strategy scorecard.",
+        "Select **Start a migration**.",
+        "Enter the **Practice name**, choose **Moving from**, and fill in **Practitioners**, **Target go-live**, **Migration Centre link** and **Notes**.",
+        "Select **Start migration**."
+      ],
+      "tips": [
+        "You can also start one from a lead that is moving from another system.",
+        "The strategy promises live within two weeks. The page shows average days to live and the share live within two weeks.",
+        "Sales staff with Marketing view can start and update migrations."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i record a practice moving from cliniko",
+        "start a data migration",
+        "track a migration"
+      ],
+      "keywords": [
+        "migration",
+        "cliniko",
+        "halaxy",
+        "import",
+        "go-live"
+      ],
+      "related": [
+        "grow-migration-progress"
+      ]
+    },
+    {
+      "key": "grow-migration-progress",
+      "title": "Move a migration through its stages and checklist",
+      "screen": "marketing/migrations",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Each migration has a stage and a checklist showing how far along it is.",
+      "steps": [
+        "Open **Migrations**. Use the **Stage** filter to narrow the list.",
+        "On a migration, change its stage from the list: Requested, Export requested, Data received, Importing, Practice checking, Live or Cancelled.",
+        "Tick checklist items as they are done, for example **Patients imported** or **Go-live date agreed and team trained**.",
+        "Select **Open in the Migration Centre** to go to its Migration Centre link.",
+        "To change details, select **Edit**."
+      ],
+      "tips": [
+        "Deleting a migration needs Marketing edit access.",
+        "Moving to Live records the go-live time, which feeds the average days to live."
+      ],
+      "faqs": [],
+      "questions": [
+        "mark a migration live",
+        "update migration stage",
+        "migration checklist"
+      ],
+      "keywords": [
+        "migration",
+        "stage",
+        "checklist",
+        "live",
+        "delete"
+      ],
+      "related": [
+        "grow-migration-start"
+      ]
+    },
+    {
+      "key": "grow-conversions-check",
+      "title": "Check conversion feedback to ad platforms",
+      "screen": "marketing/conversions",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Shows which ad-driven trials and paying practices were reported back to GA4, Google Ads and Meta.",
+      "steps": [
+        "Open **Conversion feedback** under Strategy scorecard.",
+        "Check each platform card: **Set up** or **Not set up: simulated**.",
+        "Review **Recent events**: practice, event (Trial or Paying practice), platform, status and when.",
+        "To send new events now, select **Run now** (needs Marketing edit)."
+      ],
+      "tips": [
+        "A platform that is not set up only simulates events. Nothing is sent to it.",
+        "Ad platforms use this to aim their bidding at real customers."
+      ],
+      "faqs": [],
+      "questions": [
+        "are conversions being sent to google ads",
+        "why is meta not getting conversions"
+      ],
+      "keywords": [
+        "conversion",
+        "ga4",
+        "google ads",
+        "meta",
+        "feedback",
+        "offline"
+      ],
+      "related": []
+    },
+    {
+      "key": "grow-today-list",
+      "title": "Use the Today follow-up list",
+      "screen": "marketing/today",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Shows demos, follow-ups that are due and trials that need a call.",
+      "steps": [
+        "Open **Leads & prospects** under Growth. **Today** opens first.",
+        "Use **Showing** to switch between **My list**, **Everyone** or one person.",
+        "Work through the groups: **Demos today**, **Overdue follow-ups**, **Due today**, **Trials ending soon**, **Trials ended without paying** and **Past their expected close**.",
+        "Select a row to open the lead."
+      ],
+      "tips": [
+        "A lead appears here when its next action is set. Set the next action on the lead to put it on this list.",
+        "Choosing Everyone shows a count for each owner."
+      ],
+      "faqs": [
+        {
+          "q": "My list says Nothing due today.",
+          "a": "You have no demos, due follow-ups or trials needing a call on your leads."
+        }
+      ],
+      "questions": [
+        "who do i need to call today",
+        "my follow ups",
+        "what demos are today"
+      ],
+      "keywords": [
+        "today",
+        "follow-up",
+        "demo",
+        "overdue",
+        "trial",
+        "daily"
+      ],
+      "related": [
+        "grow-lead-demo"
+      ]
+    },
+    {
+      "key": "grow-lead-add",
+      "title": "Add a lead",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Add a practice by hand, or find practices in Market research.",
+      "steps": [
+        "Open **Leads** under Leads & prospects.",
+        "Select **New lead**.",
+        "Fill in the practice and contact details, and choose **Specialty**, **State**, **Size** and **Source**.",
+        "Select **Add lead**."
+      ],
+      "tips": [
+        "Use the status chips, the **State** list and the search box (practice, contact or suburb) to find leads.",
+        "Switch **View** to **Shortlist (top per area)** to see the best leads in each area.",
+        "Tick the box for only your leads to narrow the list."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a lead",
+        "create a new lead",
+        "find a lead"
+      ],
+      "keywords": [
+        "lead",
+        "new",
+        "add",
+        "search",
+        "shortlist"
+      ],
+      "related": [
+        "grow-lead-status",
+        "grow-research-search"
+      ]
+    },
+    {
+      "key": "grow-lead-status",
+      "title": "Change a lead's status or owner",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Status shows how far a lead has got. Owner is who is responsible.",
+      "steps": [
+        "Open a lead from **Leads**.",
+        "In **Status and owner**, choose a new **Status**, for example Contacted, Interested, Follow-up, Demo booked or Trial active.",
+        "Choose the **Owner** from the list, or **Unassigned**."
+      ],
+      "tips": [
+        "Do not contact asks you to confirm. It withdraws all consent and suppresses their email and phone.",
+        "Lost and Not interested ask for a reason, see the lost-reason guide.",
+        "A Won lead's status can no longer be changed."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i assign a lead",
+        "change lead status",
+        "mark do not contact"
+      ],
+      "keywords": [
+        "status",
+        "owner",
+        "assign",
+        "do not contact"
+      ],
+      "related": [
+        "grow-lead-lost",
+        "grow-lead-won"
+      ]
+    },
+    {
+      "key": "grow-lead-lost",
+      "title": "Mark a lead lost or not interested",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Lost needs a reason so the pipeline shows why deals are not closing.",
+      "steps": [
+        "On the lead, set **Status** to **Lost** or **Not interested**.",
+        "Choose a reason under **Why**: Price, Missing features, Not the right time, Chose a competitor, Stopped responding, Not a fit or Other.",
+        "Add a **Note (optional)**.",
+        "Select **Mark lost** or **Mark not interested**."
+      ],
+      "tips": [
+        "A reason is required for Lost. It is optional for Not interested."
+      ],
+      "faqs": [],
+      "questions": [
+        "why did we lose a lead",
+        "mark a lead as lost"
+      ],
+      "keywords": [
+        "lost",
+        "reason",
+        "not interested",
+        "price",
+        "competitor"
+      ],
+      "related": [
+        "grow-lead-status"
+      ]
+    },
+    {
+      "key": "grow-lead-demo",
+      "title": "Book a demo and set the opportunity value",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "The Opportunity card on a lead holds the demo, the monthly value and the expected close date.",
+      "steps": [
+        "Open the lead and find the **Opportunity** card.",
+        "Select **Book a demo**, choose **Date and time**, add a note if needed, then select **Book the demo**.",
+        "After the demo, select **It happened** or **No-show**. To change the time, select **Move**.",
+        "Under **Value and close**, enter **Monthly value ($, ex GST)** and **Expected close**, then select **Save**."
+      ],
+      "tips": [
+        "Booked demos show on the Today list.",
+        "After a completed demo the button becomes **Book another demo**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i book a demo",
+        "record a no show",
+        "set deal value"
+      ],
+      "keywords": [
+        "demo",
+        "opportunity",
+        "value",
+        "close date",
+        "no-show"
+      ],
+      "related": [
+        "grow-today-list"
+      ]
+    },
+    {
+      "key": "grow-lead-consent",
+      "title": "Record or withdraw a lead's consent",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Under the Spam Act 2003 we only email or text a lead who has agreed, and we keep when and how they agreed.",
+      "steps": [
+        "Open the lead and find the **Consent** card.",
+        "To record consent, choose **Record consent for** (Email, SMS or Calls), type **How they agreed** (for example Web form, 3 Mar), then select **Record**.",
+        "To withdraw it, select **Withdraw** on that channel's row."
+      ],
+      "tips": [
+        "How they agreed is required.",
+        "The **Call** section shows **Can call** or **Can't call** with the reason. Calls need recorded consent and no Do Not Call flag.",
+        "Tick **Do not call** if they are on the Do Not Call Register or asked not to be called."
+      ],
+      "faqs": [],
+      "questions": [
+        "can we email this lead",
+        "record consent to call",
+        "lead asked not to be called"
+      ],
+      "keywords": [
+        "consent",
+        "spam act",
+        "do not call",
+        "dncr",
+        "withdraw"
+      ],
+      "related": [
+        "grow-calls-why-locked"
+      ]
+    },
+    {
+      "key": "grow-lead-handover",
+      "title": "Hand a qualified lead to Sales",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Once a lead is marketing-qualified, you can hand it to a Sales owner with a briefing.",
+      "steps": [
+        "Open the lead and scroll to **Qualification and handover**.",
+        "Check the score and the **Fit** and **Intent** reasons. Use the **Record a signal** buttons (Website form, Demo request, Email click, Reply) to log what they did.",
+        "In **Hand to Sales**, choose a **Sales owner**.",
+        "Optionally set **Next action** and **Due**. Leave next action blank to use the suggestion.",
+        "Select the hand over button. The briefing appears on the lead."
+      ],
+      "tips": [
+        "A lead becomes MQL at the score threshold (50 by default). Handing over makes it SQL.",
+        "If handover is blocked, the reason is shown on the card.",
+        "**Where they came from** shows the first touch and UTM details; the **History** card lists stage changes."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i hand a lead to sales",
+        "what is mql",
+        "lead briefing"
+      ],
+      "keywords": [
+        "mql",
+        "sql",
+        "handover",
+        "qualified",
+        "briefing"
+      ],
+      "related": [
+        "grow-scoring-change"
+      ]
+    },
+    {
+      "key": "grow-lead-won",
+      "title": "Mark a lead won and link it to a customer",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Won means the practice has agreed to sign up. It is linked to the customer when they appear.",
+      "steps": [
+        "Open the lead and select **Convert (won)**.",
+        "Select **Yes, mark won** to confirm.",
+        "To link all won leads to their new customers at once, go back to **Leads** and select **Link won leads to new customers**."
+      ],
+      "tips": [
+        "Marking won makes a sales task and waits for the practice to sign up to Kavanii. It links automatically when a matching customer appears.",
+        "Once linked, the lead shows the customer record."
+      ],
+      "faqs": [],
+      "questions": [
+        "convert a lead",
+        "lead signed up",
+        "link lead to customer"
+      ],
+      "keywords": [
+        "won",
+        "convert",
+        "link",
+        "customer"
+      ],
+      "related": [
+        "grow-lead-status"
+      ]
+    },
+    {
+      "key": "grow-lead-import-zoho",
+      "title": "Import leads from Zoho CRM",
+      "screen": "marketing/leads",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Bring leads in from a CSV export. Preview first; nothing is saved until you confirm.",
+      "steps": [
+        "In Zoho CRM, open Leads and export them as CSV.",
+        "In **Leads**, select **Import from Zoho CRM**.",
+        "Choose the file, then select **Preview**.",
+        "Read the counts and any problems.",
+        "Select **Save** to import."
+      ],
+      "tips": [
+        "Leads already here (same email or phone) are updated, not doubled.",
+        "Only people who can edit Marketing see the import button."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i import leads from zoho",
+        "upload a csv of leads"
+      ],
+      "keywords": [
+        "zoho",
+        "import",
+        "csv",
+        "upload"
+      ],
+      "related": [
+        "grow-lead-add"
+      ]
+    },
+    {
+      "key": "grow-prospect-research",
+      "title": "Run research for a campaign's prospects",
+      "screen": "marketing/prospects",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": true,
+      "summary": "Prospects always belong to a campaign. Research finds practices for it.",
+      "steps": [
+        "Open **Prospects** under Leads & prospects.",
+        "Choose the **Campaign**. If there are none, create a campaign first.",
+        "In **Run research**, choose a **Specialty** and type a **Suburb or postcode**.",
+        "Select **Run research**."
+      ],
+      "tips": [
+        "Existing customers are left out.",
+        "Research stops if the campaign is paused or not approved.",
+        "**Add sample rows** adds practice rows for trying the screen out. They are labelled sample and can't become leads.",
+        "Google Places must be connected to run real research."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find prospects",
+        "run prospect research",
+        "no campaigns yet"
+      ],
+      "keywords": [
+        "prospects",
+        "research",
+        "campaign",
+        "google places",
+        "sample"
+      ],
+      "related": [
+        "grow-prospect-review"
+      ]
+    },
+    {
+      "key": "grow-prospect-review",
+      "title": "Review prospects: approve, reject and find contacts",
+      "screen": "marketing/prospects",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "A person reviews every prospect before it can become a lead.",
+      "steps": [
+        "Open **Prospects** and use the status chips (**To review**, **Approved**, **Rejected**, **Now a lead**).",
+        "Check the practice, source, contact and website check.",
+        "Select **Approve** or **Reject** on a row. Or tick several rows and use the bulk **Approve** or **Reject**.",
+        "Select **Find contacts** to look up business email and phone on the practice's own website, or **Find contacts for approved** for all approved prospects.",
+        "Edit the business email or phone on a row if needed."
+      ],
+      "tips": [
+        "Rejecting asks you to confirm. Rejected prospects stay in the list but can't become leads.",
+        "Website checks only read pages the practice published itself."
+      ],
+      "faqs": [],
+      "questions": [
+        "approve a prospect",
+        "reject prospects in bulk",
+        "find contact details for a prospect"
+      ],
+      "keywords": [
+        "approve",
+        "reject",
+        "contacts",
+        "bulk",
+        "website check"
+      ],
+      "related": [
+        "grow-prospect-push"
+      ]
+    },
+    {
+      "key": "grow-prospect-push",
+      "title": "Push approved prospects to Leads",
+      "screen": "marketing/prospects",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Only approved prospects with an email or phone can be pushed.",
+      "steps": [
+        "Approve the prospect first.",
+        "Make sure it has a business email or phone.",
+        "Select **Push to lead** on the row, or tick several and select **Push to leads**.",
+        "Select **View lead** to open the new lead."
+      ],
+      "tips": [
+        "If the button is greyed out, the reason shows next to it: not approved yet, no email or phone, a sample row, or already a lead.",
+        "A paused or unapproved campaign also stops pushes."
+      ],
+      "faqs": [],
+      "questions": [
+        "why can't i push a prospect to leads",
+        "turn prospect into lead"
+      ],
+      "keywords": [
+        "push",
+        "lead",
+        "approved",
+        "blocked"
+      ],
+      "related": [
+        "grow-prospect-review"
+      ]
+    },
+    {
+      "key": "grow-research-search",
+      "title": "Search for practices in Market research",
+      "screen": "marketing/research",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Searches Google Places by specialty and area. Add the practices you want as leads.",
+      "steps": [
+        "Open **Market research** under Leads & prospects.",
+        "Choose a **Specialty** and type a suburb or postcode, for example Parramatta NSW 2150.",
+        "Select **Search Google Places**. Select **More results** for the next page.",
+        "On a practice, select **Add as lead**.",
+        "To see places you saved earlier, select the button for saved places."
+      ],
+      "tips": [
+        "Google lets us keep a place's ID, but other details only for a short time. Details older than 30 days show as expired; search again to refresh.",
+        "Latitude, longitude and radius (up to 50 km) are available for searching by map position.",
+        "Search is disabled if Google Places is not connected."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i search for practices by suburb",
+        "find physios near me",
+        "add a practice from google"
+      ],
+      "keywords": [
+        "places",
+        "search",
+        "specialty",
+        "suburb",
+        "research"
+      ],
+      "related": [
+        "grow-lead-add",
+        "grow-prospect-research"
+      ]
+    },
+    {
+      "key": "grow-calls-signoff",
+      "title": "Complete or revoke the AI sales calls compliance sign-off",
+      "screen": "marketing/sales-calls",
+      "permissions": [
+        "marketing.oversight:edit"
+      ],
+      "starter": false,
+      "summary": "No campaign can dial until an admin signs off the compliance review.",
+      "steps": [
+        "Open **AI sales calls** under Leads & prospects.",
+        "In **Compliance sign-off**, read the AI's script.",
+        "Tick every item under **I have reviewed**.",
+        "Enter **Your role or title** and optional **Notes**.",
+        "Select **Sign off AI sales calls**.",
+        "To lock calling again, type a **Reason to revoke** and select **Revoke sign-off (locks calling now)**."
+      ],
+      "tips": [
+        "Only people with Marketing oversight can sign off or revoke.",
+        "All checkboxes and a role are needed before the button works."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i unlock ai calling",
+        "sign off ai sales calls",
+        "revoke ai call sign-off"
+      ],
+      "keywords": [
+        "compliance",
+        "sign-off",
+        "ai calls",
+        "revoke",
+        "script"
+      ],
+      "related": [
+        "grow-calls-why-locked",
+        "grow-calls-campaign"
+      ]
+    },
+    {
+      "key": "grow-calls-campaign",
+      "title": "Create and run an AI sales call campaign",
+      "screen": "marketing/sales-calls",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "A campaign chooses which leads the AI should call.",
+      "steps": [
+        "Open **AI sales calls** and scroll to **New campaign**.",
+        "Enter a **Name**, set **Attempts per lead** and **Hours between attempts**.",
+        "Tick the **Lead statuses to call**, then select **Create campaign**.",
+        "On the campaign, select **Add matching leads**, then **Wash numbers** to check them against the Do Not Call Register.",
+        "Select **Activate** (needs sign-off). Depending on the mode, use **Call next** for each call, or let it dial on its own.",
+        "Use **Pause** or **Finish** to stop it. **Show leads** lists who is in it."
+      ],
+      "tips": [
+        "Only leads with a phone number are added.",
+        "Every call still needs recorded consent, no Do Not Call flag, a Register wash and the person's calling hours.",
+        "The mode is set on the Automation tab: Advisory shows who would be called; Approval needs **Call next** each time; Autopilot dials one at a time on its own.",
+        "Recent calls and the AI's summaries appear under **Recent calls**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i start an ai calling campaign",
+        "call next lead with ai",
+        "wash numbers dncr"
+      ],
+      "keywords": [
+        "campaign",
+        "call next",
+        "wash",
+        "dncr",
+        "activate",
+        "dial"
+      ],
+      "related": [
+        "grow-calls-signoff",
+        "grow-automation-mode"
+      ]
+    },
+    {
+      "key": "grow-calls-why-locked",
+      "title": "Why AI sales calls are locked",
+      "screen": "marketing/sales-calls",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "The status card at the top lists everything that can stop calls.",
+      "steps": [
+        "Open **AI sales calls**.",
+        "Read the badge: **Locked until sign-off** or **Signed off**.",
+        "Check the list: **Mode**, **Switch**, **Emergency stop**, Twilio and AI connections, and the Do Not Call Register wash.",
+        "Fix the one that is blocking: sign-off, change the mode on the **Automation** tab, release the emergency stop, or connect the missing service."
+      ],
+      "tips": [
+        "Advisory mode means nothing dials, even when signed off.",
+        "Calls are never made to a lead with a Do Not Call flag or without recorded consent."
+      ],
+      "faqs": [],
+      "questions": [
+        "why won't the ai call anyone",
+        "ai calling is locked",
+        "activate button is disabled"
+      ],
+      "keywords": [
+        "locked",
+        "blocked",
+        "advisory",
+        "switch",
+        "twilio"
+      ],
+      "related": [
+        "grow-calls-signoff",
+        "grow-lead-consent"
+      ]
+    },
+    {
+      "key": "grow-scoring-change",
+      "title": "Change lead scoring and hot-lead alerts",
+      "screen": "marketing/scoring",
+      "permissions": [
+        "marketing.scoring:edit",
+        "marketing.oversight:edit"
+      ],
+      "starter": false,
+      "summary": "A lead's score from 0 to 100 puts it in the Hot, Warm or Cold band.",
+      "steps": [
+        "Open **Scoring** under Leads & prospects.",
+        "Under **Hot, warm and cold**, set **Hot from** and **Warm from**.",
+        "Set **Alert again after (days)** and tick **Hot-lead alerts on** if you want alerts.",
+        "Adjust the points for each signal in the tables below. The Default column shows the original value.",
+        "Select **Save and re-score**. To reset, select **Back to the defaults** first, then save."
+      ],
+      "tips": [
+        "When a lead becomes hot, its owner (or Sales if none) gets a task and an email.",
+        "Saving re-scores every open lead.",
+        "Everyone with Marketing view can read the page; others see Only marketing managers can change the scoring."
+      ],
+      "faqs": [],
+      "questions": [
+        "what makes a lead hot",
+        "change lead score points",
+        "turn off hot lead alerts"
+      ],
+      "keywords": [
+        "scoring",
+        "hot",
+        "warm",
+        "cold",
+        "weights",
+        "alerts"
+      ],
+      "related": [
+        "grow-lead-handover"
+      ]
+    },
+    {
+      "key": "grow-referral-overview",
+      "title": "Read the Referrals overview",
+      "screen": "referrals",
+      "permissions": [
+        "growth.referrals:view"
+      ],
+      "starter": true,
+      "summary": "The Overview tab shows whether the program is on, key totals, the funnel and the top referrers.",
+      "steps": [
+        "Open **Referrals** under Growth. **Overview** opens first.",
+        "Check the **Program on** or **Program off** badge and the offer.",
+        "Read the tiles: **Practices referred**, **Monthly revenue from referred practices**, **Rewards given** and **Needs review**.",
+        "Use **All time** and **This month** to switch the funnel: Referred, Trial, Paying, Rewarded.",
+        "See **Top referrers**. Select a practice name to open the customer."
+      ],
+      "tips": [
+        "Select the **Needs review** tile to jump to referrals with checks raised.",
+        "Paying practices find their referral link in Kavanii under Settings, Subscription, or staff can copy it from the customer record."
+      ],
+      "faqs": [],
+      "questions": [
+        "how is the referral program going",
+        "who are our top referrers",
+        "referral overview"
+      ],
+      "keywords": [
+        "referral",
+        "overview",
+        "funnel",
+        "top referrers"
+      ],
+      "related": [
+        "grow-referral-find"
+      ]
+    },
+    {
+      "key": "grow-referral-check-now",
+      "title": "Check open referrals now",
+      "screen": "referrals",
+      "permissions": [
+        "growth.referrals:edit"
+      ],
+      "starter": false,
+      "summary": "Moves referrals on and gives rewards that are due without waiting for the nightly run.",
+      "steps": [
+        "Open **Referrals**.",
+        "Select **Check now** at the top right.",
+        "Read the result: how many were checked, moved on, rewarded, need review and lapsed."
+      ],
+      "tips": [
+        "The button only shows for people with Referrals edit access."
+      ],
+      "faqs": [],
+      "questions": [
+        "run the referral check",
+        "why hasn't the referral reward been given"
+      ],
+      "keywords": [
+        "check now",
+        "run",
+        "reward due"
+      ],
+      "related": [
+        "grow-referral-review"
+      ]
+    },
+    {
+      "key": "grow-referral-find",
+      "title": "Find a referral",
+      "screen": "referrals/all",
+      "permissions": [
+        "growth.referrals:view"
+      ],
+      "starter": false,
+      "summary": "List every referral and filter by status, month or text.",
+      "steps": [
+        "Open **Referrals** and select the **All referrals** tab.",
+        "Use the status chips: Needs review, Signed up, On trial, Paying, waiting, Rewarded, Lapsed or Rejected.",
+        "Type a practice name or code in **Filter referrals**.",
+        "Choose a month from the list, or leave it on **Any month**."
+      ],
+      "tips": [
+        "Each row shows who referred whom, the code, the dates and the rewards with their status.",
+        "A waiting referral shows how many days remain until the reward."
+      ],
+      "faqs": [],
+      "questions": [
+        "find a referral by code",
+        "which referrals need review",
+        "show rewarded referrals"
+      ],
+      "keywords": [
+        "referral",
+        "filter",
+        "status",
+        "code",
+        "search"
+      ],
+      "related": [
+        "grow-referral-review"
+      ]
+    },
+    {
+      "key": "grow-referral-review",
+      "title": "Approve a referral that needs review",
+      "screen": "referrals/all",
+      "permissions": [
+        "growth.referrals:edit"
+      ],
+      "starter": false,
+      "summary": "Checks can send a referral to review. Approving lets it go ahead.",
+      "steps": [
+        "Open **All referrals** and select the **Needs review** chip.",
+        "Read the checks raised under the row, for example Same owner email as the referrer or Already a customer, trial or lead in the last 12 months.",
+        "Select **Review** on the row.",
+        "Add a **Reason or note**.",
+        "Select **Approve, let it go ahead**."
+      ],
+      "tips": [
+        "Approving clears the checks. The referrer's reward follows once the new practice has qualified.",
+        "The other checks are Same email domain, Same organisation and The referrer has reached the yearly cap.",
+        "A reward above the approval limit still waits for a second person to approve it, like refunds and credits.",
+        "The reviewer's name, date and note stay on the referral."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve a flagged referral",
+        "referral needs review what do i do",
+        "let a referral go ahead"
+      ],
+      "keywords": [
+        "review",
+        "approve",
+        "flag",
+        "checks",
+        "fraud"
+      ],
+      "related": [
+        "grow-referral-reject",
+        "grow-referral-reverse"
+      ]
+    },
+    {
+      "key": "grow-referral-reject",
+      "title": "Reject a referral",
+      "screen": "referrals/all",
+      "permissions": [
+        "growth.referrals:edit"
+      ],
+      "starter": false,
+      "summary": "Rejecting stops any referrer reward for that referral.",
+      "steps": [
+        "Open the referral in **All referrals** and select **Review** or **Actions**.",
+        "Type a **Reason or note**. A reason is required.",
+        "Select **Reject**."
+      ],
+      "tips": [
+        "The reason is kept with the referral and in the audit log.",
+        "Only referrals that are still open can be rejected."
+      ],
+      "faqs": [],
+      "questions": [
+        "reject a referral",
+        "stop a referral reward"
+      ],
+      "keywords": [
+        "reject",
+        "referral",
+        "no reward"
+      ],
+      "related": [
+        "grow-referral-review"
+      ]
+    },
+    {
+      "key": "grow-referral-reverse",
+      "title": "Reverse a referral reward",
+      "screen": "referrals/all",
+      "permissions": [
+        "growth.referrals:edit"
+      ],
+      "starter": false,
+      "summary": "Reversing stops a reward discount from coming off an invoice.",
+      "steps": [
+        "Open the referral and select **Actions**.",
+        "Type a **Reason or note** (required).",
+        "Select **Reverse welcome discount** or **Reverse referrer reward**, whichever side you want to undo."
+      ],
+      "tips": [
+        "You can only reverse a reward that is pending, ready or applied, not one already used.",
+        "The reason is kept in the audit log."
+      ],
+      "faqs": [],
+      "questions": [
+        "undo a referral reward",
+        "take back a referral discount"
+      ],
+      "keywords": [
+        "reverse",
+        "reward",
+        "discount",
+        "undo"
+      ],
+      "related": [
+        "grow-referral-review"
+      ]
+    },
+    {
+      "key": "grow-referral-settings",
+      "title": "Change referral program settings",
+      "screen": "referrals/settings",
+      "permissions": [
+        "billing.prices:edit"
+      ],
+      "starter": false,
+      "summary": "Turn the program on or off and set the rewards, waiting period, yearly cap and link.",
+      "steps": [
+        "Open **Referrals** and select the **Settings** tab.",
+        "Tick or untick **Program on: practices can join with a referral code**.",
+        "Set the **Welcome discount for the new practice** and **Reward for the referrer** in dollars before GST.",
+        "Set **Days after the first payment before the referrer's reward** and **Most rewarded referrals per practice in a year**.",
+        "Check the **Referral link**. The code is added to the end.",
+        "Select **Save settings**."
+      ],
+      "tips": [
+        "Only the Platform owner can change these. Others see the page read-only.",
+        "Each reward is a one-off discount on one invoice, taken off before GST.",
+        "A reward worth more than the approval limit including GST waits for a second person to approve it.",
+        "Rewards already made keep their amounts."
+      ],
+      "faqs": [],
+      "questions": [
+        "change the referral reward amount",
+        "turn off the referral program",
+        "change referral waiting days"
+      ],
+      "keywords": [
+        "settings",
+        "reward amount",
+        "cap",
+        "waiting days",
+        "program on"
+      ],
+      "related": [
+        "grow-referral-overview"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "Emergency stop",
+      "meaning": "A switch that halts website publishing, outbound messages and calls, or ad automation immediately until someone resumes it.",
+      "screen": "marketing/automation"
+    },
+    {
+      "term": "Advisory, Approval, Autopilot (automation)",
+      "meaning": "The three automation modes. Advisory only suggests. Approval runs after a person approves. Autopilot runs on its own within the rules.",
+      "screen": "marketing/automation"
+    },
+    {
+      "term": "KPI",
+      "meaning": "A key number from the marketing strategy, such as CAC or churn, shown against its target on the Scorecard.",
+      "screen": "marketing/scorecard"
+    },
+    {
+      "term": "CAC",
+      "meaning": "Customer acquisition cost: marketing spend divided by new paying customers.",
+      "screen": "marketing/scorecard"
+    },
+    {
+      "term": "Payback",
+      "meaning": "How many months of a customer's payments it takes to earn back what it cost to win them.",
+      "screen": "marketing/scorecard"
+    },
+    {
+      "term": "Go/no-go check",
+      "meaning": "A checkpoint that decides whether the next phase of the strategy gets its budget. If it is missed, spend is held at its current level.",
+      "screen": "marketing/roadmap"
+    },
+    {
+      "term": "Hold",
+      "meaning": "A decision (or banner) saying marketing spend stays at its current level until a failing check is fixed.",
+      "screen": "marketing/roadmap"
+    },
+    {
+      "term": "NPS",
+      "meaning": "Net Promoter Score: the percentage of promoters (9 to 10) minus the percentage of detractors (0 to 6) from the in-app rating.",
+      "screen": "marketing/satisfaction"
+    },
+    {
+      "term": "Tracking code",
+      "meaning": "A short code for a partner, used as utm_source on their links so the leads and customers they bring in can be counted.",
+      "screen": "marketing/partners"
+    },
+    {
+      "term": "Conversion feedback",
+      "meaning": "Reporting trials and paying practices back to GA4, Google Ads and Meta so their bidding aims at real customers.",
+      "screen": "marketing/conversions"
+    },
+    {
+      "term": "Prospect",
+      "meaning": "A practice found by research for a campaign. It must be reviewed and approved before it is pushed to Leads as a lead.",
+      "screen": "marketing/prospects"
+    },
+    {
+      "term": "MQL",
+      "meaning": "Marketing-qualified lead: a lead whose score has reached the qualification threshold (50 by default).",
+      "screen": "marketing/leads"
+    },
+    {
+      "term": "SQL",
+      "meaning": "Sales-qualified lead: an MQL that has been handed to Sales with a briefing.",
+      "screen": "marketing/leads"
+    },
+    {
+      "term": "Do Not Call Register",
+      "meaning": "The national register of numbers that must not be telemarketed. AI sales call numbers are washed against it before dialling.",
+      "screen": "marketing/sales-calls"
+    },
+    {
+      "term": "Hot lead",
+      "meaning": "A lead whose score is at or above the Hot threshold. Its owner gets a task and an email.",
+      "screen": "marketing/scoring"
+    },
+    {
+      "term": "Needs review",
+      "meaning": "A referral that raised a check, such as the same email domain as the referrer, and needs a person to approve or reject it.",
+      "screen": "referrals/all"
+    },
+    {
+      "term": "Referrer",
+      "meaning": "The practice that recommended Kavanii. The practice that joined with their code is the referred practice.",
+      "screen": "referrals"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "send a marketing email to a lead without consent",
+        "email a lead who hasn't agreed"
+      ],
+      "reply": "The Back Office only emails or texts leads who have agreed (Spam Act 2003). Record how and when they agreed in the lead's **Consent** card first."
+    },
+    {
+      "words": [
+        "call a lead on the do not call register",
+        "override do not call"
+      ],
+      "reply": "A lead with a Do Not Call flag, no recorded call consent, or a number on the Register cannot be called. There is no override."
+    },
+    {
+      "words": [
+        "turn on ai calling without sign-off",
+        "skip compliance sign-off"
+      ],
+      "reply": "AI sales calls stay locked until a person with Marketing oversight completes the compliance sign-off on the AI sales calls tab."
+    },
+    {
+      "words": [
+        "move budget automatically",
+        "automatically shift marketing budget"
+      ],
+      "reply": "Budget suggestions are advice only. Nothing moves money on its own."
+    },
+    {
+      "words": [
+        "edit an nps rating",
+        "add an nps score"
+      ],
+      "reply": "Ratings come from Kavanii's in-app rating and cannot be added or edited here."
+    }
+  ]
+}

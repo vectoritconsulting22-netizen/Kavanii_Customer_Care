@@ -1,0 +1,3351 @@
+{
+  "area": "Growth: content, outreach & results",
+  "screens": [
+    {
+      "route": "marketing/programs",
+      "label": "Campaigns",
+      "purpose": "Plan campaigns as a brief, get them approved by a second person, then make their content in the Campaign Studio. Pausing a campaign stops all new work.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-campaign-create-ai",
+        "reach-campaign-write-brief",
+        "reach-campaign-approve",
+        "reach-campaign-studio",
+        "reach-campaign-pause-archive",
+        "reach-content-rules"
+      ]
+    },
+    {
+      "route": "marketing/board",
+      "label": "Content board",
+      "purpose": "Every piece of campaign content with its checks and where it is in approval. Open a piece to edit, approve, schedule or queue it.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-board-review-approve",
+        "reach-board-edit-piece",
+        "reach-board-schedule-queue",
+        "reach-board-find-content"
+      ]
+    },
+    {
+      "route": "marketing/content",
+      "label": "Content",
+      "purpose": "Blog posts, landing pages, emails, SMS, social posts and ad copy that need approval before they are used anywhere.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-content-new-draft",
+        "reach-content-approve",
+        "reach-content-publish",
+        "reach-content-edit"
+      ]
+    },
+    {
+      "route": "marketing/media",
+      "label": "Media library",
+      "purpose": "The images used in campaign content. Every image needs alt text.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-media-upload",
+        "reach-media-ai-graphic",
+        "reach-media-default-delete"
+      ]
+    },
+    {
+      "route": "marketing/social",
+      "label": "Social posts & inbox",
+      "purpose": "Approved content queued for LinkedIn, Facebook and Instagram, plus a comments inbox with reply drafts a person checks before sending.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-social-posts-status",
+        "reach-social-reply-comment"
+      ]
+    },
+    {
+      "route": "marketing/ab-tests",
+      "label": "A/B tests",
+      "purpose": "Compare two to four versions of a landing page. Each version is published as its own page and visitors are split between them.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-ab-create",
+        "reach-ab-run-deploy",
+        "reach-ab-read-result"
+      ]
+    },
+    {
+      "route": "marketing/engage",
+      "label": "Engage",
+      "purpose": "Email, SMS and review requests to people who agreed to hear from Kavanii. Every message checks consent first. It has five sections: Audience, Sequences, Send email, SMS and Reviews.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-engage-add-person",
+        "reach-engage-import-csv",
+        "reach-engage-send-email",
+        "reach-engage-sequence-create",
+        "reach-engage-review-request"
+      ]
+    },
+    {
+      "route": "marketing/engage/audience",
+      "label": "Engage: Audience",
+      "purpose": "The list of people who can be contacted, with their email and SMS consent, tags and message history.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-engage-add-person",
+        "reach-engage-import-csv",
+        "reach-engage-consent",
+        "reach-engage-tags"
+      ]
+    },
+    {
+      "route": "marketing/engage/sequences",
+      "label": "Engage: Sequences",
+      "purpose": "Chains of approved emails sent a number of days apart. People join by tag, lead stage or trial stage.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-engage-sequence-create",
+        "reach-engage-sequence-run"
+      ]
+    },
+    {
+      "route": "marketing/engage/send",
+      "label": "Engage: Send email",
+      "purpose": "Send one approved email to everyone with a tag who agreed to email.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-engage-send-email"
+      ]
+    },
+    {
+      "route": "marketing/engage/sms",
+      "label": "Engage: SMS",
+      "purpose": "Send one approved SMS to everyone with a tag who agreed to SMS, and check an SMS's length first.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-engage-send-sms"
+      ]
+    },
+    {
+      "route": "marketing/engage/reviews",
+      "label": "Engage: Reviews",
+      "purpose": "Google rating and recent reviews, AI reply drafts, and review requests to people who agreed to be contacted.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-engage-review-request",
+        "reach-engage-review-reply-draft"
+      ]
+    },
+    {
+      "route": "marketing/campaigns",
+      "label": "Email sends",
+      "purpose": "One email or SMS to a consent-checked audience, checked against the Spam Act first. In this tab Send checks everything and records who it would go to.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-emailsend-create",
+        "reach-emailsend-preview-send"
+      ]
+    },
+    {
+      "route": "marketing/mailchimp",
+      "label": "Mailchimp",
+      "purpose": "Sync the audience to Mailchimp and send a tag broadcast through it, with delivery results.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-mailchimp-sync",
+        "reach-mailchimp-send"
+      ]
+    },
+    {
+      "route": "marketing/review-history",
+      "label": "Review history",
+      "purpose": "Google rating and review count over time, and which new reviews still need a reply.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-reviewhistory-mark-replied",
+        "reach-reviewhistory-sentiment"
+      ]
+    },
+    {
+      "route": "marketing/seo",
+      "label": "SEO",
+      "purpose": "Audits your registered sites and suggests fixes for you to approve. It never changes a website itself. It has nine sections: Overview, Audit & findings, Recommendations, Opportunities, Technical, Refresh, Keywords, Backlinks and Sites.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-register-site",
+        "reach-seo-run-audit",
+        "reach-seo-review-recommendations",
+        "reach-seo-export-changes",
+        "reach-seo-pause-mode"
+      ]
+    },
+    {
+      "route": "marketing/seo/overview",
+      "label": "SEO: Overview",
+      "purpose": "Open findings, suggestions waiting for review, live backlinks, and the settings for how the SEO agent runs.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-pause-mode",
+        "reach-seo-run-audit"
+      ]
+    },
+    {
+      "route": "marketing/seo/audit",
+      "label": "SEO: Audit & findings",
+      "purpose": "Run an audit of a registered site and work through what it found, grouped by problem.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-run-audit",
+        "reach-seo-dismiss-finding"
+      ]
+    },
+    {
+      "route": "marketing/seo/recommendations",
+      "label": "SEO: Recommendations",
+      "purpose": "Drafted titles, descriptions and headings to approve, edit or reject, then export as a change list for your web team.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-review-recommendations",
+        "reach-seo-export-changes"
+      ]
+    },
+    {
+      "route": "marketing/seo/opportunities",
+      "label": "SEO: Opportunities",
+      "purpose": "Pages that already show in Google and could earn more: low click-through, close to page one, losing clicks, or competing with each other. Also the keyword-to-page register.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-opportunities",
+        "reach-seo-keyword-register"
+      ]
+    },
+    {
+      "route": "marketing/seo/technical",
+      "label": "SEO: Technical",
+      "purpose": "How deep pages sit from the home page, which pages nothing links to, and mobile speed and Core Web Vitals from the latest audit.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-technical"
+      ]
+    },
+    {
+      "route": "marketing/seo/refresh",
+      "label": "SEO: Refresh",
+      "purpose": "Pages losing search clicks, a queue to update them, and the before and after figures from Search Console.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-refresh-queue"
+      ]
+    },
+    {
+      "route": "marketing/seo/keywords",
+      "label": "SEO: Keywords",
+      "purpose": "Keyword ideas, keyword data and true rank from DataForSEO, Search Console searches, tracked keywords and competitor keywords.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-keyword-ideas",
+        "reach-seo-track-keyword",
+        "reach-seo-keyword-data"
+      ]
+    },
+    {
+      "route": "marketing/seo/backlinks",
+      "label": "SEO: Backlinks",
+      "purpose": "Ideas for sites that could link to Kavanii, tracked from idea to a live link that is re-checked.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-backlinks"
+      ]
+    },
+    {
+      "route": "marketing/seo/sites",
+      "label": "SEO: Sites",
+      "purpose": "The websites registered for auditing and backlink checks. Only registered sites can be audited.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-seo-register-site"
+      ]
+    },
+    {
+      "route": "marketing/visibility",
+      "label": "AI search visibility",
+      "purpose": "Track whether AI assistants mention Kavanii. You add the questions, ask them in each assistant and paste the answers here.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-visibility-add-question",
+        "reach-visibility-record-answer",
+        "reach-visibility-improve"
+      ]
+    },
+    {
+      "route": "marketing/competitors",
+      "label": "Competitors",
+      "purpose": "What you know about the products practices compare Kavanii with: pricing, strengths and weaknesses.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-competitor-add",
+        "reach-competitor-brief"
+      ]
+    },
+    {
+      "route": "marketing/link-outreach",
+      "label": "Backlink outreach",
+      "purpose": "Email a site that could link to Kavanii. Each email is drafted for you and only sent after a person approves it.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-outreach-start",
+        "reach-outreach-approve-followup"
+      ]
+    },
+    {
+      "route": "marketing/ai-signals",
+      "label": "AI referrals & crawlers",
+      "purpose": "Visits that came from AI assistants, what the site's robots.txt lets each AI crawler read, how often answers mention Kavanii, and the llms.txt file.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-aisignals-crawlers",
+        "reach-aisignals-llms"
+      ]
+    },
+    {
+      "route": "marketing/local",
+      "label": "Google Business Profile",
+      "purpose": "Profile performance, updates (posts) and reviews for the Google Business Profile, when it has been switched on.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-local-post-update",
+        "reach-local-reply-review"
+      ]
+    },
+    {
+      "route": "marketing/dashboard",
+      "label": "Dashboard",
+      "purpose": "Progress to the customer target and what marketing brought in: leads, customers, cost per lead, CAC and the funnel. Select a number to see the list behind it.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-dashboard-read",
+        "reach-dashboard-drill"
+      ]
+    },
+    {
+      "route": "marketing/web-insights",
+      "label": "Website & chat",
+      "purpose": "Website visits and website chats: where visitors come from, who chats, what they ask about, and missed opportunities.",
+      "permissions": [
+        "marketing.marketing:view",
+        "marketing.web-insights:view"
+      ],
+      "guides": [
+        "reach-webinsights-read",
+        "reach-webinsights-forget"
+      ]
+    },
+    {
+      "route": "marketing/visitors",
+      "label": "Live visitors",
+      "purpose": "Who is on kavanii.com.au right now and who visited in the last 24 hours, with each visit's pages. It updates every 10 seconds.",
+      "permissions": [
+        "marketing.marketing:view",
+        "marketing.web-insights:view"
+      ],
+      "guides": [
+        "reach-visitors-read"
+      ]
+    },
+    {
+      "route": "marketing/target",
+      "label": "Growth target",
+      "purpose": "The paying-customer target and date, whether you are on pace, the numbers needed each month, and the conversion rates the plan is built from.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-target-read",
+        "reach-target-change-plan"
+      ]
+    },
+    {
+      "route": "marketing/results",
+      "label": "Results",
+      "purpose": "What each campaign brought in and what it cost, plus revenue and return, referral results and ad spend.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-results-read",
+        "reach-results-import-spend",
+        "reach-results-link-ad-campaign",
+        "reach-results-revenue"
+      ]
+    },
+    {
+      "route": "marketing/analytics",
+      "label": "Analytics",
+      "purpose": "Website sessions, users, key events and trial sign-ups from Google Analytics 4.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-analytics-read"
+      ]
+    },
+    {
+      "route": "marketing/ads",
+      "label": "Ads",
+      "purpose": "Google Ads spend, clicks, conversions and cost per trial by campaign (read only).",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-ads-read"
+      ]
+    },
+    {
+      "route": "marketing/ad-changes",
+      "label": "Ad changes",
+      "purpose": "Recommendations for Google Ads (negative keywords, budgets, pauses) that are applied only after approval, within a budget cap.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-adchanges-approve",
+        "reach-adchanges-propose",
+        "reach-adchanges-settings"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "reach-campaign-create-ai",
+      "title": "Create a campaign with AI",
+      "screen": "marketing/programs",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": true,
+      "summary": "Describe a goal and AI drafts the whole campaign brief and plan, ready for you to check.",
+      "steps": [
+        "Open **Campaigns** under Growth.",
+        "Select **Create with AI**.",
+        "Type the **Goal** in a sentence or two (at least 10 characters), for example who you want to reach and by when.",
+        "Choose **How is the content made?**. Optionally pick **Channels**, a **Budget (AUD, optional)** and the start and end dates. Leave the channels off and AI chooses.",
+        "Select **Create the campaign**. It opens as a draft.",
+        "Read the brief and the **Campaign plan**, change anything with **Edit brief**, then select **Submit for approval**."
+      ],
+      "tips": [
+        "AI only drafts. Nothing is made or sent until another person approves the campaign.",
+        "AI-created campaigns show an **AI-created** badge in the list."
+      ],
+      "faqs": [
+        {
+          "q": "Can I skip the approval?",
+          "a": "No. Someone other than the person who submitted it must approve. Admins and Platform Owners can approve their own."
+        }
+      ],
+      "questions": [
+        "how do i create a campaign with ai",
+        "how do i start a new marketing campaign",
+        "make a campaign from a goal"
+      ],
+      "keywords": [
+        "campaign",
+        "ai",
+        "brief",
+        "goal",
+        "plan"
+      ],
+      "related": [
+        "reach-campaign-approve",
+        "reach-campaign-write-brief"
+      ]
+    },
+    {
+      "key": "reach-campaign-write-brief",
+      "title": "Write a campaign brief yourself",
+      "screen": "marketing/programs",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Fill in the brief by hand instead of using AI.",
+      "steps": [
+        "Open **Campaigns** and select **Write it yourself**.",
+        "Fill in **Name**, **Objective**, **Product or offer**, **Audience or segment**, **Budget (AUD)**, **Owner**, the dates, **Target conversion**, **Call to action** and **Landing page**.",
+        "Choose at least one channel (Email, LinkedIn, Facebook, Instagram, Landing page, Search ad, SEO article or SMS).",
+        "Under **How is the content made?** pick **Fully AI**, **Your graphics, AI copy** or **Fully manual**.",
+        "Select **Save as draft**, then **Submit for approval** on the campaign page."
+      ],
+      "tips": [
+        "Editing a submitted, approved or rejected brief sends it back to draft, so it must be approved again.",
+        "Each campaign gets a **Tracking name** that is used in its tracked links."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i write a campaign brief",
+        "how do i edit a campaign brief"
+      ],
+      "keywords": [
+        "brief",
+        "edit brief",
+        "draft"
+      ],
+      "related": [
+        "reach-campaign-approve"
+      ]
+    },
+    {
+      "key": "reach-campaign-approve",
+      "title": "Approve or reject a campaign",
+      "screen": "marketing/programs",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "A campaign has to be approved by a second person before any content can be made.",
+      "steps": [
+        "Open **Campaigns** and set the filter to **Waiting for approval**.",
+        "Open the campaign and read the brief.",
+        "Select **Approve**, or select **Reject**, add what needs to change and select **Reject campaign**.",
+        "A rejected campaign can be changed and submitted again."
+      ],
+      "tips": [
+        "You cannot approve a campaign you submitted yourself, unless you are an Admin or Platform Owner.",
+        "If **Approve** is missing, a note under the heading explains why."
+      ],
+      "faqs": [
+        {
+          "q": "Why can't I see Approve?",
+          "a": "You submitted it, or the campaign is not in Waiting for approval."
+        }
+      ],
+      "questions": [
+        "how do i approve a campaign",
+        "why cant i approve my own campaign",
+        "reject a campaign"
+      ],
+      "keywords": [
+        "approve",
+        "reject",
+        "second person",
+        "two person"
+      ],
+      "related": [
+        "reach-campaign-studio"
+      ]
+    },
+    {
+      "key": "reach-campaign-studio",
+      "title": "Make content in the Campaign Studio",
+      "screen": "marketing/programs",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Create a draft for each channel of an approved campaign in four steps.",
+      "steps": [
+        "Open an approved campaign and select **Open Campaign Studio**.",
+        "Step 1, **Campaign and channels**: pick the channels to cover.",
+        "Step 2, **Approach**: choose how the copy and graphic are made. The choices depend on the campaign's content setting.",
+        "Step 3, **Content**: write or review each channel's text. The live preview and **Checks** update as you type.",
+        "Step 4, **Delivery**: check the tracking, then select **Create drafts**.",
+        "Drafts land on the **Content board**. Send them for review there."
+      ],
+      "tips": [
+        "Links get UTM tracking added automatically (utm_source, utm_medium, utm_campaign and utm_content).",
+        "The studio only opens for approved campaigns that are not paused.",
+        "Channels that already have content are not offered again."
+      ],
+      "faqs": [
+        {
+          "q": "Does Create drafts publish anything?",
+          "a": "No. It only saves drafts. Approval and queueing come later on the Content board."
+        }
+      ],
+      "questions": [
+        "how do i use the campaign studio",
+        "how do i make content for a campaign",
+        "create drafts for each channel"
+      ],
+      "keywords": [
+        "studio",
+        "drafts",
+        "channels",
+        "utm"
+      ],
+      "related": [
+        "reach-board-review-approve"
+      ]
+    },
+    {
+      "key": "reach-campaign-pause-archive",
+      "title": "Pause, resume or archive a campaign",
+      "screen": "marketing/programs",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Pausing stops anything new being made, scheduled or queued. Archiving closes the campaign for good.",
+      "steps": [
+        "Open the campaign.",
+        "Select **Pause** to stop new work, or **Resume** to carry on.",
+        "To close it, select **Archive** and confirm with **Archive campaign**."
+      ],
+      "tips": [
+        "**Archive** only shows for Admins and Platform Owners. Archived campaigns stay in history but cannot be changed, and content waiting for approval is cancelled.",
+        "Archived campaigns appear under the **Archived** filter."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i pause a campaign",
+        "how do i archive a campaign"
+      ],
+      "keywords": [
+        "pause",
+        "archive",
+        "resume",
+        "stop"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-content-rules",
+      "title": "Set the content rules for campaigns",
+      "screen": "marketing/programs",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Set the disclaimer, banned words and hashtag limit that the content checks use.",
+      "steps": [
+        "Open **Campaigns** and select **Content rules**.",
+        "Fill in **Required disclaimer**, **Words never to use (one per line)** and **Most hashtags before a warning**.",
+        "Select **Save rules**."
+      ],
+      "tips": [
+        "Anyone can read the rules. Only people who can manage campaign content can save them."
+      ],
+      "faqs": [],
+      "questions": [
+        "where do i set banned words for content",
+        "how do i add a required disclaimer"
+      ],
+      "keywords": [
+        "disclaimer",
+        "forbidden words",
+        "hashtags",
+        "governance"
+      ],
+      "related": [
+        "reach-board-edit-piece"
+      ]
+    },
+    {
+      "key": "reach-board-review-approve",
+      "title": "Send content for review and approve it",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": true,
+      "summary": "Each piece of campaign content is sent for review, then approved by someone other than the person who last changed it.",
+      "steps": [
+        "Open **Content board** and filter by **Status**, **Channel** or **Campaign**.",
+        "Open a piece. Check the **Checks** list: errors block approval, warnings do not.",
+        "On a draft, select **Send for review**.",
+        "A second person opens it and selects **Approve**, or **Ask for changes** with a note.",
+        "To handle a whole campaign at once, use **Send all for review** and **Approve all** on the campaign page."
+      ],
+      "tips": [
+        "Any change to approved content sends it back to review.",
+        "The person who last changed a piece cannot approve it, unless they are an Admin or Platform Owner.",
+        "Rejected content shows as **Changes asked for** with the reason."
+      ],
+      "faqs": [
+        {
+          "q": "Why is Approve missing?",
+          "a": "You made the last change, the piece is not In review, or you do not have edit access."
+        }
+      ],
+      "questions": [
+        "how do i approve content",
+        "what does changes asked for mean",
+        "send content for review"
+      ],
+      "keywords": [
+        "approve",
+        "review",
+        "ask for changes",
+        "checks"
+      ],
+      "related": [
+        "reach-board-schedule-queue"
+      ]
+    },
+    {
+      "key": "reach-board-edit-piece",
+      "title": "Edit a piece of campaign content",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Change the text or graphic. Every save becomes a new version.",
+      "steps": [
+        "Open the piece from the **Content board**.",
+        "Change the fields in **Content**. Use **Undo changes** to drop your edits.",
+        "Select **Save changes**. It is saved as a new version.",
+        "To change the picture, select **Change graphic** under **Graphic** and pick one from the library.",
+        "Open **History** to see earlier versions."
+      ],
+      "tips": [
+        "For AI-written copy, **Regenerate** writes a new version. For your own copy, **Ask AI for suggestions** adds ideas below without changing your text.",
+        "Queued and cancelled pieces cannot be edited."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i edit campaign content",
+        "how do i change the graphic on a post",
+        "regenerate ai copy"
+      ],
+      "keywords": [
+        "edit",
+        "version",
+        "regenerate",
+        "graphic"
+      ],
+      "related": [
+        "reach-board-review-approve"
+      ]
+    },
+    {
+      "key": "reach-board-schedule-queue",
+      "title": "Schedule and queue approved content",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Queue approved content for delivery, optionally at a set time.",
+      "steps": [
+        "Open an approved piece.",
+        "Optional: under **Delivery**, set **Schedule for** and select **Save time**. Select **Clear** to remove it.",
+        "Select **Queue** and confirm with **Queue it**."
+      ],
+      "tips": [
+        "Queueing is blocked if the campaign is paused or not approved. The reason shows above the content.",
+        "If the website is connected in Admin → Settings, queued website content is published through GitHub. Otherwise queueing is a simulation that is only recorded in the audit log: nothing is posted or sent.",
+        "If publishing to the website failed, select **Publish again**."
+      ],
+      "faqs": [
+        {
+          "q": "Did queueing post it to LinkedIn?",
+          "a": "Not from this screen. Queued social content shows on Social posts & inbox, where the status says whether it was posted or simulated."
+        }
+      ],
+      "questions": [
+        "how do i queue content",
+        "how do i schedule a post",
+        "does queue actually send it"
+      ],
+      "keywords": [
+        "queue",
+        "schedule",
+        "simulated",
+        "publish again"
+      ],
+      "related": [
+        "reach-social-posts-status"
+      ]
+    },
+    {
+      "key": "reach-board-find-content",
+      "title": "Find a piece of campaign content",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Filter the board by status, channel or campaign.",
+      "steps": [
+        "Open **Content board**.",
+        "Pick a **Status** chip: **Draft**, **In review**, **Approved**, **Changes asked for** or **Queued**.",
+        "Use the **Channel** and **Campaign** drop-downs to narrow it down."
+      ],
+      "tips": [
+        "Content is made in the Campaign Studio, from an approved campaign. The board does not create content."
+      ],
+      "faqs": [],
+      "questions": [
+        "where is my campaign content",
+        "how do i filter the content board"
+      ],
+      "keywords": [
+        "filter",
+        "board",
+        "find"
+      ],
+      "related": [
+        "reach-campaign-studio"
+      ]
+    },
+    {
+      "key": "reach-content-new-draft",
+      "title": "Start a new content draft",
+      "screen": "marketing/content",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": true,
+      "summary": "Write a draft yourself or let AI write a first version from a brief.",
+      "steps": [
+        "Open **Content**.",
+        "Select **New draft** to write it yourself, or **Draft with AI** (needs AI connected).",
+        "Choose the **Type**: Blog post, Landing page, Social post, Email, Ad copy or SMS.",
+        "Fill in **Title**, **Target keyword** and **Brief**. For AI the brief is required and the title is optional.",
+        "Select **Create draft** or **Draft with AI**."
+      ],
+      "tips": [
+        "AI drafts are flagged **AI draft** and need a person to check them.",
+        "Drafts are checked against the brand profile in Admin → Settings → Brand & product."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i write a blog post",
+        "how do i draft content with ai",
+        "create an email draft for marketing"
+      ],
+      "keywords": [
+        "draft",
+        "blog",
+        "email",
+        "sms",
+        "ai draft"
+      ],
+      "related": [
+        "reach-content-approve"
+      ]
+    },
+    {
+      "key": "reach-content-approve",
+      "title": "Send content for review and approve it",
+      "screen": "marketing/content",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Every piece goes Draft, In review, Approved, Published. The approver must not be the author.",
+      "steps": [
+        "Open the draft from **Content**.",
+        "Fix anything listed under **Fix before it can be approved**.",
+        "Select **Send for review**.",
+        "Another person selects **Approve**, or **Send back to draft**."
+      ],
+      "tips": [
+        "Only a Platform Owner may approve their own content.",
+        "Saving changes to approved content sends it back to draft.",
+        "Approved email and SMS content is what you choose in Engage and Email sends."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve a content draft",
+        "why cant i approve my own content"
+      ],
+      "keywords": [
+        "approve",
+        "review",
+        "author"
+      ],
+      "related": [
+        "reach-content-publish"
+      ]
+    },
+    {
+      "key": "reach-content-publish",
+      "title": "Publish approved content",
+      "screen": "marketing/content",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Record where approved content went live, or publish a blog or landing page to the website.",
+      "steps": [
+        "Open an approved draft.",
+        "In **Published at**, paste the address where it is live and select **Record as published**.",
+        "For a blog post or landing page, leave **Published at** empty and select **Publish** to send it to the website through GitHub (set up in Admin → Settings)."
+      ],
+      "tips": [
+        "Recording a published address does not post anything anywhere. It only notes it.",
+        "**Archive** removes the piece from the content list."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i publish a blog post",
+        "how do i mark content as published"
+      ],
+      "keywords": [
+        "publish",
+        "published at",
+        "website",
+        "github"
+      ],
+      "related": [
+        "reach-content-approve"
+      ]
+    },
+    {
+      "key": "reach-content-edit",
+      "title": "Edit content and see earlier versions",
+      "screen": "marketing/content",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Edit the title, keyword, brief and body (Markdown). Each save is a new version.",
+      "steps": [
+        "Open the draft and select **Edit**.",
+        "Change **Title**, **Target keyword**, **Brief** or **Body (Markdown)**.",
+        "Select **Save new version**.",
+        "Open **Versions** at the bottom to see earlier ones."
+      ],
+      "tips": [
+        "Published and archived content cannot be edited."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i edit a blog draft"
+      ],
+      "keywords": [
+        "edit",
+        "versions",
+        "markdown"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-media-upload",
+      "title": "Upload an image to the media library",
+      "screen": "marketing/media",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": true,
+      "summary": "Add a PNG, JPEG, GIF or WebP image with alt text.",
+      "steps": [
+        "Open **Media library**.",
+        "Under **Upload an image**, choose the file.",
+        "Fill in **Alt text (required)**, describing the image for someone who cannot see it.",
+        "Select the upload button and wait for the confirmation."
+      ],
+      "tips": [
+        "Files must be PNG, JPEG, GIF or WebP, up to 5 MB. SVG is not accepted because it can contain scripts.",
+        "Identical files are stored once. Uploading a duplicate reuses the existing copy."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i upload an image",
+        "why was my svg rejected",
+        "image too large"
+      ],
+      "keywords": [
+        "upload",
+        "image",
+        "alt text",
+        "5 MB"
+      ],
+      "related": [
+        "reach-media-default-delete"
+      ]
+    },
+    {
+      "key": "reach-media-ai-graphic",
+      "title": "Make a graphic with AI",
+      "screen": "marketing/media",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Describe a picture and AI adds it to the library.",
+      "steps": [
+        "Open **Media library**.",
+        "Under **Make a graphic with AI**, type in **Describe the graphic**.",
+        "Optional: fill in **Alt text**. If you leave it empty one is written from your description.",
+        "Select **Make graphic**."
+      ],
+      "tips": [
+        "Do not ask for words, logos, real people or patients in the picture.",
+        "If AI graphics are not set up, the form is disabled and says what is missing. In demo mode you get a sample placeholder, not AI artwork."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i generate an image with ai"
+      ],
+      "keywords": [
+        "ai image",
+        "generate",
+        "graphic"
+      ],
+      "related": [
+        "reach-media-upload"
+      ]
+    },
+    {
+      "key": "reach-media-default-delete",
+      "title": "Change the alt text, set the default or delete an image",
+      "screen": "marketing/media",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Open an image to edit its alt text, make it the default campaign image or delete it.",
+      "steps": [
+        "Open **Media library** and select an image. Use the **Show images** chips (**All**, **Uploaded**, **AI**, **Built-in**) to find it.",
+        "Change **Alt text** and select **Save alt text**.",
+        "Select **Make default** to use it when a campaign has no graphic of its own. **Reset default to built-in** goes back to the standard image.",
+        "Select **Delete** to remove it. **Where it's used** lists what uses it."
+      ],
+      "tips": [
+        "The default image and images that are in use cannot be deleted."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i delete an image",
+        "how do i set the default campaign image"
+      ],
+      "keywords": [
+        "default image",
+        "delete",
+        "alt text"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-social-posts-status",
+      "title": "See what happened to queued social posts",
+      "screen": "marketing/social",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Approved LinkedIn, Facebook and Instagram content that has been queued shows here with its status.",
+      "steps": [
+        "Approve the content on the **Content board**, then **Queue** it.",
+        "Open **Social posts & inbox**. Each network shows **Connected** or **Simulated**.",
+        "Check the post's **Status** and **When**.",
+        "If a post failed or was simulated, select **Publish again**."
+      ],
+      "tips": [
+        "A network that is not connected is simulated: nothing is posted, and it says so. Add its settings in Admin → Settings.",
+        "Scheduled posts go out every 15 minutes, unless social publishing is set to advisory in Command centre → Automation.",
+        "If a red note says publishing is stopped, the emergency stop is on."
+      ],
+      "faqs": [],
+      "questions": [
+        "why wasnt my social post published",
+        "how do i post to linkedin",
+        "what does simulated mean"
+      ],
+      "keywords": [
+        "social",
+        "linkedin",
+        "facebook",
+        "instagram",
+        "simulated",
+        "publish again"
+      ],
+      "related": [
+        "reach-board-schedule-queue"
+      ]
+    },
+    {
+      "key": "reach-social-reply-comment",
+      "title": "Reply to a social comment",
+      "screen": "marketing/social",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Comments on our posts come into an inbox. A reply is drafted, checked by a person, then sent.",
+      "steps": [
+        "Scroll to **Comments inbox** and select **Refresh comments**.",
+        "Keep **Waiting for a reply** selected (or choose **Replied or dismissed** or **All**).",
+        "On a comment, write in **Reply**, or select **Suggest a reply** for an AI draft.",
+        "Select **Save draft**. **Send reply** only turns on once the text matches the saved draft.",
+        "Select **Send reply** and confirm with **Send**. The reply is public.",
+        "Use **Dismiss** for comments that need no reply, **Restore** to bring one back."
+      ],
+      "tips": [
+        "Always read AI drafts before sending. They are marked as drafted by AI."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i reply to a comment on linkedin",
+        "send reply is greyed out"
+      ],
+      "keywords": [
+        "comments",
+        "inbox",
+        "reply",
+        "dismiss"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-ab-create",
+      "title": "Create an A/B test for a landing page",
+      "screen": "marketing/ab-tests",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Set up two to four versions of a page and save it as a draft.",
+      "steps": [
+        "Open **A/B tests** and select **New test**.",
+        "Fill in **Name**, **Page address** (the slug, for example pricing-offer) and **What you expect to happen**.",
+        "For each version fill in **Label**, **Page title**, **Description** and **Page text (Markdown, with the lead form)**. Version A is the control.",
+        "Select **Add a version** for more (up to four) or **Remove version** to drop one.",
+        "Select **Save as draft**."
+      ],
+      "tips": [
+        "Nothing is published until you start the test."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i set up an ab test",
+        "how many versions can i test"
+      ],
+      "keywords": [
+        "ab test",
+        "split test",
+        "landing page",
+        "variant"
+      ],
+      "related": [
+        "reach-ab-run-deploy"
+      ]
+    },
+    {
+      "key": "reach-ab-run-deploy",
+      "title": "Start, stop and deploy an A/B test winner",
+      "screen": "marketing/ab-tests",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Publish every version, split visitors, then deploy the winning version.",
+      "steps": [
+        "Open the test and select **Publish and start** (**Start again** if it was stopped). Confirm with **Publish**.",
+        "Let it run. Select **Stop counting** to stop collecting visitors.",
+        "When a winner is named, select **Deploy version X** and confirm. That republishes the page address with the winner and ends the test.",
+        "A draft that was never started can be removed with **Delete draft**."
+      ],
+      "tips": [
+        "The split script is added to every version when it is published. To count a conversion that is not a form send, call window.kavaniiAb.convert() on the thank-you step.",
+        "Visitors are split by a cookie."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i start an ab test",
+        "how do i deploy the winner"
+      ],
+      "keywords": [
+        "start",
+        "stop",
+        "deploy",
+        "winner",
+        "publish"
+      ],
+      "related": [
+        "reach-ab-read-result"
+      ]
+    },
+    {
+      "key": "reach-ab-read-result",
+      "title": "Read A/B test results",
+      "screen": "marketing/ab-tests",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Compare visitors, form starts, conversions and rate for each version against the control.",
+      "steps": [
+        "Open a test from the **A/B tests** list.",
+        "Read the heading summary, then the table: **Visitors**, **Form starts**, **Conversions**, **Rate** and **Against the control**.",
+        "Check the notes at the bottom for what is still needed."
+      ],
+      "tips": [
+        "A winner needs at least 200 visitors on every version, at least 20 conversions between that version and the control, and a significant result (p below 0.05).",
+        "Until then the test says it is still collecting data. Keep it running."
+      ],
+      "faqs": [
+        {
+          "q": "What is p?",
+          "a": "The probability the difference is just chance. Lower is more certain. Below 0.05 counts as a real difference."
+        }
+      ],
+      "questions": [
+        "when is there a winner in an ab test",
+        "what does p mean in ab tests",
+        "not enough data yet"
+      ],
+      "keywords": [
+        "winner",
+        "significance",
+        "conversion rate",
+        "visitors"
+      ],
+      "related": [
+        "reach-ab-run-deploy"
+      ]
+    },
+    {
+      "key": "reach-engage-add-person",
+      "title": "Add a person to the audience",
+      "screen": "marketing/engage/audience",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": true,
+      "summary": "Add someone who has agreed to hear from Kavanii, recording how they agreed.",
+      "steps": [
+        "Open **Engage** and the **Audience** section.",
+        "Select **Add a person**.",
+        "Fill in **Name**, **Practice**, **Business email**, **Mobile (Australian)** and **Tags**.",
+        "Under **What did they agree to?** tick **Marketing emails** and/or **Marketing SMS**, then fill in **How did they agree?**.",
+        "Select **Add person**."
+      ],
+      "tips": [
+        "Only record consent they actually gave.",
+        "People who unsubscribed cannot be added back by staff. Only they can sign up again."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a subscriber",
+        "how do i add someone to the email list"
+      ],
+      "keywords": [
+        "subscriber",
+        "consent",
+        "audience",
+        "add person"
+      ],
+      "related": [
+        "reach-engage-consent",
+        "reach-engage-import-csv"
+      ]
+    },
+    {
+      "key": "reach-engage-import-csv",
+      "title": "Import people from a CSV",
+      "screen": "marketing/engage/audience",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Bring in a list from an event or sign-up form after checking the file first.",
+      "steps": [
+        "On **Audience**, select **Import CSV**.",
+        "Choose the **CSV file**: a header row with email and/or mobile, and optionally name, practice, tags and consent date (up to 2 MB).",
+        "Tick what they **agreed to**, fill in **How did they agree?**, and optionally **Add tags to everyone**.",
+        "Select **Check the file** to see how many are new, already listed or skipped.",
+        "Tick **I confirm everyone in this file agreed...** and select **Import**."
+      ],
+      "tips": [
+        "**Import** stays off until the file is chosen, you confirm consent and say how they agreed.",
+        "Skipped rows are listed with the line number and reason."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i import a csv of contacts",
+        "import expo sign ups"
+      ],
+      "keywords": [
+        "csv",
+        "import",
+        "bulk",
+        "expo"
+      ],
+      "related": [
+        "reach-engage-add-person"
+      ]
+    },
+    {
+      "key": "reach-engage-consent",
+      "title": "Record or withdraw someone's consent",
+      "screen": "marketing/engage/audience",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Open a person to change what they have agreed to.",
+      "steps": [
+        "On **Audience**, open the person (search by name, practice, email or mobile).",
+        "For a channel that has no consent, select **Record consent**, say **How did they agree?** and select **Save**.",
+        "To stop marketing, select **Withdraw consent** and confirm with **Yes, stop**.",
+        "Open **Consent history** to see who recorded what and when."
+      ],
+      "tips": [
+        "Withdrawing counts as unsubscribing. It cannot be undone by staff.",
+        "Filter the list by **Consent**: **Agreed to email**, **Agreed to SMS** or **No consent**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i unsubscribe someone",
+        "how do i record consent"
+      ],
+      "keywords": [
+        "consent",
+        "unsubscribe",
+        "withdraw",
+        "spam act"
+      ],
+      "related": [
+        "reach-engage-add-person"
+      ]
+    },
+    {
+      "key": "reach-engage-tags",
+      "title": "Change a person's tags",
+      "screen": "marketing/engage/audience",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Tags group people so you can send to them or enrol them in a sequence.",
+      "steps": [
+        "Open the person from **Audience**.",
+        "In the **Tags** card select **Change tags**.",
+        "Type the tags separated by commas and select **Save**."
+      ],
+      "tips": [
+        "Sending and review requests go to everyone with one tag."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i tag a contact"
+      ],
+      "keywords": [
+        "tags",
+        "segment",
+        "group"
+      ],
+      "related": [
+        "reach-engage-send-email"
+      ]
+    },
+    {
+      "key": "reach-engage-send-email",
+      "title": "Send an email to a tag",
+      "screen": "marketing/engage/send",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Send approved email content to everyone with a tag who agreed to email.",
+      "steps": [
+        "Open **Engage** and the **Send email** section.",
+        "Choose the **Approved email** (write and approve it under Content first).",
+        "Choose **Send to people tagged**. Optionally add a **Campaign id (optional)** to count it towards a campaign's results.",
+        "Select **Check who gets it** and read who is included and who is left out, and why.",
+        "Select **Send email** and confirm. It cannot be undone."
+      ],
+      "tips": [
+        "Every email carries the sender, postal address and a one-click unsubscribe. Nobody gets the same email twice.",
+        "If no email provider is connected, the send is checked and recorded as simulated but not delivered.",
+        "A yellow notice at the top says if email is not ready to go out."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i send an email to a list",
+        "how do i send a broadcast email"
+      ],
+      "keywords": [
+        "send",
+        "broadcast",
+        "email",
+        "tag"
+      ],
+      "related": [
+        "reach-engage-send-sms",
+        "reach-mailchimp-send"
+      ]
+    },
+    {
+      "key": "reach-engage-send-sms",
+      "title": "Send an SMS to a tag",
+      "screen": "marketing/engage/sms",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Send approved SMS content to everyone with a tag who agreed to SMS.",
+      "steps": [
+        "Open **Engage** and the **SMS** section.",
+        "Optional: open **Check an SMS's length before writing it up** and type a message to see its length.",
+        "Choose the **Approved SMS** and **Send to people tagged**.",
+        "Select **Check who gets it**, then **Send SMS** and confirm."
+      ],
+      "tips": [
+        "The sender name and Reply STOP to opt out are added for you. Up to 2 SMS (306 characters).",
+        "With no SMS provider connected, the send is recorded as simulated, not delivered."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i send a text message to customers",
+        "how long can an sms be"
+      ],
+      "keywords": [
+        "sms",
+        "text message",
+        "306 characters"
+      ],
+      "related": [
+        "reach-engage-send-email"
+      ]
+    },
+    {
+      "key": "reach-engage-sequence-create",
+      "title": "Create an email sequence",
+      "screen": "marketing/engage/sequences",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Chain approved emails with delays, for example a welcome series.",
+      "steps": [
+        "Open **Engage** and **Sequences**, then select **New sequence**.",
+        "Enter a **Name**.",
+        "Under **Who joins** pick **People with a tag**, **Leads at a stage (with email consent)** or **Practices at a trial stage**.",
+        "Add the steps: choose each **Step N email** and set **Days after joining** (first step) or **Days after the last step**. Use **Add a step** (up to 20).",
+        "Select **Save as draft**, then **Start** it from the list."
+      ],
+      "tips": [
+        "Steps cannot change once people have joined.",
+        "People leave when they unsubscribe, lose consent or become a customer."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i set up a drip campaign",
+        "how do i create a welcome email series"
+      ],
+      "keywords": [
+        "sequence",
+        "drip",
+        "automation",
+        "welcome series"
+      ],
+      "related": [
+        "reach-engage-sequence-run"
+      ]
+    },
+    {
+      "key": "reach-engage-sequence-run",
+      "title": "Start, pause or run sequences now",
+      "screen": "marketing/engage/sequences",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Control a sequence and trigger the sending loop by hand.",
+      "steps": [
+        "Open **Sequences**.",
+        "On a sequence select **Start** (or **Resume**) or **Pause**.",
+        "To process due emails straight away, select **Run now**. A note shows how many joined, were sent, stopped or finished."
+      ],
+      "tips": [
+        "Sequences are processed every 15 minutes anyway.",
+        "A step marked **Needs approval** has content that is not approved yet."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i pause a sequence",
+        "run sequence now"
+      ],
+      "keywords": [
+        "pause",
+        "resume",
+        "run now"
+      ],
+      "related": [
+        "reach-engage-sequence-create"
+      ]
+    },
+    {
+      "key": "reach-engage-review-request",
+      "title": "Ask people for Google reviews",
+      "screen": "marketing/engage/reviews",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Send the same honest review request to everyone with a tag.",
+      "steps": [
+        "Open **Engage** and **Reviews**.",
+        "Under **Ask for reviews** choose **Send by** **Email** or **SMS**.",
+        "Choose the **Approved email request** (or SMS) and **Ask people tagged**.",
+        "Fix any wording problems listed, then select **Check who gets it**.",
+        "Select **Send request** and confirm."
+      ],
+      "tips": [
+        "No incentives, and no asking only happy customers: Google does not allow it.",
+        "Nobody is asked more than once in 90 days.",
+        "The review link is added for you. If it is missing, an Admin sets the Google place or review link on the server."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i ask customers for a review",
+        "can i offer a discount for reviews"
+      ],
+      "keywords": [
+        "review request",
+        "google reviews",
+        "90 days"
+      ],
+      "related": [
+        "reach-engage-review-reply-draft"
+      ]
+    },
+    {
+      "key": "reach-engage-review-reply-draft",
+      "title": "Draft a reply to a Google review",
+      "screen": "marketing/engage/reviews",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "AI drafts a reply that you copy, edit and post on Google yourself.",
+      "steps": [
+        "Open **Engage** and **Reviews**. Select **Check now** to refresh.",
+        "On a review select **Draft a reply**.",
+        "Edit the draft, then select **Copy**.",
+        "Select **Open on Google** and paste it there."
+      ],
+      "tips": [
+        "Nothing is posted from this screen. To approve and send replies from the Back Office, use Google Business Profile when it is switched on.",
+        "Sample reviews show a **Sample** badge and have no draft button."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i reply to a google review"
+      ],
+      "keywords": [
+        "review reply",
+        "draft",
+        "google"
+      ],
+      "related": [
+        "reach-local-reply-review"
+      ]
+    },
+    {
+      "key": "reach-emailsend-create",
+      "title": "Create an email send",
+      "screen": "marketing/campaigns",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Set up one email or SMS to a leads or customers audience, using approved content.",
+      "steps": [
+        "Open **Email sends** and select **New email send**.",
+        "Enter a **Name** and choose the **Channel**.",
+        "Choose **Content (approved)** and optionally **Schedule (optional)**.",
+        "For email or SMS pick the **Audience**: **Leads** (tick lead statuses, **Suburb**, **State**) or **Customers** (**Plan code**), and optionally **Specialty**.",
+        "Select **Save campaign**."
+      ],
+      "tips": [
+        "Leads marked do-not-contact are never included.",
+        "Whole campaigns are planned in the Campaigns tab. This tab is for a single send."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i create an email campaign",
+        "email send to leads"
+      ],
+      "keywords": [
+        "email send",
+        "audience",
+        "leads",
+        "customers"
+      ],
+      "related": [
+        "reach-emailsend-preview-send"
+      ]
+    },
+    {
+      "key": "reach-emailsend-preview-send",
+      "title": "Check who would get an email send and record it",
+      "screen": "marketing/campaigns",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Run the Spam Act checks and see who is included. Send here records the send; it does not deliver.",
+      "steps": [
+        "Open the email send.",
+        "Select **Who would get this?** to see **Included** and **Left out** with reasons and the footer added to every message.",
+        "Check the **Checks before it can go out** list. All must pass.",
+        "Select **Send (record only)** and confirm with **Run checks and record**.",
+        "Use **Edit** to change it or **Cancel campaign** to stop it for good."
+      ],
+      "tips": [
+        "Sending from this tab only records who it would go to ('recorded, not sent'). To deliver real emails use Engage → Send email, or Mailchimp.",
+        "Only draft and scheduled sends can be edited or sent."
+      ],
+      "faqs": [
+        {
+          "q": "Why did nothing arrive?",
+          "a": "This tab is record-only. Use Engage or Mailchimp to deliver."
+        }
+      ],
+      "questions": [
+        "did my email send go out",
+        "how do i send an email campaign",
+        "what is record only"
+      ],
+      "keywords": [
+        "dry run",
+        "record only",
+        "spam act",
+        "preview"
+      ],
+      "related": [
+        "reach-engage-send-email"
+      ]
+    },
+    {
+      "key": "reach-mailchimp-sync",
+      "title": "Sync the audience to Mailchimp",
+      "screen": "marketing/mailchimp",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Push subscribers with recorded email consent to the Mailchimp audience.",
+      "steps": [
+        "Open **Mailchimp**. If it says it is not connected, an Admin adds the API key and audience ID in Settings → Mailchimp.",
+        "Check the **Audience** card for member counts and the last sync.",
+        "Select **Sync audience now**."
+      ],
+      "tips": [
+        "Only people with recorded email consent are added. Nobody unsubscribed or bounced is resubscribed.",
+        "If a webhook warning shows, unsubscribes made in Mailchimp will not reach the Back Office until it is set up."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i sync mailchimp",
+        "mailchimp not connected"
+      ],
+      "keywords": [
+        "mailchimp",
+        "sync",
+        "audience"
+      ],
+      "related": [
+        "reach-mailchimp-send"
+      ]
+    },
+    {
+      "key": "reach-mailchimp-send",
+      "title": "Send a broadcast through Mailchimp",
+      "screen": "marketing/mailchimp",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Send approved email content to a tag through Mailchimp and follow its results.",
+      "steps": [
+        "Open **Mailchimp**.",
+        "In **Send a broadcast through Mailchimp** choose the **Approved email** and **To everyone tagged**.",
+        "Optional: add a **Second subject for an A/B test (optional)**.",
+        "Select **Check who gets it**.",
+        "Select **Send through Mailchimp** and confirm with **Send**.",
+        "Later, in the **Campaigns** table, select **Update report** to refresh opens, clicks, bounces and unsubscribes."
+      ],
+      "tips": [
+        "Reports refresh every 6 hours for 30 days.",
+        "Broadcasts only go through Mailchimp when **Send broadcasts through Mailchimp** is on in Settings; otherwise they go from the Back Office."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i send a mailchimp campaign",
+        "mailchimp open rates"
+      ],
+      "keywords": [
+        "mailchimp",
+        "broadcast",
+        "report"
+      ],
+      "related": [
+        "reach-mailchimp-sync"
+      ]
+    },
+    {
+      "key": "reach-reviewhistory-mark-replied",
+      "title": "Mark a Google review as replied",
+      "screen": "marketing/review-history",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": true,
+      "summary": "Track which reviews you have answered on Google.",
+      "steps": [
+        "Open **Review history** and pick a **Period**.",
+        "Find reviews with a **New** badge and no reply.",
+        "Select **Open on Google** and reply there.",
+        "Back here, select **Mark as replied**. Use **Mark as not replied** to undo."
+      ],
+      "tips": [
+        "The **New, not replied** tile counts new reviews with no reply recorded.",
+        "The trend charts appear after two daily checks. If Google reviews are not connected, history builds from the first check."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i see google review history",
+        "which reviews need a reply"
+      ],
+      "keywords": [
+        "reviews",
+        "rating",
+        "replied",
+        "trend"
+      ],
+      "related": [
+        "reach-reviewhistory-sentiment"
+      ]
+    },
+    {
+      "key": "reach-reviewhistory-sentiment",
+      "title": "Label review sentiment with AI",
+      "screen": "marketing/review-history",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "AI marks each review positive, neutral, negative or mixed.",
+      "steps": [
+        "Open **Review history**.",
+        "Select **Label sentiment with AI**.",
+        "Read the badge on each review. It says it was labelled by AI."
+      ],
+      "tips": [
+        "Labels are a guide. Read the review itself."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i see negative reviews"
+      ],
+      "keywords": [
+        "sentiment",
+        "ai",
+        "negative"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-seo-register-site",
+      "title": "Register a site for SEO audits",
+      "screen": "marketing/seo/sites",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": true,
+      "summary": "Only registered sites can be audited or used for backlink checks.",
+      "steps": [
+        "Open **SEO** and the **Sites** section.",
+        "Under **Register a site** enter a **Name** and the **Address** (for example https://kavanii.com.au).",
+        "Select **Register**."
+      ],
+      "tips": [
+        "Add your own websites only.",
+        "**Remove** deletes the site's findings, suggestions and backlinks too.",
+        "Registering is disabled while SEO work is paused."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a website to seo",
+        "no sites registered yet"
+      ],
+      "keywords": [
+        "site",
+        "register",
+        "website",
+        "domain"
+      ],
+      "related": [
+        "reach-seo-run-audit"
+      ]
+    },
+    {
+      "key": "reach-seo-run-audit",
+      "title": "Run an SEO audit",
+      "screen": "marketing/seo/audit",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": true,
+      "summary": "Crawl a registered site and list what is wrong, by severity.",
+      "steps": [
+        "Open **SEO** and **Audit & findings**. Pick the **Site** if you have more than one.",
+        "Select **Run audit** (or **Run audit again**). It usually takes under a minute. Stay on the page.",
+        "Read the findings, grouped by problem and sorted High, Medium, Low. Use the **Finding status** and **Severity** chips to filter."
+      ],
+      "tips": [
+        "It reads up to 50 pages of that site only, follows robots.txt, waits between pages and does not run JavaScript.",
+        "In sample mode a yellow note says audits use a demo site, and findings are marked Sample.",
+        "The audit is blocked while SEO work is paused."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i run an seo audit",
+        "audit my website"
+      ],
+      "keywords": [
+        "audit",
+        "crawl",
+        "findings",
+        "severity"
+      ],
+      "related": [
+        "reach-seo-dismiss-finding",
+        "reach-seo-review-recommendations"
+      ]
+    },
+    {
+      "key": "reach-seo-dismiss-finding",
+      "title": "Dismiss or reopen an SEO finding",
+      "screen": "marketing/seo/audit",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Hide a finding you have decided to accept, with a reason.",
+      "steps": [
+        "Open **Audit & findings** and find the finding.",
+        "Select **Dismiss**, type **Why dismiss it?** (for example the page is meant to be hidden) and select **Dismiss**.",
+        "To bring it back, switch to **Dismissed** and select **Reopen**."
+      ],
+      "tips": [
+        "**Resolved** findings are ones not seen in the latest audit."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i ignore an seo issue"
+      ],
+      "keywords": [
+        "dismiss",
+        "reopen",
+        "ignore"
+      ],
+      "related": [
+        "reach-seo-run-audit"
+      ]
+    },
+    {
+      "key": "reach-seo-review-recommendations",
+      "title": "Review SEO suggestions",
+      "screen": "marketing/seo/recommendations",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Approve, edit or reject drafted titles, descriptions and headings.",
+      "steps": [
+        "Open **Recommendations** and keep **To review** selected.",
+        "If there is nothing yet, select **Draft suggestions** (needs AI connected and an audit).",
+        "Compare **Now** with **Suggested**. Select **Approve**, **Edit** (then **Save**) or **Reject**.",
+        "On a page with several, **Approve all N** approves them together."
+      ],
+      "tips": [
+        "Suggestions are checked for length, plain text and claims we cannot back up like best or #1.",
+        "Nothing changes on the website. Approved changes are exported for your web team."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve seo suggestions",
+        "draft suggestions button is disabled"
+      ],
+      "keywords": [
+        "recommendations",
+        "title",
+        "meta description",
+        "approve"
+      ],
+      "related": [
+        "reach-seo-export-changes"
+      ]
+    },
+    {
+      "key": "reach-seo-export-changes",
+      "title": "Export approved SEO changes for the web team",
+      "screen": "marketing/seo/recommendations",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Download the approved changes as a CSV change list.",
+      "steps": [
+        "Open **Recommendations** and select **Approved**.",
+        "Select **Export approved changes (CSV)**. A file downloads.",
+        "Send it to whoever updates the website. Use **Download CSV again** if needed."
+      ],
+      "tips": [
+        "Exported changes are marked **Exported** and will not appear in the next export.",
+        "Sample changes are never exported."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i export seo changes",
+        "where do approved seo changes go"
+      ],
+      "keywords": [
+        "export",
+        "csv",
+        "change list"
+      ],
+      "related": [
+        "reach-seo-review-recommendations"
+      ]
+    },
+    {
+      "key": "reach-seo-pause-mode",
+      "title": "Pause SEO work or switch it to auto",
+      "screen": "marketing/seo/overview",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Control whether the SEO agent runs by itself.",
+      "steps": [
+        "Open **SEO** and **Overview**. Under **How the agent works** use **Pause** (confirm) or **Resume**.",
+        "Pick **Mode**: **Manual** (runs only when you press a button) or **Auto** (audits, drafts and checks backlinks overnight).",
+        "In Auto set **How often** (Daily or Weekly) and **Drafted changes**: **Draft only** or **Auto-approve gaps**.",
+        "Select **Run now** to run everything straight away.",
+        "Optionally fill in **About the brand** and select **Save**."
+      ],
+      "tips": [
+        "While paused nothing runs, by hand or automatically.",
+        "Auto-approve gaps only covers missing titles and descriptions. Headings, keywords and sample items are never approved automatically.",
+        "Automatic actions show in the audit log as auto-seo."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i pause seo",
+        "how do i turn on auto seo"
+      ],
+      "keywords": [
+        "pause",
+        "auto",
+        "mode",
+        "run now"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-seo-opportunities",
+      "title": "Find search opportunities",
+      "screen": "marketing/seo/opportunities",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Use real Search Console data to find pages worth improving before writing anything new.",
+      "steps": [
+        "Open **Opportunities**. If Search Console is not connected, an Admin connects Google in Admin → Settings → Google.",
+        "Select **Fetch latest** to pull new data (daily upkeep also does it).",
+        "Read the lists: **Seen a lot, clicked little**, **Close to page one (average position 4 to 20)**, **Losing clicks** and **Pages competing for the same search**."
+      ],
+      "tips": [
+        "Average position is not a rank. It is the mean across every search the page showed for."
+      ],
+      "faqs": [],
+      "questions": [
+        "which pages should i improve",
+        "pages losing clicks"
+      ],
+      "keywords": [
+        "opportunities",
+        "search console",
+        "striking distance",
+        "ctr"
+      ],
+      "related": [
+        "reach-seo-keyword-register",
+        "reach-seo-refresh-queue"
+      ]
+    },
+    {
+      "key": "reach-seo-keyword-register",
+      "title": "Keep the keyword-to-page register",
+      "screen": "marketing/seo/opportunities",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Record which page should rank for each keyword, so mismatches and competing pages stand out.",
+      "steps": [
+        "Open **Opportunities** and scroll to **Keyword-to-page register**.",
+        "Select **Add keyword**.",
+        "Fill in **Keyword**, **Our page for it** and **Note**, then save.",
+        "Use **Edit** or **Remove** on a row to change it."
+      ],
+      "tips": [
+        "The page Google actually shows comes from Search Console."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i map keywords to pages",
+        "keyword cannibalisation"
+      ],
+      "keywords": [
+        "register",
+        "keyword",
+        "target page"
+      ],
+      "related": [
+        "reach-seo-opportunities"
+      ]
+    },
+    {
+      "key": "reach-seo-technical",
+      "title": "Read the technical SEO report",
+      "screen": "marketing/seo/technical",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "See how deep pages sit and how fast they are on mobile.",
+      "steps": [
+        "Open **Technical**. It needs an audit first, run it in **Audit & findings**.",
+        "Check **Clicks from the home page** for pages buried deep or not linked at all.",
+        "Open **All N pages** for status, links to each page, sitemap and word count.",
+        "Read **Speed and Core Web Vitals (mobile)** for LCP, INP and CLS."
+      ],
+      "tips": [
+        "LCP is poor above 4 seconds, INP above 500 ms and CLS above 0.25."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i check page speed",
+        "what are core web vitals"
+      ],
+      "keywords": [
+        "technical",
+        "core web vitals",
+        "speed",
+        "orphan page"
+      ],
+      "related": [
+        "reach-seo-run-audit"
+      ]
+    },
+    {
+      "key": "reach-seo-refresh-queue",
+      "title": "Queue and track a content refresh",
+      "screen": "marketing/seo/refresh",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Queue pages that are losing clicks, update them, and measure the effect.",
+      "steps": [
+        "Open **Refresh**. Under **Losing clicks** select **Queue refresh** on a page, or use **Queue another page** with its address.",
+        "In **Refresh queue** open the card. Check the **Internal link ideas**.",
+        "Select **Start** when you begin and **Mark refreshed** when done.",
+        "Come back after a full 28-day period to see the **After** figures."
+      ],
+      "tips": [
+        "**Dismiss** takes a page out of the queue.",
+        "A page counts as losing clicks when it lost 30% or more between two 28-day periods."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i refresh old content",
+        "measure content refresh results"
+      ],
+      "keywords": [
+        "refresh",
+        "decay",
+        "queue",
+        "before and after"
+      ],
+      "related": [
+        "reach-seo-opportunities"
+      ]
+    },
+    {
+      "key": "reach-seo-keyword-ideas",
+      "title": "Get and approve keyword ideas",
+      "screen": "marketing/seo/keywords",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Ideas come from real Search Console searches and your brand description. Approving starts tracking.",
+      "steps": [
+        "Open **Keywords** and find **Keyword ideas**.",
+        "Select **Suggest keywords**.",
+        "Use the **To review**, **Approved** and **Rejected** chips. Approve or reject each idea."
+      ],
+      "tips": [
+        "Search volumes are never shown or guessed here.",
+        "Write a short brand description under SEO → Overview → **About the brand** to get better ideas."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i find keyword ideas"
+      ],
+      "keywords": [
+        "keyword ideas",
+        "suggest"
+      ],
+      "related": [
+        "reach-seo-track-keyword"
+      ]
+    },
+    {
+      "key": "reach-seo-track-keyword",
+      "title": "Track a keyword's position",
+      "screen": "marketing/seo/keywords",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Watch a keyword's Search Console position over time.",
+      "steps": [
+        "Open **Keywords** and scroll to **Tracked keywords**.",
+        "Enter the **Keyword** and optionally the **Target page**, then add it.",
+        "Check the trend column. Select **Stop tracking** to remove one."
+      ],
+      "tips": [
+        "Position is saved once a day by the daily upkeep. It is an average, not a rank.",
+        "The **Search Console** section above it shows queries or pages for 28 or 90 days, with the top movers up and down."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i track a keyword"
+      ],
+      "keywords": [
+        "tracked keywords",
+        "position"
+      ],
+      "related": [
+        "reach-seo-keyword-data"
+      ]
+    },
+    {
+      "key": "reach-seo-keyword-data",
+      "title": "See search volume and true rank (DataForSEO)",
+      "screen": "marketing/seo/keywords",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Volume, cost per click, difficulty, intent and where Kavanii really ranks in Google Australia.",
+      "steps": [
+        "Open **Keywords** and find **Keyword data and true rank (DataForSEO)**.",
+        "If it says DataForSEO is not connected, an Admin adds the API login in Admin → Settings → DataForSEO.",
+        "Select **Fetch keyword data** and **Check ranks now**.",
+        "Open a tracked keyword for its rank history. Competitor keywords and the **Backlink gap** are further down."
+      ],
+      "tips": [
+        "Until DataForSEO is connected nothing is estimated."
+      ],
+      "faqs": [],
+      "questions": [
+        "where is search volume",
+        "what is my real google rank"
+      ],
+      "keywords": [
+        "dataforseo",
+        "volume",
+        "cpc",
+        "difficulty",
+        "rank"
+      ],
+      "related": [
+        "reach-seo-track-keyword"
+      ]
+    },
+    {
+      "key": "reach-seo-backlinks",
+      "title": "Find and track backlinks",
+      "screen": "marketing/seo/backlinks",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Move a backlink idea to a live link and keep checking it.",
+      "steps": [
+        "Open **Backlinks**. Pick the **Site**.",
+        "Select **Suggest where to look**, or **Import a list** (addresses or domains, one per line).",
+        "Open an idea, set **Status** to Pursuing, and enter **Page that links to you**, then **Save**.",
+        "Use **Outreach draft** for wording to copy (it is never sent for you). To email a contact from the Back Office use Backlink outreach.",
+        "Select **Check link**. It records whether the link is on that page."
+      ],
+      "tips": [
+        "We never make up websites. Suggestions are kinds of sites to look at.",
+        "Live links are re-checked, and an alert shows if one disappears.",
+        "Tick **Paid or sponsored** for paid links. Google requires rel=\"sponsored\" on them."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i track backlinks",
+        "check if a link is live"
+      ],
+      "keywords": [
+        "backlinks",
+        "link building",
+        "check link"
+      ],
+      "related": [
+        "reach-outreach-start"
+      ]
+    },
+    {
+      "key": "reach-visibility-add-question",
+      "title": "Add a question to track in AI assistants",
+      "screen": "marketing/visibility",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": true,
+      "summary": "Pick the questions people might ask an AI assistant about practice software.",
+      "steps": [
+        "Open **AI search visibility**.",
+        "Type a **New question** (for example best practice management software for physios in Australia) and select **Add question**.",
+        "Or tap one of the **Ideas to start with**.",
+        "Use **Pause** and **Resume** on a question to stop and restart tracking it."
+      ],
+      "tips": [
+        "The Back Office never calls AI search engines itself. You ask and paste."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i track ai search visibility"
+      ],
+      "keywords": [
+        "ai visibility",
+        "chatgpt",
+        "perplexity",
+        "question"
+      ],
+      "related": [
+        "reach-visibility-record-answer"
+      ]
+    },
+    {
+      "key": "reach-visibility-record-answer",
+      "title": "Record an AI assistant's answer",
+      "screen": "marketing/visibility",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Ask the question in an assistant and paste what it said.",
+      "steps": [
+        "Open **AI search visibility** and find the question.",
+        "Use the one-click buttons to ask it in ChatGPT, Perplexity, Copilot or Google (or copy the question).",
+        "Select **Record an answer**, choose the **Assistant**, and paste into **Paste its answer**.",
+        "Save. Mentions of Kavanii and competitors are found automatically.",
+        "Open **Show answers** to read earlier ones."
+      ],
+      "tips": [
+        "The **Kavanii mentioned** percentage and the **By assistant** chart come from the answers you record."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i log an ai answer",
+        "does kavanii appear in chatgpt"
+      ],
+      "keywords": [
+        "record answer",
+        "mention rate",
+        "paste"
+      ],
+      "related": [
+        "reach-visibility-improve"
+      ]
+    },
+    {
+      "key": "reach-visibility-improve",
+      "title": "Get AI suggestions to improve visibility",
+      "screen": "marketing/visibility",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "AI reads the recorded answers and suggests what to publish or change.",
+      "steps": [
+        "Record a few answers first.",
+        "Select **Suggest improvements with AI** under **How to improve visibility**.",
+        "Read the suggestions. They are only ideas."
+      ],
+      "tips": [
+        "The button is off when AI is not connected or no answers are recorded."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i get kavanii mentioned by ai"
+      ],
+      "keywords": [
+        "improve",
+        "suggestions"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-competitor-add",
+      "title": "Add or edit a competitor",
+      "screen": "marketing/competitors",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": true,
+      "summary": "Keep notes on the products practices compare Kavanii with.",
+      "steps": [
+        "Open **Competitors** and select **Add competitor**.",
+        "Fill in **Name**, **Website**, **Segments** and notes on pricing, strengths and weaknesses.",
+        "Save. Use **Edit** later, or **Open** to see the detail.",
+        "Switch between cards and a side-by-side table with the **View** buttons."
+      ],
+      "tips": [
+        "Competitors show how recently they were reviewed, so old notes stand out."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a competitor",
+        "compare competitors"
+      ],
+      "keywords": [
+        "competitor",
+        "pricing",
+        "strengths",
+        "weaknesses"
+      ],
+      "related": [
+        "reach-competitor-brief"
+      ]
+    },
+    {
+      "key": "reach-competitor-brief",
+      "title": "Write an AI research brief on a competitor",
+      "screen": "marketing/competitors",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "AI summarises text you paste, such as their pricing page or your notes.",
+      "steps": [
+        "Open the competitor with **Open**.",
+        "Paste the text into **Paste text to summarise (their pricing page, your notes)**.",
+        "Select **Write AI research brief**.",
+        "Check the brief against your sources."
+      ],
+      "tips": [
+        "The AI only summarises what you paste. The Back Office never browses competitor sites.",
+        "The button is off when AI is not connected."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i research a competitor with ai"
+      ],
+      "keywords": [
+        "research brief",
+        "ai summary"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-outreach-start",
+      "title": "Start backlink outreach",
+      "screen": "marketing/link-outreach",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Draft a first email to a site that could link to Kavanii.",
+      "steps": [
+        "Open **Backlink outreach**.",
+        "Under **Start outreach** choose a **Backlink idea** (from SEO → Backlinks).",
+        "Enter **Contact email (published on their site)** and optionally **Contact name**.",
+        "Select **Draft the email**.",
+        "Edit **Subject** and **Message**, then **Save changes**."
+      ],
+      "tips": [
+        "Only use an email address the site publishes."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i email a site for a backlink"
+      ],
+      "keywords": [
+        "outreach",
+        "link building",
+        "email"
+      ],
+      "related": [
+        "reach-outreach-approve-followup",
+        "reach-seo-backlinks"
+      ]
+    },
+    {
+      "key": "reach-outreach-approve-followup",
+      "title": "Approve, send and follow up an outreach email",
+      "screen": "marketing/link-outreach",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "A person approves every first email. Follow-ups can be drafted, and sent on their own only in autopilot.",
+      "steps": [
+        "Open the outreach card. Save any edits first.",
+        "Select **Approve and send** and confirm with **Send**. The button stays off while edits are unsaved.",
+        "After a week a follow-up is drafted. Or select **Draft a follow-up now**.",
+        "Select **Close** when you are done. Nothing more is sent."
+      ],
+      "tips": [
+        "Up to two follow-ups, 7 days apart. They send by themselves only if Automation → Backlink outreach follow-ups is on autopilot.",
+        "An opt-out line and our sender name are added when sent. Replies are picked up from the mailbox.",
+        "The emergency stop and the unsubscribe list apply."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i send a link outreach email",
+        "follow up on outreach"
+      ],
+      "keywords": [
+        "approve and send",
+        "follow-up",
+        "autopilot"
+      ],
+      "related": [
+        "reach-outreach-start"
+      ]
+    },
+    {
+      "key": "reach-aisignals-crawlers",
+      "title": "Check which AI crawlers the site allows",
+      "screen": "marketing/ai-signals",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "See visits from AI assistants and whether robots.txt lets each AI crawler in.",
+      "steps": [
+        "Open **AI referrals & crawlers**. Pick the period at the top.",
+        "Read the sessions per assistant (ChatGPT, Perplexity, Copilot, Gemini, Claude). It needs Google Analytics connected in Admin → Settings.",
+        "Under **AI crawler access** select **Check robots.txt**.",
+        "Read each crawler's **Verdict**: Allowed, Blocked or Unknown."
+      ],
+      "tips": [
+        "Further down, **AI answer trends** come from answers you record on AI search visibility."
+      ],
+      "faqs": [],
+      "questions": [
+        "is chatgpt allowed to crawl our site",
+        "how many visits come from ai"
+      ],
+      "keywords": [
+        "ai crawlers",
+        "robots.txt",
+        "ai referrals"
+      ],
+      "related": [
+        "reach-aisignals-llms"
+      ]
+    },
+    {
+      "key": "reach-aisignals-llms",
+      "title": "Draft, approve and publish llms.txt",
+      "screen": "marketing/ai-signals",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Publish a plain summary of Kavanii for AI tools, drafted from the brand profile.",
+      "steps": [
+        "Open **AI referrals & crawlers** and go to **llms.txt**.",
+        "Select **Start from the brand profile**, then edit the **Text**.",
+        "Select **Save draft**.",
+        "Someone else selects **Approve**.",
+        "Select **Publish to the website** and confirm."
+      ],
+      "tips": [
+        "The person who saved the draft cannot approve it.",
+        "Publishing needs the website connected and permission to publish."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is llms.txt",
+        "how do i publish llms.txt"
+      ],
+      "keywords": [
+        "llms.txt",
+        "brand profile",
+        "publish"
+      ],
+      "related": [
+        "reach-aisignals-crawlers"
+      ]
+    },
+    {
+      "key": "reach-local-post-update",
+      "title": "Post an update to Google Business Profile",
+      "screen": "marketing/local",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Write an update, have someone else approve it, then publish it on Google.",
+      "steps": [
+        "Open **Google Business Profile**. If it says it is off, an admin switches it on in Admin → Settings → Google Business Profile and connects it.",
+        "Under **Updates** write the **New update**. Optionally pick a **Button** and **Button link**.",
+        "Select **Save draft**.",
+        "Someone else selects **Approve**.",
+        "Select **Publish** and confirm. **Delete** removes a draft."
+      ],
+      "tips": [
+        "Profile performance for 28, 90 or 180 days is at the top.",
+        "A red note means publishing is stopped."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i post on google business profile"
+      ],
+      "keywords": [
+        "gbp",
+        "google post",
+        "update"
+      ],
+      "related": [
+        "reach-local-reply-review"
+      ]
+    },
+    {
+      "key": "reach-local-reply-review",
+      "title": "Reply to a Google review from the Back Office",
+      "screen": "marketing/local",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Draft, approve and send a public reply to a review.",
+      "steps": [
+        "Open **Google Business Profile** and select **Refresh reviews**.",
+        "On a review write the **Reply**, or select **Suggest a reply** for an AI draft.",
+        "Select **Save draft**.",
+        "Someone else selects **Approve** (only offered when the text matches the saved draft).",
+        "Select **Send reply** and confirm. It is posted publicly on Google."
+      ],
+      "tips": [
+        "Always check AI drafts."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i respond to a review"
+      ],
+      "keywords": [
+        "review reply",
+        "approve",
+        "send reply"
+      ],
+      "related": [
+        "reach-reviewhistory-mark-replied"
+      ]
+    },
+    {
+      "key": "reach-dashboard-read",
+      "title": "Read the marketing dashboard",
+      "screen": "marketing/dashboard",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "See progress to the customer target and what marketing brought in for a period.",
+      "steps": [
+        "Open **Dashboard**.",
+        "Choose a **Period** (This month, Last month, Last 30 days, Last 90 days, This quarter, Year to date or Custom with **From** and **To**).",
+        "Read the progress card, then the key numbers: new leads, new customers, cost per lead, cost per customer (CAC), marketing-sourced MRR and ad spend, each against the previous period.",
+        "Use **Funnel** and **Leads by channel** to see where people come from."
+      ],
+      "tips": [
+        "Select **Growth target** or **Results** links on the page for the detail.",
+        "Channels with no source show as unattributed."
+      ],
+      "faqs": [],
+      "questions": [
+        "how is marketing going",
+        "what is cac",
+        "how many leads this month"
+      ],
+      "keywords": [
+        "dashboard",
+        "kpi",
+        "funnel",
+        "cac",
+        "cost per lead"
+      ],
+      "related": [
+        "reach-dashboard-drill",
+        "reach-target-read"
+      ]
+    },
+    {
+      "key": "reach-dashboard-drill",
+      "title": "See the list behind a dashboard number",
+      "screen": "marketing/dashboard",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Select a number to list the leads or customers it counts.",
+      "steps": [
+        "On **Dashboard** select a key number, a **Funnel** stage, or a number in **Leads by channel**.",
+        "Read the list: practice, status, channel, when and MRR.",
+        "Select a name to open the lead or customer. Select **Close** to hide the list."
+      ],
+      "tips": [
+        "The list shows the latest 500."
+      ],
+      "faqs": [],
+      "questions": [
+        "which leads are in this number"
+      ],
+      "keywords": [
+        "drill down",
+        "list"
+      ],
+      "related": [
+        "reach-dashboard-read"
+      ]
+    },
+    {
+      "key": "reach-webinsights-read",
+      "title": "Read website and chat insights",
+      "screen": "marketing/web-insights",
+      "permissions": [
+        "marketing.marketing:view",
+        "marketing.web-insights:view"
+      ],
+      "starter": true,
+      "summary": "Understand website visits and chats: sources, places, who is chatting and what they ask.",
+      "steps": [
+        "Open **Website & chat**.",
+        "Set the filters: period (7 days to 12 months), source, device and type.",
+        "Read the key numbers, then **What to do**, **Where visitors are**, **From visit to lead**, **Where visits come from**, **Who is chatting** and **What they ask about**.",
+        "Select any row, state or number to see the chats behind it.",
+        "Check **Missed opportunities** and select **See all**."
+      ],
+      "tips": [
+        "If a notice says visits are not being counted, tracking is off under Support → Website chat → Privacy and tracking. Chats are still summarised.",
+        "Summaries use rules only if AI summaries are off or not connected.",
+        "Names show only with Marketing view."
+      ],
+      "faqs": [],
+      "questions": [
+        "where do website visitors come from",
+        "what are people asking in website chat",
+        "missed sales chats"
+      ],
+      "keywords": [
+        "website",
+        "chat",
+        "visitors",
+        "insights",
+        "missed opportunities"
+      ],
+      "related": [
+        "reach-visitors-read"
+      ]
+    },
+    {
+      "key": "reach-webinsights-forget",
+      "title": "Forget a person (privacy request)",
+      "screen": "marketing/web-insights",
+      "permissions": [
+        "marketing.scoring:edit",
+        "marketing.oversight:edit"
+      ],
+      "starter": false,
+      "summary": "Remove a person's website chat details and linked visits when they ask.",
+      "steps": [
+        "Open **Website & chat** and scroll to **Privacy request: forget a person**.",
+        "Enter **Their email**.",
+        "Select **Forget this person**.",
+        "If leads share that email, open them from Leads to delete or update them."
+      ],
+      "tips": [
+        "It clears chat details and messages and deletes linked visits. Leads are kept for you to handle by hand."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i delete someones website data",
+        "privacy request website chat"
+      ],
+      "keywords": [
+        "privacy",
+        "forget",
+        "delete data"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-visitors-read",
+      "title": "See who is on the website right now",
+      "screen": "marketing/visitors",
+      "permissions": [
+        "marketing.marketing:view",
+        "marketing.web-insights:view"
+      ],
+      "starter": false,
+      "summary": "Live and last-24-hour visitors with their pages.",
+      "steps": [
+        "Open **Live visitors**. It refreshes every 10 seconds.",
+        "Read **On the site now** (seen in the last few minutes) and **Earlier in the last 24 hours**.",
+        "Select a visit to see **What they did**, any chat and lead, and **Earlier visits**.",
+        "Select **Close** to hide the details."
+      ],
+      "tips": [
+        "Location is approximate (city level) and the network is usually their internet provider. IP addresses are never stored. Bots are left out.",
+        "A name shows only if the visitor gave it in a chat or is linked to a lead.",
+        "If tracking is off, no visits are recorded: turn it on under Support → Website chat → Website intelligence."
+      ],
+      "faqs": [],
+      "questions": [
+        "who is on the website now",
+        "live visitors"
+      ],
+      "keywords": [
+        "live",
+        "visitors",
+        "real time"
+      ],
+      "related": [
+        "reach-webinsights-read"
+      ]
+    },
+    {
+      "key": "reach-target-read",
+      "title": "Check if we are on pace for the customer target",
+      "screen": "marketing/target",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "See customers today against the target, and what is needed each month.",
+      "steps": [
+        "Open **Growth target**.",
+        "Read the status: **On track**, **Behind pace**, **Target reached** or **Target date passed**.",
+        "Check **New customers needed a month** against **At today's pace**, and when the target is reached at this pace.",
+        "Read **This month against what's needed** for leads, marketing-qualified leads, demos, trials and new customers.",
+        "See **Month by month** for the history."
+      ],
+      "tips": [
+        "Needed numbers are estimates worked back from the conversion rates in the plan."
+      ],
+      "faqs": [],
+      "questions": [
+        "are we on track for our customer target",
+        "when will we hit the target"
+      ],
+      "keywords": [
+        "target",
+        "pace",
+        "forecast",
+        "behind"
+      ],
+      "related": [
+        "reach-target-change-plan"
+      ]
+    },
+    {
+      "key": "reach-target-change-plan",
+      "title": "Change the growth target or conversion rates",
+      "screen": "marketing/target",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Set the customer target, the date and the rates the plan uses.",
+      "steps": [
+        "Open **Growth target** and select **Change the plan** under **Plan**.",
+        "Set **Paying customers** and **By** (the date).",
+        "Optionally set each conversion rate and the monthly churn. Leave a rate empty to use your own data.",
+        "Select **Save plan**."
+      ],
+      "tips": [
+        "Each rate shows its source: **From your data**, **Estimate** or **Set here**. Your data is used once there are at least 10 samples.",
+        "The plan shows who last changed it."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i change the customer target",
+        "change the target date"
+      ],
+      "keywords": [
+        "plan",
+        "target",
+        "conversion rate",
+        "churn"
+      ],
+      "related": [
+        "reach-target-read"
+      ]
+    },
+    {
+      "key": "reach-results-read",
+      "title": "See what each campaign brought in",
+      "screen": "marketing/results",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": true,
+      "summary": "Leads, content, emails, SMS and ad spend per campaign, with cost per lead.",
+      "steps": [
+        "Open **Results** and pick a **Period** (30 days, 90 days or 12 months).",
+        "Read the totals, then **By campaign**: leads, MQL+, emails, opened, clicked, SMS, ad spend, per lead and per MQL.",
+        "Check **Leads by source**, **Referral program** and **Spend by platform**."
+      ],
+      "tips": [
+        "Emails and SMS are only counted when the send was linked to a campaign.",
+        "Ad spend comes from the exports you import or sync."
+      ],
+      "faqs": [],
+      "questions": [
+        "which campaign works best",
+        "cost per lead by campaign"
+      ],
+      "keywords": [
+        "results",
+        "campaign",
+        "cost per lead",
+        "mql"
+      ],
+      "related": [
+        "reach-results-import-spend"
+      ]
+    },
+    {
+      "key": "reach-results-import-spend",
+      "title": "Import ad spend from a CSV",
+      "screen": "marketing/results",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Bring in daily ad spend from Google Ads, LinkedIn or Meta, or add spend by hand.",
+      "steps": [
+        "Open **Results** and scroll to **Ad spend**.",
+        "In **Export from** pick the platform. The hint tells you which export to download (a daily breakdown as CSV).",
+        "Choose the **CSV file** and select **Check** to preview it.",
+        "Fix any problems listed, then select the import button.",
+        "To add one day by hand, use **Add spend by hand**: **Platform**, **Day**, **Ad campaign name**, **Spend (A$)** and optional **Our campaign id**."
+      ],
+      "tips": [
+        "Importing replaces earlier rows for the same days.",
+        "Hand-added spend is listed under **Spend added by hand** and can be removed."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add ad spend",
+        "import google ads csv"
+      ],
+      "keywords": [
+        "ad spend",
+        "csv",
+        "import",
+        "manual spend"
+      ],
+      "related": [
+        "reach-results-link-ad-campaign"
+      ]
+    },
+    {
+      "key": "reach-results-link-ad-campaign",
+      "title": "Link an ad campaign to one of our campaigns",
+      "screen": "marketing/results",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "So its spend counts towards cost per lead.",
+      "steps": [
+        "Open **Results** and find **Ad campaigns not linked to a campaign**.",
+        "Paste our campaign's id next to the ad campaign.",
+        "Select the link button. It stays for future imports."
+      ],
+      "tips": [
+        "Copy the id from the campaign's address on the Campaigns tab."
+      ],
+      "faqs": [],
+      "questions": [
+        "unlinked ad campaigns"
+      ],
+      "keywords": [
+        "link",
+        "ad campaign",
+        "unmatched"
+      ],
+      "related": [
+        "reach-results-import-spend"
+      ]
+    },
+    {
+      "key": "reach-results-revenue",
+      "title": "Read revenue and return by channel",
+      "screen": "marketing/results",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "New paying customers, MRR won, ad spend, CAC and first-year ROI.",
+      "steps": [
+        "On **Results** find **Revenue and return**.",
+        "Choose **First touch** or **Last touch** for who gets credit.",
+        "Choose **By channel** or **By campaign**.",
+        "Read **Customers**, **MRR won**, **Ad spend**, **CAC** and **First-year ROI**."
+      ],
+      "tips": [
+        "**Unattributed** customers have no known source."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is the roi of our ads",
+        "first touch vs last touch"
+      ],
+      "keywords": [
+        "roi",
+        "cac",
+        "mrr",
+        "attribution"
+      ],
+      "related": [
+        "reach-results-read"
+      ]
+    },
+    {
+      "key": "reach-analytics-read",
+      "title": "Read website analytics",
+      "screen": "marketing/analytics",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Sessions, users, key events and trial sign-ups from GA4.",
+      "steps": [
+        "Open **Analytics** and pick a **Period** (7, 28 or 90 days).",
+        "Read sessions, users, key events, trial sign-ups and trial conversion.",
+        "Check **Sessions by channel**, **Trial sign-ups by channel** and **Landing pages**."
+      ],
+      "tips": [
+        "If Google Analytics is not connected, a note says what an Admin needs to add in Settings."
+      ],
+      "faqs": [],
+      "questions": [
+        "website traffic",
+        "where do trial sign ups come from"
+      ],
+      "keywords": [
+        "ga4",
+        "sessions",
+        "traffic"
+      ],
+      "related": []
+    },
+    {
+      "key": "reach-ads-read",
+      "title": "Read Google Ads performance",
+      "screen": "marketing/ads",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "Spend, clicks, conversions and cost per trial by campaign. Read only.",
+      "steps": [
+        "Open **Ads** and pick a **Period** (7, 30 or 90 days).",
+        "Read the totals and **Spend by campaign**.",
+        "Use the table for status, clicks, conversions and cost per trial."
+      ],
+      "tips": [
+        "Nothing can be changed here. Proposed changes are on Ad changes."
+      ],
+      "faqs": [],
+      "questions": [
+        "how much did we spend on google ads"
+      ],
+      "keywords": [
+        "google ads",
+        "spend",
+        "cost per trial"
+      ],
+      "related": [
+        "reach-adchanges-approve"
+      ]
+    },
+    {
+      "key": "reach-adchanges-approve",
+      "title": "Approve or reject a Google Ads change",
+      "screen": "marketing/ad-changes",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": true,
+      "summary": "Recommendations (negative keywords, budget changes, pauses) are applied only when you approve them.",
+      "steps": [
+        "Open **Ad changes**. Select **Check Google Ads now** to look for new recommendations.",
+        "Filter by status: **Waiting for approval**, **Applied**, **Failed** or **Rejected**.",
+        "Read the change, the before and after, the reason and the estimated effect.",
+        "Select **Approve and apply** and confirm with **Apply**, or **Reject**. A failed one shows **Try again**."
+      ],
+      "tips": [
+        "The mode is set in Command centre → Automation: **Advisory** (approving is off), **Approval** (a person approves each change) or **Autopilot** (negative keywords within a daily limit; budgets and pauses still need a person).",
+        "If the ads emergency stop is on, nothing can change in Google Ads until it is turned off."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve an ad change",
+        "why is approve not working on ad changes"
+      ],
+      "keywords": [
+        "negative keyword",
+        "budget",
+        "pause",
+        "google ads",
+        "autopilot"
+      ],
+      "related": [
+        "reach-adchanges-settings"
+      ]
+    },
+    {
+      "key": "reach-adchanges-propose",
+      "title": "Propose an ad change by hand",
+      "screen": "marketing/ad-changes",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Suggest a negative keyword, a new daily budget or a pause yourself.",
+      "steps": [
+        "Open **Ad changes** and expand **Propose a change by hand**.",
+        "Choose **Add negative keyword**, **Change daily budget** or **Pause campaign**.",
+        "Enter the **Google Ads campaign ID** and the **Search term (exact match)** or **New daily budget (A$)**, plus a reason.",
+        "Submit. It waits for approval like the recommendations."
+      ],
+      "tips": [
+        "Budget increases are refused if they would take Google Ads daily budgets over the monthly cap."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a negative keyword",
+        "how do i pause a google ads campaign"
+      ],
+      "keywords": [
+        "propose",
+        "negative keyword",
+        "pause"
+      ],
+      "related": [
+        "reach-adchanges-approve"
+      ]
+    },
+    {
+      "key": "reach-adchanges-settings",
+      "title": "Set the ad budget cap and thresholds",
+      "screen": "marketing/ad-changes",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Control when wasted spend is flagged and how much autopilot can do.",
+      "steps": [
+        "Open **Ad changes** and find **Budget cap and thresholds**.",
+        "Set **Monthly ad budget cap (A$)**, **Wasted spend from (A$)**, **And at least (clicks)**, **Autopilot negatives a day** and **Look back (days)**.",
+        "Select the save button.",
+        "Under **Ad spend from other platforms**, select **Sync last 30 days** for a connected platform."
+      ],
+      "tips": [
+        "Cuts and pauses are always allowed under the cap.",
+        "Spend syncs daily for the last 7 days when a platform is connected. The CSV import on Results still works."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i set the ad budget cap"
+      ],
+      "keywords": [
+        "cap",
+        "threshold",
+        "budget",
+        "wasted spend"
+      ],
+      "related": [
+        "reach-adchanges-approve",
+        "reach-results-import-spend"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "Campaign Studio",
+      "meaning": "The four-step tool that makes a draft for each channel of an approved campaign.",
+      "screen": "marketing/programs"
+    },
+    {
+      "term": "Content package",
+      "meaning": "The set of drafts, one per channel, made for a campaign. They can be approved together.",
+      "screen": "marketing/programs"
+    },
+    {
+      "term": "UTM tracking",
+      "meaning": "Labels added to links (utm_source, utm_medium, utm_campaign, utm_content) so visits and leads can be traced to the content that earned them.",
+      "screen": "marketing/board"
+    },
+    {
+      "term": "Queue (simulated)",
+      "meaning": "Queueing approved content records it for delivery. Without a connected network or website it is only recorded in the audit log and nothing is posted.",
+      "screen": "marketing/board"
+    },
+    {
+      "term": "Spam Act checks",
+      "meaning": "Australian rules for commercial email and SMS: consent, who sent it and a working unsubscribe. Every send is checked first.",
+      "screen": "marketing/campaigns"
+    },
+    {
+      "term": "Record only",
+      "meaning": "Send in Email sends checks everything and records who would get the message, without delivering it.",
+      "screen": "marketing/campaigns"
+    },
+    {
+      "term": "Sequence",
+      "meaning": "A chain of approved emails sent a number of days apart to people who join by tag, lead stage or trial stage.",
+      "screen": "marketing/engage/sequences"
+    },
+    {
+      "term": "Tag",
+      "meaning": "A label on a person in the audience, used to choose who gets a send or joins a sequence.",
+      "screen": "marketing/engage/audience"
+    },
+    {
+      "term": "A/B test",
+      "meaning": "Showing different versions of a landing page to different visitors to see which converts better.",
+      "screen": "marketing/ab-tests"
+    },
+    {
+      "term": "Control",
+      "meaning": "Version A of an A/B test. Other versions are compared against it.",
+      "screen": "marketing/ab-tests"
+    },
+    {
+      "term": "Core Web Vitals",
+      "meaning": "Google's page speed measures: LCP (loading), INP (response to clicks) and CLS (layout shifts).",
+      "screen": "marketing/seo/technical"
+    },
+    {
+      "term": "Average position",
+      "meaning": "Search Console's mean position across every search a page showed for. It is not a rank.",
+      "screen": "marketing/seo/opportunities"
+    },
+    {
+      "term": "Backlink",
+      "meaning": "A link to Kavanii from another website. Statuses run Idea, Pursuing, Live, Lost or Skipped.",
+      "screen": "marketing/seo/backlinks"
+    },
+    {
+      "term": "llms.txt",
+      "meaning": "A plain summary of Kavanii published on the website for AI tools to read.",
+      "screen": "marketing/ai-signals"
+    },
+    {
+      "term": "Mention rate",
+      "meaning": "The share of recorded AI assistant answers that mention Kavanii.",
+      "screen": "marketing/visibility"
+    },
+    {
+      "term": "First touch / last touch",
+      "meaning": "Which source gets the credit for a customer: the first one they came from, or the most recent one.",
+      "screen": "marketing/results"
+    },
+    {
+      "term": "Negative keyword",
+      "meaning": "A search term added to Google Ads so ads stop showing for it.",
+      "screen": "marketing/ad-changes"
+    },
+    {
+      "term": "Advisory, Approval, Autopilot (ad changes)",
+      "meaning": "How ad changes are handled: recommendations only; a person approves each change; or negative keywords are added automatically within a daily limit.",
+      "screen": "marketing/ad-changes"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "send real email from email sends",
+        "email send did not arrive"
+      ],
+      "reply": "Send in Email sends only checks and records who would get the message. To deliver email use Engage → Send email or the Mailchimp tab."
+    },
+    {
+      "words": [
+        "add back unsubscribed",
+        "resubscribe someone"
+      ],
+      "reply": "Staff cannot add back someone who unsubscribed. Only they can sign up again."
+    },
+    {
+      "words": [
+        "upload svg",
+        "svg image"
+      ],
+      "reply": "SVG files are not accepted because they can contain scripts. Save the image as PNG, JPEG, GIF or WebP, up to 5 MB."
+    },
+    {
+      "words": [
+        "seo change the website directly",
+        "apply seo changes automatically"
+      ],
+      "reply": "SEO never changes a website. Approve suggestions, export the change list as a CSV and send it to whoever updates the site."
+    },
+    {
+      "words": [
+        "ai search volume estimate",
+        "search volume without dataforseo"
+      ],
+      "reply": "Search volume, cost per click and true rank only appear when DataForSEO is connected in Admin → Settings. Nothing is estimated."
+    },
+    {
+      "words": [
+        "scrape competitor website",
+        "competitor pricing automatically"
+      ],
+      "reply": "The Back Office never browses competitor sites. Paste text such as their pricing page and AI will summarise it."
+    },
+    {
+      "words": [
+        "automatically check chatgpt",
+        "run ai visibility checks automatically"
+      ],
+      "reply": "The Back Office never calls AI search engines itself. Ask the question in the assistant and paste the answer into AI search visibility."
+    },
+    {
+      "words": [
+        "edit queued content",
+        "change a queued post"
+      ],
+      "reply": "Queued and cancelled content cannot be edited."
+    },
+    {
+      "words": [
+        "create google ads campaign",
+        "make a new ad"
+      ],
+      "reply": "Ad changes only covers negative keywords, daily budget changes and pauses on existing Google Ads campaigns. Create ads in Google Ads."
+    },
+    {
+      "words": [
+        "offer discount for reviews",
+        "ask only happy customers for reviews"
+      ],
+      "reply": "Review requests go to everyone with the chosen tag, with no incentives, and nobody is asked more than once in 90 days. Google does not allow review gating."
+    }
+  ]
+}

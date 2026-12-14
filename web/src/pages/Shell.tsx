@@ -23,6 +23,7 @@ import { marketingAreaHref, marketingAreaOf, marketingAreas, marketingTabLabel }
 import { canEditKnowledge } from './knowledgeApi';
 import { Icon, type IconName } from './shellIcons';
 import { GlobalSearch } from './shellSearch';
+import { HelpPanel } from './HelpPanel';
 import { TopMenu } from './shellMenu';
 import { DeskNoticesProvider, NotificationBell } from './notifications';
 import logoWhite from '../assets/kavanii-logo-white.png';
@@ -184,6 +185,20 @@ export function Shell({
   const [closedGroups, setClosedGroups] = useState<GroupId[]>(() => readStored<GroupId[]>(storageKeys.groups, []));
   const [isPhone, setIsPhone] = useState(() => window.matchMedia(phoneQuery).matches);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  // "?" opens Back Office Help anywhere, unless the person is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      e.preventDefault();
+      setHelpOpen((o) => !o);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const mainHeading = useRef<HTMLParagraphElement>(null);
   const nav = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -428,10 +443,18 @@ export function Shell({
                 )}
               </TopMenu>
             )}
-            <a className="top-button help" href="#/knowledge" aria-label="Help: knowledge base">
+            <button
+              type="button"
+              className="top-button help"
+              aria-label="Help: how to use the Back Office"
+              aria-expanded={helpOpen}
+              title="Help (?)"
+              onClick={() => setHelpOpen((o) => !o)}
+            >
               <Icon name="help" size={16} />
               <span className="top-button-text">Help</span>
-            </a>
+            </button>
+            <HelpPanel open={helpOpen} onClose={() => setHelpOpen(false)} />
             <TopMenu
               label={`Your account: ${me.name}, ${me.roleName || roleLabels[me.role]}`}
               buttonClass="top-user"

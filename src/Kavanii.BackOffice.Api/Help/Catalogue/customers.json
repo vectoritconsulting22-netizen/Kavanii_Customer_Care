@@ -1,0 +1,1661 @@
+{
+  "area": "Overview & customers",
+  "screens": [
+    {
+      "route": "home",
+      "label": "Home",
+      "purpose": "Your landing page. Tiles show revenue, trials and support at a glance, plus what needs attention, the growth target and the strategy scorecard. What you see depends on your role.",
+      "permissions": [],
+      "guides": [
+        "cust-home-read-dashboard",
+        "cust-home-needs-attention",
+        "cust-home-kavanii-connection"
+      ]
+    },
+    {
+      "route": "insights",
+      "label": "Ask & insights",
+      "purpose": "Ask plain-English questions about live Back Office figures (customers, trials, support and, if your role allows, revenue), and see customer health, the revenue forecast and who to follow up. Ask answers come from the Back Office's own current data through fixed, read-only look-ups.",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "guides": [
+        "cust-ask-question",
+        "cust-ask-not-working"
+      ]
+    },
+    {
+      "route": "insights/ask",
+      "label": "Ask",
+      "purpose": "Type a question and get an answer worked out from live Back Office figures (customers, trials, support, revenue if your role sees money). Answers cite the figures used. Questions and answers aren't kept.",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "guides": [
+        "cust-ask-question",
+        "cust-ask-not-working"
+      ]
+    },
+    {
+      "route": "insights/health",
+      "label": "Customer health",
+      "purpose": "Every active customer scored out of 100, lowest first, with the reasons and suggested next steps.",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "guides": [
+        "cust-health-review",
+        "cust-health-explain-ai"
+      ]
+    },
+    {
+      "route": "insights/forecast",
+      "label": "Forecast",
+      "purpose": "A plain model of monthly recurring revenue (ex GST) for the coming months, built from assumptions you can see. Only shown to roles that can see revenue.",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "guides": [
+        "cust-forecast-read",
+        "cust-forecast-edit-assumptions"
+      ]
+    },
+    {
+      "route": "insights/follow-ups",
+      "label": "Follow-ups",
+      "purpose": "Trials, at-risk customers and leads worth contacting next, with a short email drafted for you to edit and send yourself. Nothing is sent from here.",
+      "permissions": [
+        "trials.trials:edit"
+      ],
+      "guides": [
+        "cust-followup-draft-email"
+      ]
+    },
+    {
+      "route": "insights/ai",
+      "label": "AI settings & usage",
+      "purpose": "Read-only view of which AI providers are connected, which features are on, and token use this month. Settings live in the server configuration.",
+      "permissions": [
+        "admin.ai:view"
+      ],
+      "guides": [
+        "cust-ai-usage"
+      ]
+    },
+    {
+      "route": "customers",
+      "label": "Customers",
+      "purpose": "Every Kavanii practice. Search and filter the list, then open a customer to see its contacts, subscription, trial, tickets, timeline and notes in one place (the Customer 360).",
+      "permissions": [
+        "customers.records:view"
+      ],
+      "guides": [
+        "cust-find-customer",
+        "cust-my-customers",
+        "cust-open-customer-360",
+        "cust-edit-profile",
+        "cust-add-contact",
+        "cust-archive-contact",
+        "cust-add-note",
+        "cust-reset-practice-password",
+        "cust-link-referral"
+      ]
+    },
+    {
+      "route": "trials",
+      "label": "Trials",
+      "purpose": "Practices trying Kavanii free, without a card. Three tabs: Trials (board or list), My tasks, and Website sign-ups. Nobody is charged until they subscribe in Stripe Checkout.",
+      "permissions": [
+        "trials.trials:view"
+      ],
+      "guides": [
+        "cust-trials-find-who-to-call",
+        "cust-trials-assign-rep",
+        "cust-trials-extend",
+        "cust-trials-send-subscribe-link",
+        "cust-trials-record-progress",
+        "cust-trials-my-tasks",
+        "cust-trials-website-signups",
+        "cust-trials-recently-expired"
+      ]
+    },
+    {
+      "route": "revenue",
+      "label": "Revenue analytics",
+      "purpose": "Monthly recurring revenue (before GST): where it came from, where it went, and how well customers are kept. Tabs: Overview, Movements, Cohorts, and Settings (or Methods if you can't edit).",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "guides": [
+        "cust-revenue-choose-period",
+        "cust-revenue-read-overview",
+        "cust-revenue-movements",
+        "cust-revenue-cohorts",
+        "cust-revenue-download",
+        "cust-revenue-settings"
+      ]
+    },
+    {
+      "route": "retention",
+      "label": "Retention",
+      "purpose": "Paying customers who might leave, with a risk score, the warning signs, what to do, and retention offers (with approval for larger ones).",
+      "permissions": [
+        "customers.retention:view"
+      ],
+      "guides": [
+        "cust-retention-review-at-risk",
+        "cust-retention-make-offer",
+        "cust-retention-approve-offer",
+        "cust-retention-offer-outcome",
+        "cust-retention-check-now"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "cust-home-read-dashboard",
+      "title": "Read the Home dashboard",
+      "screen": "home",
+      "permissions": [],
+      "starter": true,
+      "summary": "Home shows tiles for revenue, trials and support, and each tile opens the list behind it.",
+      "steps": [
+        "Open **Home** from the menu.",
+        "Read the big tiles at the top. Roles that can see revenue get **MRR**, **ARR**, **Active trials** and **Open tickets**. Other roles get trials and support tiles only.",
+        "Select a tile to open the list behind it.",
+        "Under them, check **Failed payments**, **Churn, 30 days**, **Trial conversion, 90 days** and **GST this quarter** if you see them.",
+        "Select **Refresh** at the bottom to reload the figures. The line above it shows when they were last updated."
+      ],
+      "tips": [
+        "Select **Find a customer** at the top to jump to the Customers list.",
+        "Open **How these are worked out** (revenue roles only) for how MRR, churn and trial conversion are counted.",
+        "Churn and trial conversion are marked approx. because they are estimated from recent history."
+      ],
+      "faqs": [
+        {
+          "q": "Why don't I see MRR on Home?",
+          "a": "Money figures only show for roles that can see revenue. You still get trials and support tiles."
+        },
+        {
+          "q": "Why does Home say the dashboard isn't part of my role?",
+          "a": "Your role doesn't include customer records. Use the menu to get to the pages you do have."
+        }
+      ],
+      "questions": [
+        "what do the tiles on home mean",
+        "how do i see mrr",
+        "where is the dashboard"
+      ],
+      "keywords": [
+        "dashboard",
+        "home",
+        "tiles",
+        "mrr",
+        "arr",
+        "overview"
+      ],
+      "related": [
+        "cust-home-needs-attention"
+      ]
+    },
+    {
+      "key": "cust-home-needs-attention",
+      "title": "Work through the Needs attention list",
+      "screen": "home",
+      "permissions": [],
+      "starter": false,
+      "summary": "The Needs attention card lists things staff should look at today, each linking to the right page.",
+      "steps": [
+        "Open **Home** and find the **Needs attention** card.",
+        "Read each line. The number on the right is how many items it covers.",
+        "Select a line to open the page where you can deal with it.",
+        "Come back and select **Refresh** to see the list shrink."
+      ],
+      "tips": [
+        "When nothing needs a look, the card shows **All clear**."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is needs attention on home",
+        "what should i do first today"
+      ],
+      "keywords": [
+        "attention",
+        "to do",
+        "alerts",
+        "todo"
+      ],
+      "related": [
+        "cust-home-read-dashboard"
+      ]
+    },
+    {
+      "key": "cust-home-kavanii-connection",
+      "title": "Check the connection to Kavanii",
+      "screen": "home",
+      "permissions": [
+        "admin.integrations:view"
+      ],
+      "starter": false,
+      "summary": "The Connection to Kavanii card tells you whether the Back Office can reach Kavanii.",
+      "steps": [
+        "Open **Home** and scroll to **Connection to Kavanii**.",
+        "Read the badge: **Connected**, **Not set up** or **Can't reach Kavanii**.",
+        "Select **Check again** to test it now.",
+        "If it can't connect, read the message under the badge and pass it to an Admin."
+      ],
+      "tips": [
+        "The card only shows for staff who can view connections."
+      ],
+      "faqs": [],
+      "questions": [
+        "is the back office connected to kavanii",
+        "kavanii connection failed"
+      ],
+      "keywords": [
+        "connection",
+        "kavanii",
+        "reachable",
+        "sync"
+      ],
+      "related": []
+    },
+    {
+      "key": "cust-ask-question",
+      "title": "Ask a question about live figures",
+      "screen": "insights/ask",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "starter": true,
+      "summary": "Ask answers plain-English questions from the Back Office's current data, using fixed read-only look-ups.",
+      "steps": [
+        "Open **Ask & insights**. The **Ask** tab opens first.",
+        "Select a suggested question, or type your own in the box (up to 500 characters).",
+        "Select **Ask**.",
+        "Read the answer. Under it, **Figures used** shows each number and the look-up it came from, and **Looked up** lists which data was checked.",
+        "Ask a follow-up the same way. The conversation stays on this screen only."
+      ],
+      "tips": [
+        "Answers are worked out from live figures, so they change as the data changes.",
+        "Check anything important before acting on it.",
+        "If your role can't see money, it won't give revenue, MRR or prices.",
+        "Questions and answers aren't kept."
+      ],
+      "faqs": [
+        {
+          "q": "Can Ask change anything?",
+          "a": "No. It only reads data through fixed look-ups."
+        },
+        {
+          "q": "What can I ask about?",
+          "a": "Customers, trials, support tickets, failed payments, customer health and at-risk customers, plus revenue if your role sees money."
+        }
+      ],
+      "questions": [
+        "how do i ask the back office a question",
+        "ask about live figures",
+        "which trials end this week"
+      ],
+      "keywords": [
+        "ask",
+        "question",
+        "ai",
+        "chat",
+        "figures",
+        "insights"
+      ],
+      "related": [
+        "cust-ask-not-working",
+        "cust-health-review"
+      ]
+    },
+    {
+      "key": "cust-ask-not-working",
+      "title": "Ask says it needs an approved AI service",
+      "screen": "insights/ask",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "starter": false,
+      "summary": "Questions read customer records, so they can only go to the Australian-hosted AI service.",
+      "steps": [
+        "Open **Ask & insights** and read the message on the **Ask** tab.",
+        "If it says **Ask needs an approved AI service**, ask an Admin to set up the Australian-hosted AI service (Amazon Bedrock in Sydney) in the server settings.",
+        "In the meantime use **Customer health**, **Forecast** and **Follow-ups**, which work without AI."
+      ],
+      "tips": [
+        "Admins can check the state on the **AI settings & usage** tab."
+      ],
+      "faqs": [],
+      "questions": [
+        "why can't i use ask",
+        "ask needs an approved ai service"
+      ],
+      "keywords": [
+        "ask unavailable",
+        "bedrock",
+        "ai not connected",
+        "australian hosted"
+      ],
+      "related": [
+        "cust-ai-usage"
+      ]
+    },
+    {
+      "key": "cust-health-review",
+      "title": "Review customer health scores",
+      "screen": "insights/health",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "starter": false,
+      "summary": "Customer health ranks every active customer by risk, with reasons and next steps.",
+      "steps": [
+        "Open **Ask & insights** and select the **Customer health** tab.",
+        "Use the buttons **At risk**, **Watch**, **Healthy** or **Everyone** to choose who to show. It opens on **At risk**.",
+        "Read each card: the score out of 100, the coloured band, and the reasons with points lost.",
+        "Select **Suggested next steps** to see what to do. The first three cards open automatically.",
+        "Select the practice name to open its Customer 360."
+      ],
+      "tips": [
+        "Every customer starts at 100 and loses points for warning signs such as payment trouble, a scheduled cancellation, many or serious tickets, low satisfaction, slow onboarding or going quiet.",
+        "70 and over is healthy, 40 to 69 is worth watching, under 40 is at risk.",
+        "The change shown is since last night."
+      ],
+      "faqs": [],
+      "questions": [
+        "how is customer health calculated",
+        "who is at risk",
+        "what does the health score mean"
+      ],
+      "keywords": [
+        "health",
+        "score",
+        "at risk",
+        "watch",
+        "healthy"
+      ],
+      "related": [
+        "cust-health-explain-ai",
+        "cust-retention-review-at-risk"
+      ]
+    },
+    {
+      "key": "cust-health-explain-ai",
+      "title": "Get an AI explanation of a health score",
+      "screen": "insights/health",
+      "permissions": [
+        "customers.insights:view"
+      ],
+      "starter": false,
+      "summary": "On a customer's health card you can ask AI to explain the score in plain words.",
+      "steps": [
+        "Open the **Customer health** tab.",
+        "Open **Suggested next steps** on the card you want.",
+        "Select **Explain with AI**.",
+        "Read the explanation that appears in the card."
+      ],
+      "tips": [
+        "The button only shows when AI is connected."
+      ],
+      "faqs": [],
+      "questions": [
+        "explain this health score",
+        "why is this customer at risk"
+      ],
+      "keywords": [
+        "explain",
+        "ai",
+        "health"
+      ],
+      "related": [
+        "cust-health-review"
+      ]
+    },
+    {
+      "key": "cust-forecast-read",
+      "title": "Read the revenue forecast",
+      "screen": "insights/forecast",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": false,
+      "summary": "The forecast projects MRR (ex GST) month by month from the assumptions shown.",
+      "steps": [
+        "Open **Ask & insights** and select the **Forecast** tab.",
+        "Read **MRR today** and the tiles for how much MRR will be in a few months, with the change.",
+        "Check the **MRR by month (ex GST)** bars.",
+        "Open **Month by month: what moves the number** to see churn, cancellations, legacy prices ending, trials converting, new trials and any price change.",
+        "Read the **Assumptions** card. Each one is marked **Edited**, **From the data** or **Default (not enough data yet)**."
+      ],
+      "tips": [
+        "The Forecast tab only shows for roles that can see revenue."
+      ],
+      "faqs": [],
+      "questions": [
+        "what will mrr be next quarter",
+        "how does the forecast work"
+      ],
+      "keywords": [
+        "forecast",
+        "projection",
+        "mrr",
+        "prediction"
+      ],
+      "related": [
+        "cust-forecast-edit-assumptions"
+      ]
+    },
+    {
+      "key": "cust-forecast-edit-assumptions",
+      "title": "Change the forecast assumptions",
+      "screen": "insights/forecast",
+      "permissions": [
+        "billing.forecast:edit"
+      ],
+      "starter": false,
+      "summary": "Staff with forecast permission can override any assumption and the forecast recalculates.",
+      "steps": [
+        "Open the **Forecast** tab and select **Edit assumptions**.",
+        "Type a number in each assumption you want to override. Average new MRR is entered in dollars.",
+        "Leave a box empty to use what the data shows. The box shows the data value as a hint.",
+        "Select **Save and recalculate**."
+      ],
+      "tips": [
+        "Select **Cancel** to leave without saving.",
+        "The card shows who last edited the assumptions and when."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i edit forecast assumptions",
+        "change churn assumption"
+      ],
+      "keywords": [
+        "assumptions",
+        "forecast",
+        "edit",
+        "override"
+      ],
+      "related": [
+        "cust-forecast-read"
+      ]
+    },
+    {
+      "key": "cust-followup-draft-email",
+      "title": "Draft a follow-up email",
+      "screen": "insights/follow-ups",
+      "permissions": [
+        "trials.trials:edit"
+      ],
+      "starter": false,
+      "summary": "Follow-ups suggests who to contact and drafts an email for you to edit and send yourself.",
+      "steps": [
+        "Open **Ask & insights** and select the **Follow-ups** tab.",
+        "Under **Suggested next actions**, read the **Why** and **Next** lines for each practice or lead.",
+        "Select **Draft an email**.",
+        "In the draft, select **Edit**, change the **Subject** and **Email**, then **Save changes**.",
+        "Select **Copy to send yourself** and paste it into your own email.",
+        "Select **I've sent it** when done, or **Dismiss** to drop it."
+      ],
+      "tips": [
+        "Nothing is sent from the Back Office.",
+        "Drafts waiting for you stay listed at the top. They are marked **AI draft** or **Template**.",
+        "If AI isn't connected, drafts start from a plain template."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i write a follow up email",
+        "who should i contact next"
+      ],
+      "keywords": [
+        "follow up",
+        "email draft",
+        "sales",
+        "outreach"
+      ],
+      "related": [
+        "cust-trials-find-who-to-call"
+      ]
+    },
+    {
+      "key": "cust-ai-usage",
+      "title": "See AI providers and token use",
+      "screen": "insights/ai",
+      "permissions": [
+        "admin.ai:view"
+      ],
+      "starter": false,
+      "summary": "A read-only view of AI providers, features and this month's token use.",
+      "steps": [
+        "Open **Ask & insights** and select **AI settings & usage**.",
+        "Check **Australian hosting for customer-sensitive features** is **On**.",
+        "Under **Providers**, see which are **Connected** and which are Australian-hosted.",
+        "Under **Features this month**, see which features are **On** and tokens used against any allowance.",
+        "Scroll to **Calls by feature and provider** for calls, failures and tokens."
+      ],
+      "tips": [
+        "You can't change settings here. They come from the server configuration.",
+        "The usage log keeps token counts and outcomes, never what was asked or answered. Questions asked in Help are kept separately, with personal details removed, for 90 days; the **Help gaps** list in the Help panel shows the ones the guide missed."
+      ],
+      "faqs": [],
+      "questions": [
+        "how much ai have we used",
+        "is ai connected"
+      ],
+      "keywords": [
+        "ai",
+        "tokens",
+        "usage",
+        "providers"
+      ],
+      "related": [
+        "cust-ask-not-working"
+      ]
+    },
+    {
+      "key": "cust-find-customer",
+      "title": "Find a customer",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:view"
+      ],
+      "starter": true,
+      "summary": "Search and filter the Customers list to find a practice.",
+      "steps": [
+        "Open **Customers**.",
+        "Type a name, ORG number, contact email or phone in the search box. The list updates as you type.",
+        "Narrow it with the status tiles at the top, or the **Specialty**, **Manager** and **Sort** menus.",
+        "Tick **Group by status** to group rows under each status.",
+        "Select a row to open the customer."
+      ],
+      "tips": [
+        "Each filter you set shows as a pill. Select it to remove it, or **Clear all**.",
+        "Your filters are remembered for this browser tab, so coming back from a customer lands where you were.",
+        "Select a column heading (**Practice**, **ORG**, **Open tickets**) to sort."
+      ],
+      "faqs": [
+        {
+          "q": "The list is empty. Why?",
+          "a": "If nothing is filtered, practices appear after the Kavanii sync, which Billing can run from Subscriptions & billing. Otherwise select **Clear filters**."
+        }
+      ],
+      "questions": [
+        "how do i find a customer",
+        "search for a practice",
+        "look up customer by org number"
+      ],
+      "keywords": [
+        "search",
+        "find",
+        "practice",
+        "org number",
+        "list",
+        "filter"
+      ],
+      "related": [
+        "cust-open-customer-360",
+        "cust-my-customers"
+      ]
+    },
+    {
+      "key": "cust-my-customers",
+      "title": "See only your customers",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:view"
+      ],
+      "starter": false,
+      "summary": "Filter the list to the practices where you are the account manager.",
+      "steps": [
+        "Open **Customers**.",
+        "Select **My customers** at the top right.",
+        "Select **Show everyone's customers** to go back.",
+        "To see someone else's, choose them in the **Manager** menu. **No one yet** shows practices with no account manager."
+      ],
+      "tips": [
+        "Select a person's name in the **Account manager** column to filter to them."
+      ],
+      "faqs": [],
+      "questions": [
+        "show my customers",
+        "which customers have no account manager"
+      ],
+      "keywords": [
+        "account manager",
+        "my customers",
+        "unassigned"
+      ],
+      "related": [
+        "cust-edit-profile"
+      ]
+    },
+    {
+      "key": "cust-open-customer-360",
+      "title": "Use the Customer 360 tabs",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:view"
+      ],
+      "starter": false,
+      "summary": "Open a customer to see everything about it, split across seven tabs.",
+      "steps": [
+        "Open **Customers** and select a practice.",
+        "Read the header: plan, status, owner, account manager and customer since.",
+        "Use the tabs: **Overview**, **Contacts**, **Subscription**, **Trial**, **Tickets**, **Timeline** and **Notes**.",
+        "On **Subscription**, select **Billing page** for invoices, checkout links, legacy prices and cancelling.",
+        "On **Tickets**, select a ticket to open it in the support desk.",
+        "Select **Back to all customers** to return."
+      ],
+      "tips": [
+        "A customer's page can be opened straight to a tab, for example from the Open tickets badge in the list.",
+        "Billing changes, tickets and notes all appear on **Timeline**."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is customer 360",
+        "where do i see a customer's tickets",
+        "where is a customer's subscription"
+      ],
+      "keywords": [
+        "customer 360",
+        "customer record",
+        "tabs",
+        "timeline",
+        "subscription"
+      ],
+      "related": [
+        "cust-edit-profile",
+        "cust-add-contact",
+        "cust-add-note"
+      ]
+    },
+    {
+      "key": "cust-edit-profile",
+      "title": "Edit a customer's profile or account manager",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:edit"
+      ],
+      "starter": false,
+      "summary": "Change a practice's specialty, number of locations or account manager.",
+      "steps": [
+        "Open the customer and select **Edit profile** in the header.",
+        "Set **Specialty**, **Locations** (a whole number from 0 to 1,000) and **Account manager**.",
+        "Select **Save profile**."
+      ],
+      "tips": [
+        "Choose **No one** to clear the account manager."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i assign an account manager",
+        "change a customer's specialty"
+      ],
+      "keywords": [
+        "profile",
+        "account manager",
+        "specialty",
+        "locations"
+      ],
+      "related": [
+        "cust-my-customers"
+      ]
+    },
+    {
+      "key": "cust-add-contact",
+      "title": "Add or edit a contact",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:edit"
+      ],
+      "starter": false,
+      "summary": "Keep business contacts (owner, practice manager, billing) on the Contacts tab.",
+      "steps": [
+        "Open the customer and select the **Contacts** tab.",
+        "Select **Add contact**.",
+        "Fill in **Name**, **Role**, **Email**, **Phone** and **Notes about this contact**.",
+        "Select the primary contact option if this is the main contact.",
+        "Save the contact. To change one later, select **Edit** beside it."
+      ],
+      "tips": [
+        "Business contacts only. Never record patients or patient details.",
+        "Phone numbers have a call button for logging calls against the customer."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a contact to a customer",
+        "change primary contact"
+      ],
+      "keywords": [
+        "contact",
+        "owner",
+        "practice manager",
+        "primary"
+      ],
+      "related": [
+        "cust-archive-contact"
+      ]
+    },
+    {
+      "key": "cust-archive-contact",
+      "title": "Archive a contact",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:edit"
+      ],
+      "starter": false,
+      "summary": "Archiving hides a contact but keeps the record.",
+      "steps": [
+        "Open the customer and select the **Contacts** tab.",
+        "Select **Archive** beside the contact.",
+        "Confirm by selecting **Archive** again.",
+        "To see archived contacts, tick **Show archived contacts**."
+      ],
+      "tips": [
+        "Archived contacts no longer show as a contact, or as the primary contact if they were."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i remove a contact",
+        "delete a contact"
+      ],
+      "keywords": [
+        "archive",
+        "remove contact"
+      ],
+      "related": [
+        "cust-add-contact"
+      ]
+    },
+    {
+      "key": "cust-add-note",
+      "title": "Add a note to a customer",
+      "screen": "customers",
+      "permissions": [
+        "customers.records:edit"
+      ],
+      "starter": false,
+      "summary": "Notes are shared with the whole team and appear newest first.",
+      "steps": [
+        "Open the customer and select the **Notes** tab.",
+        "Type in the box labelled **Add a note as** and your name.",
+        "Select **Add note**."
+      ],
+      "tips": [
+        "About the business only. Never include patient names or details.",
+        "Notes can't be edited or deleted once added."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a note",
+        "edit a customer note"
+      ],
+      "keywords": [
+        "note",
+        "comment",
+        "history"
+      ],
+      "related": [
+        "cust-open-customer-360"
+      ]
+    },
+    {
+      "key": "cust-reset-practice-password",
+      "title": "Reset a practice master password",
+      "screen": "customers",
+      "permissions": [
+        "support.access:edit"
+      ],
+      "starter": false,
+      "summary": "Verify the caller, then Kavanii emails a one-time reset link. You never see or set a password.",
+      "steps": [
+        "Open the customer, select the **Contacts** tab and open **Reset practice master password**.",
+        "In step 1, optionally enter the caller's number and a call reference, then select **Start verification**.",
+        "Tick that the caller gave the name on the account, enter the last 3 digits of the ABN they say, and select **Check**.",
+        "Select **Send code**. A 6-digit code is emailed to the owner's registered address. Ask the caller to read it out.",
+        "Enter the code and select **Verify**.",
+        "In step 2, choose options (**Sign out all sessions** is on by default), write a **Reason**, and select **Send reset link**.",
+        "In step 3, check the status. Use **Try again**, **Resend** or **Revoke** if needed."
+      ],
+      "tips": [
+        "The code lasts 10 minutes and the caller has limited tries. After 3 wrong codes the request is locked and you must start a new one.",
+        "Checks can be reused for a resend for 30 minutes.",
+        "Changing the email, resetting MFA, or a risky request needs a team lead, Admin or Platform Owner other than you to approve. It then shows **Waiting for team lead approval**.",
+        "Never ask for, or write down, a password or the code. Everything is logged on the audit log and the Customer 360 timeline."
+      ],
+      "faqs": [
+        {
+          "q": "I can't see the reset section.",
+          "a": "It shows on the Contacts tab for staff who can edit customers, but only Support, Admins and Platform Owners can use it."
+        },
+        {
+          "q": "What does Resend do?",
+          "a": "It sends a new link and the earlier link stops working. You are asked to confirm first."
+        }
+      ],
+      "questions": [
+        "a practice owner forgot their password",
+        "how do i reset a practice password",
+        "reset mfa for a practice"
+      ],
+      "keywords": [
+        "password",
+        "reset",
+        "master",
+        "mfa",
+        "locked out",
+        "verify caller"
+      ],
+      "related": [
+        "cust-add-contact"
+      ]
+    },
+    {
+      "key": "cust-link-referral",
+      "title": "See a customer's referral code or link a referral",
+      "screen": "customers",
+      "permissions": [
+        "growth.referrals:view"
+      ],
+      "starter": false,
+      "summary": "The Referrals card on a customer's Overview shows their code, who referred them and rewards.",
+      "steps": [
+        "Open the customer. The **Referrals** card is on the **Overview** tab.",
+        "Select **Copy link** to copy their referral link to send.",
+        "If they were referred by phone or by sales and nobody is recorded, type the referrer's code in **Link a referral: the referrer's code**.",
+        "Select **Link**."
+      ],
+      "tips": [
+        "A practice gets a referral code once it's on a paid plan.",
+        "Only staff who can edit referrals see the link form. Select **All referrals** to open the full list."
+      ],
+      "faqs": [],
+      "questions": [
+        "where is a customer's referral code",
+        "link a referral by hand"
+      ],
+      "keywords": [
+        "referral",
+        "code",
+        "reward"
+      ],
+      "related": []
+    },
+    {
+      "key": "cust-trials-find-who-to-call",
+      "title": "Find the trials worth a call",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:view"
+      ],
+      "starter": true,
+      "summary": "The Trials tab groups trials into lanes so you can see who needs help or is about to end.",
+      "steps": [
+        "Open **Trials**. The **Trials** tab opens first as a board.",
+        "Read the lanes: **Starting** (new this week), **Engaged**, **At risk** (quiet or stuck) and **Ending** (within 7 days).",
+        "Select a tile at the top (**In trial**, **Ending in 7 days**, **At risk**, **Likely to convert**, **No rep yet**) to filter. Select it again to clear.",
+        "Search by practice, ORG number or rep, or use **Show** and **Sort** (for example **Ends soonest**, **Most likely to convert**).",
+        "Switch between board and list using the **View** buttons.",
+        "Select a practice to open its details."
+      ],
+      "tips": [
+        "Likely to convert is a simple rule-based score of 70% or more, not a prediction.",
+        "Select a lane's title to show only that lane.",
+        "Your search and filters are remembered for this browser tab."
+      ],
+      "faqs": [],
+      "questions": [
+        "which trials should i call",
+        "trials ending this week",
+        "who is likely to convert"
+      ],
+      "keywords": [
+        "trial",
+        "board",
+        "lane",
+        "likely",
+        "at risk",
+        "ending"
+      ],
+      "related": [
+        "cust-trials-assign-rep",
+        "cust-trials-send-subscribe-link"
+      ]
+    },
+    {
+      "key": "cust-trials-assign-rep",
+      "title": "Assign or change a trial's sales rep",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:edit"
+      ],
+      "starter": true,
+      "summary": "Every trial should have a sales rep who owns the follow-up.",
+      "steps": [
+        "Open **Trials** and find the practice.",
+        "To take it yourself, open the card's **Actions** menu (the three dots) and select **Assign to me**.",
+        "To give it to someone else, select **Assign rep…** (or **Change rep…**), choose a **Sales rep**, and select **Save**."
+      ],
+      "tips": [
+        "Filter by **No rep yet** to find trials nobody owns."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i assign a rep to a trial",
+        "claim a trial"
+      ],
+      "keywords": [
+        "rep",
+        "owner",
+        "assign",
+        "sales"
+      ],
+      "related": [
+        "cust-trials-my-tasks"
+      ]
+    },
+    {
+      "key": "cust-trials-extend",
+      "title": "Extend or reactivate a trial",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:edit"
+      ],
+      "starter": false,
+      "summary": "Give a practice more days to try Kavanii. Nothing is charged.",
+      "steps": [
+        "Open **Trials** and open the practice's **Actions** menu.",
+        "Select **Extend trial…**. For a trial that has already ended, it says **Reactivate…**.",
+        "Enter **Days** (1 to 30), or pick a quick option.",
+        "Write a **Reason** (required, up to 500 characters).",
+        "Select **Extend by** the number of days, or **Reactivate**."
+      ],
+      "tips": [
+        "A reactivated trial restarts from today.",
+        "Not available once the practice has subscribed in Stripe: its plan is set there.",
+        "Extensions are listed in the trial details under **Extensions**."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i extend a trial",
+        "give a practice more trial days",
+        "reactivate an expired trial"
+      ],
+      "keywords": [
+        "extend",
+        "reactivate",
+        "trial days",
+        "expired"
+      ],
+      "related": [
+        "cust-trials-send-subscribe-link",
+        "cust-trials-recently-expired"
+      ]
+    },
+    {
+      "key": "cust-trials-send-subscribe-link",
+      "title": "Send a trial practice a subscribe link",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:edit"
+      ],
+      "starter": false,
+      "summary": "Create a Stripe Checkout link so the practice can choose a plan and subscribe.",
+      "steps": [
+        "Open **Trials** and the practice's **Actions** menu, then select **Send subscribe link…**.",
+        "Choose the **Plan** and the billing interval. The price shows ex and inc GST.",
+        "Create the link, then select **Copy link** and send it to the practice, or **Open Stripe Checkout**."
+      ],
+      "tips": [
+        "No card is charged until they subscribe. If the trial still has days left, the first charge is when it ends.",
+        "Stripe links stop working after 24 hours.",
+        "If it says billing isn't connected to Stripe, ask an Admin."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i get a trial practice to pay",
+        "send a checkout link"
+      ],
+      "keywords": [
+        "checkout",
+        "stripe",
+        "subscribe",
+        "link",
+        "convert"
+      ],
+      "related": [
+        "cust-trials-extend"
+      ]
+    },
+    {
+      "key": "cust-trials-record-progress",
+      "title": "Record a trial's onboarding progress",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:edit"
+      ],
+      "starter": false,
+      "summary": "Note how far a practice has got with set-up, and when they were last active.",
+      "steps": [
+        "Open **Trials**, the practice's **Actions** menu, then **Record progress…**.",
+        "Enter **Onboarding done (%)** (0 to 100) and/or **Last active**.",
+        "Select **Save**."
+      ],
+      "tips": [
+        "Use it for what the practice tells you. Kavanii's own activity is synced every hour while the trial runs and shows under **Set-up in Kavanii** in the trial details.",
+        "You must enter at least one of the two."
+      ],
+      "faqs": [],
+      "questions": [
+        "update onboarding progress",
+        "record trial activity"
+      ],
+      "keywords": [
+        "progress",
+        "onboarding",
+        "set-up",
+        "last active"
+      ],
+      "related": [
+        "cust-trials-find-who-to-call"
+      ]
+    },
+    {
+      "key": "cust-trials-my-tasks",
+      "title": "Work through My tasks",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:view"
+      ],
+      "starter": false,
+      "summary": "My tasks lists the calls and follow-ups assigned to you, soonest due first.",
+      "steps": [
+        "Open **Trials** and select the **My tasks** tab, or the **My tasks** button at the top right.",
+        "Read the due badge on each task (**Overdue**, **Due today**, **Due tomorrow** or a date).",
+        "Select the task title to open the practice.",
+        "When finished, select **Done**."
+      ],
+      "tips": [
+        "A task is made automatically when a trial looks likely to convert. It shows here when assigned to you."
+      ],
+      "faqs": [],
+      "questions": [
+        "where are my sales tasks",
+        "mark a trial task done"
+      ],
+      "keywords": [
+        "tasks",
+        "to do",
+        "overdue",
+        "done"
+      ],
+      "related": [
+        "cust-trials-assign-rep"
+      ]
+    },
+    {
+      "key": "cust-trials-website-signups",
+      "title": "Check website sign-ups and retry failed ones",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:view"
+      ],
+      "starter": false,
+      "summary": "Website sign-ups lists free trials started on the website and where each is up to.",
+      "steps": [
+        "Open **Trials** and select the **Website sign-ups** tab.",
+        "Use the buttons **All**, **Waiting to confirm**, **Confirmed** and **Problems** to filter.",
+        "Read the badge in **Where it's up to** and any error under it.",
+        "For a failed or queued one, select **Try again now**."
+      ],
+      "tips": [
+        "Queued sign-ups are retried automatically.",
+        "Reminders go out on day 2 and day 5 if the owner hasn't confirmed.",
+        "A red count on the tab means problems need a look.",
+        "Only staff who can edit trials see **Try again now**."
+      ],
+      "faqs": [],
+      "questions": [
+        "a website sign up failed",
+        "where do website trials show up"
+      ],
+      "keywords": [
+        "sign-up",
+        "signup",
+        "website",
+        "failed",
+        "retry"
+      ],
+      "related": [
+        "cust-trials-find-who-to-call"
+      ]
+    },
+    {
+      "key": "cust-trials-recently-expired",
+      "title": "Find recently expired trials for win-back",
+      "screen": "trials",
+      "permissions": [
+        "trials.trials:view"
+      ],
+      "starter": false,
+      "summary": "Trials that ended in the last 30 days without subscribing are kept in one list.",
+      "steps": [
+        "Open **Trials** on the **Trials** tab and scroll to **Recently expired**.",
+        "Select it to expand the list.",
+        "Open a practice to call them, then use **Reactivate…** from its **Actions** menu if you agree more time."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "who didn't convert",
+        "win back expired trials"
+      ],
+      "keywords": [
+        "expired",
+        "win-back",
+        "lapsed"
+      ],
+      "related": [
+        "cust-trials-extend"
+      ]
+    },
+    {
+      "key": "cust-revenue-choose-period",
+      "title": "Choose the period and comparison",
+      "screen": "revenue",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": true,
+      "summary": "Set which months Revenue analytics covers and what to compare them with.",
+      "steps": [
+        "Open **Revenue analytics**.",
+        "Pick a **Period**: **Last 12 months**, **Last 6 months**, **Last 3 months**, **This year so far** or **Last year**. Or set **From** and **To** months yourself.",
+        "Choose **Compare with**: **The months just before**, **The same months a year earlier**, or **Nothing**."
+      ],
+      "tips": [
+        "Your choice is remembered for this browser tab.",
+        "The line under the controls shows the months covered and when the numbers were last worked out."
+      ],
+      "faqs": [],
+      "questions": [
+        "change the revenue date range",
+        "compare revenue with last year"
+      ],
+      "keywords": [
+        "period",
+        "date range",
+        "compare",
+        "months"
+      ],
+      "related": [
+        "cust-revenue-read-overview"
+      ]
+    },
+    {
+      "key": "cust-revenue-read-overview",
+      "title": "Read the revenue overview",
+      "screen": "revenue",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": true,
+      "summary": "The Overview tab shows size, growth and retention figures with a chart.",
+      "steps": [
+        "Open **Revenue analytics** and stay on the **Overview** tab.",
+        "Under **Size and growth**, read **MRR at the end**, **ARR**, **MRR growth**, **Paying customers** and **ARPA**.",
+        "Under **Keeping customers**, read **Net revenue retention**, **Gross revenue retention**, **Customer churn (a month)**, **Revenue churn (a month)** and **Lifetime value**.",
+        "Below, the **MRR bridge** shows start, new, expansion, reactivation, contraction, churned and end.",
+        "Switch the chart between **Chart** and **Table** to see the figures by month."
+      ],
+      "tips": [
+        "All money is before GST.",
+        "Each tile shows the change against your comparison period.",
+        "Select **Paying customers** link or a bridge row to see the customers behind a number."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is nrr",
+        "how is mrr worked out",
+        "what does arpa mean"
+      ],
+      "keywords": [
+        "mrr",
+        "arr",
+        "nrr",
+        "grr",
+        "churn",
+        "ltv",
+        "arpa"
+      ],
+      "related": [
+        "cust-revenue-movements",
+        "cust-revenue-settings"
+      ]
+    },
+    {
+      "key": "cust-revenue-movements",
+      "title": "See which customers moved MRR",
+      "screen": "revenue",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": false,
+      "summary": "Movements lists the customers behind each kind of MRR change.",
+      "steps": [
+        "Open **Revenue analytics** and select the **Movements** tab. You can also select a row in the MRR bridge on **Overview**.",
+        "Pick a kind of change using the buttons (for example **New**, **Expansion**, **Contraction**, **Churned**, **Reactivation**).",
+        "Narrow to one **Month** or leave **Whole period**.",
+        "Filter the table by practice, ORG or plan.",
+        "Read each customer's **Before**, **After** and **Change**."
+      ],
+      "tips": [
+        "Refunds and credit notes for the same months are shown under the table. They don't change MRR."
+      ],
+      "faqs": [],
+      "questions": [
+        "who churned this month",
+        "which customers upgraded"
+      ],
+      "keywords": [
+        "movements",
+        "expansion",
+        "contraction",
+        "churned",
+        "new"
+      ],
+      "related": [
+        "cust-revenue-read-overview"
+      ]
+    },
+    {
+      "key": "cust-revenue-cohorts",
+      "title": "Read trial cohorts",
+      "screen": "revenue",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": false,
+      "summary": "Cohorts shows, for each month's trials, how many became paying customers.",
+      "steps": [
+        "Open **Revenue analytics** and select the **Cohorts** tab.",
+        "Read each row: **Trials**, **Converted**, **Still on trial**, **Didn't convert**, **Conversion**, **Of decided** and **Median days to pay**.",
+        "Use a longer **Period** if you see no trials."
+      ],
+      "tips": [
+        "**Of decided** leaves out trials still running, so it's a fairer rate for recent months."
+      ],
+      "faqs": [],
+      "questions": [
+        "what is the trial conversion rate",
+        "how fast do trials convert"
+      ],
+      "keywords": [
+        "cohort",
+        "conversion",
+        "trial conversion"
+      ],
+      "related": [
+        "cust-trials-find-who-to-call"
+      ]
+    },
+    {
+      "key": "cust-revenue-download",
+      "title": "Download or print revenue numbers",
+      "screen": "revenue",
+      "permissions": [
+        "customers.revenue:view"
+      ],
+      "starter": false,
+      "summary": "Export the current period as a file or a printable report.",
+      "steps": [
+        "Open **Revenue analytics** and set the period and comparison.",
+        "In **Download**, select **CSV**, **Excel** or **Printable report**."
+      ],
+      "tips": [
+        "The file matches the period and comparison on screen."
+      ],
+      "faqs": [],
+      "questions": [
+        "export revenue to excel",
+        "print the revenue report"
+      ],
+      "keywords": [
+        "download",
+        "export",
+        "csv",
+        "excel",
+        "print"
+      ],
+      "related": [
+        "cust-revenue-choose-period"
+      ]
+    },
+    {
+      "key": "cust-revenue-settings",
+      "title": "Set gross margin or rebuild the monthly numbers",
+      "screen": "revenue",
+      "permissions": [
+        "billing.forecast:edit"
+      ],
+      "starter": false,
+      "summary": "Staff who can edit the forecast can set the gross margin used for lifetime value and rebuild history.",
+      "steps": [
+        "Open **Revenue analytics** and select the **Settings** tab.",
+        "To change lifetime value, enter **Gross margin for lifetime value (%)** and select **Save**.",
+        "To fix numbers after correcting billing history, select **Work out all months again** and confirm."
+      ],
+      "tips": [
+        "80% is a starting estimate until you set your own.",
+        "Numbers are worked out every night. Rebuilding can take a little while.",
+        "Without this permission the tab is called **Methods** and explains how each number is worked out."
+      ],
+      "faqs": [],
+      "questions": [
+        "change gross margin",
+        "recalculate revenue",
+        "how is each revenue number calculated"
+      ],
+      "keywords": [
+        "gross margin",
+        "ltv",
+        "rebuild",
+        "methods",
+        "settings"
+      ],
+      "related": [
+        "cust-revenue-read-overview"
+      ]
+    },
+    {
+      "key": "cust-retention-review-at-risk",
+      "title": "Review customers at risk of leaving",
+      "screen": "retention",
+      "permissions": [
+        "customers.retention:view"
+      ],
+      "starter": true,
+      "summary": "Retention scores paying customers by risk and tells you what to do.",
+      "steps": [
+        "Open **Retention**. The list opens on **At risk** (high and some risk).",
+        "Use the tiles **High risk**, **Some risk** and **MRR at risk** to filter, or the **Risk** buttons.",
+        "Search by practice, ORG or plan, and choose a **Sort** such as **Highest risk first** or **Most MRR first**.",
+        "Select a row's details button to open **Why**, **What to do**, **Facts** and **Retention offers**."
+      ],
+      "tips": [
+        "High risk is a score of 60 or more, some risk is 30 to 59, low is under 30.",
+        "Warning signs include a scheduled cancellation, payment trouble, a move to a smaller plan, falling texts or staff, many tickets, nobody using Kavanii lately and a legacy price ending.",
+        "Open **How the risk score works** at the bottom for the full list."
+      ],
+      "faqs": [],
+      "questions": [
+        "who might cancel",
+        "how is risk score calculated",
+        "which customers are about to leave"
+      ],
+      "keywords": [
+        "retention",
+        "risk",
+        "churn",
+        "at risk",
+        "cancel"
+      ],
+      "related": [
+        "cust-retention-make-offer",
+        "cust-health-review"
+      ]
+    },
+    {
+      "key": "cust-retention-make-offer",
+      "title": "Make a retention offer",
+      "screen": "retention",
+      "permissions": [
+        "customers.retention:edit"
+      ],
+      "starter": false,
+      "summary": "Offer a discount, more time to pay, or free AI credits to keep a customer.",
+      "steps": [
+        "Open **Retention** and open the customer's details.",
+        "Under **Retention offers**, select the button to make an offer.",
+        "Choose the **Offer**: **Discount for some months** (enter **% off** and **Months**), **More time to pay** (**Extra days**) or **Free AI credits** (**Credits**).",
+        "Write **Why**, what the customer told you.",
+        "Select **Make offer**."
+      ],
+      "tips": [
+        "**More time to pay** is only possible in the last days to pay.",
+        "The form shows roughly what a discount is worth before GST.",
+        "Large offers, or discounts over 20%, wait for a Platform Owner to approve before they are applied. Nobody can approve their own offer."
+      ],
+      "faqs": [],
+      "questions": [
+        "offer a discount to keep a customer",
+        "give a customer free credits"
+      ],
+      "keywords": [
+        "offer",
+        "discount",
+        "grace",
+        "credits",
+        "save"
+      ],
+      "related": [
+        "cust-retention-approve-offer",
+        "cust-retention-offer-outcome"
+      ]
+    },
+    {
+      "key": "cust-retention-approve-offer",
+      "title": "Approve or turn down a retention offer",
+      "screen": "retention",
+      "permissions": [
+        "customers.retention:view"
+      ],
+      "starter": false,
+      "summary": "Offers over the approval limit wait in a list for someone other than the requester to decide.",
+      "steps": [
+        "Open **Retention** and scroll to the pending approvals list.",
+        "Read the offer, who asked for it and **Why**.",
+        "Select **Approve** to apply it, or type a note and select **Turn down**."
+      ],
+      "tips": [
+        "A note is needed to turn an offer down.",
+        "Only people allowed to decide see the buttons. Others see **Someone else must approve this**.",
+        "You can't approve an offer you asked for."
+      ],
+      "faqs": [],
+      "questions": [
+        "approve a retention discount",
+        "an offer is waiting for approval"
+      ],
+      "keywords": [
+        "approve",
+        "approval",
+        "turn down",
+        "reject"
+      ],
+      "related": [
+        "cust-retention-make-offer"
+      ]
+    },
+    {
+      "key": "cust-retention-offer-outcome",
+      "title": "Record what happened to an offer, or withdraw it",
+      "screen": "retention",
+      "permissions": [
+        "customers.retention:edit"
+      ],
+      "starter": false,
+      "summary": "Keep track of whether the customer accepted and stayed.",
+      "steps": [
+        "Open **Retention** and the customer's details, then find the offer.",
+        "For an applied offer, change **What happened** to **Accepted**, **Declined**, **Stayed** or **Left**.",
+        "To cancel an offer that hasn't taken effect, select **Withdraw** and confirm."
+      ],
+      "tips": [
+        "New offers show **No answer yet** until you set an outcome."
+      ],
+      "faqs": [],
+      "questions": [
+        "did the customer accept the offer",
+        "cancel a retention offer"
+      ],
+      "keywords": [
+        "outcome",
+        "withdraw",
+        "stayed",
+        "left"
+      ],
+      "related": [
+        "cust-retention-make-offer"
+      ]
+    },
+    {
+      "key": "cust-retention-check-now",
+      "title": "Refresh the risk scores",
+      "screen": "retention",
+      "permissions": [
+        "customers.retention:edit"
+      ],
+      "starter": false,
+      "summary": "Scores are checked automatically. You can run a check yourself.",
+      "steps": [
+        "Open **Retention**.",
+        "Select **Check now** at the top right.",
+        "Wait for the message, then read the updated list. **Last checked** shows when it ran."
+      ],
+      "tips": [],
+      "faqs": [],
+      "questions": [
+        "recalculate retention scores",
+        "retention numbers look old"
+      ],
+      "keywords": [
+        "check now",
+        "refresh",
+        "recalculate"
+      ],
+      "related": [
+        "cust-retention-review-at-risk"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "MRR",
+      "meaning": "Monthly recurring revenue, before GST. Active and past-due accounts count, and annual plans count as a twelfth a month.",
+      "screen": "revenue"
+    },
+    {
+      "term": "ARR",
+      "meaning": "Annual recurring revenue: MRR at the end of the period times 12.",
+      "screen": "revenue"
+    },
+    {
+      "term": "ARPA",
+      "meaning": "Average revenue per account: average MRR for each paying customer.",
+      "screen": "revenue"
+    },
+    {
+      "term": "NRR",
+      "meaning": "Net revenue retention: how much of the starting MRR remains, counting upgrades (expansion) as well as losses.",
+      "screen": "revenue"
+    },
+    {
+      "term": "GRR",
+      "meaning": "Gross revenue retention: how much of the starting MRR remains, counting losses only.",
+      "screen": "revenue"
+    },
+    {
+      "term": "Expansion",
+      "meaning": "MRR that grew from an existing customer, such as a move to a bigger plan or more practitioners.",
+      "screen": "revenue"
+    },
+    {
+      "term": "Contraction",
+      "meaning": "MRR lost because an existing customer moved to a smaller plan, without leaving.",
+      "screen": "revenue"
+    },
+    {
+      "term": "Cohort",
+      "meaning": "The trials that started in the same month, followed to see how many became paying customers.",
+      "screen": "revenue"
+    },
+    {
+      "term": "LTV",
+      "meaning": "Lifetime value: what an average paying customer is worth over time, using the gross margin set on the Settings tab.",
+      "screen": "revenue"
+    },
+    {
+      "term": "Customer 360",
+      "meaning": "One customer's page with its contacts, subscription, trial, tickets, timeline and notes.",
+      "screen": "customers"
+    },
+    {
+      "term": "Likely to convert",
+      "meaning": "A trial with a simple rule-based score of 70% or more. It is not a prediction.",
+      "screen": "trials"
+    },
+    {
+      "term": "Recently expired",
+      "meaning": "Trials that ended in the last 30 days without subscribing.",
+      "screen": "trials"
+    },
+    {
+      "term": "Customer health",
+      "meaning": "A score out of 100 for each active customer. 70 and over is healthy, 40 to 69 worth watching, under 40 at risk.",
+      "screen": "insights/health"
+    },
+    {
+      "term": "Risk score",
+      "meaning": "On Retention, a score out of 100 from warning signs. 60 and over is high risk, 30 to 59 some risk, under 30 low.",
+      "screen": "retention"
+    },
+    {
+      "term": "MRR at risk",
+      "meaning": "The monthly recurring revenue of customers rated high or some risk of leaving.",
+      "screen": "retention"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "delete a customer",
+        "remove a customer",
+        "delete customer"
+      ],
+      "reply": "The Back Office has no way to delete a customer. Customers come from Kavanii. To stop billing, cancel the subscription from Subscriptions & billing."
+    },
+    {
+      "words": [
+        "edit a note",
+        "delete a note",
+        "change a note"
+      ],
+      "reply": "Customer notes can't be edited or deleted once added. Add a new note with the correction."
+    },
+    {
+      "words": [
+        "send the follow up email",
+        "send email from follow-ups"
+      ],
+      "reply": "Follow-ups only drafts the email. Select Copy to send yourself and send it from your own email."
+    },
+    {
+      "words": [
+        "change ai settings",
+        "turn on ai",
+        "connect ai"
+      ],
+      "reply": "AI settings can't be changed in the Back Office. They live in the server configuration, so ask an Admin."
+    },
+    {
+      "words": [
+        "see a practice password",
+        "what is the practice password",
+        "set a practice password"
+      ],
+      "reply": "Staff never see, set or read a practice password. Use Reset practice master password on the customer's Contacts tab, and Kavanii emails a one-time reset link to the registered address."
+    }
+  ]
+}

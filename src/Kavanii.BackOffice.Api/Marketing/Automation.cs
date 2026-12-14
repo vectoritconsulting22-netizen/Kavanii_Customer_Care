@@ -332,6 +332,8 @@ public static class JobRunner
             // Keep 60 days of run history.
             var cutoff = sp.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(-60);
             await sp.GetRequiredService<BackOfficeDbContext>().Set<JobRun>().Where(r => r.StartedUtc < cutoff).ExecuteDeleteAsync(ct);
+            // Back Office Help questions are kept 90 days (D6).
+            await Help.HelpEndpoints.PurgeAsync(sp.GetRequiredService<BackOfficeDbContext>(), cutoff.AddDays(60), ct);
             return Describe(await MarketingJobs.RunDailyAsync(root, ct));
         },
         JobNames.SeoAgent => async (_, ct) => Describe(await SeoJobs.RunScheduledAsync(root, ct)) ?? "Not due, paused or advisory.",

@@ -46,6 +46,7 @@ public static class AiPurposeCatalogue
         Au("sales-call", "Contact centre", "What a prospect said on an AI sales call."),
         Au("sales-call-summary", "Contact centre", "AI sales call transcript to summarise."),
         Au(AiPurposes.InsightsAsk, "Insights", "Revenue, billing and customer figures from the Ask tools."),
+        Au(AiPurposes.BackofficeHelp, "Help", "A staff question about using the Back Office (redacted) and the help guides."),
         Au(AiPurposes.CustomerHealth, "Insights", "One customer's health reasons and billing status."),
         Au(AiPurposes.SalesFollowUp, "Trials", "A trial practice's progress to draft a follow-up email."),
         Au("lead-score", "Marketing (sales)", "A lead's business facts and internal score."),
