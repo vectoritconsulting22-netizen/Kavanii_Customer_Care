@@ -1022,12 +1022,14 @@ function PriorityFlag({ priority, info }: { priority: TicketPriority; info: Desk
   const label = ticketPriorityLabels[priority];
   return (
     <span className={`sq-priority ${priority}`}>
-      {priority === 'urgent' || priority === 'high' ? (
-        <Icon name="flag" size={13} />
-      ) : priority === 'medium' ? (
-        <span className="sq-priority-dot" aria-hidden="true" />
-      ) : null}
-      {priority === 'none' ? <span className="muted">None</span> : label}
+      <span className="sq-priority-label">
+        {priority === 'urgent' || priority === 'high' ? (
+          <Icon name="flag" size={13} />
+        ) : priority === 'medium' ? (
+          <span className="sq-priority-dot" aria-hidden="true" />
+        ) : null}
+        {priority === 'none' ? <span className="muted">None</span> : label}
+      </span>
       <PriorityBy info={info} />
     </span>
   );

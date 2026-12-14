@@ -141,7 +141,8 @@ button.sq-card.on {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  overflow: hidden;
+  /* Scroll sideways rather than hide the row buttons when the table is wider than the box. */
+  overflow-x: auto;
 }
 
 .sq-channel.hot {
@@ -309,16 +310,21 @@ button.sq-card.on {
 
 .sq-actions {
   display: inline-flex;
-  gap: 0.25rem;
+  gap: 0.2rem;
+}
+
+/* The ticket column wraps its text, so it can give up width for the columns that can't. */
+.sq-table td.dk-ticket-cell {
+  min-width: 13rem;
 }
 
 .sq-icon,
 button.sq-icon {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -361,6 +367,14 @@ button.link.sq-danger-link {
   gap: 0.3rem;
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+/* The marker and the word stay on one line ("Medium" never splits); the AI or Check tag may wrap below. */
+.sq-priority-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
 }
 
 .sq-priority.urgent {
