@@ -165,6 +165,7 @@ public static partial class MarketingEndpoints
         MapPartnerEndpoints(view, manage);
         MapMigrationEndpoints(view, manage);
         MapConversionEndpoints(view, manage);
+        MapBlogEndpoints(view, manage);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>
@@ -191,7 +192,7 @@ public static partial class MarketingEndpoints
         return first switch
         {
             "seo" or "competitors" or "visibility" => [Perms.MarketingEdit, Perms.MarketingSeoEdit],
-            "content" or "content-refresh" or "studio" or "media" or "programs" or "social" => [Perms.MarketingEdit, Perms.MarketingContentEdit],
+            "content" or "content-refresh" or "studio" or "media" or "programs" or "social" or "blog" => [Perms.MarketingEdit, Perms.MarketingContentEdit],
             _ => ManageRoles,
         };
     }

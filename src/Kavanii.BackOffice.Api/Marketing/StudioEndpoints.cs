@@ -485,7 +485,7 @@ public static partial class MarketingEndpoints
 
     // ================= Content package =================
 
-    private sealed record AiCopy(string? Headline, string? Body, string? ShortBody, string? Hashtags, string? Cta,
+    internal sealed record AiCopy(string? Headline, string? Body, string? ShortBody, string? Hashtags, string? Cta,
         string? TargetKeyword, string? PageTitle, string? MetaDescription, string? Headings, string? InternalLinks);
 
     /// <summary>The rules every piece of marketing copy follows. The product facts come from the brand profile.</summary>
@@ -504,15 +504,16 @@ public static partial class MarketingEndpoints
         $"Audience: {p.Audience ?? "practice owners and managers"}\nCall to action: {p.CallToAction ?? "not given"}\n" +
         $"Target conversion: {p.TargetConversion ?? "not given"}\nLanding page: {p.LandingUrl ?? "not given"}";
 
-    private static async Task<(AiCopy? Copy, AiResult? Failure)> WriteCopyAsync(IAiClient ai, MarketingProgram p,
-        string channel, StudioSettings settings, CancellationToken ct)
+    /// <summary>AI copy for one channel. <paramref name="extraBrief"/> adds to the brief (a blog post's topic).</summary>
+    internal static async Task<(AiCopy? Copy, AiResult? Failure)> WriteCopyAsync(IAiClient ai, MarketingProgram p,
+        string channel, StudioSettings settings, CancellationToken ct, string? extraBrief = null)
     {
         var system = StudioSystem(settings.Brand) + "Channel: " + StudioRules.ChannelGuidance(channel) +
                      " Answer with one JSON object only, with these keys: headline, body, shortBody, hashtags (array of " +
                      "strings), cta, targetKeyword, pageTitle, metaDescription, headings (array of strings), " +
                      "internalLinks (array of strings). Use null for keys that don't apply to this channel.";
         var result = await ai.CompleteAsync(new AiRequest(AiPurposes.MarketingStudio, system,
-            [new AiMessage("user", BriefFacts(p))], MaxTokens: 3000), ct);
+            [new AiMessage("user", BriefFacts(p) + extraBrief)], MaxTokens: 3000), ct);
         if (!result.Ok) return (null, result);
         var copy = ParseCopy(result.Text, p.Name);
         return (copy with { Body = StudioRules.WithDisclaimer(copy.Body, channel, settings) }, null);
@@ -551,7 +552,7 @@ public static partial class MarketingEndpoints
 
     private static string? Cut(string? s, int max) => s is null ? null : s.Length <= max ? s : s[..max];
 
-    private static void ApplyCopy(StudioItem item, AiCopy c)
+    internal static void ApplyCopy(StudioItem item, AiCopy c)
     {
         item.Headline = c.Headline;
         item.Body = c.Body;
@@ -616,7 +617,7 @@ public static partial class MarketingEndpoints
         return null;
     }
 
-    private static void AddStudioVersion(BackOfficeDbContext db, StudioItem item, string kind, string by, DateTime now) =>
+    internal static void AddStudioVersion(BackOfficeDbContext db, StudioItem item, string kind, string by, DateTime now) =>
         db.Set<StudioItemVersion>().Add(new StudioItemVersion
         {
             ItemId = item.Id, Version = item.Version, Kind = kind, Snapshot = StudioRules.SnapshotJson(item),
@@ -1095,8 +1096,14 @@ public static partial class MarketingEndpoints
         var verdict = await gate.CheckAsync(p!.Id, item.Channel, ct);
         if (!verdict.Allowed) return ProgramCampaignGate.Refusal(verdict);
         if (!ai.IsConfigured) return AiUnavailable(AiResult.Failed("AI isn't set up on this server, so it can't write a new version. You can edit the copy yourself."));
+        // A scheduled blog post is written again from its topic, at most a few times (the blog schedule's cost limit).
+        var blogBrief = await BlogRules.BriefForItemAsync(db, item.Id, ct);
+        if (blogBrief is not null &&
+            await db.Set<StudioItemVersion>().CountAsync(v => v.ItemId == item.Id && v.Kind == "regenerated", ct) >= BlogRules.MaxRewrites)
+            return Problem(StatusCodes.Status409Conflict,
+                $"This blog post has been written again {BlogRules.MaxRewrites} times already. Edit it yourself, or reject it.");
         var settings = await StudioSettingsAsync(db, ct);
-        var (copy, failure) = await WriteCopyAsync(ai, p, item.Channel, settings, ct);
+        var (copy, failure) = await WriteCopyAsync(ai, p, item.Channel, settings, ct, blogBrief);
         if (failure is not null) return AiUnavailable(failure);
         ApplyCopy(item, copy!);
         var now = Now(clock);

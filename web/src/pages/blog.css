@@ -1,0 +1,180 @@
+/* Growth → Campaigns & content → Blog schedule. */
+
+.blog {
+  display: grid;
+  gap: 1rem;
+}
+
+.blog-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.blog-hero > div:first-child {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.blog-hero h2 {
+  font-size: 1.125rem;
+}
+
+.blog-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+
+.blog-facts dt {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.blog-facts dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.blog-checklist {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.blog-checklist li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.blog-checklist li.ok > span:first-child {
+  color: var(--ok-text);
+}
+
+.blog-checklist li.todo > span:first-child {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.blog-table td {
+  vertical-align: top;
+}
+
+.blog-table tr.blog-dim td {
+  color: var(--muted);
+}
+
+.blog-actions {
+  white-space: nowrap;
+}
+
+.blog-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.75rem;
+}
+
+.blog-action-row button.link {
+  min-height: 0;
+  padding: 0.25rem 0;
+}
+
+.blog-error,
+.blog-warn {
+  margin: 0.25rem 0 0;
+  color: var(--warn-text);
+}
+
+.blog-pin {
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.blog-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.blog-topics {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.blog-topic {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.blog-topic > div:first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.blog-topic p {
+  margin: 0.25rem 0 0;
+}
+
+.blog-topic .badge {
+  margin-left: 0.4rem;
+}
+
+.blog-topic-actions {
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.blog-form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 48rem;
+}
+
+.blog-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.blog-days {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.blog-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: normal;
+}
+
+.blog-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.6rem 1rem;
+}
+
+.blog-grid > div {
+  display: grid;
+  gap: 0.3rem;
+}

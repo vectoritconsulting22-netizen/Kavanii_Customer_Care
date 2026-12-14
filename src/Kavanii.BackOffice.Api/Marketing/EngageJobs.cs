@@ -21,6 +21,7 @@ public static class EngageJobs
         var sp = scope.ServiceProvider;
         var result = await RunSequencesAsync(sp, ct);
         var reviews = await ReviewsJobs.RefreshIfDueAsync(sp, ct);
+        await BlogRunner.RunAsync(sp, ct); // the blog schedule: drafts, reminders, missed slots, posts due
         await WebsitePublishing.PublishDueAsync(sp, ct); // scheduled blog posts and landing pages
         await BacklinkOutreachJobs.RunAsync(sp, ct); // due outreach follow-ups (drafted, or sent in autopilot)
         await MailchimpJobs.PullReportsIfDueAsync(sp, ct); // Mailchimp campaign reports

@@ -44,6 +44,9 @@ public static class RecommendationSources
     public const string StrategyRoadmap = "strategy-roadmap";
     public const string StrategyKpi = "strategy-kpi";
     public const string PromoterAsk = "promoter-ask";
+    public const string BlogReview = "blog-review";
+    public const string BlogMissed = "blog-missed";
+    public const string BlogTopics = "blog-topics";
 }
 
 public static class RecommendationImpacts
@@ -265,6 +268,7 @@ public sealed class CommandCentre(BackOfficeDbContext db)
         list.AddRange(await ScorecardService.CandidatesAsync(db, now, ct));
         list.AddRange(await SatisfactionRules.CandidatesAsync(db, now, ct));
         list.AddRange(await Visitors.ChatIntelligenceCandidates.CandidatesAsync(db, now, ct));
+        list.AddRange(await BlogRunner.CandidatesAsync(db, now, ct));
         return list;
     }
 

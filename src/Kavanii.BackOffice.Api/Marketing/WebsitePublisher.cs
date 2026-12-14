@@ -225,6 +225,19 @@ public sealed partial class WebsitePublisher(IHttpClientFactory http, ILogger<We
         return $"Connected to {s.Repository} (branch {s.Branch}). Posts go {(s.Mode == WebsiteModes.PullRequest ? "in as pull requests" : "straight to the branch")}.";
     }
 
+    /// <summary>The file names in a repository folder on the site's branch (empty when the folder doesn't exist).</summary>
+    public async Task<IReadOnlyList<string>> ListFolderAsync(WebsiteSettings s, string folder, CancellationToken ct)
+    {
+        if (!s.Configured) throw new WebsitePublishException("Add " + string.Join(" and ", s.Missing()) + ".");
+        using var client = Client(s);
+        var encoded = string.Join('/', folder.Split('/').Select(Uri.EscapeDataString));
+        var list = await SendAsync(client, HttpMethod.Get,
+            $"repos/{s.Repository}/contents/{encoded}?ref={Uri.EscapeDataString(s.Branch)}", null, ct, allowNotFound: true);
+        return list is JsonArray array
+            ? array.Where(n => n?["type"]?.GetValue<string>() == "file").Select(n => n!["name"]!.GetValue<string>()).ToList()
+            : [];
+    }
+
     /// <summary>Creates or replaces a file. Returns the commit's web address.</summary>
     private async Task<string?> PutFileAsync(HttpClient client, WebsiteSettings s, string branch, string path, byte[] data,
         string message, CancellationToken ct)

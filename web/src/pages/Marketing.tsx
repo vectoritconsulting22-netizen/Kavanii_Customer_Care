@@ -3,6 +3,7 @@ import { errorMessage, type Me } from '../api';
 import { connections, canManageMarketing, canManageMarketingTab, runDaily, type Connections } from './marketingApi';
 import { AutomationTab, CommandTab, UsageTab } from './marketingCommand';
 import { CampaignsTab, ContentTab } from './marketingContent';
+import { BlogTab } from './marketingBlog';
 import { AdsTab, AnalyticsTab, CompetitorsTab, VisibilityTab } from './marketingInsights';
 import { SeoAgentTab } from './marketingSeo';
 import { LeadsTab, ResearchTab } from './marketingLeads';
@@ -110,6 +111,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           )}
           {tab === 'board' && <BoardTab manage={manage} rest={[id, ...more].filter(Boolean)} />}
           {tab === 'media' && <MediaTab manage={manage} />}
+          {tab === 'blog' && <BlogTab />}
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
           {tab === 'engage' && <EngageTab manage={manage} sub={id} id={extra} />}
           {tab === 'dashboard' && <DashboardTab />}

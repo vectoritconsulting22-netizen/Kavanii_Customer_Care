@@ -472,6 +472,20 @@
         "reach-adchanges-propose",
         "reach-adchanges-settings"
       ]
+    },
+    {
+      "route": "marketing/blog",
+      "label": "Blog schedule",
+      "purpose": "Regular blog posts: choose the days, keep a list of topics, and approve each AI draft before it goes to the website at its slot.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "reach-blog-setup",
+        "reach-blog-topics",
+        "reach-blog-approve",
+        "reach-blog-slots"
+      ]
     }
   ],
   "guides": [
@@ -3184,6 +3198,152 @@
         "reach-adchanges-approve",
         "reach-results-import-spend"
       ]
+    },
+    {
+      "key": "reach-blog-setup",
+      "title": "Set up the blog schedule",
+      "screen": "marketing/blog",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Choose the days and time for blog posts, then get the Blog campaign approved so posts can be drafted and published.",
+      "steps": [
+        "Open **Blog schedule** and go to **Schedule settings**.",
+        "Tick up to 3 days, choose the time (Sydney) and how often, then select **Start the schedule**.",
+        "A campaign called **Blog** is created. Open it from the checklist, submit it, and have it approved.",
+        "Work through **Before it can run**: website connected, publishing not in Advisory, AI connected and at least 2 accepted topics."
+      ],
+      "tips": [
+        "Posts are drafted a few days before each slot (5 by default) and a reminder goes out 2 days before.",
+        "**Pause drafting** stops new drafts. Approved posts still publish at their slot.",
+        "The website must build its blog from Markdown files in the GitHub folder set in Settings."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i schedule blog posts",
+        "how do i publish a blog every week",
+        "blog schedule not running"
+      ],
+      "keywords": [
+        "blog",
+        "schedule",
+        "weekly",
+        "automatic",
+        "publish",
+        "website"
+      ],
+      "related": [
+        "reach-blog-topics",
+        "reach-blog-approve"
+      ]
+    },
+    {
+      "key": "reach-blog-topics",
+      "title": "Add and choose blog topics",
+      "screen": "marketing/blog",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Keep a list of accepted topics. Posts are written from them in order.",
+      "steps": [
+        "In **Topics**, select **Add a topic** and enter a working title, an optional keyword and notes. Topics you add are accepted straight away.",
+        "Or select **Suggest topics**. AI ideas appear under **Suggested**; select **Accept** on the ones you want.",
+        "Use the arrows to change the order, or **Pin a topic** on a slot to choose its topic."
+      ],
+      "tips": [
+        "A warning shows when a topic looks like something already written, including posts already on the website.",
+        "AI never writes about a topic nobody accepted."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add a blog topic",
+        "where do blog topics come from",
+        "blog needs a topic"
+      ],
+      "keywords": [
+        "topic",
+        "topics",
+        "keyword",
+        "suggest",
+        "pin"
+      ],
+      "related": [
+        "reach-blog-setup"
+      ]
+    },
+    {
+      "key": "reach-blog-approve",
+      "title": "Approve a scheduled blog post",
+      "screen": "marketing/blog",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Review each drafted post before its slot. Approved posts go to the website at their slot.",
+      "steps": [
+        "In **Upcoming posts**, select **Review** on a post marked **To review**.",
+        "Read it, edit it if needed, or select **Write again** (up to 3 times). Fix any errors in the checks.",
+        "Select **Approve**. It is published at its slot."
+      ],
+      "tips": [
+        "Someone else must approve a post you changed, unless you have Marketing oversight.",
+        "A post not approved by its slot moves to the next free slot. Nothing is ever published unapproved."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i approve a blog post",
+        "blog post missed its slot",
+        "why wasn't my blog post published"
+      ],
+      "keywords": [
+        "approve",
+        "review",
+        "missed",
+        "write again"
+      ],
+      "related": [
+        "reach-blog-slots"
+      ]
+    },
+    {
+      "key": "reach-blog-slots",
+      "title": "Skip a slot or draft a post early",
+      "screen": "marketing/blog",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Change what happens on one slot without changing the schedule.",
+      "steps": [
+        "In **Upcoming posts**, find the slot.",
+        "Select **Skip** to leave it out (for example a public holiday), or **Un-skip** to bring it back.",
+        "Select **Draft now** to write its post straight away instead of waiting."
+      ],
+      "tips": [
+        "A slot that already has a post can't be skipped. Reject the post first.",
+        "Drafts count towards the monthly limit (12 by default)."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i skip a blog post",
+        "draft a blog post now",
+        "public holiday blog"
+      ],
+      "keywords": [
+        "skip",
+        "draft now",
+        "slot",
+        "holiday"
+      ],
+      "related": [
+        "reach-blog-setup"
+      ]
     }
   ],
   "terms": [
@@ -3276,6 +3436,16 @@
       "term": "Advisory, Approval, Autopilot (ad changes)",
       "meaning": "How ad changes are handled: recommendations only; a person approves each change; or negative keywords are added automatically within a daily limit.",
       "screen": "marketing/ad-changes"
+    },
+    {
+      "term": "Blog slot",
+      "meaning": "One scheduled publishing time on the blog schedule. Its post is drafted a few days before and published at that time once approved.",
+      "screen": "marketing/blog"
+    },
+    {
+      "term": "Missed slot",
+      "meaning": "A blog slot whose post wasn't approved in time. The post moves to the next free slot.",
+      "screen": "marketing/blog"
     }
   ],
   "notAvailable": [
