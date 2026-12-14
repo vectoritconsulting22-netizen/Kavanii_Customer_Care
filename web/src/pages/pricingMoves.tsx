@@ -52,7 +52,6 @@ export function PriceMovesTab({ me }: { me: Me }) {
   return (
     <>
       <div role="status">{message && <p className="notice ok">{message}</p>}</div>
-      {data && canEdit && <BookMove noticeDays={data.noticeDays} onBooked={done} />}
       <section className="card" aria-labelledby="moves-heading">
         <h2 id="moves-heading">Price changes</h2>
         <p className="muted small">
@@ -98,6 +97,7 @@ export function PriceMovesTab({ me }: { me: Me }) {
           </table>
         )}
       </section>
+      {data && canEdit && <BookMove noticeDays={data.noticeDays} onBooked={done} />}
       {showing && <MoveCustomers move={showing} onClose={() => setShowing(null)} />}
       {data && canEdit && <NoticeSetting noticeDays={data.noticeDays} onSaved={done} />}
     </>

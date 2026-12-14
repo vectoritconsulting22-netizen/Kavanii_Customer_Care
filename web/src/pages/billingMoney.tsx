@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { api, can, canEditPricing, errorMessage, formatDate, formatDay, formatMoney, P, parseDollars, type Me } from '../api';
 import {
   bucketLabels,
@@ -11,41 +11,52 @@ import {
   type CreditNote,
   type Dispute,
   type InvoicePage,
+  type MoneyOverview,
   type MoneyRequest,
   type MoneyResult,
   type MoneySettings,
   type Outstanding,
+  type OutstandingRow,
   type Payment,
   type Refund,
 } from './billingMoneyApi';
+import {
+  BmDrawer,
+  BmFacts,
+  BmFilterBar,
+  BmHead,
+  BmNotice,
+  BmTiles,
+  includesText,
+  rowOpen,
+  sumCents,
+  useStoredState,
+  type TileSpec,
+} from './billingMoneyUi';
 import { EmptyState, FilterChips, Pager, SearchBox, SkeletonRows, useDebounced, useInlineConfirm } from './coreUi';
 
 // ---------- Shared bits ----------
 
 function Notice({ error, message }: { error: string | null; message: string | null }) {
-  return (
-    <>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div role="status">{message && <p className="notice ok">{message}</p>}</div>
-    </>
-  );
+  return <BmNotice error={error} message={message} />;
 }
 
-function Table({ head, children, loading }: { head: string[]; children: ReactNode; loading?: boolean }) {
+/** A table with a sticky header and skeleton rows while it loads. Head cells can be marked as numbers with a leading "#". */
+function Table({ head, children, loading, label }: { head: string[]; children: ReactNode; loading?: boolean; label?: string }) {
   return (
-    <div className="table-wrap">
-      <table className="responsive core-table">
+    <div className="bm-table-wrap">
+      <table className="responsive core-table" aria-label={label}>
         <thead>
           <tr>
-            {head.map((h, i) => (
-              <th key={i} scope="col">
-                {h}
-              </th>
-            ))}
+            {head.map((h, i) => {
+              const num = h.startsWith('#');
+              const text = num ? h.slice(1) : h;
+              return (
+                <th key={i} scope="col" className={num ? 'num' : undefined}>
+                  {text || <span className="visually-hidden">Actions</span>}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         {loading ? <SkeletonRows columns={head.length} /> : <tbody>{children}</tbody>}
@@ -69,114 +80,247 @@ const invoiceStatusLabels: Record<string, string> = {
 function InvoiceStatus({ invoice }: { invoice: BillingInvoice }) {
   const tone = invoice.status === 'paid' ? 'ok' : invoice.status === 'open' ? 'warn' : 'neutral';
   return (
-    <>
+    <span className="bm-badges">
       <span className={`badge ${tone}`}>{invoiceStatusLabels[invoice.status] ?? invoice.status}</span>
-      {invoice.disputed && <span className="badge bad"> Disputed</span>}
-      {invoice.refunded > 0 && <span className="badge neutral"> {formatMoney(invoice.refunded)} refunded</span>}
-    </>
+      {invoice.disputed && <span className="badge bad">Disputed</span>}
+      {invoice.refunded > 0 && <span className="badge neutral">{formatMoney(invoice.refunded)} refunded</span>}
+    </span>
   );
 }
 
 function SourceBadge({ source }: { source: string }) {
-  return <span className="badge neutral">{source === 'zoho' ? 'From Zoho' : 'Stripe'}</span>;
+  return <span className="badge neutral">{source === 'zoho' ? 'Zoho' : 'Stripe'}</span>;
+}
+
+function invoiceLink(url: string | null, label: string) {
+  return url ? (
+    <a href={url} target="_blank" rel="noreferrer">
+      {label}
+    </a>
+  ) : (
+    label
+  );
+}
+
+const sourceOptions = (counts?: { all: number; stripe: number; zoho: number } | null) => [
+  { value: '', label: 'Stripe and Zoho', count: counts?.all ?? null },
+  { value: 'stripe', label: 'Stripe', count: counts?.stripe ?? null },
+  { value: 'zoho', label: 'Zoho', count: counts?.zoho ?? null },
+];
+
+function money(cents: number) {
+  return <span className="bm-num">{formatMoney(cents)}</span>;
 }
 
 // ---------- Invoices ----------
 
+const invoiceStatuses: { value: string; label: string; tone: TileSpec['tone']; note: string }[] = [
+  { value: '', label: 'All invoices', tone: 'accent', note: 'Stripe and Zoho' },
+  { value: 'open', label: 'Unpaid', tone: 'warn', note: 'Still owed' },
+  { value: 'paid', label: 'Paid', tone: 'ok', note: 'Paid in full' },
+  { value: 'void', label: 'Cancelled', tone: 'neutral', note: 'Voided, nothing owed' },
+  { value: 'uncollectible', label: 'Written off', tone: 'bad', note: 'Not going to be paid' },
+];
+
 export function InvoicesView() {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useStoredState('invoices.search', '');
   const term = useDebounced(search);
-  const [status, setStatus] = useState('');
-  const [source, setSource] = useState('');
+  const [status, setStatus] = useStoredState('invoices.status', '');
+  const [source, setSource] = useStoredState('invoices.source', '');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<InvoicePage | null>(null);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<BillingInvoice | null>(null);
 
   useEffect(() => {
     const q = new URLSearchParams({ page: String(page) });
     if (term.trim()) q.set('search', term.trim());
     if (status) q.set('status', status);
     if (source) q.set('source', source);
+    setData(null);
     api<InvoicePage>(`/api/billing/invoices?${q}`)
       .then(setData)
       .catch((e) => setError(errorMessage(e)));
   }, [term, status, source, page]);
 
+  // How many invoices have each status (for the tiles), with the same search and source.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      invoiceStatuses.map((s) => {
+        const q = new URLSearchParams({ page: '1' });
+        if (term.trim()) q.set('search', term.trim());
+        if (s.value) q.set('status', s.value);
+        if (source) q.set('source', source);
+        return api<InvoicePage>(`/api/billing/invoices?${q}`).then((r) => [s.value, r.total] as const);
+      }),
+    )
+      .then((pairs) => !cancelled && setCounts(Object.fromEntries(pairs)))
+      .catch(() => !cancelled && setCounts(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [term, source]);
+
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const filtered = search.trim() !== '' || status !== '' || source !== '';
+  function clear() {
+    setSearch('');
+    setStatus('');
+    setSource('');
+    setPage(1);
+  }
+
   return (
-    <section className="card core-table-card" aria-labelledby="invoices-heading">
-      <div className="core-card-pad">
-        <h2 id="invoices-heading">Invoices</h2>
-        <p className="muted small">One history: Stripe invoices and the ones brought over from Zoho.</p>
-        <SearchBox id="invoice-search" value={search} onChange={(v) => (setPage(1), setSearch(v))} label="Search invoices" placeholder="Practice or invoice number" />
-        <FilterChips
-          label="Status"
-          value={status}
-          onChange={(v) => (setPage(1), setStatus(v))}
-          options={[
-            { value: '', label: 'All' },
-            { value: 'open', label: 'Unpaid' },
-            { value: 'paid', label: 'Paid' },
-            { value: 'void', label: 'Cancelled' },
-            { value: 'uncollectible', label: 'Written off' },
-          ]}
-        />
-        <FilterChips
-          label="Where from"
-          value={source}
-          onChange={(v) => (setPage(1), setSource(v))}
-          options={[
-            { value: '', label: 'Stripe and Zoho' },
-            { value: 'stripe', label: 'Stripe' },
-            { value: 'zoho', label: 'Zoho' },
-          ]}
-        />
+    <div className="bm">
+      <BmTiles
+        label="Invoices by status"
+        columns={5}
+        tiles={invoiceStatuses.map((s) => ({
+          id: s.value || 'all',
+          label: s.label,
+          tone: s.tone,
+          value: counts ? counts[s.value].toLocaleString('en-AU') : '…',
+          note: s.value === '' && source ? `From ${source === 'zoho' ? 'Zoho' : 'Stripe'}` : s.note,
+          pressed: status === s.value,
+          onClick: () => {
+            setPage(1);
+            setStatus(s.value);
+          },
+        }))}
+      />
+      <section className="card bm-list" aria-labelledby="invoices-heading">
+        <div className="bm-list-head">
+          <BmHead
+            id="invoices-heading"
+            title="Invoices"
+            sub="One history: Stripe invoices and the ones brought over from Zoho. Click an invoice to see its amounts."
+            actions={
+              <a className="button secondary" href="#/billing/export">
+                Export for the accountant
+              </a>
+            }
+          />
+        </div>
+        <BmFilterBar active={filtered} onClear={clear} end={data && <span className="bm-count">{data.total.toLocaleString('en-AU')} invoices</span>}>
+          <SearchBox id="invoice-search" value={search} onChange={(v) => (setPage(1), setSearch(v))} label="Search invoices" placeholder="Practice or invoice number" />
+          <FilterChips label="Where from" value={source} onChange={(v) => (setPage(1), setSource(v))} options={sourceOptions()} />
+        </BmFilterBar>
         <Notice error={error} message={null} />
-      </div>
-      {data && data.items.length === 0 ? (
-        <EmptyState title="No invoices match">Try another search or filter.</EmptyState>
-      ) : (
-        <Table head={['Date', 'Practice', 'Invoice', 'Kind', 'Total', 'Still owed', 'Status']} loading={!data}>
-          {data?.items.map((i) => (
-            <tr key={i.id}>
-              <td data-label="Date">{formatDay(i.date)}</td>
-              <td data-label="Practice">{accountLink(i.accountId, i.practiceName)}</td>
-              <td data-label="Invoice">
-                {i.url ? (
-                  <a href={i.url} target="_blank" rel="noreferrer">
+        {data && data.items.length === 0 ? (
+          <EmptyState title={filtered ? 'No invoices match' : 'No invoices yet'}>
+            {filtered ? (
+              <p>
+                Try another search, or{' '}
+                <button type="button" className="link" onClick={clear}>
+                  clear the filters
+                </button>
+                .
+              </p>
+            ) : (
+              <p>Invoices show here once Stripe bills a practice or Zoho invoices are brought over (Accounts, Move from Zoho).</p>
+            )}
+          </EmptyState>
+        ) : (
+          <Table head={['Date', 'Practice', 'Invoice', 'Kind', '#Total', '#Still owed', 'Status']} loading={!data} label="Invoices">
+            {data?.items.map((i) => (
+              <tr key={i.id} {...rowOpen(() => setOpen(i))} className={`bm-row${open?.id === i.id ? ' is-open' : ''}`}>
+                <td data-label="Date" className="bm-nowrap">
+                  {formatDay(i.date)}
+                </td>
+                <td data-label="Practice" className="bm-name">
+                  {accountLink(i.accountId, i.practiceName)}
+                </td>
+                <td data-label="Invoice">
+                  <button type="button" className="bm-open" onClick={() => setOpen(i)} aria-haspopup="dialog">
                     {i.number ?? i.id}
-                  </a>
-                ) : (
-                  i.number ?? i.id
-                )}{' '}
-                <SourceBadge source={i.source} />
-              </td>
-              <td data-label="Kind">{i.kindLabel}</td>
-              <td data-label="Total" className="num">
-                {formatMoney(i.totalIncGst)}
-              </td>
-              <td data-label="Still owed" className="num">
-                {i.amountRemaining > 0 ? formatMoney(i.amountRemaining) : '–'}
-              </td>
-              <td data-label="Status">
-                <InvoiceStatus invoice={i} />
-              </td>
-            </tr>
-          ))}
-        </Table>
-      )}
-      {data && pages > 1 && <Pager page={page} pages={pages} total={data.total} noun="invoices" onPage={setPage} />}
-    </section>
+                  </button>
+                  <span className="bm-sub">{i.source === 'zoho' ? 'From Zoho' : 'Stripe'}</span>
+                </td>
+                <td data-label="Kind">{i.kindLabel}</td>
+                <td data-label="Total" className="num">
+                  {formatMoney(i.totalIncGst)}
+                </td>
+                <td data-label="Still owed" className="num">
+                  {i.amountRemaining > 0 ? formatMoney(i.amountRemaining) : '–'}
+                </td>
+                <td data-label="Status">
+                  <InvoiceStatus invoice={i} />
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        {data && pages > 1 && <Pager page={page} pages={pages} total={data.total} noun="invoices" onPage={setPage} />}
+      </section>
+      {open && <InvoiceDrawer invoice={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function InvoiceDrawer({ invoice: i, onClose }: { invoice: BillingInvoice; onClose: () => void }) {
+  return (
+    <BmDrawer title={`Invoice ${i.number ?? i.id}`} sub={<>{i.practiceName} · {i.kindLabel}</>} onClose={onClose}>
+      <InvoiceStatus invoice={i} />
+      <BmFacts
+        items={[
+          ['Practice', accountLink(i.accountId, i.practiceName)],
+          ['Where from', i.source === 'zoho' ? 'Zoho (brought over)' : 'Stripe'],
+          ['Dated', formatDay(i.date)],
+          ['Due', formatDay(i.dueDate, 'No due date')],
+          ['Paid on', formatDay(i.paidUtc, 'Not paid')],
+          ['Before GST', money(i.amountExGst)],
+          ['GST', money(i.gst)],
+          ['Total', money(i.totalIncGst)],
+          ['Paid', money(i.amountPaid)],
+          ['Still owed', i.amountRemaining > 0 ? money(i.amountRemaining) : 'Nothing'],
+          ['Refunded', i.refunded > 0 ? money(i.refunded) : 'Nothing'],
+          ['Can still refund', i.refundable > 0 ? money(i.refundable) : 'Nothing'],
+        ]}
+      />
+      <div className="row">
+        {i.url && (
+          <a className="button secondary" href={i.url} target="_blank" rel="noreferrer">
+            Open the invoice
+          </a>
+        )}
+        {i.accountId && (
+          <a className="button secondary" href={`#/billing/accounts/${i.accountId}`}>
+            Go to the practice’s billing
+          </a>
+        )}
+      </div>
+      <p className="muted small">
+        {i.source === 'zoho'
+          ? 'Zoho invoices are kept for history. Refunds and credits on them are handled outside the Back Office.'
+          : 'Refunds, credit notes and reminders are on the practice’s billing page.'}
+      </p>
+    </BmDrawer>
   );
 }
 
 // ---------- Payments and refunds ----------
+
+type MoneyList = 'payments' | 'refunds' | 'notes';
+
+type MoneyDetail = { kind: 'payment'; item: Payment } | { kind: 'refund'; item: Refund } | { kind: 'note'; item: CreditNote };
+
+function inThisMonth(iso: string): boolean {
+  const d = new Date(iso);
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
 
 export function PaymentsView() {
   const [payments, setPayments] = useState<Payment[] | null>(null);
   const [refunds, setRefunds] = useState<Refund[] | null>(null);
   const [notes, setNotes] = useState<CreditNote[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [list, setList] = useStoredState<MoneyList>('payments.list', 'payments');
+  const [search, setSearch] = useStoredState('payments.search', '');
+  const [source, setSource] = useStoredState('payments.source', '');
+  const [open, setOpen] = useState<MoneyDetail | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -192,84 +336,269 @@ export function PaymentsView() {
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
+  const refundsThisMonth = (refunds ?? []).filter((r) => inThisMonth(r.createdUtc));
+  const tiles: TileSpec[] = [
+    {
+      id: 'payments',
+      label: 'Payments received',
+      value: payments ? formatMoney(sumCents(payments, (p) => p.amountCents)) : '…',
+      note: payments ? `${payments.length} in the last 90 days` : 'Last 90 days',
+      tone: 'ok',
+    },
+    {
+      id: 'refunds',
+      label: 'Refunds this month',
+      value: refunds ? formatMoney(sumCents(refundsThisMonth, (r) => r.amountCents)) : '…',
+      note: refunds ? `${refundsThisMonth.length} this month · ${refunds.length} in 90 days` : 'Last 90 days',
+      tone: 'warn',
+    },
+    {
+      id: 'notes',
+      label: 'Credit notes',
+      value: notes ? formatMoney(sumCents(notes, (n) => n.amountCents)) : '…',
+      note: notes ? `${notes.length} in the last 90 days` : 'Last 90 days',
+      tone: 'neutral',
+    },
+  ].map((t) => ({ ...t, pressed: list === t.id, onClick: () => setList(t.id as MoneyList) }) as TileSpec);
+
+  const matchSource = (s: string) => !source || s === source;
+  const shownPayments = (payments ?? []).filter((p) => matchSource(p.source) && includesText([p.practiceName, p.invoiceNumber, p.reference, p.method], search));
+  const shownRefunds = (refunds ?? []).filter((r) => includesText([r.practiceName, r.invoiceNumber, r.reason, r.stripeRefundId], search));
+  const shownNotes = (notes ?? []).filter((n) => matchSource(n.source) && includesText([n.practiceName, n.invoiceNumber, n.number, n.reason], search));
+  const sourceCounts = (items: { source: string }[] | null) =>
+    items ? { all: items.length, stripe: items.filter((i) => i.source !== 'zoho').length, zoho: items.filter((i) => i.source === 'zoho').length } : null;
+
+  const filtered = search.trim() !== '' || source !== '';
+  function clear() {
+    setSearch('');
+    setSource('');
+  }
+  const titles: Record<MoneyList, string> = { payments: 'Payments', refunds: 'Refunds', notes: 'Credit notes' };
+  const subs: Record<MoneyList, string> = {
+    payments: 'Money received in the last 90 days, from Stripe and Zoho.',
+    refunds: 'Money paid back in the last 90 days. Refunds are made from a practice’s billing page.',
+    notes: 'Credit notes made in the last 90 days: lowering what a practice owes, paying back, or credit for the next invoice.',
+  };
+  const loading = !payments && !error;
+  const emptyFor = (what: string) =>
+    filtered ? (
+      <EmptyState title={`No ${what} match`}>
+        <p>
+          Try another search, or{' '}
+          <button type="button" className="link" onClick={clear}>
+            clear the filters
+          </button>
+          .
+        </p>
+      </EmptyState>
+    ) : (
+      <EmptyState icon="billing" title={`No ${what} in the last 90 days`}>
+        <p>
+          {what === 'payments'
+            ? 'Payments show here as practices pay their Stripe invoices, or once Zoho payments are brought over.'
+            : what === 'refunds'
+              ? 'To refund a practice, open its billing page and choose Refund on the invoice.'
+              : 'To make a credit note, open a practice’s billing page and choose Credit note.'}
+        </p>
+      </EmptyState>
+    );
+
   return (
-    <>
-      <Notice error={error} message={null} />
-      <section className="card core-table-card" aria-labelledby="payments-heading">
-        <div className="core-card-pad">
-          <h2 id="payments-heading">Payments</h2>
-          <p className="muted small">Money received in the last 90 days, from Stripe and Zoho.</p>
+    <div className="bm">
+      <BmTiles label="Money in and out" columns={3} tiles={tiles} />
+      <section className="card bm-list" aria-labelledby="money-list-heading">
+        <div className="bm-list-head">
+          <BmHead
+            id="money-list-heading"
+            title={titles[list]}
+            sub={subs[list]}
+            actions={
+              <div className="bm-seg" role="group" aria-label="Show">
+                {(Object.keys(titles) as MoneyList[]).map((k) => (
+                  <button key={k} type="button" aria-pressed={list === k} onClick={() => setList(k)}>
+                    {titles[k]}
+                  </button>
+                ))}
+              </div>
+            }
+          />
         </div>
-        {payments && payments.length === 0 ? (
-          <EmptyState title="No payments in the last 90 days" />
-        ) : (
-          <Table head={['Date', 'Practice', 'Invoice', 'Amount', 'How', 'Where from']} loading={!payments}>
-            {payments?.map((p, i) => (
-              <tr key={i}>
-                <td data-label="Date">{formatDay(p.date)}</td>
-                <td data-label="Practice">{accountLink(p.accountId, p.practiceName)}</td>
-                <td data-label="Invoice">{p.invoiceNumber ?? '–'}</td>
-                <td data-label="Amount" className="num">
-                  {formatMoney(p.amountCents)}
-                </td>
-                <td data-label="How">{p.method ?? '–'}</td>
-                <td data-label="Where from">
-                  <SourceBadge source={p.source} />
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
+        <BmFilterBar active={filtered} onClear={clear}>
+          <SearchBox id="money-search" value={search} onChange={setSearch} label={`Search ${titles[list].toLowerCase()}`} placeholder="Practice or invoice number" />
+          {list !== 'refunds' && (
+            <FilterChips label="Where from" value={source} onChange={setSource} options={sourceOptions(sourceCounts(list === 'payments' ? payments : notes))} />
+          )}
+        </BmFilterBar>
+        <Notice error={error} message={null} />
+
+        {list === 'payments' &&
+          (payments && shownPayments.length === 0 ? (
+            emptyFor('payments')
+          ) : (
+            <Table head={['Date', 'Practice', 'Invoice', '#Amount', 'How', 'Where from']} loading={loading} label="Payments">
+              {shownPayments.map((p, i) => (
+                <tr key={i} {...rowOpen(() => setOpen({ kind: 'payment', item: p }))}>
+                  <td data-label="Date" className="bm-nowrap">
+                    <button type="button" className="bm-open" onClick={() => setOpen({ kind: 'payment', item: p })} aria-haspopup="dialog">
+                      {formatDay(p.date)}
+                    </button>
+                  </td>
+                  <td data-label="Practice" className="bm-name">
+                    {accountLink(p.accountId, p.practiceName)}
+                  </td>
+                  <td data-label="Invoice" className="bm-nowrap">
+                    {p.invoiceNumber ?? '–'}
+                  </td>
+                  <td data-label="Amount" className="num">
+                    {formatMoney(p.amountCents)}
+                  </td>
+                  <td data-label="How">{p.method ?? '–'}</td>
+                  <td data-label="Where from">
+                    <SourceBadge source={p.source} />
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          ))}
+
+        {list === 'refunds' &&
+          (refunds && shownRefunds.length === 0 ? (
+            emptyFor('refunds')
+          ) : (
+            <Table head={['Date', 'Practice', 'Invoice', '#Amount', 'Status', 'Reason']} loading={loading} label="Refunds">
+              {shownRefunds.map((r) => (
+                <tr key={r.id} {...rowOpen(() => setOpen({ kind: 'refund', item: r }))}>
+                  <td data-label="Date" className="bm-nowrap">
+                    <button type="button" className="bm-open" onClick={() => setOpen({ kind: 'refund', item: r })} aria-haspopup="dialog">
+                      {formatDay(r.createdUtc)}
+                    </button>
+                  </td>
+                  <td data-label="Practice" className="bm-name">
+                    {accountLink(r.accountId, r.practiceName)}
+                  </td>
+                  <td data-label="Invoice" className="bm-nowrap">
+                    {r.invoiceNumber ?? '–'}
+                  </td>
+                  <td data-label="Amount" className="num">
+                    {formatMoney(r.amountCents)}
+                  </td>
+                  <td data-label="Status">
+                    <span className={`badge ${r.status === 'succeeded' ? 'ok' : r.status === 'failed' ? 'bad' : 'neutral'}`}>{r.status}</span>
+                  </td>
+                  <td data-label="Reason" className="bm-wide">
+                    {r.reason ?? '–'}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          ))}
+
+        {list === 'notes' &&
+          (notes && shownNotes.length === 0 ? (
+            emptyFor('credit notes')
+          ) : (
+            <Table head={['Date', 'Practice', 'Number', 'Invoice', '#Amount', 'Type']} loading={loading} label="Credit notes">
+              {shownNotes.map((n) => (
+                <tr key={`${n.source}-${n.id}`} {...rowOpen(() => setOpen({ kind: 'note', item: n }))}>
+                  <td data-label="Date" className="bm-nowrap">
+                    {formatDay(n.createdUtc)}
+                  </td>
+                  <td data-label="Practice" className="bm-name">
+                    {accountLink(n.accountId, n.practiceName)}
+                  </td>
+                  <td data-label="Number">
+                    <button type="button" className="bm-open" onClick={() => setOpen({ kind: 'note', item: n })} aria-haspopup="dialog">
+                      {n.number ?? 'No number'}
+                    </button>
+                    <span className="bm-sub">{n.source === 'zoho' ? 'From Zoho' : 'Stripe'}</span>
+                  </td>
+                  <td data-label="Invoice" className="bm-nowrap">
+                    {n.invoiceNumber ?? '–'}
+                  </td>
+                  <td data-label="Amount" className="num">
+                    {formatMoney(n.amountCents)}
+                  </td>
+                  <td data-label="Type">{modeLabel(n.mode)}</td>
+                </tr>
+              ))}
+            </Table>
+          ))}
       </section>
-      <section className="card core-table-card" aria-labelledby="refunds-heading">
-        <div className="core-card-pad">
-          <h2 id="refunds-heading">Refunds</h2>
+      {open && <MoneyDetailDrawer detail={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function MoneyDetailDrawer({ detail, onClose }: { detail: MoneyDetail; onClose: () => void }) {
+  if (detail.kind === 'payment') {
+    const p = detail.item;
+    return (
+      <BmDrawer title={`Payment of ${formatMoney(p.amountCents)}`} sub={`${p.practiceName} · ${formatDay(p.date)}`} onClose={onClose}>
+        <BmFacts
+          items={[
+            ['Practice', accountLink(p.accountId, p.practiceName)],
+            ['Date', formatDay(p.date)],
+            ['Amount', money(p.amountCents)],
+            ['Invoice', p.invoiceNumber ?? 'None'],
+            ['How', p.method ?? 'Not recorded'],
+            ['Reference', p.reference ?? 'None'],
+            ['Where from', p.source === 'zoho' ? 'Zoho' : 'Stripe'],
+          ]}
+        />
+        <a className="button secondary" href={`#/billing/accounts/${p.accountId}`}>
+          Go to the practice’s billing
+        </a>
+      </BmDrawer>
+    );
+  }
+  if (detail.kind === 'refund') {
+    const r = detail.item;
+    return (
+      <BmDrawer title={`Refund of ${formatMoney(r.amountCents)}`} sub={`${r.practiceName} · ${formatDay(r.createdUtc)}`} onClose={onClose}>
+        <BmFacts
+          items={[
+            ['Practice', accountLink(r.accountId, r.practiceName)],
+            ['Made', formatDate(r.createdUtc)],
+            ['Amount', money(r.amountCents)],
+            ['Invoice', r.invoiceNumber ?? 'None'],
+            ['Status', r.status],
+            ['Stripe refund', <code key="id">{r.stripeRefundId}</code>],
+            ['Money request', r.moneyRequestId != null ? `#${r.moneyRequestId}` : 'None'],
+          ]}
+        />
+        <div>
+          <h3>Reason</h3>
+          <p>{r.reason ?? 'No reason given.'}</p>
         </div>
-        {refunds && refunds.length === 0 ? (
-          <EmptyState title="No refunds in the last 90 days" />
-        ) : (
-          <Table head={['Date', 'Practice', 'Invoice', 'Amount', 'Status', 'Reason']} loading={!refunds}>
-            {refunds?.map((r) => (
-              <tr key={r.id}>
-                <td data-label="Date">{formatDay(r.createdUtc)}</td>
-                <td data-label="Practice">{accountLink(r.accountId, r.practiceName)}</td>
-                <td data-label="Invoice">{r.invoiceNumber ?? '–'}</td>
-                <td data-label="Amount" className="num">
-                  {formatMoney(r.amountCents)}
-                </td>
-                <td data-label="Status">{r.status}</td>
-                <td data-label="Reason">{r.reason ?? '–'}</td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </section>
-      <section className="card core-table-card" aria-labelledby="notes-heading">
-        <div className="core-card-pad">
-          <h2 id="notes-heading">Credit notes</h2>
-        </div>
-        {notes && notes.length === 0 ? (
-          <EmptyState title="No credit notes in the last 90 days" />
-        ) : (
-          <Table head={['Date', 'Practice', 'Number', 'Invoice', 'Amount', 'Type']} loading={!notes}>
-            {notes?.map((n) => (
-              <tr key={`${n.source}-${n.id}`}>
-                <td data-label="Date">{formatDay(n.createdUtc)}</td>
-                <td data-label="Practice">{accountLink(n.accountId, n.practiceName)}</td>
-                <td data-label="Number">
-                  {n.number ?? '–'} <SourceBadge source={n.source} />
-                </td>
-                <td data-label="Invoice">{n.invoiceNumber ?? '–'}</td>
-                <td data-label="Amount" className="num">
-                  {formatMoney(n.amountCents)}
-                </td>
-                <td data-label="Type">{modeLabel(n.mode)}</td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </section>
-    </>
+        <a className="button secondary" href={`#/billing/accounts/${r.accountId}`}>
+          Go to the practice’s billing
+        </a>
+      </BmDrawer>
+    );
+  }
+  const n = detail.item;
+  return (
+    <BmDrawer title={`Credit note ${n.number ?? ''}`.trim()} sub={`${n.practiceName} · ${formatDay(n.createdUtc)}`} onClose={onClose}>
+      <BmFacts
+        items={[
+          ['Practice', accountLink(n.accountId, n.practiceName)],
+          ['Made', formatDate(n.createdUtc)],
+          ['Amount', money(n.amountCents)],
+          ['Invoice', n.invoiceNumber ?? 'None'],
+          ['Type', modeLabel(n.mode)],
+          ['Status', n.status],
+          ['Where from', n.source === 'zoho' ? 'Zoho' : 'Stripe'],
+          ['Money request', n.moneyRequestId != null ? `#${n.moneyRequestId}` : 'None'],
+        ]}
+      />
+      <div>
+        <h3>Reason</h3>
+        <p>{n.reason ?? 'No reason given.'}</p>
+      </div>
+      <a className="button secondary" href={`#/billing/accounts/${n.accountId}`}>
+        Go to the practice’s billing
+      </a>
+    </BmDrawer>
   );
 }
 
@@ -279,14 +608,24 @@ function modeLabel(mode: string): string {
 
 // ---------- Unpaid invoices ----------
 
+const bucketTones: Record<Bucket, TileSpec['tone']> = {
+  current: 'neutral',
+  '1-30': 'warn',
+  '31-60': 'warn',
+  '61-90': 'bad',
+  '90+': 'bad',
+};
+
 export function OutstandingView({ me }: { me: Me }) {
-  const [bucket, setBucket] = useState<Bucket | ''>('');
-  const [search, setSearch] = useState('');
+  const [bucket, setBucket] = useStoredState<Bucket | ''>('outstanding.bucket', '');
+  const [search, setSearch] = useStoredState('outstanding.search', '');
   const term = useDebounced(search);
   const [data, setData] = useState<Outstanding | null>(null);
+  const [all, setAll] = useState<Outstanding | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [open, setOpen] = useState<OutstandingRow | null>(null);
   const canRemind = can(me, P.outstandingEdit);
 
   function query() {
@@ -298,7 +637,15 @@ export function OutstandingView({ me }: { me: Me }) {
 
   async function load() {
     try {
-      setData(await api<Outstanding>(`/api/billing/outstanding?${query()}`));
+      const shown = await api<Outstanding>(`/api/billing/outstanding?${query()}`);
+      setData(shown);
+      // The tiles always show every bucket, so they come from the list without the bucket filter.
+      if (!bucket) setAll(shown);
+      else {
+        const q = new URLSearchParams();
+        if (term.trim()) q.set('search', term.trim());
+        setAll(await api<Outstanding>(`/api/billing/outstanding?${q}`));
+      }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -322,121 +669,211 @@ export function OutstandingView({ me }: { me: Me }) {
     }
   }
 
+  const remind = (r: OutstandingRow) => run(r.id, () => api<{ message: string }>(`/api/billing/outstanding/${r.rowId}/remind`, { method: 'POST' }));
+  const canRemindRow = (r: OutstandingRow) => canRemind && r.rowId != null && !r.disputed;
+  const totalCount = all ? buckets.reduce((t, b) => t + (all.bucketCounts[b] ?? 0), 0) : 0;
+  const lateCents = all ? buckets.filter((b) => b !== 'current').reduce((t, b) => t + (all.bucketCents[b] ?? 0), 0) : 0;
+
+  const tiles: TileSpec[] = [
+    {
+      id: 'all',
+      label: 'All unpaid',
+      value: all ? formatMoney(all.totalCents) : '…',
+      note: all ? `${totalCount} invoice${totalCount === 1 ? '' : 's'}${lateCents > 0 ? `, ${formatMoney(lateCents)} late` : ''}` : undefined,
+      tone: 'accent',
+      pressed: bucket === '',
+      onClick: () => setBucket(''),
+    },
+    ...buckets.map((b) => ({
+      id: b,
+      label: bucketLabels[b],
+      value: all ? formatMoney(all.bucketCents[b] ?? 0) : '…',
+      note: all ? `${all.bucketCounts[b] ?? 0} invoice${(all.bucketCounts[b] ?? 0) === 1 ? '' : 's'}` : undefined,
+      tone: bucketTones[b],
+      pressed: bucket === b,
+      onClick: () => setBucket(bucket === b ? '' : b),
+    })),
+  ];
+
+  const filtered = bucket !== '' || search.trim() !== '';
+  function clear() {
+    setBucket('');
+    setSearch('');
+  }
+
   return (
-    <section className="card core-table-card" aria-labelledby="outstanding-heading">
-      <div className="core-card-pad">
-        <h2 id="outstanding-heading">Unpaid invoices</h2>
-        <p className="muted small">
-          {data
-            ? `${formatMoney(data.totalCents)} owed. Reminders go out ${data.reminderDays.length ? `${data.reminderDays.join(', ')} days after the due date` : 'never (turned off)'}. Disputed invoices get no reminders.`
-            : 'Loading…'}
-        </p>
-        {data && (
-          <dl className="core-facts">
-            {buckets.map((b) => (
-              <div key={b}>
-                <dt>{bucketLabels[b]}</dt>
-                <dd>
-                  {formatMoney(data.bucketCents[b] ?? 0)} <span className="muted small">({data.bucketCounts[b] ?? 0})</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        <SearchBox id="outstanding-search" value={search} onChange={setSearch} label="Search unpaid invoices" placeholder="Practice, customer number or invoice" />
-        <FilterChips
-          label="How late"
-          value={bucket}
-          onChange={(v) => setBucket(v as Bucket | '')}
-          options={[{ value: '', label: 'All' }, ...buckets.map((b) => ({ value: b, label: bucketLabels[b], count: data?.bucketCounts[b] ?? null }))]}
-        />
-        <div className="row">
-          <a className="button secondary" href={`/api/billing/outstanding.csv?${query()}`} download>
-            Download as CSV
-          </a>
-          {canRemind && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy !== null}
-              onClick={() =>
-                run('run', async () => {
-                  const r = await api<{ checked: number; sent: number; failed: number; skipped: number }>('/api/billing/reminders/run', { method: 'POST' });
-                  return { message: `Checked ${r.checked} unpaid invoices. Sent ${r.sent} reminders${r.failed ? `, ${r.failed} failed` : ''}.` };
-                })
-              }
-            >
-              {busy === 'run' ? 'Sending…' : 'Send due reminders now'}
-            </button>
-          )}
-        </div>
-        <Notice error={error} message={message} />
-      </div>
-      {data && data.items.length === 0 ? (
-        <EmptyState title="Nothing unpaid">Every invoice in this view is paid.</EmptyState>
-      ) : (
-        <Table head={['Practice', 'Invoice', 'Still owed', 'Due', 'Late', 'Payment tries', 'Last reminder', '']} loading={!data}>
-          {data?.items.map((r) => (
-            <tr key={r.id}>
-              <td data-label="Practice">
-                {accountLink(r.accountId, r.practiceName)}
-                {r.disputed && <span className="badge bad"> Disputed</span>}
-                <br />
-                <span className="muted small">{r.accountStatusLabel}</span>
-              </td>
-              <td data-label="Invoice">
-                {r.url ? (
-                  <a href={r.url} target="_blank" rel="noreferrer">
-                    {r.number ?? r.id}
-                  </a>
-                ) : (
-                  r.number ?? r.id
-                )}{' '}
-                <SourceBadge source={r.source} />
-              </td>
-              <td data-label="Still owed" className="num">
-                {formatMoney(r.amountRemaining)}
-              </td>
-              <td data-label="Due">{formatDay(r.dueOn)}</td>
-              <td data-label="Late">{r.daysOverdue > 0 ? `${r.daysOverdue} days` : 'Not yet'}</td>
-              <td data-label="Payment tries">
-                {r.attempts}
-                {r.nextRetryUtc && <span className="muted small"> · next {formatDay(r.nextRetryUtc)}</span>}
-              </td>
-              <td data-label="Last reminder">{r.lastReminderUtc ? formatDay(r.lastReminderUtc) : 'None'}</td>
-              <td data-label="">
-                {canRemind && r.rowId != null && !r.disputed && (
+    <div className="bm">
+      <BmTiles label="Unpaid invoices by how late they are" columns={6} tiles={tiles} />
+      <section className="card bm-list" aria-labelledby="outstanding-heading">
+        <div className="bm-list-head">
+          <BmHead
+            id="outstanding-heading"
+            title={bucket ? `Unpaid: ${bucketLabels[bucket].toLowerCase()}` : 'Unpaid invoices'}
+            sub={
+              data
+                ? `Reminders go out ${data.reminderDays.length ? `${data.reminderDays.join(', ')} days after the due date` : 'never (turned off)'}. Disputed invoices get no reminders.`
+                : 'Loading…'
+            }
+            actions={
+              <>
+                <a className="button secondary" href={`/api/billing/outstanding.csv?${query()}`} download>
+                  Download CSV
+                </a>
+                {canRemind && (
                   <button
                     type="button"
-                    className="secondary small"
+                    className="primary"
                     disabled={busy !== null}
-                    onClick={() => run(r.id, () => api<{ message: string }>(`/api/billing/outstanding/${r.rowId}/remind`, { method: 'POST' }))}
+                    onClick={() =>
+                      run('run', async () => {
+                        const r = await api<{ checked: number; sent: number; failed: number; skipped: number }>('/api/billing/reminders/run', { method: 'POST' });
+                        return { message: `Checked ${r.checked} unpaid invoices. Sent ${r.sent} reminders${r.failed ? `, ${r.failed} failed` : ''}.` };
+                      })
+                    }
                   >
-                    {busy === r.id ? 'Sending…' : 'Send reminder'}
+                    {busy === 'run' ? 'Sending…' : 'Send due reminders now'}
                   </button>
                 )}
-                {r.source === 'zoho' && <span className="muted small">Zoho invoice: collect it by hand</span>}
-              </td>
-            </tr>
-          ))}
-        </Table>
+              </>
+            }
+          />
+        </div>
+        <BmFilterBar active={filtered} onClear={clear} end={data && <span className="bm-count">{data.items.length} shown</span>}>
+          <SearchBox id="outstanding-search" value={search} onChange={setSearch} label="Search unpaid invoices" placeholder="Practice, customer number or invoice" />
+        </BmFilterBar>
+        <Notice error={error} message={message} />
+        {data && data.items.length === 0 ? (
+          <EmptyState icon="check" title={filtered ? 'Nothing unpaid here' : 'Nothing unpaid'}>
+            {filtered ? (
+              <p>
+                Every invoice in this view is paid.{' '}
+                <button type="button" className="link" onClick={clear}>
+                  Show all unpaid invoices
+                </button>
+              </p>
+            ) : (
+              <p>Every invoice is paid. Unpaid Stripe and Zoho invoices show here with how late they are.</p>
+            )}
+          </EmptyState>
+        ) : (
+          <Table head={['Practice', 'Invoice', '#Still owed', 'Due', 'Payment tries', 'Last reminder', '']} loading={!data} label="Unpaid invoices">
+            {data?.items.map((r) => (
+              <tr key={r.id} {...rowOpen(() => setOpen(r))} className={`bm-row${open?.id === r.id ? ' is-open' : ''}`}>
+                <td data-label="Practice" className="bm-name">
+                  {accountLink(r.accountId, r.practiceName)}
+                  <span className="bm-sub">
+                    {r.accountStatusLabel}
+                    {r.disputed && (
+                      <>
+                        {' '}
+                        <span className="badge bad">Disputed</span>
+                      </>
+                    )}
+                  </span>
+                </td>
+                <td data-label="Invoice">
+                  <button type="button" className="bm-open" onClick={() => setOpen(r)} aria-haspopup="dialog">
+                    {r.number ?? r.id}
+                  </button>
+                  <span className="bm-sub">{r.source === 'zoho' ? 'From Zoho' : 'Stripe'}</span>
+                </td>
+                <td data-label="Still owed" className="num">
+                  {formatMoney(r.amountRemaining)}
+                </td>
+                <td data-label="Due" className="bm-nowrap">
+                  {formatDay(r.dueOn)}
+                  <span className="bm-sub">
+                    {r.daysOverdue > 0 ? (
+                      <span className={`badge ${r.daysOverdue > 60 ? 'bad' : 'warn'}`}>{r.daysOverdue} days late</span>
+                    ) : (
+                      'Not due yet'
+                    )}
+                  </span>
+                </td>
+                <td data-label="Payment tries">
+                  {r.attempts}
+                  {r.nextRetryUtc && <span className="bm-sub">next {formatDay(r.nextRetryUtc)}</span>}
+                </td>
+                <td data-label="Last reminder" className="bm-nowrap">
+                  {r.lastReminderUtc ? formatDay(r.lastReminderUtc) : <span className="muted">None</span>}
+                </td>
+                <td data-label="">
+                  <div className="bm-row-actions">
+                    {canRemindRow(r) && (
+                      <button type="button" className="secondary small" disabled={busy !== null} onClick={() => remind(r)}>
+                        {busy === r.id ? 'Sending…' : 'Send reminder'}
+                      </button>
+                    )}
+                    {r.source === 'zoho' && <span className="muted small">Zoho: collect by hand</span>}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </section>
+      {open && (
+        <BmDrawer title={`Invoice ${open.number ?? open.id}`} sub={open.practiceName} onClose={() => setOpen(null)}>
+          <span className="bm-badges">
+            {open.daysOverdue > 0 ? <span className="badge warn">{open.daysOverdue} days late</span> : <span className="badge neutral">Not yet due</span>}
+            {open.disputed && <span className="badge bad">Disputed</span>}
+            <SourceBadge source={open.source} />
+          </span>
+          <BmFacts
+            items={[
+              ['Practice', accountLink(open.accountId, open.practiceName)],
+              ['Customer number', open.orgNumber ?? 'None'],
+              ['Account status', open.accountStatusLabel],
+              ['Still owed', money(open.amountRemaining)],
+              ['Invoice total', money(open.total)],
+              ['Due', formatDay(open.dueOn)],
+              ['How late', bucketLabels[open.bucket]],
+              ['Payment tries', `${open.attempts}${open.nextRetryUtc ? `, next ${formatDay(open.nextRetryUtc)}` : ''}`],
+              ['Last reminder', open.lastReminderUtc ? formatDate(open.lastReminderUtc) : 'None sent'],
+            ]}
+          />
+          <Notice error={error} message={message} />
+          <div className="row">
+            {canRemindRow(open) && (
+              <button type="button" className="primary" disabled={busy !== null} onClick={() => remind(open)}>
+                {busy === open.id ? 'Sending…' : 'Send reminder'}
+              </button>
+            )}
+            {open.url && (
+              <a className="button secondary" href={open.url} target="_blank" rel="noreferrer">
+                Open the invoice
+              </a>
+            )}
+            <a className="button secondary" href={`#/billing/accounts/${open.accountId}`}>
+              Go to the practice’s billing
+            </a>
+          </div>
+          {open.disputed && <p className="muted small">No reminders go out while a payment is disputed.</p>}
+          {open.source === 'zoho' && <p className="muted small">This is a Zoho invoice: collect it by hand.</p>}
+        </BmDrawer>
       )}
-    </section>
+    </div>
   );
 }
 
 // ---------- Approvals ----------
 
 export function ApprovalsView({ me }: { me: Me }) {
-  const [filter, setFilter] = useState('pending_approval');
+  const [filter, setFilter] = useStoredState('approvals.filter', 'pending_approval');
+  const [search, setSearch] = useStoredState('approvals.search', '');
   const [items, setItems] = useState<MoneyRequest[] | null>(null);
+  const [overview, setOverview] = useState<MoneyOverview | null>(null);
+  const [settings, setSettings] = useState<MoneySettings | null>(null);
+  const [showRules, setShowRules] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const canEditRules = canEditPricing(me);
 
   async function load() {
     try {
       const q = filter === 'mine' ? 'mine=true' : filter ? `status=${filter}` : '';
       setItems((await api<{ items: MoneyRequest[] }>(`/api/billing/money-requests?${q}`)).items);
+      setOverview(await api<MoneyOverview>('/api/billing/money-overview'));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -447,40 +884,85 @@ export function ApprovalsView({ me }: { me: Me }) {
     void load();
   }, [filter]);
 
+  useEffect(() => {
+    api<MoneySettings>('/api/billing/money-settings')
+      .then(setSettings)
+      .catch(() => setSettings(null));
+  }, [showRules]);
+
+  const tiles: TileSpec[] = [
+    {
+      id: 'pending_approval',
+      label: 'Waiting for approval',
+      value: overview ? overview.pendingApprovals : '…',
+      note: overview ? `${overview.waitingForMe} you can approve` : undefined,
+      tone: 'warn',
+    },
+    { id: 'failed', label: 'Didn’t go through', value: overview ? overview.failed : '…', note: 'Try again or cancel', tone: 'bad' },
+    { id: 'mine', label: 'Asked for by me', value: overview ? overview.myPending : '…', note: 'Still waiting', tone: 'accent' },
+    { id: '', label: 'All requests', value: <span className="bm-quiet">Every request</span>, note: 'Done, rejected and cancelled too', tone: 'neutral' },
+  ].map((t) => ({ ...t, pressed: filter === t.id, onClick: () => setFilter(t.id) }) as TileSpec);
+
+  const shown = (items ?? []).filter((r) => includesText([r.practiceName, r.summary, r.kindLabel, r.reason, r.requestedByName], search));
+  const labels: Record<string, string> = { pending_approval: 'Waiting for approval', failed: 'Didn’t go through', mine: 'Asked for by me', '': 'All requests' };
+
   return (
-    <>
-      <MoneySettingsCard me={me} />
-      <section className="card core-table-card" aria-labelledby="approvals-heading">
-        <div className="core-card-pad">
-          <h2 id="approvals-heading">Money requests</h2>
-          <p className="muted small">
-            Over the approval limit, a refund, credit, charge or discount waits for a second person. Nobody approves their own.
-          </p>
-          <FilterChips
-            label="Show"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'pending_approval', label: 'Waiting for approval' },
-              { value: 'failed', label: 'Didn’t go through' },
-              { value: 'mine', label: 'Asked for by me' },
-              { value: '', label: 'All' },
-            ]}
+    <div className="bm">
+      <BmTiles label="Money requests" columns={4} tiles={tiles} />
+      <section className="card bm-list" aria-labelledby="approvals-heading">
+        <div className="bm-list-head">
+          <BmHead
+            id="approvals-heading"
+            title={labels[filter] ?? 'Money requests'}
+            sub={
+              <>
+                A refund, credit, charge or discount over {settings ? formatMoney(settings.approvalThresholdCents) : 'the approval limit'} (including GST) waits for a
+                second person. Nobody approves their own.
+              </>
+            }
+            actions={
+              canEditRules ? (
+                <button type="button" className="secondary" onClick={() => setShowRules(true)} aria-haspopup="dialog">
+                  Money rules
+                </button>
+              ) : undefined
+            }
           />
-          <Notice error={error} message={message} />
         </div>
+        <BmFilterBar active={search.trim() !== ''} onClear={() => setSearch('')} end={items && <span className="bm-count">{shown.length} shown</span>}>
+          <SearchBox id="approvals-search" value={search} onChange={setSearch} label="Search money requests" placeholder="Practice, what or who asked" />
+        </BmFilterBar>
+        <Notice error={error} message={message} />
         <RequestList
-          items={items}
+          items={items ? shown : null}
           onChanged={(text) => {
             setMessage(text);
             void load();
           }}
           onError={setError}
-          empty={filter === 'pending_approval' ? 'Nothing is waiting for approval.' : 'No requests here.'}
+          empty={
+            search.trim()
+              ? 'No requests match the search.'
+              : filter === 'pending_approval'
+                ? 'Nothing is waiting for approval.'
+                : filter === 'failed'
+                  ? 'Every approved request went through.'
+                  : 'No requests here.'
+          }
+          emptyHint={
+            filter === 'pending_approval' && !search.trim()
+              ? 'Requests over the limit show here. Make one from a practice’s billing page: Refund, Credit note, One-off charge or Adjust credits.'
+              : undefined
+          }
           showPractice
         />
       </section>
-    </>
+      {showRules && (
+        <BmDrawer title="Money rules" sub="The approval limit, credit values, reminder days and Xero account codes." onClose={() => setShowRules(false)}>
+          <MoneySettingsCard me={me} bare />
+        </BmDrawer>
+      )}
+    </div>
   );
 }
 
@@ -489,12 +971,14 @@ export function RequestList({
   onChanged,
   onError,
   empty,
+  emptyHint,
   showPractice,
 }: {
   items: MoneyRequest[] | null;
   onChanged: (message: string) => void;
   onError: (message: string | null) => void;
   empty: string;
+  emptyHint?: string;
   showPractice?: boolean;
 }) {
   const [busy, setBusy] = useState<number | null>(null);
@@ -520,44 +1004,46 @@ export function RequestList({
   }
 
   if (!items) return <Table head={['Asked', 'What', 'Status', '']} loading>{null}</Table>;
-  if (items.length === 0) return <EmptyState title={empty} />;
+  if (items.length === 0)
+    return (
+      <EmptyState icon="check" title={empty}>
+        {emptyHint && <p>{emptyHint}</p>}
+      </EmptyState>
+    );
   return (
     <>
-      {confirmUi && <div className="core-card-pad">{confirmUi}</div>}
-      <Table head={['Asked', ...(showPractice ? ['Practice'] : []), 'What', 'Status', '']}>
+      {confirmUi && <div className="bm-confirm-slot">{confirmUi}</div>}
+      <ul className="bm-requests" aria-label="Money requests">
         {items.map((r) => (
-          <tr key={r.id}>
-            <td data-label="Asked">
-              {formatDate(r.requestedUtc)}
-              <br />
-              <span className="muted small">by {r.requestedByName}{r.mine ? ' (you)' : ''}</span>
-            </td>
-            {showPractice && <td data-label="Practice">{accountLink(r.accountId, r.practiceName)}</td>}
-            <td data-label="What">
-              <strong>{r.kindLabel}</strong>: {r.summary}
-              <br />
-              <span className="small">Reason: {r.reason}</span>
-            </td>
-            <td data-label="Status">
-              <span className={`badge ${statusTones[r.status]}`}>{r.statusLabel}</span>
-              {r.decidedByName && (
-                <span className="muted small">
-                  <br />
-                  {r.status === 'rejected' ? 'Rejected' : 'Approved'} by {r.decidedByName}
-                </span>
-              )}
-              {r.outcome && (
-                <span className="small">
-                  <br />
-                  {r.outcome}
-                </span>
-              )}
-            </td>
-            <td data-label="">
-              <div className="row">
+          <li key={r.id} className="bm-request">
+            <div className="bm-request-main">
+              <p className="bm-request-title">
+                <span>{r.kindLabel}</span>
+                <span className={`badge ${statusTones[r.status]}`}>{r.statusLabel}</span>
+                {showPractice && <span className="muted">for {accountLink(r.accountId, r.practiceName)}</span>}
+              </p>
+              <p className="bm-request-reason">{r.summary}</p>
+              <p className="bm-request-meta">
+                Asked {formatDate(r.requestedUtc)} by {r.requestedByName}
+                {r.mine ? ' (you)' : ''}
+                {r.decidedByName && (
+                  <>
+                    {' · '}
+                    {r.status === 'rejected' ? 'Rejected' : 'Approved'} by {r.decidedByName}
+                    {r.decidedUtc ? ` ${formatDate(r.decidedUtc)}` : ''}
+                  </>
+                )}
+              </p>
+              <p className="bm-request-meta">Reason: {r.reason}</p>
+              {r.rejectReason && <p className="bm-request-meta">Why rejected: {r.rejectReason}</p>}
+              {r.outcome && <p className="bm-request-reason">{r.outcome}</p>}
+            </div>
+            <div className="bm-request-side">
+              {r.amountCents > 0 && <strong className="bm-request-amount">{formatMoney(r.amountCents)}</strong>}
+              <div className="bm-row-actions">
                 {r.canApprove && (
                   <button type="button" className="primary small" disabled={busy !== null} onClick={() => act(r, 'approve')}>
-                    Approve
+                    {busy === r.id ? 'Working…' : 'Approve'}
                   </button>
                 )}
                 {r.canApprove && rejecting !== r.id && (
@@ -567,7 +1053,7 @@ export function RequestList({
                 )}
                 {r.canRetry && (
                   <button type="button" className="secondary small" disabled={busy !== null} onClick={() => act(r, 'retry')}>
-                    Try again
+                    {busy === r.id ? 'Trying…' : 'Try again'}
                   </button>
                 )}
                 {r.canCancel && (
@@ -576,36 +1062,37 @@ export function RequestList({
                   </button>
                 )}
               </div>
-              {rejecting === r.id && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void act(r, 'reject', { reason: why.trim() });
-                  }}
-                >
-                  <label htmlFor={`why-${r.id}`}>Why are you rejecting it?</label>
-                  <textarea id={`why-${r.id}`} rows={2} maxLength={500} required value={why} onChange={(e) => setWhy(e.target.value)} />
-                  <div className="row">
-                    <button type="submit" className="primary small" disabled={busy !== null || !why.trim()}>
-                      Reject
-                    </button>
-                    <button type="button" className="secondary small" onClick={() => setRejecting(null)}>
-                      Keep it
-                    </button>
-                  </div>
-                </form>
-              )}
-            </td>
-          </tr>
+            </div>
+            {rejecting === r.id && (
+              <form
+                className="bm-request-reject"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act(r, 'reject', { reason: why.trim() });
+                }}
+              >
+                <label htmlFor={`why-${r.id}`}>Why are you rejecting it?</label>
+                <textarea id={`why-${r.id}`} rows={2} maxLength={500} required value={why} onChange={(e) => setWhy(e.target.value)} autoFocus />
+                <div className="row">
+                  <button type="submit" className="primary small" disabled={busy !== null || !why.trim()}>
+                    {busy === r.id ? 'Rejecting…' : 'Reject'}
+                  </button>
+                  <button type="button" className="secondary small" onClick={() => setRejecting(null)}>
+                    Keep it
+                  </button>
+                </div>
+              </form>
+            )}
+          </li>
         ))}
-      </Table>
+      </ul>
     </>
   );
 }
 
 // ---------- Money settings ----------
 
-export function MoneySettingsCard({ me }: { me: Me }) {
+export function MoneySettingsCard({ me, bare }: { me: Me; bare?: boolean }) {
   const [s, setS] = useState<MoneySettings | null>(null);
   const [limit, setLimit] = useState('');
   const [ai, setAi] = useState('');
@@ -668,156 +1155,241 @@ export function MoneySettingsCard({ me }: { me: Me }) {
         Approval limit: {formatMoney(s.approvalThresholdCents)} including GST. Anything bigger needs a second person.
       </p>
     );
+  const form = (
+    <form className="grid-form" onSubmit={save}>
+      <div className="field">
+        <label htmlFor="ms-limit">Approval limit ($, including GST)</label>
+        <input id="ms-limit" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
+        <p className="muted small">Bigger requests need a second person.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="ms-days">Reminder days after due date</label>
+        <input id="ms-days" value={days} onChange={(e) => setDays(e.target.value)} />
+        <p className="muted small">For example 1, 7, 14. Leave empty to send none.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="ms-ai">Value of 1 AI credit (cents)</label>
+        <input id="ms-ai" inputMode="numeric" value={ai} onChange={(e) => setAi(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="ms-sms">Value of 1 SMS credit (cents)</label>
+        <input id="ms-sms" inputMode="numeric" value={sms} onChange={(e) => setSms(e.target.value)} />
+      </div>
+      {['Subscriptions', 'Credits', 'One-off charges'].map((label, i) => (
+        <div className="field" key={label}>
+          <label htmlFor={`ms-code-${i}`}>Xero account code: {label}</label>
+          <input id={`ms-code-${i}`} value={codes[i]} onChange={(e) => setCodes(codes.map((c, j) => (j === i ? e.target.value : c)))} />
+        </div>
+      ))}
+      <div className="pricing-wide">
+        <Notice error={error} message={message} />
+      </div>
+      <div className="row pricing-wide">
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? 'Saving…' : 'Save money rules'}
+        </button>
+      </div>
+    </form>
+  );
+  if (bare) return form;
   return (
     <section className="card" aria-labelledby="money-settings-heading">
       <h2 id="money-settings-heading">Money rules</h2>
-      <form className="grid-form" onSubmit={save}>
-        <div className="field">
-          <label htmlFor="ms-limit">Approval limit ($, including GST)</label>
-          <input id="ms-limit" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
-          <p className="muted small">Bigger requests need a second person.</p>
-        </div>
-        <div className="field">
-          <label htmlFor="ms-ai">Value of 1 AI credit (cents)</label>
-          <input id="ms-ai" inputMode="numeric" value={ai} onChange={(e) => setAi(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="ms-sms">Value of 1 SMS credit (cents)</label>
-          <input id="ms-sms" inputMode="numeric" value={sms} onChange={(e) => setSms(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="ms-days">Reminder days after due date</label>
-          <input id="ms-days" value={days} onChange={(e) => setDays(e.target.value)} />
-          <p className="muted small">For example 1, 7, 14. Leave empty to send none.</p>
-        </div>
-        {['Subscriptions', 'Credits', 'One-off charges'].map((label, i) => (
-          <div className="field" key={label}>
-            <label htmlFor={`ms-code-${i}`}>Xero account code: {label}</label>
-            <input
-              id={`ms-code-${i}`}
-              value={codes[i]}
-              onChange={(e) => setCodes(codes.map((c, j) => (j === i ? e.target.value : c)))}
-            />
-          </div>
-        ))}
-        <Notice error={error} message={message} />
-        <div className="row">
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? 'Saving…' : 'Save money rules'}
-          </button>
-        </div>
-      </form>
+      {form}
     </section>
   );
 }
 
 // ---------- Disputes ----------
 
+function daysUntil(iso: string | null): number | null {
+  if (!iso) return null;
+  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+}
+
 export function DisputesView() {
-  const [filter, setFilter] = useState('open');
+  const [filter, setFilter] = useStoredState('disputes.filter', 'open');
+  const [search, setSearch] = useStoredState('disputes.search', '');
   const [items, setItems] = useState<Dispute[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setItems(null);
-    api<{ items: Dispute[] }>(`/api/billing/disputes${filter ? `?status=${filter}` : ''}`)
+    api<{ items: Dispute[] }>('/api/billing/disputes')
       .then((d) => setItems(d.items))
       .catch((e) => setError(errorMessage(e)));
-  }, [filter]);
+  }, []);
 
+  const all = items ?? [];
+  const openOnes = all.filter((d) => d.open);
+  const soon = openOnes.filter((d) => {
+    const left = daysUntil(d.evidenceDueUtc);
+    return left != null && left <= 7;
+  });
+  const closed = all.filter((d) => !d.open);
+  const won = closed.filter((d) => d.outcome === 'won');
+  const byFilter: Record<string, Dispute[]> = { open: openOnes, soon, closed, '': all };
+  const shown = (byFilter[filter] ?? all).filter((d) => includesText([d.practiceName, d.invoiceNumber, d.reason, d.statusLabel], search));
+
+  const tiles: TileSpec[] = [
+    { id: 'open', label: 'Open', value: items ? formatMoney(sumCents(openOnes, (d) => d.amountCents)) : '…', note: `${openOnes.length} dispute${openOnes.length === 1 ? '' : 's'}`, tone: 'bad' },
+    { id: 'soon', label: 'Answer due within 7 days', value: items ? soon.length : '…', note: 'Send evidence in Stripe', tone: 'warn' },
+    { id: 'closed', label: 'Closed', value: items ? closed.length : '…', note: `${won.length} won`, tone: 'ok' },
+    { id: '', label: 'All disputes', value: items ? all.length : '…', note: 'Open and closed', tone: 'neutral' },
+  ].map((t) => ({ ...t, pressed: filter === t.id, onClick: () => setFilter(t.id) }) as TileSpec);
+
+  const filtered = search.trim() !== '';
   return (
-    <section className="card core-table-card" aria-labelledby="disputes-heading">
-      <div className="core-card-pad">
-        <h2 id="disputes-heading">Disputes</h2>
-        <p className="muted small">
-          When a practice asks their bank to reverse a payment. Answer in Stripe before the evidence date. No reminders go out while a payment is disputed.
-        </p>
-        <FilterChips
-          label="Show"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'open', label: 'Open' },
-            { value: 'closed', label: 'Closed' },
-            { value: '', label: 'All' },
-          ]}
-        />
+    <div className="bm">
+      <BmTiles label="Disputes" columns={4} tiles={tiles} />
+      <section className="card bm-list" aria-labelledby="disputes-heading">
+        <div className="bm-list-head">
+          <BmHead
+            id="disputes-heading"
+            title="Disputes"
+            sub="When a practice asks their bank to reverse a payment. Answer in Stripe before the evidence date. No reminders go out while a payment is disputed."
+          />
+        </div>
+        <BmFilterBar active={filtered} onClear={() => setSearch('')} end={items && <span className="bm-count">{shown.length} shown</span>}>
+          <SearchBox id="disputes-search" value={search} onChange={setSearch} label="Search disputes" placeholder="Practice, invoice or reason" />
+        </BmFilterBar>
         <Notice error={error} message={null} />
-      </div>
-      {items && items.length === 0 ? (
-        <EmptyState title={filter === 'open' ? 'No open disputes' : 'No disputes'} />
-      ) : (
-        <Table head={['Opened', 'Practice', 'Invoice', 'Amount', 'Reason', 'Status', 'Evidence due', '']} loading={!items}>
-          {items?.map((d) => (
-            <tr key={d.id}>
-              <td data-label="Opened">{formatDay(d.createdUtc)}</td>
-              <td data-label="Practice">{accountLink(d.accountId, d.practiceName)}</td>
-              <td data-label="Invoice">{d.invoiceNumber ?? '–'}</td>
-              <td data-label="Amount" className="num">
-                {formatMoney(d.amountCents)}
-              </td>
-              <td data-label="Reason">{d.reason.replace(/_/g, ' ')}</td>
-              <td data-label="Status">
-                <span className={`badge ${d.open ? 'bad' : d.outcome === 'won' ? 'ok' : 'neutral'}`}>{d.statusLabel}</span>
-              </td>
-              <td data-label="Evidence due">{d.open ? formatDay(d.evidenceDueUtc, 'Not given') : '–'}</td>
-              <td data-label="">
-                <a href={d.stripeUrl} target="_blank" rel="noreferrer">
-                  Open in Stripe
-                </a>
-              </td>
-            </tr>
-          ))}
-        </Table>
-      )}
-    </section>
+        {items && shown.length === 0 ? (
+          <EmptyState icon="check" title={filtered ? 'No disputes match' : filter === 'open' || filter === 'soon' ? 'No open disputes' : 'No disputes'}>
+            <p>{filtered ? 'Try another search.' : 'Nothing to answer. Disputes show here as soon as Stripe tells the Back Office about one.'}</p>
+          </EmptyState>
+        ) : (
+          <Table head={['Practice', 'Invoice', '#Amount', 'Reason', 'Status', 'Evidence due', '']} loading={!items} label="Disputes">
+            {shown.map((d) => {
+              const left = d.open ? daysUntil(d.evidenceDueUtc) : null;
+              return (
+                <tr key={d.id}>
+                  <td data-label="Practice" className="bm-name">
+                    {accountLink(d.accountId, d.practiceName)}
+                    <span className="bm-sub">Opened {formatDay(d.createdUtc)}</span>
+                  </td>
+                  <td data-label="Invoice" className="bm-nowrap">
+                    {d.invoiceNumber ?? '–'}
+                  </td>
+                  <td data-label="Amount" className="num">
+                    {formatMoney(d.amountCents)}
+                  </td>
+                  <td data-label="Reason" className="bm-reason">
+                    {d.reason.charAt(0).toUpperCase() + d.reason.slice(1).replace(/_/g, ' ')}
+                  </td>
+                  <td data-label="Status">
+                    <span className={`badge ${d.open ? 'bad' : d.outcome === 'won' ? 'ok' : 'neutral'}`}>{d.statusLabel}</span>
+                  </td>
+                  <td data-label="Evidence due" className="bm-nowrap">
+                    {d.open ? (
+                      <>
+                        {formatDay(d.evidenceDueUtc, 'Not given')}
+                        {left != null && (
+                          <span className="bm-sub">{left < 0 ? 'Past due' : left === 0 ? 'Due today' : `${left} day${left === 1 ? '' : 's'} left`}</span>
+                        )}
+                      </>
+                    ) : (
+                      '–'
+                    )}
+                  </td>
+                  <td data-label="">
+                    <a className="bm-nowrap" href={d.stripeUrl} target="_blank" rel="noreferrer">
+                      Open in Stripe<span className="visually-hidden"> (opens in a new tab)</span>
+                    </a>
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        )}
+      </section>
+    </div>
   );
 }
 
 // ---------- Export ----------
 
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function presets(): { id: string; label: string; from: string; to: string }[] {
+  const t = new Date();
+  const y = t.getFullYear();
+  const m = t.getMonth();
+  const q = Math.floor(m / 3) * 3;
+  const fy = m >= 6 ? y : y - 1; // Australian financial year starts 1 July
+  return [
+    { id: 'last-month', label: 'Last month', from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) },
+    { id: 'this-month', label: 'This month so far', from: iso(new Date(y, m, 1)), to: iso(t) },
+    { id: 'last-quarter', label: 'Last quarter', from: iso(new Date(y, q - 3, 1)), to: iso(new Date(y, q, 0)) },
+    { id: 'this-fy', label: 'This financial year', from: iso(new Date(fy, 6, 1)), to: iso(t) },
+    { id: 'last-fy', label: 'Last financial year', from: iso(new Date(fy - 1, 6, 1)), to: iso(new Date(fy, 5, 30)) },
+  ];
+}
+
 export function ExportView() {
-  const today = new Date();
-  const first = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const last = new Date(today.getFullYear(), today.getMonth(), 0);
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const [from, setFrom] = useState(iso(first));
-  const [to, setTo] = useState(iso(last));
+  const choices = useMemo(presets, []);
+  const [from, setFrom] = useState(choices[0].from);
+  const [to, setTo] = useState(choices[0].to);
   const valid = from !== '' && to !== '' && from <= to;
+  const preset = choices.find((p) => p.from === from && p.to === to)?.id ?? '';
 
   return (
-    <section className="card" aria-labelledby="export-heading">
-      <h2 id="export-heading">Accounting export</h2>
-      <p className="muted small">Download CSV files for your accountant or Xero. Each download is recorded in the audit log.</p>
-      <div className="grid-form">
-        <div className="field">
-          <label htmlFor="export-from">From</label>
-          <input id="export-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+    <div className="bm">
+      <section className="card" aria-labelledby="export-heading">
+        <BmHead
+          id="export-heading"
+          title="Accounting export"
+          sub="Choose the dates, then download the CSV files you need for your accountant or Xero. Each download is recorded in the audit log."
+        />
+        <div className="bm-range" style={{ marginTop: '1rem' }}>
+          <div className="field">
+            <label htmlFor="export-from">From</label>
+            <input id="export-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="export-to">To</label>
+            <input id="export-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <FilterChips
+            label="Quick dates"
+            value={preset}
+            onChange={(id) => {
+              const p = choices.find((c) => c.id === id);
+              if (p) {
+                setFrom(p.from);
+                setTo(p.to);
+              }
+            }}
+            options={choices.map((c) => ({ value: c.id, label: c.label }))}
+          />
         </div>
-        <div className="field">
-          <label htmlFor="export-to">To</label>
-          <input id="export-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
-      </div>
-      {!valid && <p className="error small">The end date must be on or after the start date.</p>}
-      <ul className="pricing-history">
+        {valid ? (
+          <p className="muted small" role="status">
+            {formatDay(from)} to {formatDay(to)}
+          </p>
+        ) : (
+          <p className="error small" role="alert">
+            The end date must be on or after the start date.
+          </p>
+        )}
+      </section>
+      <div className="bm-export-grid">
         {exportKinds.map((k) => (
-          <li key={k.id}>
-            <strong>{k.label}</strong>
-            <br />
-            <span className="muted small">{k.help}</span>
-            <br />
-            {valid ? (
-              <a className="button secondary small" href={`/api/billing/export/${k.id}.csv?from=${from}&to=${to}`} download>
-                Download {k.label.toLowerCase()}
-              </a>
-            ) : (
-              <span className="muted small">Choose the dates first.</span>
-            )}
-          </li>
+          <article key={k.id} className="bm-export-card" aria-labelledby={`export-${k.id}`}>
+            <h3 id={`export-${k.id}`}>{k.label}</h3>
+            <p>{k.help}</p>
+            <div className="bm-export-go">
+              {valid ? (
+                <a className="button secondary small" href={`/api/billing/export/${k.id}.csv?from=${from}&to=${to}`} download>
+                  Download CSV<span className="visually-hidden">: {k.label}</span>
+                </a>
+              ) : (
+                <span className="muted small">Choose the dates first.</span>
+              )}
+            </div>
+          </article>
         ))}
-      </ul>
-    </section>
+      </div>
+    </div>
   );
 }
 
@@ -880,44 +1452,60 @@ export function AccountMoneyCard({ me, accountId, practiceName }: { me: Me; acco
 
   if (!data) return <Notice error={error} message={null} />;
   const stripeInvoices = data.invoices.filter((i) => i.source === 'stripe');
+  const waiting = data.requests.filter((r) => r.status === 'pending_approval').length;
   return (
-    <section className="card" aria-labelledby="money-heading">
-      <div className="core-band-top">
-        <h2 id="money-heading">
-          Money {data.openDisputes > 0 && <span className="badge bad">{data.openDisputes} open dispute{data.openDisputes === 1 ? '' : 's'}</span>}
-          {data.outstandingCents > 0 && <span className="badge warn"> {formatMoney(data.outstandingCents)} unpaid</span>}
-        </h2>
-        <div className="row">
-          <button
-            type="button"
-            className="secondary small"
-            disabled={busy !== null || !data.stripeConnected}
-            onClick={() => run('refresh', () => api<{ message: string }>(`/api/billing/accounts/${accountId}/refresh-invoices`, { method: 'POST' }))}
-          >
-            {busy === 'refresh' ? 'Refreshing…' : 'Refresh from Stripe'}
-          </button>
-          {canRemind && (
+    <section className="card bm bm-account" aria-labelledby="money-heading">
+      <BmHead
+        id="money-heading"
+        title={
+          <span className="bm-badges" style={{ gap: '0.5rem' }}>
+            <span>Money</span>
+            {data.outstandingCents > 0 && <span className="badge warn">{formatMoney(data.outstandingCents)} unpaid</span>}
+            {data.openDisputes > 0 && (
+              <span className="badge bad">
+                {data.openDisputes} open dispute{data.openDisputes === 1 ? '' : 's'}
+              </span>
+            )}
+            {waiting > 0 && <span className="badge warn">{waiting} waiting for approval</span>}
+          </span>
+        }
+        sub={
+          <>
+            {data.lastRefreshedUtc ? `Stripe invoices last updated ${formatDate(data.lastRefreshedUtc)}.` : 'No Stripe invoices yet.'} Requests over{' '}
+            {formatMoney(data.settings.approvalThresholdCents)} need a second person to approve.
+          </>
+        }
+        actions={
+          <>
             <button
               type="button"
               className="secondary small"
-              disabled={busy !== null}
-              onClick={() => run('card', () => api<{ message: string }>(`/api/billing/accounts/${accountId}/ask-new-card`, { method: 'POST' }))}
+              disabled={busy !== null || !data.stripeConnected}
+              title={data.stripeConnected ? undefined : 'Stripe isn’t connected on this server'}
+              onClick={() => run('refresh', () => api<{ message: string }>(`/api/billing/accounts/${accountId}/refresh-invoices`, { method: 'POST' }))}
             >
-              {busy === 'card' ? 'Sending…' : 'Ask for new card details'}
+              {busy === 'refresh' ? 'Refreshing…' : 'Refresh from Stripe'}
             </button>
-          )}
-        </div>
-      </div>
-      <p className="muted small">
-        {data.lastRefreshedUtc ? `Stripe invoices last updated ${formatDate(data.lastRefreshedUtc)}.` : 'No Stripe invoices yet.'} Requests over{' '}
-        {formatMoney(data.settings.approvalThresholdCents)} need a second person to approve.
-      </p>
+            {canRemind && (
+              <button
+                type="button"
+                className="secondary small"
+                disabled={busy !== null}
+                onClick={() => run('card', () => api<{ message: string }>(`/api/billing/accounts/${accountId}/ask-new-card`, { method: 'POST' }))}
+              >
+                {busy === 'card' ? 'Sending…' : 'Ask for new card details'}
+              </button>
+            )}
+          </>
+        }
+      />
       <Notice error={error} message={message} />
 
       {canAsk && (
-        <div className="row" role="group" aria-label="Money actions">
+        <div className="bm-actions-bar" role="group" aria-label="Money actions">
+          <span>New</span>
           {(Object.keys(actionLabels) as ActionKind[]).map((k) => (
-            <button key={k} type="button" className={action === k ? 'primary small' : 'secondary small'} onClick={() => start(k)}>
+            <button key={k} type="button" className={action === k ? 'primary small' : 'secondary small'} aria-pressed={action === k} onClick={() => start(k)}>
               {actionLabels[k]}
             </button>
           ))}
@@ -941,87 +1529,92 @@ export function AccountMoneyCard({ me, accountId, practiceName }: { me: Me; acco
         />
       )}
 
-      <h3>Invoices</h3>
+      <h3 className="bm-account-h">
+        Invoices <span className="muted small">({data.invoices.length})</span>
+      </h3>
       {data.invoices.length === 0 ? (
-        <p className="muted">No invoices yet.</p>
+        <p className="muted small">No invoices yet. They show here once Stripe bills this practice.</p>
       ) : (
-        <Table head={['Date', 'Invoice', 'Kind', 'Total', 'Still owed', 'Status', '']}>
-          {data.invoices.slice(0, 50).map((i) => (
-            <tr key={i.id}>
-              <td data-label="Date">{formatDay(i.date)}</td>
-              <td data-label="Invoice">
-                {i.url ? (
-                  <a href={i.url} target="_blank" rel="noreferrer">
-                    {i.number ?? i.id}
-                  </a>
-                ) : (
-                  i.number ?? i.id
-                )}{' '}
-                {i.source === 'zoho' && <SourceBadge source="zoho" />}
-              </td>
-              <td data-label="Kind">{i.kindLabel}</td>
-              <td data-label="Total" className="num">
-                {formatMoney(i.totalIncGst)}
-              </td>
-              <td data-label="Still owed" className="num">
-                {i.amountRemaining > 0 ? formatMoney(i.amountRemaining) : '–'}
-              </td>
-              <td data-label="Status">
-                <InvoiceStatus invoice={i} />
-              </td>
-              <td data-label="">
-                {canAsk && i.source === 'stripe' && (
-                  <div className="row">
-                    {i.refundable > 0 && (
+        <div className="bm-framed">
+          <Table head={['Date', 'Invoice', '#Total', 'Status', '']} label="Invoices">
+            {data.invoices.slice(0, 50).map((i) => (
+              <tr key={i.id}>
+                <td data-label="Date" className="bm-nowrap">
+                  {formatDay(i.date)}
+                </td>
+                <td data-label="Invoice">
+                  <span className="bm-nowrap">{invoiceLink(i.url, i.number ?? i.id)}</span>
+                  <span className="bm-sub">
+                    {i.kindLabel}
+                    {i.source === 'zoho' ? ' · From Zoho' : ''}
+                  </span>
+                </td>
+                <td data-label="Total" className="num">
+                  {formatMoney(i.totalIncGst)}
+                  {i.amountRemaining > 0 && <span className="bm-sub">{formatMoney(i.amountRemaining)} owed</span>}
+                </td>
+                <td data-label="Status">
+                  <InvoiceStatus invoice={i} />
+                </td>
+                <td data-label="">
+                  <div className="bm-row-actions">
+                    {canAsk && i.source === 'stripe' && i.refundable > 0 && (
                       <button type="button" className="secondary small" onClick={() => start('refund', i)}>
                         Refund
                       </button>
                     )}
-                    {(i.refundable > 0 || i.reducible > 0) && (
+                    {canAsk && i.source === 'stripe' && (i.refundable > 0 || i.reducible > 0) && (
                       <button type="button" className="secondary small" onClick={() => start('credit_note', i)}>
                         Credit note
                       </button>
                     )}
+                    {canRemind && i.source === 'stripe' && i.status === 'open' && !i.disputed && i.rowId != null && (
+                      <button
+                        type="button"
+                        className="secondary small"
+                        disabled={busy !== null}
+                        onClick={() => run(`r${i.rowId}`, () => api<{ message: string }>(`/api/billing/outstanding/${i.rowId}/remind`, { method: 'POST' }))}
+                      >
+                        {busy === `r${i.rowId}` ? 'Sending…' : 'Send reminder'}
+                      </button>
+                    )}
                   </div>
-                )}
-                {canRemind && i.source === 'stripe' && i.status === 'open' && !i.disputed && i.rowId != null && (
-                  <button
-                    type="button"
-                    className="secondary small"
-                    disabled={busy !== null}
-                    onClick={() => run(`r${i.rowId}`, () => api<{ message: string }>(`/api/billing/outstanding/${i.rowId}/remind`, { method: 'POST' }))}
-                  >
-                    Send reminder
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </Table>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </div>
       )}
 
-      <h3>Money requests</h3>
-      <RequestList
-        items={data.requests}
-        onChanged={(text) => {
-          if (text) setMessage(text);
-          void load();
-        }}
-        onError={setError}
-        empty="No money requests for this practice."
-      />
+      <h3 className="bm-account-h">Money requests</h3>
+      {data.requests.length === 0 ? (
+        <p className="muted small">No money requests for this practice.</p>
+      ) : (
+        <div className="bm-framed">
+          <RequestList
+            items={data.requests}
+            onChanged={(text) => {
+              if (text) setMessage(text);
+              void load();
+            }}
+            onError={setError}
+            empty="No money requests for this practice."
+          />
+        </div>
+      )}
 
       {data.disputes.length > 0 && (
         <>
-          <h3>Disputes</h3>
-          <ul className="pricing-history">
+          <h3 className="bm-account-h">Disputes</h3>
+          <ul className="bm-timeline">
             {data.disputes.map((d) => (
               <li key={d.id}>
-                <strong>{formatMoney(d.amountCents)}</strong> <span className={`badge ${d.open ? 'bad' : 'neutral'}`}>{d.statusLabel}</span>{' '}
+                <strong className="bm-num">{formatMoney(d.amountCents)}</strong>
+                <span className={`badge ${d.open ? 'bad' : 'neutral'}`}>{d.statusLabel}</span>
                 <span className="muted small">
                   opened {formatDay(d.createdUtc)}
                   {d.open && d.evidenceDueUtc ? `, answer by ${formatDay(d.evidenceDueUtc)}` : ''}
-                </span>{' '}
+                </span>
                 <a href={d.stripeUrl} target="_blank" rel="noreferrer">
                   Open in Stripe
                 </a>
@@ -1033,14 +1626,24 @@ export function AccountMoneyCard({ me, accountId, practiceName }: { me: Me; acco
 
       {data.reminders.length > 0 && (
         <>
-          <h3>Reminders sent</h3>
-          <ul className="pricing-history">
+          <h3 className="bm-account-h">Reminders sent</h3>
+          <ul className="bm-timeline">
             {data.reminders.map((r) => (
               <li key={r.id}>
-                {formatDate(r.sentUtc)}: {r.kind === 'new-card' ? 'Asked for new card details' : `Reminder${r.step ? ` (day ${r.step})` : ''}`}
-                {r.invoiceNumber ? ` for ${r.invoiceNumber}` : ''}{' '}
+                <span className="bm-nowrap">{formatDate(r.sentUtc)}</span>
+                <span>
+                  {r.kind === 'new-card' ? 'Asked for new card details' : `Reminder${r.step ? ` (day ${r.step})` : ''}`}
+                  {r.invoiceNumber ? ` for ${r.invoiceNumber}` : ''}
+                </span>
                 <span className="muted small">
-                  {r.outcome === 'sent' ? `to ${r.sentTo}` : r.outcome === 'queued' ? 'waiting to send (see Notices)' : r.outcome === 'held' ? 'held back (notices are off for this practice)' : `not sent: ${r.error}`} · {r.sentByName}
+                  {r.outcome === 'sent'
+                    ? `to ${r.sentTo}`
+                    : r.outcome === 'queued'
+                      ? 'waiting to send (see Notices)'
+                      : r.outcome === 'held'
+                        ? 'held back (notices are off for this practice)'
+                        : `not sent: ${r.error}`}{' '}
+                  · {r.sentByName}
                 </span>
               </li>
             ))}
@@ -1146,8 +1749,8 @@ function MoneyActionForm({
   }
 
   return (
-    <form className="grid-form card-inset" onSubmit={submit} aria-label={actionLabels[kind]}>
-      <h3 className="pricing-wide">{actionLabels[kind]}</h3>
+    <form className="grid-form bm-cost-form" onSubmit={submit} aria-label={actionLabels[kind]}>
+      <h4 className="pricing-wide">{actionLabels[kind]}</h4>
       {(kind === 'refund' || kind === 'credit_note') && (
         <>
           <div className="field pricing-wide">
