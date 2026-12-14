@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { api, can, errorMessage, formatDate, P, type Me } from '../api';
+import { BmFilterBar, BmHead, BmHelp, BmNotice, BmSelect, BmTiles, rowOpen, useStoredState, type TileSpec } from './billingMoneyUi';
 import { EmptyState, FilterChips, Pager, SearchBox, SkeletonRows, useDebounced } from './coreUi';
 
 // ---------- Shapes (Notices/NoticeEndpoints.cs) ----------
@@ -90,50 +91,73 @@ function statusTone(status: string): string {
   return 'neutral';
 }
 
+type NoticeTab = 'log' | 'rules';
+
 export function NoticesView({ me }: { me: Me }) {
-  const [tab, setTab] = useState<'log' | 'rules'>('log');
+  const [tab, setTab] = useStoredState<NoticeTab>('notices.tab', 'log');
   return (
-    <>
-      <FilterChips
-        label="Notices"
-        value={tab}
-        onChange={(v) => setTab(v as 'log' | 'rules')}
-        options={[
-          { value: 'log', label: 'What was sent' },
-          { value: 'rules', label: 'Rules and wording' },
-        ]}
-      />
+    <div className="bm">
+      <div className="bm-seg" role="group" aria-label="Notices">
+        <button type="button" aria-pressed={tab === 'log'} onClick={() => setTab('log')}>
+          What was sent
+        </button>
+        <button type="button" aria-pressed={tab === 'rules'} onClick={() => setTab('rules')}>
+          Rules and wording
+        </button>
+      </div>
       {tab === 'log' ? <SendLog me={me} /> : <RulesEditor me={me} />}
-    </>
+    </div>
   );
 }
 
 // ---------- Send log ----------
 
+const statusTiles: { value: string; label: string; note: string; tone: TileSpec['tone'] }[] = [
+  { value: 'problem', label: 'Needs a look', note: 'Not sent or held back', tone: 'bad' },
+  { value: 'retrying', label: 'Trying again', note: 'Tried for two days', tone: 'warn' },
+  { value: 'pending', label: 'Waiting to send', note: 'Goes out shortly', tone: 'neutral' },
+  { value: 'sent', label: 'Sent', note: 'Reached the practice', tone: 'ok' },
+];
+
 function SendLog({ me }: { me: Me }) {
   const canEdit = can(me, P.noticesEdit);
-  const [status, setStatus] = useState('');
-  const [trigger, setTrigger] = useState('');
-  const [search, setSearch] = useState('');
+  const [status, setStatus] = useStoredState('notices.status', '');
+  const [trigger, setTrigger] = useStoredState('notices.trigger', '');
+  const [search, setSearch] = useStoredState('notices.search', '');
   const term = useDebounced(search);
   const [page, setPage] = useState(1);
   const [rules, setRules] = useState<NoticeRule[]>([]);
   const [data, setData] = useState<NoticeSendPage | null>(null);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
 
-  async function load() {
+  function params(withStatus: string) {
     const q = new URLSearchParams({ page: String(page) });
-    if (status) q.set('status', status);
+    if (withStatus) q.set('status', withStatus);
     if (trigger) q.set('trigger', trigger);
     if (term.trim()) q.set('search', term.trim());
+    return q;
+  }
+
+  async function load() {
     try {
-      setData(await api<NoticeSendPage>(`/api/billing/notices/sends?${q}`));
+      setData(await api<NoticeSendPage>(`/api/billing/notices/sends?${params(status)}`));
     } catch (e) {
       setError(errorMessage(e));
     }
+    // Counts for the tiles, with the same notice and search filters.
+    Promise.all(
+      statusTiles.map((t) => {
+        const q = params(t.value);
+        q.set('page', '1');
+        return api<NoticeSendPage>(`/api/billing/notices/sends?${q}`).then((r) => [t.value, r.total] as const);
+      }),
+    )
+      .then((pairs) => setCounts(Object.fromEntries(pairs)))
+      .catch(() => setCounts(null));
   }
 
   useEffect(() => {
@@ -159,183 +183,223 @@ function SendLog({ me }: { me: Me }) {
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const filtered = status !== '' || trigger !== '' || search.trim() !== '';
+  function clear() {
+    setStatus('');
+    setTrigger('');
+    setSearch('');
+    setPage(1);
+  }
 
   return (
-    <section className="card core-table-card" aria-labelledby="notice-log-heading" aria-busy={!data}>
-      <div className="core-card-pad">
-        <h2 id="notice-log-heading">What was sent</h2>
-        <p className="muted small">
-          Notices go through Kavanii to the practice owners (bell and email, and a text for critical ones). A practice with no owner in
-          Kavanii gets an email at its billing email instead. Failed ones are tried again for two days.
-        </p>
-        <div className="core-toolbar">
-          <SearchBox id="notice-search" label="Search notices" placeholder="Practice, title or notice id" value={search} onChange={setSearch} />
-          <label>
-            Notice{' '}
-            <select
-              value={trigger}
-              onChange={(e) => {
-                setTrigger(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All notices</option>
-              {rules.map((r) => (
-                <option key={r.trigger} value={r.trigger}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {canEdit && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy !== null}
-              onClick={() => act('run', async () => (await api<{ message: string }>('/api/billing/notices/run', { method: 'POST' })).message)}
-            >
-              {busy === 'run' ? 'Checking…' : 'Check and send now'}
-            </button>
-          )}
-        </div>
-        <FilterChips
-          label="Status"
-          value={status}
-          onChange={(v) => {
-            setStatus(v);
+    <>
+      <BmTiles
+        label="Notices by how they went"
+        columns={4}
+        tiles={statusTiles.map((t) => ({
+          id: t.value,
+          label: t.label,
+          note: t.note,
+          tone: t.tone,
+          value: counts ? counts[t.value].toLocaleString('en-AU') : '…',
+          pressed: status === t.value,
+          onClick: () => {
+            setStatus(status === t.value ? '' : t.value);
             setPage(1);
-          }}
-          options={[
-            { value: '', label: 'All' },
-            { value: 'problem', label: 'Needs a look' },
-            { value: 'sent', label: 'Sent' },
-            { value: 'pending', label: 'Waiting to send' },
-            { value: 'retrying', label: 'Trying again' },
-            { value: 'failed', label: 'Not sent' },
-            { value: 'held', label: 'Held back' },
-          ]}
-        />
-        {message && (
-          <p className="success" role="status">
-            {message}
-          </p>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-      {!data && !error && (
-        <table className="responsive core-table" aria-label="Loading notices">
-          <SkeletonRows columns={5} rows={4} />
-        </table>
-      )}
-      {data && data.items.length === 0 && (
-        <EmptyState icon="search" title="No notices here">
-          <p>Notices show here once one is due for a practice.</p>
-        </EmptyState>
-      )}
-      {data && data.items.length > 0 && (
-        <table className="responsive core-table">
-          <thead>
-            <tr>
-              <th scope="col">Made</th>
-              <th scope="col">Practice</th>
-              <th scope="col">Notice</th>
-              <th scope="col">How it went</th>
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((s) => (
-              <tr key={s.id}>
-                <td data-label="Made">{formatDate(s.createdUtc)}</td>
-                <td data-label="Practice">
-                  <a href={`#/billing/accounts/${s.accountId}`}>{s.practiceName}</a>
-                </td>
-                <td data-label="Notice">
-                  {s.title}
-                  <br />
-                  <span className="muted small">
-                    {s.triggerName} · {severityLabels[s.severity] ?? s.severity} · wording v{s.templateVersion}
-                  </span>
-                  {open === s.id && (
-                    <div className="small">
-                      <p>{s.message}</p>
-                      <p className="muted">
-                        Notice id {s.noticeId}. Made by {s.createdBy}.
-                      </p>
-                    </div>
-                  )}
-                </td>
-                <td data-label="How it went">
-                  <span className={`badge ${statusTone(s.status)}`}>{s.statusLabel}</span>
-                  {s.route && <span className="muted small"> · {s.route === 'email' ? 'emailed directly' : 'through Kavanii'}</span>}
-                  {s.nextAttemptUtc && s.status === 'retrying' && <span className="muted small"> · next try {formatDate(s.nextAttemptUtc)}</span>}
-                  {s.lastError && <div className="muted small">{s.lastError}</div>}
-                  {s.deliveries.length > 0 && (
-                    <ul className="plain small">
-                      {s.deliveries.map((d, i) => (
-                        <li key={i}>
-                          {channelLabels[d.channel] ?? d.channel}
-                          {d.address ? ` to ${d.address}` : ''}: <span className={`badge ${statusTone(d.status)}`}>{d.status}</span>
-                          {d.detail && <span className="muted"> {d.detail}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </td>
-                <td data-label="Actions">
-                  <div className="row">
-                    <button type="button" className="secondary small" onClick={() => setOpen(open === s.id ? null : s.id)}>
-                      {open === s.id ? 'Hide message' : 'Show message'}
-                    </button>
-                    {s.route === 'kavanii' && (
-                      <button
-                        type="button"
-                        className="secondary small"
-                        disabled={busy !== null}
-                        onClick={() =>
-                          act(`refresh-${s.id}`, async () => {
-                            await api(`/api/billing/notices/sends/${s.id}/refresh`, { method: 'POST' });
-                            return 'Fetched the latest from Kavanii.';
-                          })
-                        }
-                      >
-                        Check again
-                      </button>
-                    )}
-                    {canEdit && s.canResend && (
-                      <button
-                        type="button"
-                        className="primary small"
-                        disabled={busy !== null}
-                        onClick={() =>
-                          act(`resend-${s.id}`, async () => {
-                            const r = await api<NoticeSend>(`/api/billing/notices/sends/${s.id}/resend`, { method: 'POST' });
-                            return `Sent again. Now: ${r.statusLabel}.`;
-                          })
-                        }
-                      >
-                        {busy === `resend-${s.id}` ? 'Sending…' : 'Send again'}
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {data && pages > 1 && (
-        <div className="core-card-pad">
-          <Pager page={page} pages={pages} total={data.total} noun="notices" onPage={setPage} disabled={!data} />
+          },
+        }))}
+      />
+      <section className="card bm-list" aria-labelledby="notice-log-heading" aria-busy={!data}>
+        <div className="bm-list-head">
+          <BmHead
+            id="notice-log-heading"
+            title="What was sent"
+            sub="Every plan and payment notice made for a practice, and whether it reached them. Click a notice to see its message."
+            actions={
+              canEdit && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy !== null}
+                  onClick={() => act('run', async () => (await api<{ message: string }>('/api/billing/notices/run', { method: 'POST' })).message)}
+                >
+                  {busy === 'run' ? 'Checking…' : 'Check and send now'}
+                </button>
+              )
+            }
+          />
+          <BmHelp>
+            <p>
+              Notices go through Kavanii to the practice owners (bell and email, and a text for critical ones). A practice with no owner in Kavanii gets
+              an email at its billing email instead. Failed ones are tried again for two days.
+            </p>
+          </BmHelp>
         </div>
-      )}
-    </section>
+        <BmFilterBar active={filtered} onClear={clear} end={data && <span className="bm-count">{data.total.toLocaleString('en-AU')} notices</span>}>
+          <SearchBox id="notice-search" label="Search notices" placeholder="Practice, title or notice id" value={search} onChange={(v) => (setPage(1), setSearch(v))} />
+          <BmSelect
+            id="notice-trigger"
+            label="Notice"
+            value={trigger}
+            onChange={(v) => {
+              setTrigger(v);
+              setPage(1);
+            }}
+            options={[{ value: '', label: 'All notices' }, ...rules.map((r) => ({ value: r.trigger, label: r.name }))]}
+          />
+          <FilterChips
+            label="Status"
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+            options={[
+              { value: '', label: 'All' },
+              { value: 'failed', label: 'Not sent' },
+              { value: 'held', label: 'Held back' },
+            ]}
+          />
+        </BmFilterBar>
+        <BmNotice error={error} message={message} />
+        {!data && !error && (
+          <table className="responsive core-table" aria-label="Loading notices">
+            <SkeletonRows columns={5} rows={4} />
+          </table>
+        )}
+        {data && data.items.length === 0 && (
+          <EmptyState icon="send" title={filtered ? 'No notices match' : 'No notices sent yet'}>
+            {filtered ? (
+              <p>
+                Try another search, or{' '}
+                <button type="button" className="link" onClick={clear}>
+                  clear the filters
+                </button>
+                .
+              </p>
+            ) : (
+              <p>Notices show here once one is due for a practice. Set them up under Rules and wording.</p>
+            )}
+          </EmptyState>
+        )}
+        {data && data.items.length > 0 && (
+          <div className="bm-table-wrap">
+            <table className="responsive core-table">
+              <thead>
+                <tr>
+                  <th scope="col">Made</th>
+                  <th scope="col">Practice</th>
+                  <th scope="col">Notice</th>
+                  <th scope="col">How it went</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((s) => (
+                  <Fragment key={s.id}>
+                    <tr {...rowOpen(() => setOpen(open === s.id ? null : s.id))} className={`bm-row${open === s.id ? ' is-open' : ''}`}>
+                      <td data-label="Made" className="bm-nowrap">
+                        {formatDate(s.createdUtc)}
+                      </td>
+                      <td data-label="Practice" className="bm-name">
+                        <a href={`#/billing/accounts/${s.accountId}`}>{s.practiceName}</a>
+                      </td>
+                      <td data-label="Notice" className="bm-wide">
+                        <button type="button" className="link" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
+                          {s.title}
+                        </button>
+                        <span className="bm-sub">
+                          {s.triggerName} · {severityLabels[s.severity] ?? s.severity} · wording v{s.templateVersion}
+                        </span>
+                      </td>
+                      <td data-label="How it went">
+                        <span className={`badge ${statusTone(s.status)}`}>{s.statusLabel}</span>
+                        <span className="bm-sub">
+                          {s.route ? (s.route === 'email' ? 'Emailed directly' : 'Through Kavanii') : ''}
+                          {s.nextAttemptUtc && s.status === 'retrying' ? ` · next try ${formatDate(s.nextAttemptUtc)}` : ''}
+                        </span>
+                        {s.lastError && <span className="bm-sub">{s.lastError}</span>}
+                      </td>
+                      <td data-label="Actions">
+                        <div className="bm-row-actions">
+                          {s.route === 'kavanii' && (
+                            <button
+                              type="button"
+                              className="secondary small"
+                              disabled={busy !== null}
+                              onClick={() =>
+                                act(`refresh-${s.id}`, async () => {
+                                  await api(`/api/billing/notices/sends/${s.id}/refresh`, { method: 'POST' });
+                                  return 'Fetched the latest from Kavanii.';
+                                })
+                              }
+                            >
+                              {busy === `refresh-${s.id}` ? 'Checking…' : 'Check again'}
+                            </button>
+                          )}
+                          {canEdit && s.canResend && (
+                            <button
+                              type="button"
+                              className="primary small"
+                              disabled={busy !== null}
+                              onClick={() =>
+                                act(`resend-${s.id}`, async () => {
+                                  const r = await api<NoticeSend>(`/api/billing/notices/sends/${s.id}/resend`, { method: 'POST' });
+                                  return `Sent again. Now: ${r.statusLabel}.`;
+                                })
+                              }
+                            >
+                              {busy === `resend-${s.id}` ? 'Sending…' : 'Send again'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {open === s.id && (
+                      <tr className="bm-detail-row">
+                        <td colSpan={5}>
+                          <div className="bm-grid-2">
+                            <div>
+                              <p className="bm-message">{s.message}</p>
+                              <p className="muted small">
+                                Notice id {s.noticeId}. Made by {s.createdBy}. Sent by {s.channels.map((c) => channelLabels[c] ?? c).join(', ')}.
+                                {s.attempts > 0 ? ` ${s.attempts} tr${s.attempts === 1 ? 'y' : 'ies'}.` : ''}
+                              </p>
+                            </div>
+                            <div>
+                              <h3 className="bm-section-title small">Deliveries</h3>
+                              {s.deliveries.length === 0 ? (
+                                <p className="muted small">No delivery details yet.</p>
+                              ) : (
+                                <ul className="bm-deliveries">
+                                  {s.deliveries.map((d, i) => (
+                                    <li key={i}>
+                                      <span className={`badge ${statusTone(d.status)}`}>{d.status}</span>
+                                      <span>
+                                        {channelLabels[d.channel] ?? d.channel}
+                                        {d.address ? ` to ${d.address}` : ''}
+                                      </span>
+                                      {d.detail && <span className="muted">{d.detail}</span>}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data && pages > 1 && <Pager page={page} pages={pages} total={data.total} noun="notices" onPage={setPage} disabled={!data} />}
+      </section>
+    </>
   );
 }
 
@@ -360,101 +424,78 @@ function RulesEditor({ me }: { me: Me }) {
     void load();
   }, []);
 
+  const on = rules?.filter((r) => r.enabled || r.manual).length ?? 0;
   return (
-    <section className="card core-table-card" aria-labelledby="notice-rules-heading">
-      <div className="core-card-pad">
-        <h2 id="notice-rules-heading">Rules and wording</h2>
-        <p className="muted small">
-          Turn each notice on or off, choose how it's sent and change its words. Text messages are only for critical notices. A change to
-          the words makes a new version; each notice records the version it used. Only the Back Office sends these notices: Kavanii
-          doesn't send its own.
-        </p>
-        {message && (
-          <p className="success" role="status">
-            {message}
+    <section className="card bm-list" aria-labelledby="notice-rules-heading">
+      <div className="bm-list-head">
+        <BmHead
+          id="notice-rules-heading"
+          title="Rules and wording"
+          sub={rules ? `${on} of ${rules.length} notices are on. Turn each on or off, choose how it’s sent and change its words.` : 'Loading…'}
+        />
+        <BmHelp>
+          <p>
+            Text messages are only for critical notices. A change to the words makes a new version; each notice records the version it used. Only the
+            Back Office sends these notices: Kavanii doesn't send its own.
           </p>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        </BmHelp>
       </div>
+      <BmNotice error={error} message={message} />
       {!rules && !error && (
         <table className="responsive core-table" aria-label="Loading rules">
           <SkeletonRows columns={4} rows={6} />
         </table>
       )}
       {rules && (
-        <table className="responsive core-table">
-          <thead>
-            <tr>
-              <th scope="col">Notice</th>
-              <th scope="col">On</th>
-              <th scope="col">How</th>
-              <th scope="col">Wording</th>
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map((r) =>
-              editing === r.trigger ? (
-                <tr key={r.trigger}>
-                  <td colSpan={5}>
-                    <RuleForm
-                      rule={r}
-                      onCancel={() => setEditing(null)}
-                      onSaved={async (text) => {
-                        setEditing(null);
-                        setMessage(text);
-                        await load();
-                      }}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                <tr key={r.trigger}>
-                  <td data-label="Notice">
-                    {r.name}
-                    <br />
-                    <span className="muted small">{r.when}</span>
-                  </td>
-                  <td data-label="On">
-                    {r.manual ? (
-                      <span className="muted small">Sent by staff</span>
-                    ) : (
-                      <span className={`badge ${r.enabled ? 'ok' : 'neutral'}`}>{r.enabled ? 'On' : 'Off'}</span>
-                    )}
-                  </td>
-                  <td data-label="How">
-                    {severityLabels[r.severity]} · {r.channels.map((c) => channelLabels[c] ?? c).join(', ')}
-                    {r.daysLabel && r.days != null && (
-                      <div className="muted small">
-                        {r.daysLabel}: {r.days}
-                      </div>
-                    )}
-                  </td>
-                  <td data-label="Wording">
-                    {r.template.title}
-                    <br />
-                    <span className="muted small">
-                      Version {r.templateVersion} of {r.versions} · changed by {r.updatedBy}
-                    </span>
-                  </td>
-                  <td data-label="Actions">
-                    {canEdit && (
-                      <button type="button" className="secondary small" onClick={() => setEditing(r.trigger)}>
-                        Change
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
+        <div className="bm-rules">
+          {rules.map((r) =>
+            editing === r.trigger ? (
+              <div key={r.trigger} className="bm-rule is-editing">
+                <RuleForm
+                  rule={r}
+                  onCancel={() => setEditing(null)}
+                  onSaved={async (text) => {
+                    setEditing(null);
+                    setMessage(text);
+                    await load();
+                  }}
+                />
+              </div>
+            ) : (
+              <article key={r.trigger} className={`bm-rule${!r.manual && !r.enabled ? ' is-off' : ''}`} aria-labelledby={`rule-${r.trigger}`}>
+                <div className="bm-rule-top">
+                  <h3 id={`rule-${r.trigger}`}>{r.name}</h3>
+                  {r.manual ? (
+                    <span className="badge neutral">Sent by staff</span>
+                  ) : (
+                    <span className={`badge ${r.enabled ? 'ok' : 'neutral'}`}>{r.enabled ? 'On' : 'Off'}</span>
+                  )}
+                </div>
+                <p className="muted small">{r.when}</p>
+                <p className="small">
+                  <strong>{severityLabels[r.severity]}</strong> · {r.channels.map((c) => channelLabels[c] ?? c).join(', ') || 'No channels'}
+                  {r.daysLabel && r.days != null && (
+                    <>
+                      {' '}
+                      · {r.daysLabel}: {r.days}
+                    </>
+                  )}
+                </p>
+                <p className="small">“{r.template.title}”</p>
+                <div className="bm-rule-foot">
+                  <span className="muted small">
+                    Wording v{r.templateVersion} of {r.versions} · changed by {r.updatedBy}
+                  </span>
+                  {canEdit && (
+                    <button type="button" className="secondary small" onClick={() => setEditing(r.trigger)}>
+                      Change<span className="visually-hidden"> {r.name}</span>
+                    </button>
+                  )}
+                </div>
+              </article>
+            ),
+          )}
+        </div>
       )}
     </section>
   );
@@ -515,8 +556,8 @@ function RuleForm({ rule, onCancel, onSaved }: { rule: NoticeRule; onCancel: () 
   }
 
   return (
-    <form onSubmit={submit} className="stack" aria-label={`Change ${rule.name}`}>
-      <h3>{rule.name}</h3>
+    <form onSubmit={submit} className="bm-rule-form" aria-label={`Change ${rule.name}`}>
+      <h3 className="bm-wide">Change: {rule.name}</h3>
       {!rule.manual && (
         <label className="checkbox">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Send this notice
@@ -544,10 +585,10 @@ function RuleForm({ rule, onCancel, onSaved }: { rule: NoticeRule; onCancel: () 
           {rule.daysLabel} <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} size={4} />
         </label>
       )}
-      <label>
+      <label className="bm-wide">
         Title <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
       </label>
-      <label>
+      <label className="bm-wide">
         Message <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={1000} />
       </label>
       <label>
@@ -555,19 +596,18 @@ function RuleForm({ rule, onCancel, onSaved }: { rule: NoticeRule; onCancel: () 
       </label>
       <p className="muted small">You can use {placeholders.join(' ')}.</p>
       {preview && (
-        <div className="notice" aria-live="polite">
-          <strong>Preview:</strong> {preview.title}
-          <br />
-          {preview.message}
+        <div className="bm-preview bm-wide" aria-live="polite">
+          <strong>Preview: {preview.title}</strong>
+          <p>{preview.message}</p>
           {preview.problem && <p className="error">{preview.problem}</p>}
         </div>
       )}
       {error && (
-        <p className="error" role="alert">
+        <p className="error bm-wide" role="alert">
           {error}
         </p>
       )}
-      <div className="row">
+      <div className="row bm-wide">
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Saving…' : 'Save'}
         </button>

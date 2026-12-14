@@ -1,0 +1,1722 @@
+/* Billing money screens: Invoices, Payments and refunds, Unpaid, Approvals, Disputes, Export, Notices, Costs and
+   margin, Plans and pricing, and the Money and Usage cards on an account. Everything is scoped under .bm (or a bm-
+   class) so it can't change other screens. Colours and sizes come from the tokens in styles.css. */
+
+/* ---------- Layout and text ---------- */
+
+.bm {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Cards let long words break anywhere, which squeezes table columns to one letter wide. Here, words only break
+   when one word is longer than its box. */
+.bm .card,
+.bm.card {
+  overflow-wrap: break-word;
+}
+
+.bm .card {
+  margin: 0;
+}
+
+.bm h2,
+.bm h3,
+.bm h4 {
+  overflow-wrap: break-word;
+}
+
+.bm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.bm-head-text {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.bm-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.bm-head-sub {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  max-width: 70ch;
+}
+
+.bm-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bm-head-actions > * {
+  margin: 0;
+}
+
+.bm-msg {
+  margin: 0;
+}
+
+.bm-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+  margin-top: 0.1rem;
+}
+
+.bm-nowrap {
+  white-space: nowrap;
+}
+
+.bm-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bm-section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* ---------- Summary tiles ---------- */
+
+.bm-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--bm-cols, 4), minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.bm-tile {
+  --tone: var(--accent-strong);
+  --tone-bg: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0.7rem 0.9rem 0.75rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--tone);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font-weight: 400;
+  box-shadow: var(--shadow-sm);
+  white-space: normal;
+}
+
+.bm-tile.tone-ok { --tone: var(--ok-text); --tone-bg: var(--ok-bg); }
+.bm-tile.tone-warn { --tone: var(--warn-text); --tone-bg: var(--warn-bg); }
+.bm-tile.tone-bad { --tone: var(--bad-text); --tone-bg: var(--bad-bg); }
+.bm-tile.tone-neutral { --tone: var(--border-strong); --tone-bg: var(--neutral-bg); }
+
+button.bm-tile {
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+
+button.bm-tile:hover {
+  transform: translateY(-1px);
+  background: var(--tone-bg);
+}
+
+button.bm-tile[aria-pressed='true'] {
+  background: var(--tone-bg);
+  border-color: var(--tone);
+  box-shadow: 0 0 0 1px var(--tone);
+}
+
+button.bm-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Labels may wrap; the number sits on one line at the bottom so a row of tiles stays level. */
+.bm-tile-label {
+  font-size: 0.75rem;
+  line-height: 1.05rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.bm-tile-value {
+  order: 2;
+  margin-top: auto;
+  padding-top: 0.2rem;
+  font-size: 1.45rem;
+  line-height: 1.9rem;
+  font-weight: 700;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bm-tile-value .bm-tile-unit {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 0.3rem;
+}
+
+.bm-tile-value.quiet,
+.bm-tile .bm-quiet {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.bm-tile-note {
+  order: 1;
+  font-size: 0.75rem;
+  line-height: 1.05rem;
+  color: var(--muted);
+}
+
+/* ---------- Filter bar ---------- */
+
+.bm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bm-filters > .core-search {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.bm-filters .core-chips {
+  flex: 0 1 auto;
+}
+
+.bm-filters-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-left: auto;
+}
+
+.bm-filters-end:empty {
+  display: none;
+}
+
+button.link.bm-clear {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.bm-select {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bm-select label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  margin: 0;
+}
+
+.bm-select select {
+  width: auto;
+  min-width: 9rem;
+  max-width: 16rem;
+}
+
+.bm-count {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* ---------- List card ---------- */
+
+.bm-list {
+  padding: 0;
+  overflow: visible;
+}
+
+.bm-list > .bm-list-head {
+  padding: 1rem 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bm-list > .bm-pad,
+.bm-pad {
+  padding: 0.75rem 1.25rem;
+}
+
+.bm-list > .core-pager {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.bm-list > .error,
+.bm-list > div > .error,
+.bm-list > div > .notice {
+  margin: 0.75rem 1.25rem;
+}
+
+.bm table.responsive.core-table thead th {
+  border-radius: 0;
+}
+
+.bm table.responsive.core-table td {
+  overflow-wrap: break-word;
+  vertical-align: middle;
+}
+
+/* Money, dates and short codes stay on one line; names wrap. */
+.bm table.responsive.core-table td.num,
+.bm table.responsive.core-table td.bm-nowrap,
+.bm table.responsive.core-table th {
+  white-space: nowrap;
+}
+
+.bm table.responsive.core-table td.bm-name {
+  min-width: 12rem;
+}
+
+.bm table.responsive.core-table td.bm-wide {
+  min-width: 14rem;
+}
+
+/* No overflow here: a scrolling box would break the sticky table header. Columns wrap to fit instead. */
+.bm-table-wrap {
+  width: 100%;
+}
+
+/* Rows that open a side panel */
+.bm tr.bm-row {
+  cursor: pointer;
+}
+
+.bm tr.bm-row:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-strong);
+}
+
+.bm tr.bm-row.is-open td {
+  background: var(--accent-soft);
+}
+
+button.bm-open {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--link);
+  white-space: nowrap;
+}
+
+button.bm-open:hover {
+  text-decoration: underline;
+}
+
+button.bm-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.bm-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  vertical-align: middle;
+}
+
+.bm-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.bm-row-actions > * {
+  margin: 0;
+}
+
+/* ---------- Segmented control (switches a list) ---------- */
+
+.bm-seg {
+  align-self: flex-start;
+  max-width: 100%;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.bm-seg button {
+  min-height: 32px;
+  margin: 0;
+  padding: 0.2rem 0.9rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.bm-seg button:hover {
+  background: var(--accent-soft);
+}
+
+.bm-seg button[aria-pressed='true'],
+.bm-seg button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--accent-strong);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.bm-seg button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Help ---------- */
+
+.bm-help {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.bm-help summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 500;
+  width: fit-content;
+}
+
+.bm-help-body {
+  margin-top: 0.4rem;
+  max-width: 80ch;
+}
+
+.bm-help-body p {
+  margin: 0 0 0.4rem;
+}
+
+/* ---------- Facts (side panel) ---------- */
+
+.bm-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.bm-facts > div {
+  min-width: 0;
+}
+
+.bm-facts dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.bm-facts dd {
+  margin: 0.1rem 0 0;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Side panel ---------- */
+
+.bm-drawer-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.bm-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(15 18 40 / 0.35);
+  animation: bm-fade 0.15s ease-out;
+}
+
+.bm-drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  height: 100%;
+  background: var(--surface);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.18);
+  animation: bm-slide 0.2s ease-out;
+  overflow-wrap: break-word;
+}
+
+.bm-drawer.wide {
+  width: min(760px, 100%);
+}
+
+.bm-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bm-drawer-title {
+  min-width: 0;
+}
+
+.bm-drawer-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.bm-drawer-head h2:focus {
+  outline: none;
+}
+
+.bm-drawer-head p {
+  margin: 0.2rem 0 0;
+}
+
+.bm-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.bm-drawer-body h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.bm-drawer-body .grid-form {
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+button.bm-icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+button.bm-icon-button:hover {
+  background: var(--accent-soft);
+}
+
+body.bm-drawer-open {
+  overflow: hidden;
+}
+
+@keyframes bm-slide {
+  from { transform: translateX(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes bm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-drawer,
+  .bm-backdrop {
+    animation: none;
+  }
+  button.bm-tile {
+    transition: none;
+  }
+}
+
+/* ---------- Approvals: request list ---------- */
+
+.bm-requests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bm-request {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1.25rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.bm-requests > .bm-request:first-child {
+  border-top: none;
+}
+
+.bm-request:hover {
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+.bm-request-main {
+  min-width: 0;
+}
+
+.bm-request-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.bm-request-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bm-request-meta {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.bm-request-reason {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+}
+
+.bm-request-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.bm-request-reject {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.4rem;
+  max-width: 36rem;
+}
+
+.bm-request-reject .row {
+  margin: 0;
+}
+
+.bm-confirm-slot {
+  padding: 0.75rem 1.25rem 0;
+}
+
+/* ---------- Unpaid: ageing bar ---------- */
+
+.bm-ageing {
+  display: flex;
+  height: 10px;
+  gap: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.bm-ageing span {
+  min-width: 4px;
+}
+
+/* ---------- Export ---------- */
+
+.bm-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.bm-range .field {
+  margin: 0;
+  min-width: 10rem;
+}
+
+.bm-export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.bm-export-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.bm-export-card h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.bm-export-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.bm-export-card .button {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.bm-export-card .bm-export-go {
+  margin-top: auto;
+  padding-top: 0.4rem;
+}
+
+/* ---------- Notices ---------- */
+
+.bm-detail-row td {
+  background: var(--surface-2);
+}
+
+.bm-message {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid var(--accent-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  white-space: pre-wrap;
+}
+
+.bm-deliveries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.bm-deliveries li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.bm-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.bm-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.bm-rule.is-off {
+  background: var(--surface-2);
+}
+
+.bm-rule.is-editing {
+  grid-column: 1 / -1;
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 1px var(--accent-strong);
+}
+
+.bm-rule-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bm-rule h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.bm-rule p {
+  margin: 0;
+}
+
+.bm-rule-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bm-rule-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.bm-rule-form .bm-wide {
+  grid-column: 1 / -1;
+}
+
+.bm-rule-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+.bm-rule-form label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 400;
+}
+
+.bm-rule-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.bm-rule-form fieldset legend {
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+  width: 100%;
+}
+
+.bm-preview {
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.bm-preview p {
+  margin: 0.2rem 0 0;
+}
+
+/* ---------- Costs and margin ---------- */
+
+.bm-month {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.bm-month input {
+  width: auto;
+  min-width: 11rem;
+}
+
+.bm-month button {
+  margin: 0;
+}
+
+.bm-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--warn-border);
+  border-left: 4px solid var(--warn-text);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+}
+
+.bm-missing h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--warn-text);
+}
+
+.bm-missing > p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.bm-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 0.4rem 1rem;
+}
+
+.bm-checklist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.bm-checklist .bm-check-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.bm-check-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 2px solid var(--warn-text);
+  border-radius: 3px;
+}
+
+.bm-checklist li button {
+  flex: none;
+  margin: 0;
+}
+
+.bm-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* Where the money goes: horizontal bars on one scale (the month's revenue). */
+.bm-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.bm-flow-group {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.bm-flow-group:first-child {
+  margin-top: 0;
+}
+
+.bm-flow-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: var(--radius-sm);
+}
+
+.bm-flow-row:hover,
+.bm-flow-row:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.bm-flow-label {
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.bm-flow-label .bm-sub {
+  margin: 0;
+}
+
+.bm-flow-track {
+  position: relative;
+  height: 14px;
+}
+
+.bm-flow-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.bm-flow-row.in .bm-flow-bar {
+  background: var(--accent-strong);
+}
+
+.bm-flow-row.out .bm-flow-bar {
+  background: var(--kv-lavender);
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgb(255 255 255 / 0.35) 4px 6px);
+}
+
+.bm-flow-row.total .bm-flow-bar {
+  background: var(--ok-text);
+}
+
+.bm-flow-row.total.negative .bm-flow-bar {
+  background: var(--bad-text);
+}
+
+.bm-flow-row.total {
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding-top: 0.6rem;
+  font-weight: 600;
+}
+
+.bm-flow-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  min-width: 6.5rem;
+  font-size: 0.875rem;
+}
+
+.bm-flow-legend {
+  margin-bottom: 0.75rem !important;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.bm-flow-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.bm-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.bm-swatch.in { background: var(--accent-strong); }
+.bm-swatch.out {
+  background: var(--kv-lavender);
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 0.45) 3px 5px);
+}
+.bm-swatch.total { background: var(--ok-text); }
+
+.bm-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.bm-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* Margin bar in the by-plan list */
+.bm-meter {
+  display: block;
+  height: 6px;
+  margin-top: 0.3rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  min-width: 5rem;
+}
+
+.bm-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok-text);
+}
+
+.bm-meter.negative > span {
+  background: var(--bad-text);
+}
+
+.bm .bm-negative {
+  color: var(--bad-text);
+  font-weight: 600;
+}
+
+.bm-cost-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.bm-cost-form.flash {
+  animation: bm-flash 1.2s ease-out;
+}
+
+@keyframes bm-flash {
+  from { box-shadow: 0 0 0 3px var(--accent-strong); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}
+
+.bm-cost-form .field {
+  margin: 0;
+}
+
+.bm-cost-form .bm-span2 {
+  grid-column: span 2;
+}
+
+.bm-cost-form .bm-wide {
+  grid-column: 1 / -1;
+}
+
+.bm-cost-form h4 {
+  margin: 0;
+}
+
+/* ---------- Plans and pricing ---------- */
+
+.bm-plans .pricing-tabs {
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.bm-plans .pricing-tabs button {
+  min-height: 32px;
+  border: none;
+  background: transparent;
+  padding: 0.2rem 0.9rem;
+  white-space: nowrap;
+}
+
+.bm-plans .pricing-tabs button:hover {
+  background: var(--accent-soft);
+}
+
+.bm-plans .pricing-tabs button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.bm-plans [role='tabpanel'] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.bm-plans [role='tabpanel'] > .card,
+.bm-plans [role='tabpanel'] > div > .card {
+  margin: 0;
+}
+
+/* Heading rows in the sub-tabs: the button never sits over the text below it. */
+.bm-plans .pricing-heading-row {
+  margin-bottom: 0.35rem;
+  align-items: flex-start;
+}
+
+.bm-plans .pricing-heading-row h2 {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.bm-plans .pricing-heading-row + p {
+  margin-top: 0;
+  max-width: 80ch;
+}
+
+.bm-plans .card > p.muted.small {
+  max-width: 90ch;
+}
+
+.bm-plans table.responsive.core-table td {
+  overflow-wrap: break-word;
+}
+
+.bm-plans table.responsive.core-table th {
+  white-space: normal;
+}
+
+.bm-plans .grid-form {
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+.bm-plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.bm-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.bm-plan.is-hidden {
+  border-top-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.bm-plan-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bm-plan h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35rem;
+}
+
+.bm-plan-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.bm-plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.bm-plan-price strong {
+  font-size: 1.5rem;
+  line-height: 1.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bm-plan-price span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.bm-plan-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+}
+
+.bm-plan-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bm-plan-lines li > span:first-child {
+  color: var(--muted);
+}
+
+.bm-plan-lines li > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bm-plan-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.bm-plan-foot button {
+  margin: 0;
+}
+
+.bm-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.bm-sync.needs {
+  border-left-color: var(--warn-text);
+  background: var(--warn-bg);
+}
+
+.bm-sync p {
+  margin: 0;
+}
+
+.bm-sync-text {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.bm-sync-result {
+  flex-basis: 100%;
+}
+
+/* ---------- Account page cards ---------- */
+
+.bm-account .bm-head {
+  margin-bottom: 0.5rem;
+}
+
+.bm-account h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.bm-account .bm-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.bm-account .bm-actions-bar > span {
+  margin-right: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bm-account .bm-actions-bar button {
+  margin: 0;
+}
+
+.bm-account .bm-framed {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: clip; /* not hidden: a scrolling box would break the sticky table header */
+}
+
+.bm-account .bm-framed .bm-request {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.bm-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.bm-timeline li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.bm-timeline li:first-child {
+  border-top: none;
+}
+
+.bm-account .card-inset,
+.bm-account form.grid-form.card-inset {
+  margin-top: 0.75rem;
+}
+
+.bm-balances {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.6rem;
+}
+
+.bm-usage table.responsive.core-table tr.bm-group th {
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.bm-usage table.responsive.core-table tbody th {
+  font-weight: 500;
+  color: var(--text);
+  font-size: 0.875rem;
+  white-space: normal;
+}
+
+.bm-usage table.responsive.core-table tbody th .bm-sub {
+  font-weight: 400;
+}
+
+.bm-usage .bm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.bm-usage .bm-foot p {
+  margin: 0;
+}
+
+.bm-usage .bm-foot button {
+  margin: 0;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 1500px) {
+  .bm-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .bm-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  }
+  .bm-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .bm-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bm-filters {
+    padding: 0.75rem 1rem;
+  }
+  .bm-filters > .core-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .bm-filters-end {
+    margin-left: 0;
+  }
+  .bm-flow-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bm-flow-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .bm-request {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bm-request-side {
+    align-items: flex-start;
+  }
+  .bm-row-actions {
+    justify-content: flex-start;
+  }
+  .bm table.responsive.core-table td.bm-name,
+  .bm table.responsive.core-table td.bm-wide {
+    min-width: 0;
+  }
+  .bm table.responsive.core-table td.num {
+    text-align: left;
+  }
+  .bm-plans .pricing-tabs {
+    border-radius: var(--radius);
+  }
+  .bm-checklist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bm.bm-account {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .bm-cost-form .bm-span2 {
+    grid-column: 1 / -1;
+  }
+}
+
+.bm table.responsive.core-table td.bm-reason {
+  min-width: 8rem;
+}
+
+.bm-drawer-body section > p {
+  margin-top: 0.75rem;
+}
+
+/* ---------- Narrow cards: tables become stacked cards ----------
+   The app switches tables to cards only below 760px of window. With the sidebar open, a card can be far narrower
+   than that (about 420px at a 768px window), so here the switch follows the card's own width instead. */
+
+.bm .card,
+.bm.card,
+.bm-drawer-body {
+  container-type: inline-size;
+}
+
+@container (max-width: 520px) {
+  .bm table.responsive thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .bm table.responsive,
+  .bm table.responsive tbody,
+  .bm table.responsive tr,
+  .bm table.responsive td,
+  .bm table.responsive tbody th {
+    display: block;
+    width: 100%;
+  }
+
+  .bm table.responsive tbody {
+    padding: 0.75rem 0.75rem 0.25rem;
+  }
+
+  .bm table.responsive tr {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 0.6rem;
+    padding: 0.35rem 0.85rem;
+  }
+
+  .bm table.responsive tr.bm-group {
+    border: none;
+    background: none;
+    padding: 0.5rem 0 0;
+    margin: 0;
+  }
+
+  .bm table.responsive.core-table td,
+  .bm table.responsive.core-table tbody th,
+  .bm table.responsive.core-table td:first-child,
+  .bm table.responsive.core-table td:last-child {
+    border-bottom: none;
+    padding: 0.3rem 0;
+    text-align: left;
+    white-space: normal;
+    min-width: 0;
+  }
+
+  .bm table.responsive td[data-label]:not([data-label=''])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .bm tr.bm-row:hover td:first-child {
+    box-shadow: none;
+  }
+
+  .bm .bm-row-actions {
+    justify-content: flex-start;
+  }
+
+  .bm-request {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bm-request-side {
+    align-items: flex-start;
+  }
+
+  .bm-flow-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .bm-flow-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .bm .bm-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Money card: room between the action buttons, the form and the headings below. */
+.bm-account .bm-actions-bar {
+  margin: 0.75rem 0 0;
+}
+
+.bm-account .bm-actions-bar + h3,
+.bm-account form + h3 {
+  margin-top: 1.5rem;
+}
+
+.bm-usage .bm-balances {
+  margin-top: 0.75rem;
+}
+
+.card.bm.bm-account h3.bm-account-h {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 0.9375rem;
+}
+
+/* billingAccounts.css stacks every table whose nearest container is under 900px wide. Our cards are containers,
+   so above our own 520px switch the tables are put back as normal tables. */
+@container (min-width: 521px) {
+  .bm table.responsive.core-table {
+    display: table;
+    width: 100%;
+  }
+
+  .bm table.responsive.core-table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    display: table-header-group;
+  }
+
+  .bm table.responsive.core-table tbody {
+    display: table-row-group;
+  }
+
+  .bm table.responsive.core-table tr {
+    display: table-row;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .bm table.responsive.core-table td,
+  .bm table.responsive.core-table tbody th {
+    display: table-cell;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bm table.responsive.core-table td:first-child,
+  .bm table.responsive.core-table tbody th:first-child {
+    padding-left: 1.25rem;
+  }
+
+  .bm table.responsive.core-table td:last-child {
+    padding-right: 1.25rem;
+  }
+
+  .bm table.responsive.core-table td.num {
+    text-align: right;
+  }
+
+  .bm table.responsive.core-table td::before,
+  .bm table.responsive.core-table td[data-label]:not(:first-child)::before {
+    content: none;
+  }
+
+  .bm table.responsive.core-table tbody tr:last-child td,
+  .bm table.responsive.core-table tbody tr:last-child th {
+    border-bottom: none;
+  }
+
+  .bm-usage table.responsive.core-table tr.bm-group th {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}

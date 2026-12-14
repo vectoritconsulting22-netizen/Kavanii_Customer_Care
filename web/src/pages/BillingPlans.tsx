@@ -16,7 +16,8 @@ import { FeaturesTab } from './pricingFeatures';
 import { PriceMovesTab } from './pricingMoves';
 import { PoliciesTab, VersionsTab } from './pricingPolicies';
 import { PromotionsTab } from './pricingPromotions';
-import { SkeletonRows, useInlineConfirm } from './coreUi';
+import { BmDrawer, BmHelp, BmTiles } from './billingMoneyUi';
+import { Skeleton, useInlineConfirm } from './coreUi';
 import './pricing.css';
 
 type Tab = 'plans' | 'features' | 'moves' | 'addons' | 'promotions' | 'versions' | 'policies';
@@ -64,7 +65,7 @@ export function PlansView({ me }: { me: Me }) {
   }
 
   return (
-    <>
+    <div className="bm bm-plans">
       <div role="tablist" aria-label="Subscription configuration" className="pricing-tabs">
         {tabs.map((t, i) => (
           <button
@@ -85,9 +86,6 @@ export function PlansView({ me }: { me: Me }) {
           </button>
         ))}
       </div>
-      <p className="muted small pricing-note">
-        Changing a price makes a new version; existing customers keep theirs until moved. Only Platform Owners can edit.
-      </p>
       <div role="tabpanel" id={`pricing-panel-${tab}`} aria-labelledby={`pricing-tab-${tab}`}>
         {tab === 'plans' && <PlansTab me={me} />}
         {tab === 'features' && <FeaturesTab me={me} />}
@@ -97,7 +95,7 @@ export function PlansView({ me }: { me: Me }) {
         {tab === 'versions' && <VersionsTab />}
         {tab === 'policies' && <PoliciesTab me={me} />}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -123,124 +121,131 @@ function PlansTab({ me }: { me: Me }) {
   }, []);
 
   const needsSync = data?.plans.some((p) => p.needsSync) ?? false;
+  const plans = data?.plans ?? [];
+  const active = plans.filter((p) => p.active);
+  const cheapest = active.length ? Math.min(...active.map((p) => p.monthlyExGstCents)) : null;
+  const dearest = active.length ? Math.max(...active.map((p) => p.monthlyExGstCents)) : null;
 
   return (
     <>
-      <div role="status">{message && <p className="notice ok">{message}</p>}</div>
+      <BmTiles
+        label="Plans at a glance"
+        columns={3}
+        tiles={[
+          { id: 'active', label: 'Plans offered', value: data ? active.length : '…', note: data ? `${plans.length - active.length} hidden` : undefined, tone: 'accent' },
+          {
+            id: 'range',
+            label: 'Monthly prices',
+            value: cheapest == null ? <span className="bm-quiet">No plans yet</span> : cheapest === dearest ? formatMoney(cheapest) : `${formatMoney(cheapest)} to ${formatMoney(dearest!)}`,
+            note: 'Ex GST',
+            tone: 'neutral',
+          },
+          {
+            id: 'sync',
+            label: 'Stripe',
+            value: data ? (needsSync ? `${plans.filter((p) => p.needsSync).length} to sync` : 'Up to date') : '…',
+            note: data && !data.stripeConnected ? 'Not connected on this server' : 'New checkouts use what Stripe has',
+            tone: needsSync ? 'warn' : 'ok',
+          },
+        ]}
+      />
 
-      {editing && (
-        <EditPlan
-          plan={editing}
-          onClose={() => setEditing(null)}
-          onSaved={async (saved, newVersion) => {
-            setEditing(null);
-            setMessage(
-              `Saved ${saved.name}${newVersion ? ` as version ${saved.version}` : ''}.` +
-                (saved.needsSync ? ' Use Sync plans to Stripe so new checkouts use the change.' : ''),
-            );
-            await load();
-          }}
-        />
-      )}
+      <div role="status">{message && <p className="notice ok bm-msg">{message}</p>}</div>
 
       <section className="card" aria-labelledby="plans-heading">
-        <h2 id="plans-heading">Plans</h2>
-        <p className="muted small">
-          Prices exclude GST; the amount including 10% GST is shown under each. Annual is usually 10 times monthly (2
-          months free). Stripe keeps existing customers on the price they signed up at until their plan is changed.
-        </p>
+        <div className="bm-head">
+          <div className="bm-head-text">
+            <h2 id="plans-heading">Plans</h2>
+            <p className="bm-head-sub">
+              Prices exclude GST; the amount with 10% GST is shown under each. {canEdit ? 'Choose Edit on a plan to change it.' : 'Only Platform Owners can edit plans.'}
+            </p>
+          </div>
+        </div>
+        <BmHelp>
+          <p>
+            Annual is usually 10 times monthly (2 months free). Changing a price makes a new version: Stripe keeps existing customers on the price they
+            signed up at until their plan is changed.
+          </p>
+        </BmHelp>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        {!data && !error && (
-          <p className="visually-hidden" role="status">
-            Loading plans…
-          </p>
-        )}
-        {(data || !error) && (
-          <table className="responsive core-table pricing-table">
-            <thead>
-              <tr>
-                <th scope="col">Plan</th>
-                <th scope="col" className="num">
-                  Month
-                </th>
-                <th scope="col" className="num">
-                  Year
-                </th>
-                <th scope="col" className="num">
-                  Practitioners
-                </th>
-                <th scope="col">Extra each</th>
-                <th scope="col">Version</th>
-                <th scope="col">Status</th>
-                {canEdit && (
-                  <th scope="col">
-                    <span className="visually-hidden">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            {!data ? (
-              <SkeletonRows columns={canEdit ? 8 : 7} rows={5} />
-            ) : (
-            <tbody>
-              {data.plans.map((p) => (
-                <tr key={p.code}>
-                  <td data-label="Plan">
-                    <strong>{p.name}</strong>
-                    <br />
-                    <span className="muted small">
-                      {p.code} · {pricingModelLabels[p.pricingModel] ?? p.pricingModel}
+        {!data && !error && <Skeleton lines={4} label="Loading plans…" />}
+        {data && plans.length === 0 && <p className="muted">No plans yet.</p>}
+        {data && plans.length > 0 && (
+          <ul className="bm-plan-cards" aria-label="Plans" style={{ listStyle: 'none', margin: '1rem 0 0', padding: 0 }}>
+            {plans.map((p) => (
+              <li key={p.code} className={`bm-plan${p.active ? '' : ' is-hidden'}`}>
+                <div className="bm-plan-top">
+                  <div>
+                    <h3>{p.name}</h3>
+                    <span className="bm-plan-code">
+                      {p.code} · v{p.version}
                     </span>
-                  </td>
-                  <td data-label="Month" className="num">
-                    <Price cents={p.monthlyExGstCents} />
-                  </td>
-                  <td data-label="Year" className="num">
-                    <Price cents={p.annualExGstCents} />
-                  </td>
-                  <td data-label="Practitioners" className="num">
-                    {p.includedPractitioners}
-                  </td>
-                  <td data-label="Extra each">
-                    {p.extraPractitionerCents > 0 ? (
-                      <>
-                        {formatMoney(p.extraPractitionerCents)} <span className="muted small">a practitioner</span>
-                      </>
-                    ) : (
-                      <span className="muted">None</span>
-                    )}
-                  </td>
-                  <td data-label="Version">v{p.version}</td>
-                  <td data-label="Status">
-                    {p.active ? <span className="badge ok">Active</span> : <span className="badge neutral">Hidden</span>}{' '}
-                    {p.needsSync ? (
-                      <span className="badge warn">Needs syncing</span>
-                    ) : (
-                      <span className="badge ok">In Stripe</span>
-                    )}
-                  </td>
+                  </div>
+                  {p.active ? <span className="badge ok">Active</span> : <span className="badge neutral">Hidden</span>}
+                </div>
+                <div>
+                  <div className="bm-plan-price">
+                    <strong>{formatMoney(p.monthlyExGstCents)}</strong>
+                    <span>a month ex GST</span>
+                  </div>
+                  <span className="bm-sub">{formatMoney(p.monthlyExGstCents + gstOf(p.monthlyExGstCents))} inc GST</span>
+                </div>
+                <ul className="bm-plan-lines">
+                  <li>
+                    <span>Year</span>
+                    <span>
+                      {formatMoney(p.annualExGstCents)} <span className="muted">({formatMoney(p.annualExGstCents + gstOf(p.annualExGstCents))} inc GST)</span>
+                    </span>
+                  </li>
+                  <li>
+                    <span>{p.unitLabel ? `${p.unitLabel[0].toUpperCase()}${p.unitLabel.slice(1)}s included` : 'Practitioners included'}</span>
+                    <span>{p.includedPractitioners}</span>
+                  </li>
+                  <li>
+                    <span>Extra each</span>
+                    <span>{p.extraPractitionerCents > 0 ? `${formatMoney(p.extraPractitionerCents)} a month` : 'Not offered'}</span>
+                  </li>
+                  <li>
+                    <span>Priced</span>
+                    <span>{pricingModelLabels[p.pricingModel] ?? p.pricingModel}</span>
+                  </li>
+                </ul>
+                <div className="bm-plan-foot">
+                  {p.needsSync ? <span className="badge warn">Needs syncing</span> : <span className="badge ok">In Stripe</span>}
                   {canEdit && (
-                    <td data-label="Actions" className="actions">
-                      <button type="button" className="secondary" onClick={() => setEditing(p)}>
-                        Edit<span className="visually-hidden"> {p.name}</span>
-                      </button>
-                    </td>
+                    <button type="button" className="secondary small" onClick={() => setEditing(p)} aria-haspopup="dialog">
+                      Edit<span className="visually-hidden"> {p.name}</span>
+                    </button>
                   )}
-                </tr>
-              ))}
-            </tbody>
-            )}
-          </table>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
       {data && canSync && <SyncPlans stripeConnected={data.stripeConnected} needsSync={needsSync} onSynced={load} />}
-      {data && !canSync && needsSync && (
-        <p className="muted">Some plans need syncing to Stripe. Billing staff or an Admin can do this.</p>
+      {data && !canSync && needsSync && <p className="muted">Some plans need syncing to Stripe. Billing staff or an Admin can do this.</p>}
+
+      {editing && (
+        <BmDrawer title={`Edit ${editing.name}`} sub={`${editing.code}, now version ${editing.version}`} onClose={() => setEditing(null)} wide>
+          <EditPlan
+            plan={editing}
+            onClose={() => setEditing(null)}
+            onSaved={async (saved, newVersion) => {
+              setEditing(null);
+              setMessage(
+                `Saved ${saved.name}${newVersion ? ` as version ${saved.version}` : ''}.` +
+                  (saved.needsSync ? ' Use Sync plans to Stripe so new checkouts use the change.' : ''),
+              );
+              await load();
+            }}
+          />
+        </BmDrawer>
       )}
     </>
   );
@@ -289,23 +294,27 @@ function SyncPlans({
   }
 
   return (
-    <section className="card" aria-labelledby="sync-plans-heading">
-      <h2 id="sync-plans-heading">Stripe</h2>
-      {!stripeConnected ? (
-        <p>Billing isn't connected to Stripe on this server, so plans can't be synced yet.</p>
-      ) : (
-        <p>{needsSync ? 'Some plans have changes Stripe doesn’t have yet.' : 'Stripe has the current plans.'}</p>
-      )}
+    <section className={`bm-sync${needsSync && stripeConnected ? ' needs' : ''}`} aria-labelledby="sync-plans-heading">
+      <div className="bm-sync-text">
+        <h2 id="sync-plans-heading" className="bm-section-title">
+          Stripe
+        </h2>
+        {!stripeConnected ? (
+          <p className="muted small">Billing isn't connected to Stripe on this server, so plans can't be synced yet.</p>
+        ) : (
+          <p className="small">{needsSync ? 'Some plans have changes Stripe doesn’t have yet.' : 'Stripe has the current plans.'}</p>
+        )}
+      </div>
       <button type="button" className="primary" onClick={sync} disabled={busy || !stripeConnected}>
         {busy ? 'Syncing…' : 'Sync plans to Stripe'}
       </button>
-      {confirmUi}
+      {confirmUi && <div className="bm-sync-result">{confirmUi}</div>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <div role="status">
+      <div role="status" className="bm-sync-result">
         {result && (
           <div className="notice ok">
             <p>Synced to Stripe. {result.taxRate}</p>
@@ -403,10 +412,10 @@ function EditPlan({
   }
 
   return (
-    <section className="card highlight" aria-labelledby="edit-plan-heading">
-      <h2 id="edit-plan-heading" ref={heading} tabIndex={-1}>
+    <section aria-labelledby="edit-plan-heading">
+      <h3 id="edit-plan-heading" ref={heading} tabIndex={-1} className="visually-hidden">
         Edit {plan.name} ({plan.code}), now v{plan.version}
-      </h2>
+      </h3>
       <form onSubmit={submit} className="grid-form">
         <div className="field">
           <label htmlFor="plan-name">Name</label>
@@ -495,11 +504,11 @@ function EditPlan({
           <label htmlFor="plan-active">Offered to practices (active)</label>
         </div>
         {error && (
-          <p className="error" role="alert">
+          <p className="error pricing-wide" role="alert">
             {error}
           </p>
         )}
-        <div className="row">
+        <div className="row pricing-wide">
           <button type="submit" className="primary" disabled={busy}>
             {busy ? 'Saving…' : 'Save plan'}
           </button>
