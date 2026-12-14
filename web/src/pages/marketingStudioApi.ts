@@ -257,7 +257,7 @@ export interface StudioItemDetail {
     scheduledUtc: string | null;
     queuedUtc: string | null;
     queuedBy: string | null;
-    /** Blog posts and landing pages: where it went on the website, or why it didn't. */
+    /** Where it went (website, or LinkedIn, Facebook or Instagram), or why it didn't. */
     publishedUrl: string | null;
     publishedChangeUrl: string | null;
     publishedUtc: string | null;
@@ -412,6 +412,36 @@ export const queueStudioItem = (id: string) =>
 /** Retries a queued blog post or landing page on the website (GitHub). */
 export const publishStudioItem = (id: string) =>
   api<{ detail: StudioItemDetail; message: string }>(`${base}/studio/items/${id}/publish`, { method: 'POST' });
+/** Posting by hand on LinkedIn, Facebook or Instagram: the exact words, the graphic and where to post. */
+export interface PostKit {
+  channel: StudioChannel;
+  label: string;
+  text: string;
+  link: string | null;
+  title: string | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  imageFileName: string | null;
+  openUrl: string;
+  connected: boolean;
+  limit: Limits;
+  warnings: string[];
+  canPost: boolean;
+  blockedReason: string | null;
+  posted: boolean;
+  postedByHand: boolean;
+  postedUrl: string | null;
+  postedUtc: string | null;
+}
+export const getPostKit = (id: string) => api<PostKit>(`${base}/studio/items/${id}/post-kit`);
+/** Records that a person posted the item themselves (or corrects the link of a hand-posted record). */
+export const markStudioItemPosted = (id: string, url: string) =>
+  api<{ detail: StudioItemDetail; message: string }>(`${base}/studio/items/${id}/mark-posted`, {
+    method: 'POST',
+    body: { url },
+  });
+export const unmarkStudioItemPosted = (id: string) =>
+  api<{ detail: StudioItemDetail; message: string }>(`${base}/studio/items/${id}/unmark-posted`, { method: 'POST' });
 export const checkDraft = (programId: string, item: ItemFields, imageId?: string | null) =>
   api<CheckResult>(`${base}/studio/check`, { method: 'POST', body: { programId, imageId, item } });
 

@@ -47,12 +47,14 @@ import {
 
 const stateLabel: Record<SocialPostState, string> = {
   posted: "Posted",
+  "posted-by-hand": "Posted by hand",
   waiting: "Waiting for its time",
   simulated: "Simulated (not connected)",
   failed: "Failed",
 };
 const stateTone: Record<SocialPostState, string> = {
   posted: "ok",
+  "posted-by-hand": "ok",
   waiting: "neutral",
   simulated: "warn",
   failed: "bad",
@@ -105,7 +107,8 @@ export function SocialTab({ manage }: { manage: boolean }) {
           <p>
             Approved studio content queued for LinkedIn, Facebook and Instagram.
             A network that isn't connected is simulated: nothing is posted, and
-            it says so.
+            it says so. You can always post an item yourself: open it, copy the
+            post, and record the link.
           </p>
         </div>
       </div>
@@ -167,7 +170,7 @@ export function SocialTab({ manage }: { manage: boolean }) {
                 {data.posts.map((p) => (
                   <tr key={p.id}>
                     <td>
-                      <a href={`#/marketing/board/${p.programId}`}>
+                      <a href={`#/marketing/board/${p.id}`}>
                         {p.headline ?? "Untitled"}
                       </a>
                       {p.publishError && (
@@ -213,6 +216,12 @@ export function SocialTab({ manage }: { manage: boolean }) {
                           >
                             Publish again
                           </button>
+                        )}
+                      {manage &&
+                        (p.state === "failed" || p.state === "simulated") && (
+                          <a href={`#/marketing/board/${p.id}`}>
+                            Post it yourself
+                          </a>
                         )}
                     </td>
                   </tr>

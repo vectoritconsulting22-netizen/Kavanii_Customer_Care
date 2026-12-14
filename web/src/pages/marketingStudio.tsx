@@ -49,6 +49,7 @@ import {
   type StudioItemSummary,
   type ContentMode,
 } from './marketingStudioApi';
+import { ManualPostCard } from './marketingManualPost';
 import { LivePreview } from './marketingStudioPreview';
 import './studio.css';
 
@@ -1749,6 +1750,8 @@ function ItemFieldsEditor({
 
 // ================= Content board =================
 
+const isSocialChannel = (c: string) => c === 'linkedin' || c === 'facebook' || c === 'instagram';
+
 export function BoardTab({ manage, rest }: { manage: boolean; rest: string[] }) {
   const [first, second] = rest;
   if (first === 'campaign') return <Board key={second} initialCampaign={second ?? ''} />;
@@ -1913,7 +1916,11 @@ function StudioItemView({ id, manage }: { id: string; manage: boolean }) {
         ? `Queue this ${studioChannelLabels[i.channel]}?
 
 With the website connected in Admin → Settings it’s published there through GitHub${i.scheduledUtc ? ' at its scheduled time' : ' now'}. Otherwise it’s recorded as a simulation.`
-        : `Queue this ${studioChannelLabels[i.channel]} content?
+        : isSocialChannel(i.channel)
+          ? `Queue this ${studioChannelLabels[i.channel]} post?
+
+If ${studioChannelLabels[i.channel]} is connected in Admin → Settings it’s posted${i.scheduledUtc ? ' at its scheduled time' : ' now'}. Otherwise nothing is posted: use “Post it yourself” to post it by hand and record the link.`
+          : `Queue this ${studioChannelLabels[i.channel]} content?
 
 This is a simulation: the outbound event (schedule, mode, graphic and tracked link) is recorded in the audit log. Nothing is posted or sent.`,
       { confirmLabel: 'Queue it' },
@@ -1960,7 +1967,11 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
         <div>
           <h2 id="st-item-title">
             {studioChannelLabels[i.channel]} for <a href={`#/marketing/programs/${c.id}`}>{c.name}</a>{' '}
-            <span className={`badge ${itemTone[i.status]}`}>{itemStatusLabels[i.status]}</span>
+            {i.status === 'queued' && i.publishedUtc ? (
+              <span className="badge ok">{i.publishesToWebsite ? 'Published' : 'Posted'}</span>
+            ) : (
+              <span className={`badge ${itemTone[i.status]}`}>{itemStatusLabels[i.status]}</span>
+            )}
           </h2>
           <p>
             {modeLabels[i.mode]}
@@ -2151,6 +2162,18 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
               </>
             )}
           </div>
+          {isSocialChannel(i.channel) && (i.status === 'approved' || i.status === 'queued') && (
+            <ManualPostCard
+              itemId={id}
+              version={`${i.version}-${i.status}-${i.publishedUtc ?? ''}-${i.publishedUrl ?? ''}-${i.imageId ?? ''}`}
+              manage={manage}
+              onChange={(detail, done) => {
+                setData(detail);
+                setActionError(null);
+                setMessage(done);
+              }}
+            />
+          )}
           <div className="card">
             <h3 className="st-card-title">Delivery</h3>
             <div className="field">
@@ -2167,7 +2190,7 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
               {data.utm.content}
             </p>
             <p className="small">
-              {i.queuedUtc && i.publishesToWebsite
+              {i.queuedUtc && (i.publishesToWebsite || i.publishedUtc)
                 ? `Queued by ${i.queuedBy} on ${formatDate(i.queuedUtc)}.`
                 : i.queuedUtc
                 ? `Queued by ${i.queuedBy} on ${formatDate(i.queuedUtc)} (simulated: nothing was posted or sent).`
@@ -2177,7 +2200,9 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
             </p>
             {i.publishedUtc && (
               <p className="notice ok small">
-                On the website since {formatDate(i.publishedUtc)}
+                {i.publishesToWebsite
+                  ? `On the website since ${formatDate(i.publishedUtc)}`
+                  : `Posted to ${studioChannelLabels[i.channel]} on ${formatDate(i.publishedUtc)}`}
                 {i.publishedUrl && (
                   <>
                     :{' '}
@@ -2199,7 +2224,9 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
               </p>
             )}
             {i.publishError && <p className="notice warn small">{i.publishError}</p>}
-            {manage && i.status === 'queued' && i.publishesToWebsite && (i.publishError || i.publishedUtc) && (
+            {manage &&
+              i.status === 'queued' &&
+              (i.publishesToWebsite ? i.publishError || i.publishedUtc : isSocialChannel(i.channel) && i.publishError && !i.publishedUtc) && (
               <button type="button" className="secondary" disabled={busy} onClick={() => void publishAgain()}>
                 {i.publishedUtc ? 'Publish again (update the website)' : 'Publish again'}
               </button>

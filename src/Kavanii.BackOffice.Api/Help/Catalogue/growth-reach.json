@@ -28,6 +28,7 @@
         "reach-board-review-approve",
         "reach-board-edit-piece",
         "reach-board-schedule-queue",
+        "reach-board-post-by-hand",
         "reach-board-find-content"
       ]
     },
@@ -822,7 +823,7 @@
       "faqs": [
         {
           "q": "Did queueing post it to LinkedIn?",
-          "a": "Not from this screen. Queued social content shows on Social posts & inbox, where the status says whether it was posted or simulated."
+          "a": "Only if LinkedIn is connected in Admin → Settings. Otherwise it was simulated. Social posts & inbox shows which. You can always post it yourself with **Post it yourself**."
         }
       ],
       "questions": [
@@ -837,6 +838,59 @@
         "publish again"
       ],
       "related": [
+        "reach-social-posts-status"
+      ]
+    },
+    {
+      "key": "reach-board-post-by-hand",
+      "title": "Post to LinkedIn, Facebook or Instagram yourself",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Copy approved social content, post it on the network yourself, then record the link so it's tracked.",
+      "steps": [
+        "Open an approved or queued LinkedIn, Facebook or Instagram piece.",
+        "In **Post it yourself**, select **Copy text**. The words already include the tracked link and hashtags.",
+        "Select **Download graphic** if there is one, and note the alt text.",
+        "Select **Open LinkedIn** (or Facebook or Instagram), and post as the business page, not your own profile.",
+        "Copy the address of the new post, paste it into **Link to the post**, and select **Mark as posted**."
+      ],
+      "tips": [
+        "This works whether or not the network is connected. A post recorded by hand is never posted again automatically, even if it was scheduled.",
+        "The link must be an https address on the same network, for example a linkedin.com/feed/update/… link.",
+        "Use **Change link** to fix a wrong address, or **Remove record** if it was recorded on the wrong piece. Neither changes anything on the network.",
+        "It's blocked while the campaign is paused or not approved. Don't post a demo placeholder graphic."
+      ],
+      "faqs": [
+        {
+          "q": "Why record the link?",
+          "a": "So the piece shows as posted on Social posts & inbox and the Command centre stops suggesting it. The audit log notes who recorded it."
+        },
+        {
+          "q": "Are comments on hand-made posts read into the inbox?",
+          "a": "No. The comments inbox only reads posts the Back Office made through a connected network."
+        }
+      ],
+      "questions": [
+        "how do i post to linkedin manually",
+        "how do i post it myself",
+        "linkedin isn't connected how do i post",
+        "mark as posted"
+      ],
+      "keywords": [
+        "manual",
+        "post by hand",
+        "linkedin",
+        "facebook",
+        "instagram",
+        "mark as posted",
+        "copy text"
+      ],
+      "related": [
+        "reach-board-schedule-queue",
         "reach-social-posts-status"
       ]
     },

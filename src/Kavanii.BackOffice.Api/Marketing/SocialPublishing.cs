@@ -109,7 +109,7 @@ public static class SocialPublishing
 
     /// <summary>Set on items queued while the network wasn't connected, so they aren't posted by surprise later.</summary>
     public static string NotConnectedNote(string channel) =>
-        $"Simulated: {StudioChannels.Label(channel)} wasn't connected when this was queued, so nothing was posted. Connect it in Admin → Settings, then press Publish again.";
+        $"Simulated: {StudioChannels.Label(channel)} wasn't connected when this was queued, so nothing was posted. Post it by hand from the item (Post it yourself), or connect it in Admin → Settings and press Publish again.";
 
     /// <summary>The words that go out for each network, built from the approved item (and its tracked link).</summary>
     public static SocialPostContent Compose(StudioItem item, MarketingProgram program, SocialImage? image)
@@ -236,10 +236,10 @@ public static class SocialPublishing
             list.Add(new RecommendationCandidate("social-post", $"social-post:{i.Id}", "content",
                 simulated ? $"Post the queued {StudioChannels.Label(i.Channel)} content for real" : $"Retry the failed {StudioChannels.Label(i.Channel)} post",
                 simulated
-                    ? "It was queued while the network wasn't connected, so it was only simulated."
+                    ? "It was queued while the network wasn't connected, so it was only simulated. Post it yourself from the item and record the link."
                     : "Approved content didn't go out. Fix the cause, then press Publish again on the item.",
                 $"{i.Headline ?? "Untitled"}: {i.PublishError}", simulated ? RecommendationImpacts.Low : RecommendationImpacts.High,
-                "none", false, true, $"#/marketing/board/{i.ProgramId}", Urgency: simulated ? 0 : 8));
+                "none", false, true, $"#/marketing/board/{i.Id}", Urgency: simulated ? 0 : 8));
         }
         var waiting = await db.Set<SocialComment>().AsNoTracking()
             .Where(c => c.ReplyStatus == SocialReplyStatuses.None || c.ReplyStatus == SocialReplyStatuses.Draft)
@@ -369,7 +369,7 @@ public static partial class MarketingEndpoints
             {
                 i.Id, i.ProgramId, i.Channel, i.Headline, i.ScheduledUtc, i.QueuedUtc, i.QueuedBy, i.PublishedUrl, i.PublishedUtc,
                 i.PublishError,
-                state = i.PublishedUtc is not null ? "posted"
+                state = i.PublishedUtc is not null ? (pubs.GetValueOrDefault(i.Id) is { PlatformPostId: null } ? "posted-by-hand" : "posted")
                     : i.PublishError is null ? "waiting"
                     : i.PublishError.StartsWith("Simulated:", StringComparison.Ordinal) ? "simulated" : "failed",
                 platformPostId = pubs.GetValueOrDefault(i.Id)?.PlatformPostId,

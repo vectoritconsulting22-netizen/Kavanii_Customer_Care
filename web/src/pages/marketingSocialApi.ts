@@ -14,7 +14,7 @@ export interface SocialNetwork {
   note: string | null;
 }
 
-export type SocialPostState = "posted" | "waiting" | "simulated" | "failed";
+export type SocialPostState = "posted" | "posted-by-hand" | "waiting" | "simulated" | "failed";
 
 export interface SocialPost {
   id: string;

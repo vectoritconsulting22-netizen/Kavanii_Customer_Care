@@ -355,6 +355,107 @@ public sealed class SocialLocalAiTests
     }
 
     [Fact]
+    public async Task Posting_by_hand_gives_the_words_and_records_the_link_without_touching_the_network()
+    {
+        using var a = Create();
+        var (m, _) = await SignIn(a, StaffRole.Marketing);
+        var id = await SeedItem(a, StudioChannels.Facebook, image: true);
+
+        var kit = await Json(await m.GetAsync($"/api/marketing/studio/items/{id}/post-kit"));
+        Assert.False(kit.GetProperty("connected").GetBoolean());
+        Assert.True(kit.GetProperty("canPost").GetBoolean());
+        var text = kit.GetProperty("text").GetString()!;
+        Assert.Contains("Reminders that cut no-shows (really).", text);
+        Assert.Contains("#physio", text);
+        Assert.Contains("utm_source=facebook", text); // the tracked link goes in the words when posting by hand
+        Assert.StartsWith("/api/marketing/media/", kit.GetProperty("imageUrl").GetString());
+        Assert.StartsWith("https://business.facebook.com/", kit.GetProperty("openUrl").GetString());
+
+        // The link must be an https post address on the right network.
+        foreach (var bad in new[] { "", "http://www.facebook.com/kavanii/posts/1", "https://www.linkedin.com/feed/update/1", "https://www.facebook.com/", "https://evilfacebook.com/x" })
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await m.PostAsJsonAsync($"/api/marketing/studio/items/{id}/mark-posted", new { url = bad })).StatusCode);
+
+        var marked = await m.PostAsJsonAsync($"/api/marketing/studio/items/{id}/mark-posted", new { url = "https://www.facebook.com/kavanii/posts/123" });
+        Assert.Equal(HttpStatusCode.OK, marked.StatusCode);
+        Assert.Contains("Recorded as posted to Facebook", (await Json(marked)).GetProperty("message").GetString());
+        var item = await Item(a, id);
+        Assert.Equal(StudioItemStatuses.Queued, item.Status);
+        Assert.Equal("https://www.facebook.com/kavanii/posts/123", item.PublishedUrl);
+        Assert.NotNull(item.PublishedUtc);
+        Assert.Null(item.PublishError);
+        Assert.Empty(a.Social.Requests);
+
+        var overview = await Json(await m.GetAsync("/api/marketing/social"));
+        Assert.Equal("posted-by-hand", overview.GetProperty("posts")[0].GetProperty("state").GetString());
+        var candidates = await a.Db(db => SocialPublishing.CandidatesAsync(db, DateTime.UtcNow, default));
+        Assert.DoesNotContain(candidates, c => c.SourceKey == $"social-post:{id}");
+        Assert.Contains(await a.Db(db => db.AuditEvents.Select(e => e.Detail).ToListAsync()),
+            d => d != null && d.Contains("posted by hand on facebook"));
+
+        // The link can be corrected, and the record undone (nothing changes on the network).
+        var fixedLink = await Json(await m.PostAsJsonAsync($"/api/marketing/studio/items/{id}/mark-posted", new { url = "https://www.facebook.com/kavanii/posts/456" }));
+        Assert.Equal("Post link updated.", fixedLink.GetProperty("message").GetString());
+        Assert.Equal("https://www.facebook.com/kavanii/posts/456", (await Item(a, id)).PublishedUrl);
+        Assert.Equal(HttpStatusCode.OK, (await m.PostAsync($"/api/marketing/studio/items/{id}/unmark-posted", null)).StatusCode);
+        item = await Item(a, id);
+        Assert.Null(item.PublishedUtc);
+        Assert.StartsWith("Simulated:", item.PublishError);
+        Assert.False(await a.Db(db => db.Set<SocialPublication>().AnyAsync()));
+        Assert.Empty(a.Social.Requests);
+    }
+
+    [Fact]
+    public async Task Posting_by_hand_stops_the_scheduled_post_and_respects_the_campaign()
+    {
+        using var a = Create(Meta);
+        a.Social.Respond = (_, url, _) => url.EndsWith("/100/feed") ? (HttpStatusCode.OK, """{"id":"100_9"}""", null) : (HttpStatusCode.NotFound, "{}", null);
+        var (m, _) = await SignIn(a, StaffRole.Marketing);
+        var id = await SeedItem(a, StudioChannels.Facebook, scheduled: DateTime.UtcNow.AddHours(2));
+        await m.PostAsync($"/api/marketing/studio/items/{id}/queue", null);
+        var kit = await Json(await m.GetAsync($"/api/marketing/studio/items/{id}/post-kit"));
+        Assert.True(kit.GetProperty("connected").GetBoolean());
+        Assert.Contains(kit.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("scheduled to post automatically"));
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await m.PostAsJsonAsync($"/api/marketing/studio/items/{id}/mark-posted", new { url = "https://facebook.com/kavanii/posts/1" })).StatusCode);
+        await a.Db(async db =>
+        {
+            (await db.Set<StudioItem>().FirstAsync(i => i.Id == id)).ScheduledUtc = DateTime.UtcNow.AddMinutes(-1);
+            return await db.SaveChangesAsync();
+        });
+        await using (var scope = a.Web.Services.CreateAsyncScope())
+            Assert.Equal(0, await SocialPublishing.PublishDueAsync(scope.ServiceProvider, default));
+        Assert.Empty(a.Social.Requests);
+
+        // A post that went out automatically can't be recorded or undone by hand.
+        var auto = await SeedItem(a, StudioChannels.Facebook);
+        await m.PostAsync($"/api/marketing/studio/items/{auto}/queue", null);
+        Assert.Equal("https://www.facebook.com/100_9", (await Item(a, auto)).PublishedUrl);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await m.PostAsJsonAsync($"/api/marketing/studio/items/{auto}/mark-posted", new { url = "https://facebook.com/kavanii/posts/2" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await m.PostAsync($"/api/marketing/studio/items/{auto}/unmark-posted", null)).StatusCode);
+
+        // A paused campaign isn't posted, by hand or otherwise.
+        var paused = await SeedItem(a, StudioChannels.Facebook);
+        await a.Db(async db =>
+        {
+            var item = await db.Set<StudioItem>().FirstAsync(i => i.Id == paused);
+            (await db.Set<MarketingProgram>().FirstAsync(p => p.Id == item.ProgramId)).Paused = true;
+            return await db.SaveChangesAsync();
+        });
+        var pausedKit = await Json(await m.GetAsync($"/api/marketing/studio/items/{paused}/post-kit"));
+        Assert.False(pausedKit.GetProperty("canPost").GetBoolean());
+        Assert.False((await m.PostAsJsonAsync($"/api/marketing/studio/items/{paused}/mark-posted",
+            new { url = "https://facebook.com/kavanii/posts/3" })).IsSuccessStatusCode);
+        Assert.Null((await Item(a, paused)).PublishedUtc);
+
+        // Only social channels.
+        var email = await SeedItem(a, StudioChannels.Email);
+        Assert.Equal(HttpStatusCode.Conflict, (await m.GetAsync($"/api/marketing/studio/items/{email}/post-kit")).StatusCode);
+    }
+
+    [Fact]
     public async Task Instagram_publishes_through_a_container_with_a_signed_image_link()
     {
         using var a = Create(Meta);
