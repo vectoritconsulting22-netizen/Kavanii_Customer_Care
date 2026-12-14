@@ -62,7 +62,7 @@ public static class SeoJobs
             if (wasLive && b.Status == SeoBacklinkStatuses.Lost) lost++;
         }
 
-        var note = draft.AiConfigured ? draft.Message : "AI isn't connected, so no suggestions were drafted.";
+        var note = draft.Message; // without AI it says only canonical link fixes were drafted
         var result = new SeoCycleResult(sites.Count, newFindings, draft.Created, draft.AutoApproved, checkedCount, lost, note);
         settings.LastAutoRunUtc = clock.GetUtcNow().UtcDateTime;
         settings.LastAutoRunSummary = SeoAgent.Cut(

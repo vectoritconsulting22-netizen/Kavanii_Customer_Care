@@ -1931,21 +1931,23 @@
         "marketing.seo:edit"
       ],
       "starter": false,
-      "summary": "Approve, edit or reject drafted titles, descriptions and headings.",
+      "summary": "Approve, edit or reject drafted titles, descriptions, headings and canonical link fixes.",
       "steps": [
         "Open **Recommendations** and keep **To review** selected.",
-        "If there is nothing yet, select **Draft suggestions** (needs AI connected and an audit).",
+        "If there is nothing yet, select **Draft suggestions** after an audit. Titles, descriptions and headings need AI connected; canonical link fixes do not.",
         "Compare **Now** with **Suggested**. Select **Approve**, **Edit** (then **Save**) or **Reject**.",
         "On a page with several, **Approve all N** approves them together."
       ],
       "tips": [
         "Suggestions are checked for length, plain text and claims we cannot back up like best or #1.",
-        "Nothing changes on the website. Approved changes are exported for your web team."
+        "Nothing changes on the website. Approved changes are exported for your web team.",
+        "A canonical link fix points the page at its own address. Reject it if the page really is a copy of the page its canonical names; it will not be suggested again unless the page changes."
       ],
       "faqs": [],
       "questions": [
         "how do i approve seo suggestions",
-        "draft suggestions button is disabled"
+        "draft suggestions button is disabled",
+        "how do i fix canonical points to another page"
       ],
       "keywords": [
         "recommendations",

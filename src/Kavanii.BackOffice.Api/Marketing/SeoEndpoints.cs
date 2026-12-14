@@ -423,7 +423,7 @@ public static partial class MarketingEndpoints
         CancellationToken ct)
     {
         if (await SeoPausedAsync(agent, ct) is { } paused) return paused;
-        if (!agent.AiConfigured) return AiUnavailable(AiResult.NotConnected);
+        // Without AI, canonical link fixes are still drafted; the result says the rest needs AI.
         var result = await agent.DraftRecommendationsAsync(request?.SiteId, SeoActor.Staff(user), applyPolicy: false, ct);
         return Results.Ok(result);
     }
@@ -436,7 +436,7 @@ public static partial class MarketingEndpoints
         if (r is null) return NotFound("suggestion");
         if (r.Status == SeoRecommendationStatuses.Exported)
             return Problem(StatusCodes.Status409Conflict, "This change has already been exported. Run the drafts again for a new one.");
-        if (SeoProposalRules.Validate(r.Field, request?.Proposed, out var text) is { } reason) return Bad(reason);
+        if (SeoProposalRules.Validate(r.Field, request?.Proposed, out var text, r.PageUrl) is { } reason) return Bad(reason);
         r.Proposed = text;
         r.Edited = true;
         r.AutoApproved = false;
@@ -466,7 +466,7 @@ public static partial class MarketingEndpoints
         if (r.Status == SeoRecommendationStatuses.Exported)
             return Problem(StatusCodes.Status409Conflict, "This change has already been exported.");
         // Stored text was validated when drafted or edited; check again in case the rules have tightened since.
-        if (status == SeoRecommendationStatuses.Approved && SeoProposalRules.Validate(r.Field, r.Proposed, out _) is { } reason)
+        if (status == SeoRecommendationStatuses.Approved && SeoProposalRules.Validate(r.Field, r.Proposed, out _, r.PageUrl) is { } reason)
             return Bad($"This suggestion can't be approved: {reason} Edit it first.");
         var now = Now(clock);
         r.Status = status;

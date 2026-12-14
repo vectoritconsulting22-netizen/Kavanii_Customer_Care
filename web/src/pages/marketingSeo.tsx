@@ -1348,7 +1348,7 @@ function RecommendationsPanel({ data, manage, onChanged }: PanelProps) {
           <button
             type="button"
             className="primary"
-            disabled={busy !== null || paused || !data.aiConfigured}
+            disabled={busy !== null || paused}
             onClick={makeDrafts}
           >
             <Icon name="sparkles" size={16} /> {busy === 'draft' ? 'Drafting…' : 'Draft suggestions'}
@@ -1367,14 +1367,15 @@ function RecommendationsPanel({ data, manage, onChanged }: PanelProps) {
       </div>
       {!data.aiConfigured && (
         <p className="notice warn" role="status">
-          AI isn't connected on this server, so suggestions can't be drafted. Audits, findings, keywords and backlinks
-          still work.
+          AI isn't connected on this server, so only canonical link fixes can be drafted. Titles, descriptions and
+          headings need AI. Audits, findings, keywords and backlinks still work.
         </p>
       )}
       <p className="small muted">
-        Suggestions are drafts for pages with title, description or heading findings. They're checked for length, plain
-        text and claims we can't back up (like “best” or “#1”). Approved changes are exported for your web team: nothing
-        is changed on the website.
+        Suggestions are drafts for pages with title, description, heading or canonical link findings. Text is checked for
+        length, plain text and claims we can't back up (like “best” or “#1”). A canonical fix points the page at its own
+        address: reject it if the page really is a copy of the other page. Approved changes are exported for your web
+        team: nothing is changed on the website.
       </p>
       <ErrorText error={error ?? list.error} />
       {draft && (
@@ -1537,6 +1538,8 @@ function RecommendationRow({ r, manage, onChanged }: { r: SeoRecommendation; man
   const [text, setText] = useState(r.proposed);
   const { busy, error, run } = useBusy();
   const over = text.length > r.maxLength;
+  // A canonical link is an address, so character counts mean nothing to the reader.
+  const isLink = r.field === 'canonical';
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -1561,7 +1564,7 @@ function RecommendationRow({ r, manage, onChanged }: { r: SeoRecommendation; man
         <div>
           <p className="seo-compare-label">Now</p>
           <p className={r.current ? 'break' : 'muted'}>{r.current || 'Missing'}</p>
-          {r.current && <span className="small muted">{r.current.length} characters</span>}
+          {r.current && !isLink && <span className="small muted">{r.current.length} characters</span>}
         </div>
         <div>
           <p className="seo-compare-label">Suggested</p>
@@ -1600,9 +1603,11 @@ function RecommendationRow({ r, manage, onChanged }: { r: SeoRecommendation; man
           ) : (
             <>
               <p className="seo-proposed break">{r.proposed}</p>
-              <span className="small muted">
-                {r.proposed.length} of {r.maxLength} characters
-              </span>{' '}
+              {!isLink && (
+                <span className="small muted">
+                  {r.proposed.length} of {r.maxLength} characters
+                </span>
+              )}{' '}
               <CopyButton text={r.proposed} label={`Copy suggested ${fieldLabels[r.field].toLowerCase()}`} />
             </>
           )}

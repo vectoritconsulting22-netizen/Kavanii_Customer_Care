@@ -51,6 +51,7 @@ public static partial class SeoProposalRules
     {
         SeoFields.Title => SeoChecks.TitleMax,
         SeoFields.MetaDescription => SeoChecks.MetaMax,
+        SeoFields.Canonical => 300,
         _ => 70,
     };
 
@@ -79,9 +80,13 @@ public static partial class SeoProposalRules
                        CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.OtherSymbol) &&
         !text.Contains("http", StringComparison.OrdinalIgnoreCase) && !text.Contains("www.", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Why the text can't be used, or null (then <paramref name="cleaned"/> is what to store).</summary>
-    public static string? Validate(string field, string? text, out string cleaned)
+    /// <summary>
+    /// Why the text can't be used, or null (then <paramref name="cleaned"/> is what to store). A canonical link must be
+    /// a full http(s) address on the same website as <paramref name="pageUrl"/> (when given).
+    /// </summary>
+    public static string? Validate(string field, string? text, out string cleaned, string? pageUrl = null)
     {
+        if (field == SeoFields.Canonical) return ValidateCanonical(text, pageUrl, out cleaned);
         cleaned = Tidy(text);
         if (cleaned.Length == 0) return "It was empty.";
         if (Claim(cleaned) is { } claim) return $"It makes a claim we can't back up (\"{claim}\").";
@@ -89,6 +94,21 @@ public static partial class SeoProposalRules
         var max = MaxLength(field);
         if (cleaned.Length > max) return $"It's {cleaned.Length} characters; the limit is {max}.";
         if (cleaned.Length < MinLength(field)) return "It's too short to be useful.";
+        return null;
+    }
+
+    private static string? ValidateCanonical(string? text, string? pageUrl, out string cleaned)
+    {
+        cleaned = (text ?? "").Trim();
+        if (cleaned.Length == 0) return "It was empty.";
+        if (cleaned.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || "<>\"'`".Contains(c)))
+            return "It must be a web address only, with no spaces or quotes.";
+        if (!Uri.TryCreate(cleaned, UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http"))
+            return "It must be a full web address starting with https://.";
+        var max = MaxLength(SeoFields.Canonical);
+        if (cleaned.Length > max) return $"It's {cleaned.Length} characters; the limit is {max}.";
+        if (pageUrl is not null && Uri.TryCreate(pageUrl, UriKind.Absolute, out var page) && !SeoCrawler.SameSite(url, page.IdnHost))
+            return "It must be an address on the same website as the page.";
         return null;
     }
 
@@ -312,9 +332,7 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
     public async Task<SeoDraftResult> DraftRecommendationsAsync(Guid? siteId, SeoActor actor, bool applyPolicy,
         CancellationToken ct)
     {
-        if (!ai.IsConfigured)
-            return new SeoDraftResult(false, 0, 0, [],
-                "AI isn't connected on this server, so suggestions can't be drafted. Findings and everything else still work.");
+        var aiOn = ai.IsConfigured;
         var settings = await SettingsAsync(ct);
         var sites = await db.Set<SeoSite>().Where(s => siteId == null || s.Id == siteId).ToListAsync(ct);
         var skipped = new List<SeoSkipped>();
@@ -328,9 +346,15 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
             var flagged = findings.Select(f => (f.PageUrl, Field: SeoChecks.FieldFor(f.Check), f.Message))
                 .Where(x => x.Field is not null).GroupBy(x => x.PageUrl)
                 .ToDictionary(g => g.Key, g => g.ToList());
-            if (flagged.Count == 0) continue;
+            var canonical = findings.Where(f => SeoChecks.IsCanonical(f.Check)).GroupBy(f => f.PageUrl)
+                .ToDictionary(g => g.Key, g => g.Select(f => f.Message).ToList());
+            if (flagged.Count == 0 && canonical.Count == 0) continue;
             var pages = await db.Set<SeoPage>().AsNoTracking().Where(p => p.SiteId == site.Id).ToListAsync(ct);
             var existing = await db.Set<SeoRecommendation>().Where(r => r.SiteId == site.Id).ToListAsync(ct);
+
+            created += DraftCanonicals(pages.Where(p => canonical.ContainsKey(p.Url)), canonical, existing, skipped, actor);
+            await db.SaveChangesAsync(ct);
+            if (!aiOn) continue;
 
             foreach (var page in pages.Where(p => flagged.ContainsKey(p.Url)).OrderBy(p => p.Url))
             {
@@ -415,7 +439,45 @@ public sealed class SeoAgent(BackOfficeDbContext db, SeoFetcher fetcher, IAiClie
 
         await WriteAuditAsync(actor, SeoAuditActions.Recommendation, siteId is null ? "all sites" : $"site {siteId}",
             $"drafted {created}, skipped {skipped.Count}, auto-approved {autoApproved}");
-        return new SeoDraftResult(true, created, autoApproved, skipped, stopped);
+        if (!aiOn)
+            stopped = "AI isn't connected on this server, so only canonical link fixes were drafted. Titles, descriptions and headings need AI.";
+        return new SeoDraftResult(aiOn, created, autoApproved, skipped, stopped);
+    }
+
+    /// <summary>
+    /// Canonical link fixes need no AI: the proposal is the page's own address. While the page's canonical is still
+    /// what it was when an earlier proposal was rejected (it really is a duplicate) or exported (waiting for the web
+    /// team), it isn't proposed again; if the site changes it, a new proposal can follow. Never
+    /// auto-approved: pointing a duplicate at itself would be wrong, so a person decides.
+    /// </summary>
+    private int DraftCanonicals(IEnumerable<SeoPage> pages, Dictionary<string, List<string>> messages,
+        List<SeoRecommendation> existing, List<SeoSkipped> skipped, SeoActor actor)
+    {
+        var created = 0;
+        foreach (var page in pages.OrderBy(p => p.Url))
+        {
+            var current = Cut(page.Canonical, 1000);
+            if (existing.Any(r => r.PageUrl == page.Url && r.Field == SeoFields.Canonical &&
+                                  (r.Status is SeoRecommendationStatuses.ToReview or SeoRecommendationStatuses.Approved ||
+                                   string.Equals(r.Current, current, StringComparison.OrdinalIgnoreCase))))
+                continue;
+            if (SeoProposalRules.Validate(SeoFields.Canonical, page.Url, out var text, page.Url) is { } reason)
+            {
+                skipped.Add(new SeoSkipped(page.Url, SeoFields.Canonical, reason));
+                continue;
+            }
+            var now = Now;
+            var rec = new SeoRecommendation
+            {
+                SiteId = page.SiteId, PageUrl = page.Url, Field = SeoFields.Canonical, Current = current,
+                Proposed = text, Reason = Cut(string.Join(" ", messages[page.Url]), 1000),
+                IsSample = page.IsSample, CreatedBy = actor.Name, CreatedUtc = now, UpdatedUtc = now,
+            };
+            db.Set<SeoRecommendation>().Add(rec);
+            existing.Add(rec);
+            created++;
+        }
+        return created;
     }
 
     private static string SystemPrompt(SeoSite site, IReadOnlyList<string> fields) =>

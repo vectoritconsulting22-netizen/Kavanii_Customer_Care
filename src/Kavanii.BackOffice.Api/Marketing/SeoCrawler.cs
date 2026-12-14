@@ -60,6 +60,9 @@ public static class SeoChecks
         H1Missing or H1Multiple => SeoFields.H1,
         _ => null,
     };
+
+    /// <summary>Checks fixed by pointing the page's canonical link at the page itself.</summary>
+    public static bool IsCanonical(string check) => check is CanonicalMissing or CanonicalOffsite or CanonicalOther;
 }
 
 public sealed record SeoIssue(string Check, string Severity, string PageUrl, string Message, string? Extra = null)

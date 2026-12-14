@@ -6,7 +6,7 @@ const base = '/api/marketing/seo';
 export type Severity = 'high' | 'medium' | 'low';
 export type FindingStatus = 'open' | 'dismissed' | 'resolved';
 export type RecommendationStatus = 'to-review' | 'approved' | 'exported' | 'rejected';
-export type RecommendationField = 'title' | 'meta-description' | 'h1';
+export type RecommendationField = 'title' | 'meta-description' | 'h1' | 'canonical';
 export type SuggestionStatus = 'suggested' | 'approved' | 'rejected';
 export type BacklinkStatus = 'idea' | 'pursuing' | 'live' | 'lost' | 'skipped';
 export type SeoMode = 'manual' | 'auto';
@@ -294,6 +294,7 @@ export const fieldLabels: Record<RecommendationField, string> = {
   title: 'Page title',
   'meta-description': 'Meta description',
   h1: 'Main heading (H1)',
+  canonical: 'Canonical link',
 };
 
 export const severityLabels: Record<Severity, string> = { high: 'High', medium: 'Medium', low: 'Low' };

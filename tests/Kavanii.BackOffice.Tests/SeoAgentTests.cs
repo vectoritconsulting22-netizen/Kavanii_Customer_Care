@@ -645,10 +645,71 @@ public sealed class SeoAgentTests
         a.Site.Html("https://noai.example.com/", Page(title: null));
         var id = await Register(marketing, "https://noai.example.com");
         await Audit(marketing, id);
-        var r = await marketing.PostAsJsonAsync("/api/marketing/seo/recommendations/draft", new { siteId = id });
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
-        Assert.Contains("AI isn't connected", (await Json(r)).GetProperty("title").GetString());
+        var draft = await Json(await marketing.PostAsJsonAsync("/api/marketing/seo/recommendations/draft", new { siteId = id }));
+        Assert.False(draft.GetProperty("aiConfigured").GetBoolean());
+        Assert.Equal(0, draft.GetProperty("created").GetInt32());
+        Assert.Contains("AI isn't connected", draft.GetProperty("message").GetString());
         Assert.False((await Json(await marketing.GetAsync("/api/marketing/seo/overview"))).GetProperty("aiConfigured").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Canonical_findings_become_suggestions_without_ai_and_a_rejection_sticks()
+    {
+        using var a = Create(ai: false);
+        var marketing = await SignIn(a, StaffRole.Marketing);
+        const string origin = "https://canon.example.com";
+        // Page() points every page's canonical at the home page, so /about and /team are told to index "/" instead.
+        a.Site.Html($"{origin}/", Page(body: "<a href=\"/about\">About</a><a href=\"/team\">Team</a>"));
+        a.Site.Html($"{origin}/about", Page(title: "About the clinic software team"));
+        a.Site.Html($"{origin}/team", Page(title: "Meet the clinic software team"));
+        var id = await Register(marketing, origin);
+        await Audit(marketing, id);
+        Assert.Contains(await Findings(marketing, id), f => f.GetProperty("check").GetString() == SeoChecks.CanonicalOther);
+
+        var draft = await Json(await marketing.PostAsJsonAsync("/api/marketing/seo/recommendations/draft", new { siteId = id }));
+        Assert.Equal(2, draft.GetProperty("created").GetInt32());
+        Assert.Contains("canonical", draft.GetProperty("message").GetString());
+        Assert.Empty(a.Ai.Requests);
+
+        var recs = await a.Db(db => db.Set<SeoRecommendation>().OrderBy(r => r.PageUrl).ToListAsync());
+        Assert.All(recs, r => Assert.Equal(SeoFields.Canonical, r.Field));
+        var about = recs.Single(r => r.PageUrl == $"{origin}/about");
+        var team = recs.Single(r => r.PageUrl == $"{origin}/team");
+        Assert.Equal($"{origin}/about", about.Proposed);
+        Assert.False(string.IsNullOrEmpty(about.Current));
+        Assert.Contains("canonical", about.Reason);
+
+        // Edits must stay a full address on the same website.
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await marketing.PutAsJsonAsync($"/api/marketing/seo/recommendations/{about.Id}", new { proposed = "https://elsewhere.example.org/about" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await marketing.PutAsJsonAsync($"/api/marketing/seo/recommendations/{about.Id}", new { proposed = "/about" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await marketing.PutAsJsonAsync($"/api/marketing/seo/recommendations/{about.Id}", new { proposed = $"{origin}/about/" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await marketing.PostAsync($"/api/marketing/seo/recommendations/{about.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await marketing.PostAsync($"/api/marketing/seo/recommendations/{team.Id}/reject", null)).StatusCode);
+
+        var export = await Json(await marketing.PostAsJsonAsync("/api/marketing/seo/recommendations/export", new { siteId = id }));
+        var row = Assert.Single(export.GetProperty("items").EnumerateArray());
+        Assert.Equal(SeoFields.Canonical, row.GetProperty("field").GetString());
+        Assert.Equal($"{origin}/about/", row.GetProperty("proposed").GetString());
+
+        // The findings are still open (the site hasn't changed), but nothing is proposed again: /about is exported
+        // and waiting for the web team, and /team was rejected because it really is meant to point elsewhere.
+        var again = await Json(await marketing.PostAsJsonAsync("/api/marketing/seo/recommendations/draft", new { siteId = id }));
+        Assert.Equal(0, again.GetProperty("created").GetInt32());
+    }
+
+    [Fact]
+    public void Canonical_proposals_must_be_a_full_address_on_the_same_site()
+    {
+        Assert.Null(SeoProposalRules.Validate(SeoFields.Canonical, " https://www.site.example.com/a ", out var url, "https://site.example.com/a"));
+        Assert.Equal("https://www.site.example.com/a", url);
+        Assert.NotNull(SeoProposalRules.Validate(SeoFields.Canonical, "ftp://site.example.com/a", out _));
+        Assert.NotNull(SeoProposalRules.Validate(SeoFields.Canonical, "https://site.example.com/a b", out _));
+        Assert.NotNull(SeoProposalRules.Validate(SeoFields.Canonical, "https://other.example.com/a", out _, "https://site.example.com/a"));
+        Assert.NotNull(SeoProposalRules.Validate(SeoFields.Canonical, "https://site.example.com/" + new string('a', 300), out _));
     }
 
     [Fact]

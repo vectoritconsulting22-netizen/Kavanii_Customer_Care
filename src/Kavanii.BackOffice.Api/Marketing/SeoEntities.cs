@@ -126,7 +126,11 @@ public static class SeoFields
     public const string Title = "title";
     public const string MetaDescription = "meta-description";
     public const string H1 = "h1";
-    public static readonly string[] All = [Title, MetaDescription, H1];
+
+    /// <summary>The page's canonical link. Drafted without AI: the fix is always the page's own address.</summary>
+    public const string Canonical = "canonical";
+
+    public static readonly string[] All = [Title, MetaDescription, H1, Canonical];
 }
 
 public static class SeoRecommendationStatuses
@@ -138,7 +142,7 @@ public static class SeoRecommendationStatuses
     public static readonly string[] All = [ToReview, Approved, Rejected, Exported];
 }
 
-/// <summary>A drafted replacement for a page's title, meta description or H1. Advice only: never published.</summary>
+/// <summary>A drafted replacement for a page's title, meta description, H1 or canonical link. Advice only: never published.</summary>
 public sealed class SeoRecommendation
 {
     public Guid Id { get; set; } = Guid.NewGuid();
