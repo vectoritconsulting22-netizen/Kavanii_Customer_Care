@@ -55,6 +55,7 @@ public static class MarketingSetup
         services.AddScoped<ContactFinder>();
         services.AddHttpClient(DataForSeoClient.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(90));
         services.AddScoped<DataForSeoClient>();
+        services.AddScoped<RankingAnalyser>();
 
         // Social publishing (LinkedIn, Facebook, Instagram), Google Business Profile and AI visibility signals.
         services.AddHttpClient(SocialPublisher.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));

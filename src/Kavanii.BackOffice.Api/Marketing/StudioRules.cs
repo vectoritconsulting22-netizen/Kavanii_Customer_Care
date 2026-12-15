@@ -216,7 +216,9 @@ public static partial class StudioRules
         var hasHeadings = !string.IsNullOrWhiteSpace(item.Headings) ||
                           (item.Body ?? "").Split('\n').Any(l => l.TrimStart().StartsWith("## "));
         if (!hasHeadings) warn("seo-headings", "Add headings (H2s) to break the article up.");
-        if (string.IsNullOrWhiteSpace(item.InternalLinks)) warn("seo-links", "Add a link or two to other pages on our site.");
+        var internalLinks = InternalLinkRules.Count(item.InternalLinks, item.Body);
+        if (internalLinks == 0) warn("seo-links", "Add a link or two to other pages on our site.");
+        else if (internalLinks < InternalLinkRules.Wanted) warn("seo-links", $"Only {internalLinks} link to another page on our site. Add at least {InternalLinkRules.Wanted}.");
         var words = WordCount(item.Body);
         if (words < ThinContentWords) warn("seo-thin", $"Only {words} words. Articles under {ThinContentWords} words rarely rank.");
     }

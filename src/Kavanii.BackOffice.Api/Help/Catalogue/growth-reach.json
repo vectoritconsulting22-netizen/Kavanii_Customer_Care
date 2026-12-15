@@ -31,7 +31,9 @@
         "reach-board-post-by-hand",
         "calendar-make-social-posts",
         "reach-board-find-content",
-        "schema-studio-structured-data"
+        "schema-studio-structured-data",
+        "reach-ranking-check",
+        "reach-internal-links"
       ]
     },
     {
@@ -492,7 +494,8 @@
         "reach-blog-setup",
         "reach-blog-topics",
         "reach-blog-approve",
-        "reach-blog-slots"
+        "reach-blog-slots",
+        "reach-ranking-check"
       ]
     }
   ],

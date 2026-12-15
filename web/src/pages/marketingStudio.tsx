@@ -5,6 +5,7 @@ import { FilterChips, useInlineConfirm } from './coreUi';
 import { RepurposePanel } from './marketingCalendar';
 import { getOwners, type Connections } from './marketingApi';
 import { MediaPicker } from './marketingMedia';
+import { RankingCheckCard } from './marketingRanking';
 import { EmptyState, ErrorText, Icon, Skeleton, useDebounced, useLoad } from './marketingShared';
 import {
   checkDraft,
@@ -2125,6 +2126,7 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
             <ChecksList checks={data.checks} />
             <p className="muted small">Errors block approval and queueing; warnings are advice.</p>
           </div>
+          <RankingCheckCard itemId={id} manage={manage} editable={editable} version={i.version} />
           <div className="card">
             <h3 className="st-card-title">Content</h3>
             {i.status === 'approved' && editable && (

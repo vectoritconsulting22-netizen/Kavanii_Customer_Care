@@ -360,9 +360,10 @@ public sealed partial class DataForSeoClient(IHttpClientFactory http, IConfigura
         return map;
     }
 
-    public async Task<SerpResult> SerpAsync(string keyword, string device, CancellationToken ct, string feature = DataForSeoFeatures.RankTracking)
+    public async Task<SerpResult> SerpAsync(string keyword, string device, CancellationToken ct,
+        string feature = DataForSeoFeatures.RankTracking, int depth = 100)
     {
-        var body = Task(new JsonObject { ["keyword"] = keyword, ["device"] = device, ["depth"] = 100 });
+        var body = Task(new JsonObject { ["keyword"] = keyword, ["device"] = device, ["depth"] = depth });
         var result = (await SendAsync("serp/google/organic/live/advanced", body, ct, feature: feature)).OfType<JsonObject>().FirstOrDefault();
         var features = new SortedSet<string>();
         var organic = new List<SerpOrganic>();
