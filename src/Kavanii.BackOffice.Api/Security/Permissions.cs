@@ -89,6 +89,9 @@ public static class Perms
     /// <summary>Lead scoring weights, Hot and Warm bands and hot-lead alerts. Marketing oversight also allows it.</summary>
     public const string ScoringEdit = "marketing.scoring:edit";
 
+    /// <summary>Delete a lead for good, with its history (Platform owner by default). Do-not-contact leads are kept.</summary>
+    public const string LeadsDelete = "marketing.leads:delete";
+
     // Growth
     /// <summary>The referral program (D7): Growth → Referrals and the Customer 360 card.</summary>
     public const string ReferralsView = "growth.referrals:view";
@@ -206,6 +209,10 @@ public static class Perms
             new("marketing.scoring", "Lead scoring",
                 "Change lead score weights, the Hot and Warm bands and hot-lead alerts. (Marketing oversight includes this.)",
                 [Edit]),
+            new("marketing.leads", "Delete leads",
+                "Remove a lead for good, with its history: test leads, or ones added by mistake. Do-not-contact leads are " +
+                "kept so they're never contacted again.",
+                [Delete]),
         ]),
         new("growth", "Growth", "Bringing in new practices through the ones already using Kavanii.", "gift",
         [
@@ -261,6 +268,7 @@ public static class Perms
         [MarketingSeoEdit] = [MarketingView],
         [MarketingContentEdit] = [MarketingView],
         [ScoringEdit] = [MarketingView],
+        [LeadsDelete] = [MarketingView],
         [ReferralsView] = [CustomersView],
         [ReferralsEdit] = [ReferralsView],
         [StaffCreate] = [RolesView],
@@ -334,7 +342,7 @@ public static class Perms
     public static string[] Defaults(StaffRole role) => Closure(role switch
     {
         StaffRole.Admin => AdminSet,
-        StaffRole.PlatformOwner => [.. AdminSet, PricesEdit, SelfApprove, TicketsDelete],
+        StaffRole.PlatformOwner => [.. AdminSet, PricesEdit, SelfApprove, TicketsDelete, LeadsDelete],
         StaffRole.Billing =>
         [
             CustomersView, CustomersEdit, DashboardView, RevenueView, InsightsView, RetentionView, RetentionEdit, TrialsView, BillingView, BillingEdit,

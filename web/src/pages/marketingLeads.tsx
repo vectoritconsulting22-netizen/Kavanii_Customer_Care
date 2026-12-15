@@ -2,7 +2,7 @@
 import { CallButton } from './contactCentreCall';
 import { bandLabel, bandTone } from './webInsightsApi';
 import { useState, type FormEvent } from 'react';
-import { api, errorMessage, formatDate, formatDay, type Me } from '../api';
+import { api, can, errorMessage, formatDate, formatDay, P, type Me } from '../api';
 import { Markdown } from './knowledgeMarkdown';
 import { LostReasonPrompt, PipelineCard } from './marketingPipeline';
 import { LeadQualificationPanel, StageBadge } from './marketingQualification';
@@ -10,6 +10,7 @@ import {
   australianStates,
   convertLead,
   createLead,
+  deleteLead,
   explainLead,
   getLead,
   getLeads,
@@ -319,6 +320,18 @@ function LeadsList({ me }: { me: Me }) {
   const counts = leads.data?.counts;
   const total = counts ? leadStatuses.reduce((n, s) => n + (counts[s] ?? 0), 0) : null;
   const filtered = status !== '' || q.trim() !== '' || mine || state !== '';
+  const canDelete = can(me, P.leadsDelete);
+
+  async function remove(id: string, name: string) {
+    try {
+      await deleteLead(id);
+      setMessage(`Deleted ${name}.`);
+      leads.reload();
+      shortlist.reload();
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  }
 
   async function link() {
     try {
@@ -444,6 +457,11 @@ function LeadsList({ me }: { me: Me }) {
               <th scope="col">Status</th>
               <th scope="col">Owner</th>
               <th scope="col">Consent</th>
+              {canDelete && (
+                <th scope="col">
+                  <span className="visually-hidden">Delete</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -473,6 +491,24 @@ function LeadsList({ me }: { me: Me }) {
                     {l.doNotCall && <span className="badge bad">Do not call</span>}
                   </span>
                 </td>
+                {canDelete && (
+                  <td className="actions">
+                    {l.status !== 'do-not-contact' && (
+                      <ConfirmButton
+                        className="secondary small-button"
+                        tone="bad"
+                        label={
+                          <>
+                            <Icon name="trash" size={14} /> Delete
+                          </>
+                        }
+                        question={`Delete ${l.practiceName} for good? Its history goes too. This can't be undone.`}
+                        confirmLabel="Yes, delete"
+                        onConfirm={() => void remove(l.id, l.practiceName)}
+                      />
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -589,7 +625,7 @@ function LeadForm({ lead, onSaved }: { lead?: LeadDetail; onSaved: (l: LeadDetai
   );
 }
 
-function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string }) {
+function LeadDetailView({ me, conn, id }: { me: Me; conn: Connections; id: string }) {
   const { data: lead, setData, error, reload } = useLoad(() => getLead(id), [id]);
   const owners = useLoad(() => getOwners().then((r) => r.items), []);
   const [editing, setEditing] = useState(false);
@@ -660,6 +696,32 @@ function LeadDetailView({ conn, id }: { me: Me; conn: Connections; id: string })
               question="Mark this lead won? It waits for the practice to sign up to Kavanii, and a sales task is made."
               confirmLabel="Yes, mark won"
               onConfirm={() => void act(() => convertLead(lead.id))}
+            />
+          )}
+          {can(me, P.leadsDelete) && lead.status !== 'do-not-contact' && (
+            <ConfirmButton
+              className="secondary"
+              tone="bad"
+              disabled={busy}
+              label={
+                <>
+                  <Icon name="trash" size={16} /> Delete lead
+                </>
+              }
+              question="Delete this lead for good? Its history, briefings and alerts go too; website visits and chats stay. This can't be undone."
+              confirmLabel="Yes, delete"
+              onConfirm={() => {
+                setBusy(true);
+                setActionError(null);
+                deleteLead(lead.id)
+                  .then(() => {
+                    window.location.hash = '#/marketing/leads';
+                  })
+                  .catch((e) => {
+                    setActionError(errorMessage(e));
+                    setBusy(false);
+                  });
+              }}
             />
           )}
         </div>

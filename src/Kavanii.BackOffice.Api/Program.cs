@@ -240,6 +240,7 @@ app.MapTechnicalEndpoints();
 app.MapAiEndpoints();
 app.MapContactCentreEndpoints();
 app.MapMarketingEndpoints();
+app.MapLeadDeletion();
 app.MapWebsiteIntelligenceEndpoints();
 app.MapInsightsEndpoints();
 app.MapHelpEndpoints();
