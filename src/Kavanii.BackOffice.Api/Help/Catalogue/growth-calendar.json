@@ -1,0 +1,150 @@
+{
+  "area": "Growth: content calendar",
+  "screens": [
+    {
+      "route": "marketing/calendar",
+      "label": "Calendar",
+      "purpose": "Everything scheduled in one place, by week or month, in Sydney time: posts, blog slots, campaign dates, A/B tests and email sends. Move a post that hasn't been queued to another day.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "calendar-read",
+        "calendar-move-post"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "calendar-read",
+      "title": "Read the content calendar",
+      "screen": "marketing/calendar",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "See what is going out and when, by week or month.",
+      "steps": [
+        "Open **Campaigns & content** and select **Calendar**.",
+        "Select **Month** or **Week**, then **Previous**, **Next** or **Today** to move around.",
+        "Use **Channel** and **Campaign** to show only what you need.",
+        "Select a title to open it on the content board, the blog schedule or the campaign."
+      ],
+      "tips": [
+        "All times are Sydney time.",
+        "Blog slots show even when they are skipped or have no post yet.",
+        "A post made from a blog slot shows once, as the slot.",
+        "Email sends show on the day they went out. Sequences have no fixed dates, so they don't appear."
+      ],
+      "faqs": [
+        {
+          "q": "Why isn't a draft on the calendar?",
+          "a": "Only items with a date appear: a scheduled time, or the time it was published. Open the piece on the content board and set **Schedule for**."
+        }
+      ],
+      "questions": [
+        "where is the content calendar",
+        "what is scheduled this week",
+        "see scheduled posts"
+      ],
+      "keywords": [
+        "calendar",
+        "scheduled",
+        "week",
+        "month",
+        "schedule"
+      ],
+      "related": [
+        "calendar-move-post"
+      ]
+    },
+    {
+      "key": "calendar-move-post",
+      "title": "Move a scheduled post to another day",
+      "screen": "marketing/calendar",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Drag a post to a new day, or use Move to pick a date and time.",
+      "steps": [
+        "Open the **Calendar**.",
+        "Drag a post to another day. It keeps its time of day.",
+        "Or select **Move** under the post, choose a **New date** and **Time (Sydney)**, then select **Save**."
+      ],
+      "tips": [
+        "Only drafts, posts in review and approved posts that are not queued can be moved. Moving a post does not change its approval.",
+        "The new time must be in the future. If the campaign is paused or not approved, the move is refused and the reason shows.",
+        "Blog slots, campaign dates, A/B tests and email sends can't be moved here. Change blog slots in **Blog schedule**."
+      ],
+      "faqs": [
+        {
+          "q": "Can I move a queued post?",
+          "a": "No. Once it is queued it can't change."
+        }
+      ],
+      "questions": [
+        "move a scheduled post",
+        "reschedule a post",
+        "change the date of a post"
+      ],
+      "keywords": [
+        "move",
+        "reschedule",
+        "drag",
+        "drop"
+      ],
+      "related": [
+        "calendar-read",
+        "reach-board-schedule-queue"
+      ]
+    },
+    {
+      "key": "calendar-make-social-posts",
+      "title": "Make social posts from a blog post",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Turn an approved blog post into LinkedIn, Facebook and Instagram drafts.",
+      "steps": [
+        "Open an approved, queued or published SEO article on the **Content board**.",
+        "Under **Make social posts**, tick the networks you want.",
+        "Choose the campaign to put the drafts in. It must be approved and include those networks.",
+        "Select **Make social posts**.",
+        "Open the drafts on the content board, check them, then send them for review as usual."
+      ],
+      "tips": [
+        "The drafts link to the article's web address and use its image. AI writes each one for the network. If AI isn't set up, they use the headline and first paragraph, and the screen says so.",
+        "If the campaign is missing a network, the screen names it and lists other approved campaigns that have it. An approved campaign is never changed from here.",
+        "The drafts still need review and approval by someone else, like any other content."
+      ],
+      "faqs": [
+        {
+          "q": "The article isn't live yet.",
+          "a": "The drafts are made without a link. Add the link before you approve them."
+        }
+      ],
+      "questions": [
+        "turn a blog post into social posts",
+        "repurpose a blog post",
+        "share blog on linkedin"
+      ],
+      "keywords": [
+        "repurpose",
+        "blog",
+        "social",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "related": [
+        "calendar-read",
+        "reach-board-review-approve"
+      ]
+    }
+  ]
+}
