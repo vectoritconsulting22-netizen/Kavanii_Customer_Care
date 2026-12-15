@@ -110,6 +110,7 @@ public static partial class MarketingEndpoints
 
         view.MapGet("/studio/items", StudioItems);
         view.MapGet("/studio/items/{id:guid}", StudioItemDetail);
+        view.MapGet("/studio/items/{id:guid}/schema", StudioItemSchema);
         manage.MapPut("/studio/items/{id:guid}", UpdateStudioItem);
         manage.MapPut("/studio/items/{id:guid}/image", SetStudioItemImage);
         manage.MapPost("/studio/items/{id:guid}/regenerate", RegenerateStudioItem);
@@ -967,6 +968,25 @@ public static partial class MarketingEndpoints
             canQueue = item.Status == StudioItemStatuses.Approved && gate.Allowed,
             queueBlockedReason = item.Status == StudioItemStatuses.Approved && !gate.Allowed ? gate.Reason : null,
         };
+    }
+
+    /// <summary>The structured data (JSON-LD) a website article or page would publish with, and any problems with it. Read-only.</summary>
+    private static async Task<IResult> StudioItemSchema(Guid id, BackOfficeDbContext db, IConfiguration config,
+        TimeProvider clock, CancellationToken ct)
+    {
+        var item = await db.Set<StudioItem>().AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (item is null) return NotFound("content");
+        if (!WebsitePublishing.IsWebsiteChannel(item.Channel)) return Results.Ok(new { applies = false });
+        var program = await db.Set<MarketingProgram>().AsNoTracking().FirstAsync(p => p.Id == item.ProgramId, ct);
+        var doc = await WebsitePublishing.StudioDocumentAsync(db, item, program, clock.GetUtcNow().UtcDateTime, ct);
+        var result = WebsiteSchema.Generate(doc, WebsiteSettings.From(config));
+        return Results.Ok(new
+        {
+            applies = true, enabled = result.Enabled, valid = result.Enabled && result.Problems.Count == 0,
+            problems = result.Problems,
+            json = result.Json is null ? null : System.Text.Json.JsonSerializer.Serialize(
+                System.Text.Json.Nodes.JsonNode.Parse(result.Json), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }),
+        });
     }
 
     private static async Task<IResult> StudioItemDetail(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, CancellationToken ct)

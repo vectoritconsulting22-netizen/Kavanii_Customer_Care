@@ -66,6 +66,10 @@ public static class GrowthSettingsCatalog
             new("Website:PagesUrlPrefix", "Pages address prefix", "text", "Default none (pages live at /<slug>).", ""),
             new("Website:ImagesPath", "Images folder", "text", "Where graphics go. Default public/images/marketing.", "public/images/marketing"),
             new("Website:ImagesUrl", "Images address", "text", "How the site serves that folder. Default /images/marketing.", "/images/marketing"),
+            new("Website:Schema", "Add structured data to pages", "bool",
+                "On unless set to false. Published articles and landing pages get JSON-LD (schema) in their front matter for the site to print in the page head."),
+            new("Website:PriceAud", "Price for structured data (A$ a month)", "text",
+                "Optional. Only set this if it's a real, published price. Leave it blank and no price goes in the landing page schema.", "0"),
             new("Website:LlmsTxtPath", "llms.txt file", "text", "Where the approved llms.txt goes in the repository. Default public/llms.txt.", "public/llms.txt"),
         ], Testable: true),
 

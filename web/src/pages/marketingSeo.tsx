@@ -856,6 +856,30 @@ const checkInfo: Record<string, { label: string; fix: string }> = {
   'ssl-invalid': { label: 'Security certificate problem', fix: 'Renew or reissue the certificate.' },
   'ssl-expiring': { label: 'Security certificate expiring', fix: 'Renew it, or check auto-renewal is working.' },
   'slow-page': { label: 'Slow on mobile', fix: 'Compress images, defer scripts and cache static files.' },
+  'needs-javascript': {
+    label: 'Needs JavaScript to show content',
+    fix: 'Put the main text in the page HTML (server-side or pre-rendering) so crawlers can read it.',
+  },
+  'ai-search-blocked': {
+    label: 'AI discoverability: AI search crawlers blocked',
+    fix: 'Allow OAI-SearchBot and PerplexityBot in robots.txt. Blocking training bots is a separate choice.',
+  },
+  'ai-policy-inconsistent': {
+    label: 'AI discoverability: mixed AI crawler rules',
+    fix: 'Allow AI search crawlers; block training crawlers only if you want to.',
+  },
+  'ai-opt-out': {
+    label: 'AI discoverability: page opts out of AI (noai)',
+    fix: 'Remove noai or noimageai if the page should be quoted in AI answers.',
+  },
+  'ai-llms-missing': {
+    label: 'AI discoverability: no llms.txt',
+    fix: 'Publish /llms.txt. You can draft one in AI visibility.',
+  },
+  'ai-no-structured-data': {
+    label: 'AI discoverability: no structured data',
+    fix: 'Add JSON-LD. Pages published from the studio include it automatically.',
+  },
   'poor-core-web-vitals': {
     label: 'Poor Core Web Vitals',
     fix: 'Fix the metric shown: LCP (faster server, smaller hero image), INP (less JavaScript), CLS (set image sizes).',

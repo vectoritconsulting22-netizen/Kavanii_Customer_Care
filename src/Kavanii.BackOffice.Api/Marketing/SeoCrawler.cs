@@ -45,6 +45,18 @@ public static class SeoChecks
     public const string SslExpiring = "ssl-expiring";
     public const string SlowPage = "slow-page";
     public const string PoorVitals = "poor-core-web-vitals";
+    public const string NeedsJavaScript = "needs-javascript";
+    public const string AiSearchBlocked = "ai-search-blocked";
+    public const string AiPolicyInconsistent = "ai-policy-inconsistent";
+    public const string AiOptOut = "ai-opt-out";
+    public const string AiLlmsMissing = "ai-llms-missing";
+    public const string AiNoStructuredData = "ai-no-structured-data";
+
+    /// <summary>A page with fewer visible words than this and script bundles or an empty app root probably needs JavaScript.</summary>
+    public const int JsShellWords = 150;
+
+    /// <summary>The "AI discoverability" group.</summary>
+    public static bool IsAiDiscoverability(string check) => check.StartsWith("ai-", StringComparison.Ordinal);
 
     public const int TitleMax = 60;
     public const int TitleMin = 15;
@@ -75,7 +87,8 @@ public sealed record SeoLink(Uri Url, string? Rel, string Text);
 /// <summary>What one HTML page says about itself.</summary>
 public sealed record SeoPageFacts(string? Title, int TitleCount, string? MetaDescription, string? MetaRobots,
     IReadOnlyList<string> H1s, string? Canonical, string? Lang, bool HasViewport, bool HasJsonLd, bool HasOgTitle,
-    bool HasOgDescription, int ImagesWithoutAlt, int WordCount, string TextSample, IReadOnlyList<SeoLink> Links);
+    bool HasOgDescription, int ImagesWithoutAlt, int WordCount, string TextSample, IReadOnlyList<SeoLink> Links,
+    int ScriptFiles = 0, bool EmptyAppRoot = false, bool NoscriptWarning = false);
 
 /// <summary>A light, regex-based HTML reader (no JavaScript). Untrusted input: every pattern has a timeout.</summary>
 public static partial class SeoHtml
@@ -84,6 +97,7 @@ public static partial class SeoHtml
 
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline, Ms)] private static partial Regex Comments();
     [GeneratedRegex(@"<(script|style|noscript|template)\b([^>]*)>(.*?)</\1\s*>", RegexOptions.Singleline | RegexOptions.IgnoreCase, Ms)] private static partial Regex Blocks();
+    [GeneratedRegex("""<div\b[^>]*\bid\s*=\s*["']?(?:root|app|__next|__nuxt|svelte)["']?[^>]*>\s*</div\s*>""", RegexOptions.IgnoreCase, Ms)] private static partial Regex EmptyRoot();
     [GeneratedRegex(@"<title\b[^>]*>(.*?)</title\s*>", RegexOptions.Singleline | RegexOptions.IgnoreCase, Ms)] private static partial Regex TitleTag();
     [GeneratedRegex(@"<meta\b([^>]*)>", RegexOptions.IgnoreCase, Ms)] private static partial Regex MetaTag();
     [GeneratedRegex(@"<link\b([^>]*)>", RegexOptions.IgnoreCase, Ms)] private static partial Regex LinkTag();
@@ -121,6 +135,16 @@ public static partial class SeoHtml
                 m.Groups[3].Value.Trim().Length > 0)
                 hasJsonLd = true;
         var visible = Blocks().Replace(clean, " ");
+        var scriptFiles = 0;
+        var noscriptWarning = false;
+        foreach (Match m in Blocks().Matches(clean))
+        {
+            var tag = m.Groups[1].Value.ToLowerInvariant();
+            if (tag == "script" && Attributes(m.Groups[2].Value).ContainsKey("src")) scriptFiles++;
+            else if (tag == "noscript" && Text(m.Groups[3].Value).Contains("javascript", StringComparison.OrdinalIgnoreCase))
+                noscriptWarning = true;
+        }
+        var emptyRoot = EmptyRoot().IsMatch(clean);
 
         var titles = TitleTag().Matches(visible).Select(m => Text(m.Groups[1].Value)).ToList();
         string? description = null, robots = null;
@@ -182,7 +206,7 @@ public static partial class SeoHtml
         var words = text.Length == 0 ? 0 : text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
 
         return new SeoPageFacts(titles.FirstOrDefault(), titles.Count, description, robots, h1s, canonical, lang, viewport,
-            hasJsonLd, ogTitle, ogDescription, noAlt, words, Cut(text, 1500), links);
+            hasJsonLd, ogTitle, ogDescription, noAlt, words, Cut(text, 1500), links, scriptFiles, emptyRoot, noscriptWarning);
     }
 
     public static IReadOnlyList<string> SitemapLocations(string xml) =>
@@ -400,6 +424,22 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
                     "No sitemap.xml was found. A sitemap lists your pages so search engines find them all."));
         }
 
+        // AI discoverability: what robots.txt says to AI crawlers, and whether llms.txt is published.
+        if (!robots.BlocksEverything)
+        {
+            if (robotsFetch.Ok && robotsFetch.StatusCode == 200)
+                issues.AddRange(AiRobotsIssues(robotsFetch.Body, robotsUrl.ToString()));
+            var llmsUrl = new Uri(origin, "/llms.txt");
+            if (robots.IsAllowed(llmsUrl))
+            {
+                var llms = await Fetch(llmsUrl);
+                if (!(llms.Ok && llms.StatusCode == 200 && llms.Body.Trim().Length > 0 &&
+                      !llms.Body.TrimStart().StartsWith("<", StringComparison.Ordinal)))
+                    issues.Add(new SeoIssue(SeoChecks.AiLlmsMissing, SeoSeverities.Low, llmsUrl.ToString(),
+                        "There's no llms.txt file. It's a short guide that tells AI assistants what the site is and which pages matter."));
+            }
+        }
+
         var pages = new List<SeoCrawledPage>();
         var status = new Dictionary<string, int>(); // requested or final URL -> status (0 = couldn't be fetched)
         var visited = new HashSet<string>();
@@ -479,6 +519,11 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
                         $"This page links to {target}, which " + (code == 0 ? "couldn't be loaded." : $"answers with an error (status {code}).") +
                         " Update or remove the link.", target));
 
+        var htmlPages = pages.Where(p => p.Facts is not null).ToList();
+        if (htmlPages.Count > 0 && htmlPages.All(p => !p.Facts!.HasJsonLd))
+            issues.Add(new SeoIssue(SeoChecks.AiNoStructuredData, SeoSeverities.Low, Normalise(origin),
+                $"None of the {htmlPages.Count} page{(htmlPages.Count == 1 ? "" : "s")} checked has structured data (JSON-LD). " +
+                "AI assistants and search engines use it to understand who you are and what each page is."));
         issues.AddRange(Duplicates(pages, p => p.Facts?.Title, SeoChecks.TitleDuplicate, "title"));
         issues.AddRange(Duplicates(pages, p => p.Facts?.MetaDescription, SeoChecks.MetaDuplicate, "meta description"));
         // Structure needs the whole link graph: only a crawl that reached every page can say a page has no links to it.
@@ -486,6 +531,26 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
         var (shaped, structural) = SeoStructure.Analyse(pages, outgoing, finalOf, status, sitemapKeys, Normalise(origin), complete);
         issues.AddRange(structural);
         return new SeoCrawlResult(shaped, issues, skipped, complete);
+    }
+
+    /// <summary>
+    /// What robots.txt says to AI crawlers. Blocking training crawlers is a choice and isn't a finding; blocking search
+    /// crawlers (which show and link your pages in answers) costs visibility.
+    /// </summary>
+    public static IEnumerable<SeoIssue> AiRobotsIssues(string robotsText, string robotsUrl)
+    {
+        var verdicts = AiVisibilitySignals.RobotsVerdicts(robotsText);
+        var search = AiVisibilitySignals.Crawlers.Where(c => c.Answers).Select(c => c.Bot).ToHashSet();
+        var blockedSearch = verdicts.Where(v => !v.Allowed && search.Contains(v.Bot)).Select(v => v.Bot).ToList();
+        var allowedTraining = verdicts.Where(v => v.Allowed && !search.Contains(v.Bot)).Select(v => v.Bot).ToList();
+        if (blockedSearch.Count > 0)
+            yield return new(SeoChecks.AiSearchBlocked, SeoSeverities.Medium, robotsUrl,
+                $"robots.txt blocks AI search crawlers ({string.Join(", ", blockedSearch)}). These are the ones that find pages to show and link in AI answers, " +
+                "so the site can't be recommended there. (Blocking training crawlers such as GPTBot is a separate choice and doesn't cause this.)");
+        if (blockedSearch.Count > 0 && allowedTraining.Count > 0)
+            yield return new(SeoChecks.AiPolicyInconsistent, SeoSeverities.Low, robotsUrl,
+                $"The rules for AI crawlers don't agree: training crawlers ({string.Join(", ", allowedTraining)}) may read the site, " +
+                $"but search crawlers ({string.Join(", ", blockedSearch)}) may not. That gives content to training without any chance of being linked in answers.");
     }
 
     public static IEnumerable<SeoIssue> PageIssues(string url, SeoPageFacts f, string? xRobots, string siteHost)
@@ -537,13 +602,24 @@ public sealed class SeoCrawler(SeoFetcher fetcher, TimeProvider clock)
             yield return new(SeoChecks.ImageAlt, SeoSeverities.Low, url,
                 $"{f.ImagesWithoutAlt} image{(f.ImagesWithoutAlt == 1 ? " has" : "s have")} no alt text. Alt text describes images for screen readers and search.");
 
+        if (f.WordCount < SeoChecks.JsShellWords && (f.EmptyAppRoot || f.NoscriptWarning || f.ScriptFiles >= 3))
+            yield return new(SeoChecks.NeedsJavaScript, SeoSeverities.Medium, url,
+                $"This page shows only about {f.WordCount} words without JavaScript, but loads scripts" +
+                (f.EmptyAppRoot ? " into an empty app container" : f.NoscriptWarning ? " and warns visitors to turn JavaScript on" : "") +
+                ". Search and AI crawlers often don't run JavaScript, so they may see an empty page. We don't run JavaScript either, so this is what they see.");
+
+        if (robots.Contains("noai", StringComparison.OrdinalIgnoreCase))
+            yield return new(SeoChecks.AiOptOut, SeoSeverities.Low, url,
+                "This page asks AI systems not to use it (noai or noimageai in the meta robots tag or X-Robots-Tag header). " +
+                "That's a choice, but AI assistants that respect it won't use the page in answers.");
+
         if (f.WordCount < SeoChecks.ThinWords)
             yield return new(SeoChecks.ThinContent, SeoSeverities.Low, url,
                 $"This page has about {f.WordCount} words. Pages with little text rarely rank; add useful detail if it's meant to be found.");
 
         if (!f.HasJsonLd)
             yield return new(SeoChecks.JsonLdMissing, SeoSeverities.Low, url,
-                "There's no structured data (JSON-LD). It helps Google understand your business, products and articles.");
+                "There's no structured data (JSON-LD). It helps Google understand your business, products and articles. Blog posts and landing pages published from the Growth studio now include it automatically.");
 
         if (!f.HasViewport)
             yield return new(SeoChecks.ViewportMissing, SeoSeverities.Medium, url,

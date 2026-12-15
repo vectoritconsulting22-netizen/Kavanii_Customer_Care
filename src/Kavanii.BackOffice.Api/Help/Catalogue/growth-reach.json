@@ -29,7 +29,8 @@
         "reach-board-edit-piece",
         "reach-board-schedule-queue",
         "reach-board-post-by-hand",
-        "reach-board-find-content"
+        "reach-board-find-content",
+        "schema-studio-structured-data"
       ]
     },
     {
@@ -231,7 +232,8 @@
       ],
       "guides": [
         "reach-seo-run-audit",
-        "reach-seo-dismiss-finding"
+        "reach-seo-dismiss-finding",
+        "schema-js-and-ai-checks"
       ]
     },
     {
