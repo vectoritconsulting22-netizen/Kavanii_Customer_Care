@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { errorMessage, formatDate, formatDay, isAdminLike, type Me } from '../api';
 import { FilterChips, useInlineConfirm } from './coreUi';
+import { RepurposePanel } from './marketingCalendar';
 import { getOwners, type Connections } from './marketingApi';
 import { MediaPicker } from './marketingMedia';
 import { EmptyState, ErrorText, Icon, Skeleton, useDebounced, useLoad } from './marketingShared';
@@ -2303,6 +2304,9 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
             )}
           </div>
           {i.publishesToWebsite && <StructuredDataCard id={id} version={`${i.version}-${i.publishedUtc ?? ''}`} />}
+          {i.channel === 'seo-article' && (i.status === 'approved' || i.status === 'queued') && (
+            <RepurposePanel itemId={id} manage={manage} />
+          )}
           <div className="card">
             <h3 className="st-card-title">History</h3>
             <ol className="st-history">

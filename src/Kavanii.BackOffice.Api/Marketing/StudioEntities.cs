@@ -265,6 +265,9 @@ public sealed class StudioItem
 
     public DateTime? PublishedUtc { get; set; }
 
+    /// <summary>The blog post this social draft was made from ("Make social posts"), if any.</summary>
+    public Guid? SourceItemId { get; set; }
+
     /// <summary>Why the last publish attempt failed (shown on the item; cleared when it works).</summary>
     public string? PublishError { get; set; }
     public Guid CreatedById { get; set; }
@@ -435,6 +438,7 @@ public sealed class StudioItemConfiguration : IEntityTypeConfiguration<StudioIte
         e.Property(x => x.CreatedBy).HasMaxLength(200).IsRequired();
         e.HasIndex(x => x.ProgramId);
         e.HasIndex(x => x.ImageId);
+        e.HasIndex(x => x.SourceItemId);
         e.HasIndex(x => new { x.Status, x.UpdatedUtc });
     }
 }

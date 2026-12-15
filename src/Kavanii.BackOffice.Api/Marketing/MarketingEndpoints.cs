@@ -167,6 +167,7 @@ public static partial class MarketingEndpoints
         MapConversionEndpoints(view, manage);
         MapBlogEndpoints(view, manage);
         MapManualPostEndpoints(view, manage);
+        MapContentCalendarEndpoints(view, manage);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>

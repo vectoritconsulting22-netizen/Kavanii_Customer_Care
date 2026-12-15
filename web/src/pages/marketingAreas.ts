@@ -67,6 +67,7 @@ export const marketingAreas: MarketingArea[] = [
       { id: 'programs', label: 'Campaigns' },
       { id: 'board', label: 'Content board' },
       { id: 'content', label: 'Content' },
+      { id: 'calendar', label: 'Calendar' },
       { id: 'blog', label: 'Blog schedule' },
       { id: 'media', label: 'Media library' },
       { id: 'social', label: 'Social posts & inbox' },
