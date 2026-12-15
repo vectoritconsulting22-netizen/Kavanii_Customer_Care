@@ -32,6 +32,8 @@ public sealed class SupportDesk(BackOfficeDbContext db, TimeProvider clock, Supp
 
     public BackOfficeDbContext Db => db;
 
+    public AuditLog Audit => audit;
+
     /// <summary>Tells the agent consoles that something changed.</summary>
     public SupportLive Live => live;
 
