@@ -225,6 +225,13 @@ public static class GrowthSettingsCatalog
             new("Marketing:ReviewLink", "Review link", "url", "Overrides the Google review link."),
         ]),
 
+        new("captcha", "Captcha (Cloudflare Turnstile)", "Lets website forms ask people to prove they're not a robot.",
+        [
+            new(CaptchaSettings.SiteKeyKey, "Site key", "text", "Cloudflare → Turnstile → your widget. It goes into the page.", "0x4AAAAAAA..."),
+            new(CaptchaSettings.SecretKeyKey, "Secret key", "secret", "From the same widget. It never leaves the server."),
+        ], Note: "Add the website's domains (and the Back Office's, for hosted form pages) to the widget in Cloudflare. " +
+                 "Then turn on Require a captcha on each form that needs it."),
+
         new("linkedin", "LinkedIn page", "Posts approved studio content to the Kavanii LinkedIn page and reads comments on it.",
         [
             new("LinkedIn:AccessToken", "Access token", "secret",
@@ -351,6 +358,11 @@ public static partial class MarketingEndpoints
                 return AdSpendApis.Status(AdPlatforms.Meta, config);
             case "linkedin-ads":
                 return AdSpendApis.Status(AdPlatforms.LinkedIn, config);
+            case "captcha":
+                var captcha = CaptchaSettings.From(config);
+                return captcha.Configured
+                    ? (true, "Set up. Forms with Require a captcha show the Turnstile check.")
+                    : (false, "Not set up. Add " + string.Join(" and ", captcha.Missing()) + ".");
             case "identity":
                 var sender = MarketingSettings.From(config).Sender;
                 return (sender.Connected, sender.Connected ? "Sender details set." : sender.Message);

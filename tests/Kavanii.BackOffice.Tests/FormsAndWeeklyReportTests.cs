@@ -459,6 +459,87 @@ public sealed class FormsAndWeeklyReportTests(BackOfficeFactory factory) : IClas
     }
 
     [Fact]
+    public async Task A_captcha_can_only_be_turned_on_once_the_Turnstile_keys_are_set()
+    {
+        var admin = await factory.SignedInClient(StaffRole.Admin);
+        var list = await Json(await admin.GetAsync("/api/marketing/forms"));
+        Assert.False(list.GetProperty("captchaReady").GetBoolean());
+        var refused = await admin.PostAsJsonAsync("/api/marketing/forms", WithCaptcha(FormBody()));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("Turnstile", (await Json(refused)).GetProperty("title").GetString());
+
+        // Off by default, and an older client that doesn't send it leaves it as it was.
+        var id = await MakeForm(admin);
+        Assert.False((await Json(await admin.GetAsync($"/api/marketing/forms/{id}"))).GetProperty("form").GetProperty("captcha").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await Json(await factory.Client(withHeader: false).GetAsync($"/api/public/forms/{id}"))).GetProperty("captcha").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_form_with_a_captcha_publishes_only_the_site_key_and_refuses_submissions_that_fail_the_check()
+    {
+        await using var host = new BackOfficeFactory();
+        host.Settings[CaptchaSettings.SiteKeyKey] = "0xSITE";
+        host.Settings[CaptchaSettings.SecretKeyKey] = "0xSECRET";
+        var admin = await host.SignedInClient(StaffRole.Admin);
+        Assert.True((await Json(await admin.GetAsync("/api/marketing/forms"))).GetProperty("captchaReady").GetBoolean());
+        var id = await MakeForm(admin, WithCaptcha(FormBody()));
+        var plain = await MakeForm(admin);
+
+        var def = await Json(await host.Client(withHeader: false).GetAsync($"/api/public/forms/{id}"));
+        Assert.Equal("turnstile", def.GetProperty("captcha").GetProperty("provider").GetString());
+        Assert.Equal("0xSITE", def.GetProperty("captcha").GetProperty("siteKey").GetString());
+        Assert.DoesNotContain("0xSECRET", def.GetRawText());
+        Assert.Equal(JsonValueKind.Null, (await Json(await host.Client(withHeader: false).GetAsync($"/api/public/forms/{plain}"))).GetProperty("captcha").ValueKind);
+        Assert.Contains("challenges.cloudflare.com/turnstile", await (await host.Client(withHeader: false).GetAsync("/api/public/forms/embed.js")).Content.ReadAsStringAsync());
+
+        var web = host.Client();
+        async Task<HttpResponseMessage> Send(string email, string? token) =>
+            await web.PostAsJsonAsync($"/api/public/forms/{id}/submit", WithToken(Submit(email), token));
+        async Task<bool> Saved(string email) => await host.WithDb(db => db.Set<Lead>().AnyAsync(l => l.ContactEmail == email));
+
+        // No token or a failed one: refused with a message the person can act on, nothing saved.
+        var none = $"none-{Guid.NewGuid():N}@x.test";
+        var noToken = await Send(none, null);
+        Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+        Assert.Contains("robot", (await Json(noToken)).GetProperty("title").GetString());
+        var bad = $"bad-{Guid.NewGuid():N}@x.test";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(bad, "forged")).StatusCode);
+        Assert.False(await Saved(none) || await Saved(bad));
+
+        // Passed: saved, and the secret (never the site key) was used to check it.
+        var ok = $"ok-{Guid.NewGuid():N}@x.test";
+        Assert.Equal(HttpStatusCode.OK, (await Send(ok, "pass")).StatusCode);
+        Assert.True(await Saved(ok));
+        Assert.Contains(host.Captcha.Calls, c => c.Secret == "0xSECRET" && c.Token == "pass");
+
+        // Cloudflare unreachable: real enquiries aren't lost.
+        var down = $"down-{Guid.NewGuid():N}@x.test";
+        Assert.Equal(HttpStatusCode.OK, (await Send(down, "down")).StatusCode);
+        Assert.True(await Saved(down));
+
+        // The token isn't used up on answers that are wrong anyway, and forms without a captcha never check one.
+        var calls = host.Captcha.Calls.Count;
+        Assert.Equal(HttpStatusCode.BadRequest, (await web.PostAsJsonAsync($"/api/public/forms/{id}/submit", WithToken(Submit("not-an-email"), "pass"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await web.PostAsJsonAsync($"/api/public/forms/{plain}/submit", Submit($"plain-{Guid.NewGuid():N}@x.test"))).StatusCode);
+        Assert.Equal(calls, host.Captcha.Calls.Count);
+
+        // Bots caught by the hidden field still get the quiet thank-you without a check.
+        Assert.Equal(HttpStatusCode.OK, (await web.PostAsJsonAsync($"/api/public/forms/{id}/submit", Submit($"trap-{Guid.NewGuid():N}@x.test", company: "Acme"))).StatusCode);
+        Assert.Equal(calls, host.Captcha.Calls.Count);
+    }
+
+    private static Dictionary<string, object?> WithCaptcha(object body) => Merge(body, "captcha", true);
+
+    private static Dictionary<string, object?> WithToken(object body, string? token) => Merge(body, "captchaToken", token);
+
+    private static Dictionary<string, object?> Merge(object body, string key, object? value)
+    {
+        var d = JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(body))!;
+        d[key] = value;
+        return d;
+    }
+
+    [Fact]
     public async Task The_public_endpoints_are_rate_limited_and_only_the_website_origins_may_call_them_from_a_browser()
     {
         await using var host = new BackOfficeFactory();

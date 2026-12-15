@@ -22,6 +22,7 @@ export interface LeadForm {
   tag: string | null;
   campaignId: string | null;
   campaignName: string | null;
+  captcha: boolean;
   submissions: number;
   lastSubmissionUtc: string | null;
   createdBy: string;
@@ -34,6 +35,8 @@ export interface FormList {
   types: { key: string; label: string }[];
   fields: { key: string; label: string }[];
   canManage: boolean;
+  /** Whether the Cloudflare Turnstile keys are set, so a captcha can be turned on. */
+  captchaReady: boolean;
 }
 
 export interface FormInput {
@@ -47,6 +50,7 @@ export interface FormInput {
   redirectUrl: string;
   tag: string;
   campaignId: string | null;
+  captcha: boolean;
 }
 
 export interface FormDetail {

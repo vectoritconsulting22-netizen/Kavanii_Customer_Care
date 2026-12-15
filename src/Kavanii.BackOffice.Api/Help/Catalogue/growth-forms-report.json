@@ -77,20 +77,24 @@
         "Tick the questions to ask, in the order you want. Tick **Required** on the ones people must answer. Ask for an email or a phone number so we can reply.",
         "Under **Consent**, type the words for the email tick box and, if you want one, the SMS tick box.",
         "Set the **Thank-you message** or a **Redirect address** (https), an optional **Tag** and an optional **Campaign**.",
+        "To stop bots, tick **Require a captcha** under **Spam protection**.",
         "Select **Save form**."
       ],
       "tips": [
         "Consent is recorded only when the person ticks the box. Without the tick, the lead is still saved but has no marketing consent.",
         "A tag is added only to people who ticked email consent. Sequences that enrol by that tag then pick them up.",
         "If you leave the consent wording empty, the form has no tick box.",
-        "Turn **Active** off to stop a form taking submissions. The embed code then shows nothing."
+        "Turn **Active** off to stop a form taking submissions. The embed code then shows nothing.",
+        "**Require a captcha** adds a Cloudflare Turnstile check above the send button. Most people only see a tick. It can be turned on only after an Admin adds the Turnstile keys in Admin, Settings, **Captcha**."
       ],
       "faqs": [],
       "questions": [
         "how do i make a form",
         "create a demo request form",
         "add a guide download form",
-        "website form builder"
+        "website form builder",
+        "add a captcha to a form",
+        "stop spam on a form"
       ],
       "keywords": [
         "form",
@@ -98,7 +102,10 @@
         "consent",
         "tag",
         "demo request",
-        "webinar"
+        "webinar",
+        "captcha",
+        "turnstile",
+        "spam"
       ],
       "related": [
         "grow-form-embed"
@@ -122,7 +129,8 @@
       "tips": [
         "The code has a small script and a link as a fallback. The link opens the same form on a page of its own.",
         "The script sends the page address, referrer and any UTM tags in the page's link, so the lead shows where it came from.",
-        "Bots are caught by a hidden field and a minimum fill time. They see a thank-you and nothing is saved."
+        "Bots are caught by a hidden field and a minimum fill time. They see a thank-you and nothing is saved.",
+        "For a form with a captcha, add the website's domain to the Turnstile widget in Cloudflare, or the check won't show."
       ],
       "faqs": [
         {

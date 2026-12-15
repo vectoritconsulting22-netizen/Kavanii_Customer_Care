@@ -65,6 +65,10 @@ public static class MarketingSetup
         services.TryAddSingleton<ILocalRankSource, NoLocalRankSource>();
         services.AddSingleton<AiReferralsClient>();
 
+        // Captcha on website forms (Cloudflare Turnstile). Tests swap ICaptchaVerifier.
+        services.AddHttpClient(TurnstileVerifier.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(10));
+        services.TryAddSingleton<ICaptchaVerifier, TurnstileVerifier>();
+
         // Engage and results: audience, sequences, sends, SMS, reviews, ad spend.
         services.AddEngage();
         return services;
