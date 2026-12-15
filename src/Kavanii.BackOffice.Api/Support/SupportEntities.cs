@@ -757,6 +757,7 @@ public static class SupportAuditActions
     public const string AutoAnswer = "support.auto-answer";
     public const string Junk = "support.junk";
     public const string NotJunk = "support.not-junk";
+    public const string ConvertToLead = "support.convert-to-lead";
     public const string TicketDeleted = "support.ticket-deleted";
 
     /// <summary>An agent marked every ticket as read for themselves (D7: the only read-state change audited).</summary>

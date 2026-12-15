@@ -1167,6 +1167,20 @@ button.small-button {
   margin: 0 1.5rem 0.5rem;
 }
 
+/* Convert to lead: the ticket's details, checked before the lead is made. */
+.lead-convert {
+  margin: 0 1.5rem 0.5rem;
+}
+
+.lead-convert-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.lead-convert textarea {
+  width: 100%;
+}
+
 /* The triage suggestion, in the info tone. */
 .suggestion {
   margin: 0 1.5rem 0.5rem;
