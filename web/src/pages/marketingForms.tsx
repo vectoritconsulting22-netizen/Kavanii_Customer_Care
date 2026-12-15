@@ -29,6 +29,7 @@ const emptyInput = (): FormInput => ({
   redirectUrl: "",
   tag: "",
   campaignId: null,
+  captcha: false,
 });
 
 const toInput = (f: LeadForm): FormInput => ({
@@ -42,6 +43,7 @@ const toInput = (f: LeadForm): FormInput => ({
   redirectUrl: f.redirectUrl ?? "",
   tag: f.tag ?? "",
   campaignId: f.campaignId,
+  captcha: f.captcha,
 });
 
 export function FormsTab({ manage, id }: { manage: boolean; id?: string }) {
@@ -185,6 +187,7 @@ function FormView({ manage, id }: { manage: boolean; id: string }) {
           </li>
           <li>Tag added with email consent: {f.tag ?? "none"}</li>
           <li>Campaign: {f.campaignName ?? "none"}</li>
+          <li>Captcha: {f.captcha ? "required" : "off"}</li>
         </ul>
       </div>
       <div className="card">
@@ -424,6 +427,31 @@ function FormEditor({
             ))}
           </select>
         </div>
+        <fieldset>
+          <legend>Spam protection</legend>
+          <label>
+            <input
+              type="checkbox"
+              checked={input.captcha}
+              disabled={!input.captcha && meta.data?.captchaReady === false}
+              onChange={(e) => set("captcha", e.target.checked)}
+            />{" "}
+            Require a captcha
+          </label>
+          <p className="small muted">
+            {meta.data?.captchaReady === false ? (
+              <>
+                {input.captcha
+                  ? "The captcha keys have been removed, so this form isn't showing a check right now. "
+                  : "Captcha isn't set up yet. "}
+                Add the Cloudflare Turnstile keys in{" "}
+                <a href="#/settings">Admin → Settings → Captcha</a>.
+              </>
+            ) : (
+              "People complete a Cloudflare Turnstile check before they can send the form. Most never see a puzzle. Every form also has a hidden field and a minimum fill time."
+            )}
+          </p>
+        </fieldset>
         <label>
           <input
             type="checkbox"

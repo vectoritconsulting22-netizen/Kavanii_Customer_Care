@@ -103,6 +103,10 @@ public sealed class LeadForm
     public string? Tag { get; set; }
 
     public Guid? CampaignId { get; set; }
+
+    /// <summary>Ask for a captcha (Cloudflare Turnstile) before the form can be sent. Works once the Turnstile keys are set.</summary>
+    public bool Captcha { get; set; }
+
     public string CreatedBy { get; set; } = "";
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
@@ -152,12 +156,12 @@ public sealed class LeadFormSubmissionConfiguration : IEntityTypeConfiguration<L
 // ---------- Rules ----------
 
 public sealed record LeadFormRequest(string? Name, string? Type, bool? Active, List<LeadFormField>? Fields, string? ConsentEmailText,
-    string? ConsentSmsText, string? ThanksMessage, string? RedirectUrl, string? Tag, Guid? CampaignId);
+    string? ConsentSmsText, string? ThanksMessage, string? RedirectUrl, string? Tag, Guid? CampaignId, bool? Captcha = null);
 
 public sealed record PublicFormSubmit(string? Name, string? Email, string? Phone, string? Practice, string? Profession,
     string? Practitioners, string? State, string? Message, bool? EmailConsent, bool? SmsConsent, string? LandingPage,
     string? Referrer, string? UtmSource, string? UtmMedium, string? UtmCampaign, string? UtmTerm, string? UtmContent,
-    string? Company, long? ElapsedMs);
+    string? Company, long? ElapsedMs, string? CaptchaToken = null);
 
 public static class LeadForms
 {
@@ -213,7 +217,8 @@ public static class LeadForms
         var me=document.currentScript;
         if(!me||!me.src){var all=document.getElementsByTagName('script');for(var i=0;i<all.length;i++){if(/\/api\/public\/forms\/embed\.js/.test(all[i].src||'')){me=all[i];}}}
         if(!me||!me.src)return;
-        var base=new URL(me.src).origin,uid=0;
+        var base=new URL(me.src).origin,uid=0,cf=null;
+        function turnstile(){if(!cf){cf=new Promise(function(ok,no){if(window.turnstile)return ok(window.turnstile);var s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.async=true;s.onload=function(){ok(window.turnstile);};s.onerror=function(){cf=null;no();};document.head.appendChild(s);});}return cf;}
         function el(tag,attrs,text){var e=document.createElement(tag);for(var k in (attrs||{})){e.setAttribute(k,attrs[k]);}if(text)e.textContent=text;return e;}
         var utmKeys=['utm_source','utm_medium','utm_campaign','utm_term','utm_content'];
         function utms(){var out={},p=new URLSearchParams(location.search);utmKeys.forEach(function(k){var v=p.get(k);if(v)out[k]=v;});return out;}
@@ -240,6 +245,14 @@ public static class LeadForms
             row.appendChild(el('label',{'for':id,style:'margin-left:6px'},c[1]));form.appendChild(row);
           });
           var status=el('p',{role:'status','aria-live':'polite',style:'margin:8px 0'});
+          var captcha=null;
+          if(def.captcha){
+            captcha={token:null,widget:null,box:el('div',{'class':'kv-captcha',style:'margin:0 0 12px'})};form.appendChild(captcha.box);
+            turnstile().then(function(t){captcha.widget=t.render(captcha.box,{sitekey:def.captcha.siteKey,action:'form',
+              callback:function(v){captcha.token=v;},'expired-callback':function(){captcha.token=null;},'error-callback':function(){captcha.token=null;}});})
+              .catch(function(){status.textContent='The robot check could not load. Please refresh the page.';});
+          }
+          function resetCaptcha(){if(captcha){captcha.token=null;if(window.turnstile&&captcha.widget!==null)window.turnstile.reset(captcha.widget);}}
           var button=el('button',{type:'submit'},def.button);
           form.appendChild(button);form.appendChild(status);
           form.addEventListener('submit',function(ev){
@@ -249,12 +262,13 @@ public static class LeadForms
             for(var k in ids){body[k]=ids[k].value;}
             for(var m=0;m<def.fields.length;m++){var f=def.fields[m];if(f.required&&!String(ids[f.key].value).trim()){status.textContent='Enter '+f.label.toLowerCase()+'.';ids[f.key].focus();return;}}
             body.emailConsent=!!(boxes.email&&boxes.email.checked);body.smsConsent=!!(boxes.sms&&boxes.sms.checked);
+            if(captcha){if(!captcha.token){status.textContent='Please complete the check that you are not a robot.';return;}body.captchaToken=captcha.token;}
             button.disabled=true;
             api('/api/public/forms/'+def.id+'/submit',{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok:r.ok,j:j};});}).then(function(x){
-              if(!x.ok){status.textContent=x.j.title||'Something went wrong. Please try again.';button.disabled=false;return;}
+              if(!x.ok){status.textContent=x.j.title||'Something went wrong. Please try again.';resetCaptcha();button.disabled=false;return;}
               if(x.j.redirectUrl){location.href=x.j.redirectUrl;return;}
               host.textContent='';host.appendChild(el('p',{role:'status'},x.j.message||'Thanks.'));
-            }).catch(function(){status.textContent='We could not send that. Please try again.';button.disabled=false;});
+            }).catch(function(){status.textContent='We could not send that. Please try again.';resetCaptcha();button.disabled=false;});
           });
           host.appendChild(form);
         }
@@ -305,11 +319,11 @@ public static partial class MarketingEndpoints
     private static object FormDto(LeadForm f, int submissions, DateTime? last, string? campaignName) => new
     {
         f.Id, f.Name, f.Type, typeLabel = LeadFormTypes.Label(f.Type), f.Active, fields = LeadForms.ReadFields(f.Fields),
-        f.ConsentEmailText, f.ConsentSmsText, f.ThanksMessage, f.RedirectUrl, f.Tag, f.CampaignId, campaignName, submissions,
+        f.ConsentEmailText, f.ConsentSmsText, f.ThanksMessage, f.RedirectUrl, f.Tag, f.CampaignId, campaignName, f.Captcha, submissions,
         lastSubmissionUtc = last, f.CreatedBy, f.CreatedUtc, f.UpdatedUtc,
     };
 
-    private static async Task<IResult> ListForms(BackOfficeDbContext db, ClaimsPrincipal user, CancellationToken ct)
+    private static async Task<IResult> ListForms(BackOfficeDbContext db, ClaimsPrincipal user, IConfiguration config, CancellationToken ct)
     {
         var forms = await db.Set<LeadForm>().AsNoTracking().OrderByDescending(f => f.CreatedUtc).ToListAsync(ct);
         var counts = (await db.Set<LeadFormSubmission>().AsNoTracking().GroupBy(s => s.FormId)
@@ -323,6 +337,7 @@ public static partial class MarketingEndpoints
             types = LeadFormTypes.All.Select(t => new { key = t, label = LeadFormTypes.Label(t) }),
             fields = LeadFormFields.All.Select(k => new { key = k, label = LeadFormFields.Label(k) }),
             canManage = CanManage(user),
+            captchaReady = CaptchaSettings.From(config).Configured,
         });
     }
 
@@ -363,9 +378,13 @@ public static partial class MarketingEndpoints
     }
 
     private static async Task<(string? Error, List<LeadFormField> Fields)> ApplyFormAsync(LeadForm f, LeadFormRequest r, BackOfficeDbContext db,
-        CancellationToken ct)
+        IConfiguration config, CancellationToken ct)
     {
         if (LeadForms.Validate(r, out var fields) is { } error) return (error, fields);
+        var captcha = r.Captcha ?? f.Captcha;
+        // Turning it on needs the keys; a form already asking keeps the setting if they're later removed.
+        if (captcha && !f.Captcha && !CaptchaSettings.From(config).Configured)
+            return ("Captcha isn't set up yet. Add the Cloudflare Turnstile keys in Admin → Settings → Captcha first.", fields);
         if (r.CampaignId is { } c && !await db.Set<MarketingProgram>().AnyAsync(p => p.Id == c, ct)) return ("That campaign wasn't found.", fields);
         f.Name = Clean(r.Name, 100)!;
         f.Type = r.Type!;
@@ -377,16 +396,17 @@ public static partial class MarketingEndpoints
         f.RedirectUrl = Clean(r.RedirectUrl, 500);
         f.Tag = Clean(r.Tag, 60) is { } t ? EngageRules.Tag(t) : null;
         f.CampaignId = r.CampaignId;
+        f.Captcha = captcha;
         return (null, fields);
     }
 
     private static async Task<IResult> CreateForm(LeadFormRequest? r, ClaimsPrincipal user, BackOfficeDbContext db, AuditLog audit,
-        TimeProvider clock, CancellationToken ct)
+        IConfiguration config, TimeProvider clock, CancellationToken ct)
     {
         if (r is null) return Bad("Enter the form's details.");
         var now = Now(clock);
         var f = new LeadForm { CreatedBy = StaffName(user), CreatedUtc = now, UpdatedUtc = now };
-        if ((await ApplyFormAsync(f, r, db, ct)).Error is { } error) return Bad(error);
+        if ((await ApplyFormAsync(f, r, db, config, ct)).Error is { } error) return Bad(error);
         db.Set<LeadForm>().Add(f);
         await db.SaveChangesAsync(ct);
         await audit.WriteStaffAsync(user, LeadForms.AuditAction, $"form {f.Id}", AuditStatus.Success, $"create {f.Type}");
@@ -394,12 +414,12 @@ public static partial class MarketingEndpoints
     }
 
     private static async Task<IResult> UpdateForm(Guid id, LeadFormRequest? r, ClaimsPrincipal user, BackOfficeDbContext db,
-        AuditLog audit, TimeProvider clock, CancellationToken ct)
+        AuditLog audit, IConfiguration config, TimeProvider clock, CancellationToken ct)
     {
         var f = await db.Set<LeadForm>().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (f is null) return NotFound("form");
         if (r is null) return Bad("Enter the form's details.");
-        if ((await ApplyFormAsync(f, r, db, ct)).Error is { } error) return Bad(error);
+        if ((await ApplyFormAsync(f, r, db, config, ct)).Error is { } error) return Bad(error);
         f.UpdatedUtc = Now(clock);
         await db.SaveChangesAsync(ct);
         await audit.WriteStaffAsync(user, LeadForms.AuditAction, $"form {f.Id}", AuditStatus.Success,
@@ -415,10 +435,11 @@ public static partial class MarketingEndpoints
         return Results.Text(LeadForms.EmbedScript, "application/javascript");
     }
 
-    private static async Task<IResult> PublicFormDefinition(Guid id, BackOfficeDbContext db, CancellationToken ct)
+    private static async Task<IResult> PublicFormDefinition(Guid id, BackOfficeDbContext db, IConfiguration config, CancellationToken ct)
     {
         var f = await db.Set<LeadForm>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Active, ct);
         if (f is null) return NotFound("form");
+        var keys = CaptchaSettings.From(config);
         return Results.Ok(new
         {
             id = f.Id, name = f.Name, type = f.Type, button = LeadFormTypes.Button(f.Type),
@@ -428,6 +449,8 @@ public static partial class MarketingEndpoints
                 options = x.Key == LeadFormFields.State ? LeadFormFields.States : null,
             }),
             consent = new { email = f.ConsentEmailText, sms = f.ConsentSmsText },
+            // Only the public site key; the secret stays here.
+            captcha = f.Captcha && keys.Configured ? new { provider = CaptchaSettings.Provider, siteKey = keys.SiteKey } : null,
         });
     }
 
@@ -443,7 +466,7 @@ public static partial class MarketingEndpoints
     /// only when the person ticks the box, with the form and the words they agreed to.
     /// </summary>
     private static async Task<IResult> PublicFormSubmitAsync(Guid id, PublicFormSubmit? r, BackOfficeDbContext db, AuditLog audit,
-        TimeProvider clock, ILoggerFactory logs, CancellationToken ct)
+        IConfiguration config, ICaptchaVerifier captcha, TimeProvider clock, ILoggerFactory logs, CancellationToken ct)
     {
         var form = await db.Set<LeadForm>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Active, ct);
         if (form is null) return NotFound("form");
@@ -507,6 +530,21 @@ public static partial class MarketingEndpoints
             lead.SmsConsentUtc = now;
             lead.SmsConsentSource = LeadForms.ConsentSource(form, form.ConsentSmsText);
         }
+
+        // Checked last, after the answers are valid: a token can only be checked once.
+        if (form.Captcha && CaptchaSettings.From(config) is { Configured: true } keys)
+        {
+            switch (await captcha.VerifyAsync(keys.SecretKey!, r.CaptchaToken, ct))
+            {
+                case CaptchaResult.Failed:
+                    return Bad("Please complete the check that you're not a robot, then send the form again.");
+                case CaptchaResult.Unavailable:
+                    // Cloudflare down or a bad secret: don't lose real enquiries. The hidden field and fill time still apply.
+                    logs.CreateLogger("Kavanii.PublicLeads").LogWarning("The captcha couldn't be checked for a website form; it was accepted.");
+                    break;
+            }
+        }
+
         var index = await MarketingRules.CustomerIndexAsync(db, ct);
         if (index.Match(lead.PracticeName, lead.ContactPhone, lead.Website, lead.ContactEmail) is not null) return thanks;
 

@@ -119,6 +119,8 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
             if (!UseRealStripeGateway) services.AddSingleton<IStripeGateway>(Stripe);
             // Never probe real certificates or call PageSpeed from tests.
             services.AddSingleton<Kavanii.BackOffice.Api.Marketing.ISeoSiteProbe>(SeoProbe);
+            // Never call Cloudflare: the token "pass" passes, "down" is unavailable, anything else fails.
+            services.AddSingleton<Kavanii.BackOffice.Api.Marketing.ICaptchaVerifier>(Captcha);
             if (KavaniiHandler is { } handler)
                 services.AddHttpClient<KavaniiServiceClient>().ConfigurePrimaryHttpMessageHandler(() => new NonDisposing(handler));
             if (GraphHandler is { } graph)
@@ -131,6 +133,8 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
     }
 
     public FakeSeoProbe SeoProbe { get; } = new();
+
+    public FakeCaptchaVerifier Captcha { get; } = new();
 
     /// <summary>The client factory disposes handlers it's given; keep the test's stub alive across calls.</summary>
     private sealed class NonDisposing(HttpMessageHandler inner) : DelegatingHandler(inner)
@@ -345,3 +349,20 @@ public sealed class BackOfficeFactory : WebApplicationFactory<Program>
 }
 
 public sealed record SeededStaff(Guid Id, string Email, string Password, byte[] Secret);
+
+/// <summary>Stands in for Cloudflare Turnstile and remembers the secrets and tokens it was asked about.</summary>
+public sealed class FakeCaptchaVerifier : Kavanii.BackOffice.Api.Marketing.ICaptchaVerifier
+{
+    public System.Collections.Concurrent.ConcurrentQueue<(string Secret, string? Token)> Calls { get; } = new();
+
+    public Task<Kavanii.BackOffice.Api.Marketing.CaptchaResult> VerifyAsync(string secret, string? token, CancellationToken ct)
+    {
+        Calls.Enqueue((secret, token));
+        return Task.FromResult(token switch
+        {
+            "pass" => Kavanii.BackOffice.Api.Marketing.CaptchaResult.Passed,
+            "down" => Kavanii.BackOffice.Api.Marketing.CaptchaResult.Unavailable,
+            _ => Kavanii.BackOffice.Api.Marketing.CaptchaResult.Failed,
+        });
+    }
+}

@@ -5908,6 +5908,9 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("CampaignId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Captcha")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ConsentEmailText")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
