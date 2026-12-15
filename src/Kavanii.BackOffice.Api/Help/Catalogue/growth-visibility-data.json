@@ -1,0 +1,146 @@
+{
+  "area": "Growth: visibility data",
+  "screens": [],
+  "guides": [
+    {
+      "key": "visdata-google-ai-checks",
+      "title": "See how Google's AI answers treat Kavanii",
+      "screen": "marketing/visibility",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Google AI Overviews and AI Mode are checked once a week for each question, through DataForSEO.",
+      "steps": [
+        "Open **AI search visibility**. The **Google AI Overviews and AI Mode** section is at the top.",
+        "Read **Share of voice, by week**: how often Kavanii appears compared with the competitors you track.",
+        "Select **Show** on a question to read the latest answer, the sources Google cited, and whether Kavanii or a competitor was named or cited.",
+        "Select **Check now** on a question, or **Check all now**, to check straight away."
+      ],
+      "tips": [
+        "Named means the answer text says Kavanii. Cited means one of our pages is a source Google used. They are different.",
+        "A question with no AI answer is a real result: Google didn't show one.",
+        "Each check is labelled with its source. ChatGPT and Perplexity answers stay manual and are never shown as search results.",
+        "Checks stop by themselves when the **AI Overview tracking** limit for the month is used."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i see google ai overview",
+        "share of voice"
+      ],
+      "keywords": [
+        "ai overview",
+        "ai mode",
+        "share of voice",
+        "google"
+      ],
+      "related": [
+        "reach-visibility-add-question"
+      ]
+    },
+    {
+      "key": "visdata-ai-source-gap",
+      "title": "Turn a cited source into a backlink idea",
+      "screen": "marketing/visibility",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "Sites Google cites for our questions, where Kavanii isn't cited, can become backlink ideas.",
+      "steps": [
+        "Open **AI search visibility** and find **Sources Google cites where we're absent**.",
+        "Look at the domain and an example question.",
+        "Select **Make a backlink idea**. It appears under **SEO**, **Backlinks**, **Ideas**."
+      ],
+      "tips": [
+        "Advice only. Never pay for a followed link.",
+        "Command centre also suggests getting cited where a named competitor is cited and we aren't."
+      ],
+      "faqs": [],
+      "questions": [
+        "who does google cite instead of us"
+      ],
+      "keywords": [
+        "cited sources",
+        "citations",
+        "backlink idea"
+      ],
+      "related": [
+        "reach-seo-backlinks"
+      ]
+    },
+    {
+      "key": "visdata-backlink-index",
+      "title": "Review who links to Kavanii",
+      "screen": "marketing/seo/backlinks",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "A monthly DataForSEO snapshot shows referring domains over time, new and lost links, and spam scores.",
+      "steps": [
+        "Open **Backlinks** and pick the **Site**.",
+        "Read **Who links to us (DataForSEO)**: referring domains, backlinks, and new and lost in the last 30 days.",
+        "Select **Take a snapshot now** to refresh it. A snapshot is also taken once a month.",
+        "Check **Worth a look** for domains with a high spam score. This is advice only."
+      ],
+      "tips": [
+        "Without DataForSEO the manual tracker below still works. Connecting adds the full list of linking sites, new and lost links and spam scores.",
+        "**Make a disavow file** is only for when you're sure the links are paid or spam. Google says most sites never need one.",
+        "Rank and spam score are DataForSEO's, 0 to 100. Nothing is estimated."
+      ],
+      "faqs": [],
+      "questions": [
+        "who links to us",
+        "spam backlinks",
+        "disavow"
+      ],
+      "keywords": [
+        "backlink index",
+        "referring domains",
+        "spam score",
+        "disavow"
+      ],
+      "related": [
+        "reach-seo-backlinks"
+      ]
+    },
+    {
+      "key": "visdata-dataforseo-limits",
+      "title": "Set DataForSEO monthly limits",
+      "screen": "marketing/seo/keywords",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.seo:edit"
+      ],
+      "starter": false,
+      "summary": "DataForSEO spend has an overall monthly budget of US$60 and a limit for each feature.",
+      "steps": [
+        "Open **SEO**, **Keywords** and read **Monthly limits by feature**.",
+        "To change a limit, an admin opens **Settings**, **DataForSEO** and edits the budget or a feature limit."
+      ],
+      "tips": [
+        "The features are rank tracking, keyword data, SERP analysis for drafts, AI Overview tracking and backlinks.",
+        "A feature stops at its own limit even when the overall budget has room."
+      ],
+      "faqs": [],
+      "questions": [
+        "how much does dataforseo cost",
+        "dataforseo limit"
+      ],
+      "keywords": [
+        "dataforseo",
+        "budget",
+        "limit"
+      ],
+      "related": [
+        "reach-seo-keyword-data"
+      ]
+    }
+  ],
+  "terms": [],
+  "notAvailable": []
+}

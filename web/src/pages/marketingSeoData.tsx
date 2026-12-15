@@ -121,6 +121,18 @@ function Connected({ data }: { data: SeoData }) {
       </p>
 
       <div className="card">
+        <h4>Monthly limits by feature</h4>
+        <p className="small muted">Each feature stops at its own limit. Change them in Admin → Settings → DataForSEO.</p>
+        <ul className="small">
+          {data.features.map((f) => (
+            <li key={f.key}>
+              {f.label}: US${f.spentUsd.toFixed(2)} of {f.limitUsd == null ? 'no set limit' : `US$${f.limitUsd.toFixed(2)}`}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="card">
         <h4>Tracked keywords</h4>
         {data.keywords.length === 0 ? (
           <p className="muted">Track keywords below to see their data and rank.</p>

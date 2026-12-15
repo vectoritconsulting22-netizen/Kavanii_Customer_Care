@@ -278,8 +278,14 @@ public static class SeoDataRules
                 .ToListAsync(ct)).ToHashSet();
             var due = (await KeywordsAsync(db, ct)).Where(k => !fresh.Contains(k)).ToList();
             if (due.Count > 0) await RefreshMetricsAsync(db, client, due, now, ct);
-            var message = (await CheckRanksAsync(db, client, now, ct)).Message;
-            if (message is not null) sp.GetRequiredService<ILoggerFactory>().CreateLogger("DataForSeo").LogInformation("{Message}", message);
+            var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DataForSeo");
+            string? message;
+            try { message = (await CheckRanksAsync(db, client, now, ct)).Message; }
+            catch (DataForSeoException e) when (e.LimitReached) { message = e.Message; }
+            if (message is not null) log.LogInformation("{Message}", message);
+            // Weekly AI Overview checks and the monthly backlink snapshot: each stops by itself when its limit is used.
+            message ??= await AiOverviewTracking.WeeklyAsync(db, client, now, log, ct);
+            message ??= await BacklinkIndex.MonthlyAsync(db, client, now, log, ct);
             return message;
         }
         catch (Exception e) when (e is DataForSeoException or HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
@@ -328,6 +334,7 @@ public static class SeoDataRules
                 $"(DataForSEO, {best.FetchedUtc:d MMM}).",
                 RecommendationImpacts.Medium, "medium", false, true, "#/marketing/seo/keywords"));
         }
+        list.AddRange(await AiOverviewTracking.CandidatesAsync(db, now, ct));
         return list;
     }
 }
@@ -348,6 +355,8 @@ public static partial class MarketingEndpoints
         manage.MapPost("/seo/data/ranks/refresh", SeoDataRefreshRanks);
         manage.MapPost("/seo/data/competitors/{id:guid}/keywords/refresh", SeoDataRefreshCompetitor);
         manage.MapPost("/seo/data/backlink-gap", SeoDataRunBacklinkGap);
+        MapAiOverviewEndpoints(view, manage);
+        MapBacklinkIndexEndpoints(view, manage);
     }
 
     private const string ClusterNote = "Clusters are our own grouping by shared words, not DataForSEO's.";
@@ -362,6 +371,18 @@ public static partial class MarketingEndpoints
         catch (DataForSeoException e) { return Problem(StatusCodes.Status502BadGateway, e.Message); }
         catch (HttpRequestException) { return Problem(StatusCodes.Status502BadGateway, "Couldn't reach DataForSEO. Try again later."); }
         catch (TaskCanceledException) { return Problem(StatusCodes.Status504GatewayTimeout, "DataForSEO took too long to answer."); }
+    }
+
+    private static async Task<List<object>> FeatureUsage(BackOfficeDbContext db, DataForSeoClient client, DateTime now, CancellationToken ct)
+    {
+        var from = DataForSeoClient.MonthStart(now);
+        var spent = (await db.Set<SeoDataCall>().AsNoTracking().Where(c => c.Utc >= from && c.Feature != null)
+            .Select(c => new { c.Feature, c.CostUsd }).ToListAsync(ct)).GroupBy(c => c.Feature!).ToDictionary(g => g.Key, g => g.Sum(c => c.CostUsd));
+        return DataForSeoFeatures.All.Select(f => (object)new
+        {
+            key = f, label = DataForSeoFeatures.Label(f), limitUsd = client.Settings.LimitUsd(f), spentUsd = Math.Round(spent.GetValueOrDefault(f), 4),
+            settingKey = DataForSeoSettings.LimitKey(f),
+        }).ToList();
     }
 
     private static async Task<IResult> SeoData(BackOfficeDbContext db, DataForSeoClient client, TimeProvider clock, CancellationToken ct)
@@ -391,6 +412,7 @@ public static partial class MarketingEndpoints
             status = s.Status.Message,
             budgetUsd = s.MonthlyBudgetUsd,
             spentUsd = s.Connected ? Math.Round(await client.SpentThisMonthUsdAsync(ct), 4) : 0,
+            features = await FeatureUsage(db, client, now, ct),
             rankChecks = await SeoDataRules.RankChecksThisMonthAsync(db, now, ct),
             maxRankChecks = s.MaxRankChecksPerMonth,
             rankNote = RankNote,

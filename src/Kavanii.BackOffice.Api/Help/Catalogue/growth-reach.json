@@ -290,7 +290,8 @@
       "guides": [
         "reach-seo-keyword-ideas",
         "reach-seo-track-keyword",
-        "reach-seo-keyword-data"
+        "reach-seo-keyword-data",
+        "visdata-dataforseo-limits"
       ]
     },
     {
@@ -301,7 +302,8 @@
         "marketing.marketing:view"
       ],
       "guides": [
-        "reach-seo-backlinks"
+        "reach-seo-backlinks",
+        "visdata-backlink-index"
       ]
     },
     {
@@ -318,14 +320,16 @@
     {
       "route": "marketing/visibility",
       "label": "AI search visibility",
-      "purpose": "Track whether AI assistants mention Kavanii. You add the questions, ask them in each assistant and paste the answers here.",
+      "purpose": "Track whether AI assistants mention Kavanii. Google's AI answers are checked each week through DataForSEO. For ChatGPT, Perplexity and the rest, you ask and paste the answers here.",
       "permissions": [
         "marketing.marketing:view"
       ],
       "guides": [
         "reach-visibility-add-question",
         "reach-visibility-record-answer",
-        "reach-visibility-improve"
+        "reach-visibility-improve",
+        "visdata-google-ai-checks",
+        "visdata-ai-source-gap"
       ]
     },
     {
