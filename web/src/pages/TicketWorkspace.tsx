@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   api,
+  can,
+  P,
   canActOnSupport,
   isAdminLike,
   errorMessage,
@@ -22,6 +24,7 @@ import {
 } from '../api';
 import { useSupportLive } from '../live';
 import './desk.css';
+import { ConvertToLeadPanel, type LeadConversion } from './ticketLead';
 import {
   Conversation,
   PracticePanel,
@@ -791,6 +794,8 @@ export function TicketMain({
     setNotice(null);
     setError(null);
     setEscalating(null);
+    setConverting(false);
+    setConverted(null);
     heading.current?.focus();
   }, [t.id]);
 
@@ -809,6 +814,8 @@ export function TicketMain({
   const finished = isFinishedStatus(t.status);
   const closed = isClosedStatus(t.status);
   const [duplicateOf, setDuplicateOf] = useState<string | null>(null);
+  const [converting, setConverting] = useState(false);
+  const [converted, setConverted] = useState<Omit<LeadConversion, 'ticket'> | null>(null);
 
   async function act(path: string, body: unknown, done: string) {
     setError(null);
@@ -933,6 +940,7 @@ export function TicketMain({
               aria-expanded={escalating !== null}
               onClick={() => {
                 setDuplicateOf(null);
+                setConverting(false);
                 setEscalating(escalating === null ? '' : null);
               }}
             >
@@ -946,10 +954,25 @@ export function TicketMain({
               aria-expanded={duplicateOf !== null}
               onClick={() => {
                 setEscalating(null);
+                setConverting(false);
                 setDuplicateOf(duplicateOf === null ? '' : null);
               }}
             >
               Mark duplicate
+            </button>
+          )}
+          {canAct && !closed && (
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={converting}
+              onClick={() => {
+                setEscalating(null);
+                setDuplicateOf(null);
+                setConverting(!converting);
+              }}
+            >
+              Convert to lead
             </button>
           )}
           {canAct && t.status === 'junk' && (
@@ -1006,6 +1029,25 @@ export function TicketMain({
           </button>
           <span className="muted small">Kavanii will show this ticket as closed.</span>
         </form>
+      )}
+
+      {converting && canAct && (
+        <ConvertToLeadPanel
+          ticketId={t.id}
+          onCancel={() => setConverting(false)}
+          onDone={({ ticket, ...lead }) => {
+            onChange(ticket);
+            setConverting(false);
+            setConverted(lead);
+          }}
+        />
+      )}
+
+      {converted && (
+        <p className="notice desk-banner" role="status">
+          {converted.merged ? 'Added to the existing lead' : 'Converted to a lead'}{' '}
+          {can(me, P.marketingView) ? <a href={`#/marketing/leads/${converted.leadId}`}>{converted.leadName}</a> : converted.leadName}.
+        </p>
       )}
 
       {t.duplicateOf && (
@@ -1503,6 +1545,7 @@ const historyLabels: Record<string, string> = {
   'support.email-in': 'Email received',
   'support.escalate': 'Escalated',
   'support.duplicate': 'Marked as a duplicate',
+  'support.convert-to-lead': 'Converted to a lead',
   'support.link': 'Related tickets',
   'support.work-item': 'Development work',
   'support.triage': 'Triage suggestion',

@@ -40,6 +40,7 @@ public static class SupportStaffEndpoints
         app.MapSupportChatDeskEndpoints();
         app.MapCommandCentreEndpoints();
         app.MapSupportJunkEndpoints();
+        app.MapSupportTicketLeadEndpoints();
     }
 
     internal static IResult Problem(int status, string message) => Results.Problem(title: message, statusCode: status);

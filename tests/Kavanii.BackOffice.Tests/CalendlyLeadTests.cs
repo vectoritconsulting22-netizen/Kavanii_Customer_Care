@@ -1,6 +1,9 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Kavanii.BackOffice.Api.Data;
 using Kavanii.BackOffice.Api.Marketing;
+using Kavanii.BackOffice.Api.Support;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kavanii.BackOffice.Tests;
@@ -236,5 +239,106 @@ public sealed class CalendlyLeadInboundTests(BackOfficeFactory factory) : IClass
         }));
         Assert.NotEqual(JsonValueKind.Null, result.GetProperty("ticketId").ValueKind);
         Assert.False(await factory.WithDb(db => db.Set<Lead>().AnyAsync(l => l.ContactEmail == email)));
+    }
+}
+
+/// <summary>Convert to lead on a ticket: the draft, the lead and the ticket closing.</summary>
+public sealed class TicketConvertToLeadTests(BackOfficeFactory factory) : IClassFixture<BackOfficeFactory>
+{
+    private static async Task<JsonElement> Json(HttpResponseMessage r)
+    {
+        Assert.True(r.IsSuccessStatusCode, $"{(int)r.StatusCode}: {await r.Content.ReadAsStringAsync()}");
+        return await r.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private async Task<Guid> TicketAsync(object email) =>
+        (await Json(await EmailInboundTests.Send(factory.Client(withHeader: false), email))).GetProperty("ticketId").GetGuid();
+
+    [Fact]
+    public async Task A_calendly_ticket_fills_in_the_invitee_and_becomes_a_demo_booked_lead_and_closes()
+    {
+        var email = $"conv.{Guid.NewGuid():N}@physio.example";
+        // Not vouched for, so it arrived as a ticket (like the ones from before Calendly emails were read).
+        var ticketId = await TicketAsync(new
+        {
+            from = "notifications@calendly.com", fromName = "Calendly", subject = CalendlyEmailParseTests.Subject,
+            text = CalendlyEmailParseTests.Body(email), messageId = $"<{Guid.NewGuid():N}@calendly.example.test>",
+        });
+        var agent = await factory.SignedInClient(StaffRole.Support);
+
+        var draft = await Json(await agent.GetAsync($"/api/support/tickets/{ticketId}/lead-draft"));
+        Assert.True(draft.GetProperty("fromCalendly").GetBoolean());
+        Assert.Equal("Mark McAuliffe", draft.GetProperty("contactName").GetString());
+        Assert.Equal(email, draft.GetProperty("contactEmail").GetString());
+        Assert.Equal("Harbourside Physio", draft.GetProperty("practiceName").GetString());
+        Assert.Equal(new DateTime(2026, 12, 16, 23, 30, 0, DateTimeKind.Utc), draft.GetProperty("demoAtUtc").GetDateTime().ToUniversalTime());
+
+        var result = await Json(await agent.PostAsJsonAsync($"/api/support/tickets/{ticketId}/convert-to-lead", new
+        {
+            practiceName = "Harbourside Physio", contactName = "Mark McAuliffe", contactEmail = email,
+            contactPhone = draft.GetProperty("contactPhone").GetString(), notes = draft.GetProperty("notes").GetString(),
+            demoAtUtc = "2026-12-16T23:30:00Z", closeTicket = true,
+        }));
+        Assert.False(result.GetProperty("merged").GetBoolean());
+        Assert.Equal("closed", result.GetProperty("ticket").GetProperty("status").GetString());
+        var leadId = result.GetProperty("leadId").GetGuid();
+        var lead = await factory.WithDb(db => db.Set<Lead>().AsNoTracking().SingleAsync(l => l.Id == leadId));
+        Assert.Equal(LeadStatuses.DemoBooked, lead.Status);
+        Assert.Equal(new DateTime(2026, 12, 16, 23, 30, 0, DateTimeKind.Utc), lead.DemoAtUtc);
+        Assert.Equal(email, lead.ContactEmail);
+        Assert.Equal(1, lead.IntentDemoRequests);
+        var ticket = await factory.WithDb(db => db.SupportTickets.AsNoTracking().SingleAsync(t => t.Id == ticketId));
+        Assert.Contains("lead", ticket.Tags);
+        // Nothing went to Calendly's address.
+        Assert.False(await factory.WithDb(db => db.SupportMessages.AnyAsync(m => m.TicketId == ticketId && m.From == MessageFrom.Support)));
+
+        // The ticket's draft now points at that lead.
+        var again = await Json(await agent.GetAsync($"/api/support/tickets/{ticketId}/lead-draft"));
+        Assert.Equal(leadId, again.GetProperty("existingLeadId").GetGuid());
+    }
+
+    [Fact]
+    public async Task An_ordinary_email_ticket_uses_the_sender_and_can_stay_open()
+    {
+        var email = $"ask.{Guid.NewGuid():N}@clinic.example";
+        var ticketId = await TicketAsync(new
+        {
+            from = email, fromName = "Pat Lee", subject = "Pricing for 4 practitioners?",
+            text = "Hi, we're looking at switching. What would it cost?", messageId = $"<{Guid.NewGuid():N}@mail.example.test>",
+        });
+        var agent = await factory.SignedInClient(StaffRole.Support);
+        var draft = await Json(await agent.GetAsync($"/api/support/tickets/{ticketId}/lead-draft"));
+        Assert.False(draft.GetProperty("fromCalendly").GetBoolean());
+        Assert.Equal("Pat Lee", draft.GetProperty("contactName").GetString());
+        Assert.Equal(email, draft.GetProperty("contactEmail").GetString());
+        Assert.Contains("What would it cost?", draft.GetProperty("notes").GetString());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await agent.PostAsJsonAsync($"/api/support/tickets/{ticketId}/convert-to-lead",
+            new { practiceName = "", contactEmail = email })).StatusCode);
+
+        var result = await Json(await agent.PostAsJsonAsync($"/api/support/tickets/{ticketId}/convert-to-lead", new
+        {
+            practiceName = "Lee Allied Health", contactName = "Pat Lee", contactEmail = email, notes = "Asked about pricing.",
+            closeTicket = false,
+        }));
+        Assert.NotEqual("closed", result.GetProperty("ticket").GetProperty("status").GetString());
+        var leadId = result.GetProperty("leadId").GetGuid();
+        var lead = await factory.WithDb(db => db.Set<Lead>().AsNoTracking().SingleAsync(l => l.Id == leadId));
+        Assert.Equal(LeadSources.Manual, lead.Source);
+        Assert.Null(lead.DemoAtUtc);
+        Assert.Equal(1, lead.IntentReplies);
+        Assert.NotNull(lead.NextAction);
+    }
+
+    [Fact]
+    public async Task Only_agents_who_can_act_on_tickets_can_convert()
+    {
+        var ticketId = await TicketAsync(new
+        {
+            from = $"x.{Guid.NewGuid():N}@clinic.example", subject = "Hello", text = "Hi", messageId = $"<{Guid.NewGuid():N}@m.test>",
+        });
+        var billing = await factory.SignedInClient(StaffRole.Billing);
+        Assert.Equal(HttpStatusCode.Forbidden, (await billing.PostAsJsonAsync($"/api/support/tickets/{ticketId}/convert-to-lead",
+            new { practiceName = "X", contactEmail = "x@clinic.example" })).StatusCode);
     }
 }
