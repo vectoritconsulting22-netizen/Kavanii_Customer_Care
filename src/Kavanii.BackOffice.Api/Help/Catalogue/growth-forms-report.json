@@ -1,0 +1,212 @@
+{
+  "area": "Growth: forms and weekly report",
+  "screens": [
+    {
+      "route": "marketing/forms",
+      "label": "Forms",
+      "purpose": "Website forms you build here: demo requests, guide downloads, webinars and contact. Each one has an embed code, and every submission becomes a lead.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "grow-form-create",
+        "grow-form-embed",
+        "grow-form-submissions"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "grow-weekly-report",
+      "title": "Set up the weekly growth report",
+      "screen": "marketing/automation",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Every Monday at 8 am Sydney time, owners and the marketing lead get a short email with progress to the 100-customer target, last week's funnel, spend and cost per customer, and the top things to do.",
+      "steps": [
+        "Open **Automation** under Command centre and find **Weekly growth report**.",
+        "Under **Send to**, type the email addresses, separated by commas. Leave it empty to use the default: active Admins, Platform owners and Marketing managers.",
+        "Select **Save**.",
+        "Select **Send a test to me now** to get the same email yourself and check how it looks.",
+        "Read **Preview** to see what next Monday's email will say."
+      ],
+      "tips": [
+        "It sends once a week. If the server was down on Monday 8 am it still sends before the end of Tuesday.",
+        "It's an internal email to staff, so the emergency stop for outbound messages doesn't block it. That stop is for marketing email and SMS to leads and customers.",
+        "Each send shows in the job list as **Weekly growth report**, with its run history.",
+        "Sending a test doesn't count as the week's send.",
+        "The email links to the Dashboard. There's no PDF."
+      ],
+      "faqs": [
+        {
+          "q": "Why didn't the report arrive?",
+          "a": "Check **Weekly growth report** in Automation for the last send. Then check the **Weekly growth report** row in the job list for an error. Email must be connected on the server."
+        }
+      ],
+      "questions": [
+        "how do i change who gets the weekly report",
+        "send me the weekly growth report",
+        "weekly report email",
+        "when does the weekly report go out"
+      ],
+      "keywords": [
+        "weekly report",
+        "report",
+        "monday email",
+        "recipients",
+        "growth report"
+      ],
+      "related": [
+        "grow-alert-email"
+      ]
+    },
+    {
+      "key": "grow-form-create",
+      "title": "Make a website form",
+      "screen": "marketing/forms",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Build a form from a fixed set of questions, add the consent wording and say where people go after they send it.",
+      "steps": [
+        "Open **Forms** under Leads & prospects and select **New form**.",
+        "Enter a **Name** and choose the **Type**: demo request, guide download, webinar or contact.",
+        "Tick the questions to ask, in the order you want. Tick **Required** on the ones people must answer. Ask for an email or a phone number so we can reply.",
+        "Under **Consent**, type the words for the email tick box and, if you want one, the SMS tick box.",
+        "Set the **Thank-you message** or a **Redirect address** (https), an optional **Tag** and an optional **Campaign**.",
+        "Select **Save form**."
+      ],
+      "tips": [
+        "Consent is recorded only when the person ticks the box. Without the tick, the lead is still saved but has no marketing consent.",
+        "A tag is added only to people who ticked email consent. Sequences that enrol by that tag then pick them up.",
+        "If you leave the consent wording empty, the form has no tick box.",
+        "Turn **Active** off to stop a form taking submissions. The embed code then shows nothing."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i make a form",
+        "create a demo request form",
+        "add a guide download form",
+        "website form builder"
+      ],
+      "keywords": [
+        "form",
+        "builder",
+        "consent",
+        "tag",
+        "demo request",
+        "webinar"
+      ],
+      "related": [
+        "grow-form-embed"
+      ]
+    },
+    {
+      "key": "grow-form-embed",
+      "title": "Put a form on the website",
+      "screen": "marketing/forms",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Copy the embed code for a form onto a page of the website.",
+      "steps": [
+        "Open **Forms** and select the form.",
+        "Copy the **Embed code**.",
+        "Paste it into the page where the form should appear.",
+        "Check the website's address is listed under Support, **Website chat**, allowed websites. Only those websites can send forms."
+      ],
+      "tips": [
+        "The code has a small script and a link as a fallback. The link opens the same form on a page of its own.",
+        "The script sends the page address, referrer and any UTM tags in the page's link, so the lead shows where it came from.",
+        "Bots are caught by a hidden field and a minimum fill time. They see a thank-you and nothing is saved."
+      ],
+      "faqs": [
+        {
+          "q": "The form doesn't show on the website.",
+          "a": "Check the form is **Active** and the website address is in the allowed websites list (Support, Website chat). Use the link in the embed code in the meantime."
+        }
+      ],
+      "questions": [
+        "how do i add a form to the website",
+        "embed form code",
+        "form not showing on my site",
+        "form cors"
+      ],
+      "keywords": [
+        "embed",
+        "script",
+        "snippet",
+        "website",
+        "origin"
+      ],
+      "related": [
+        "grow-form-create"
+      ]
+    },
+    {
+      "key": "grow-form-submissions",
+      "title": "See who filled in a form",
+      "screen": "marketing/forms",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Each form lists its submissions and shows how many it has had.",
+      "steps": [
+        "Open **Forms**. The **Submissions** column shows the count for each form.",
+        "Select a form, then **Submissions** to see the latest people, the page they used and what they ticked.",
+        "Select a name to open the lead."
+      ],
+      "tips": [
+        "A lead's history shows the form it came from.",
+        "A repeat submission from the same email merges into the existing lead and counts as another submission.",
+        "People who are already customers are thanked but not added as leads."
+      ],
+      "faqs": [],
+      "questions": [
+        "how many people filled in the form",
+        "form submissions",
+        "where do form leads go"
+      ],
+      "keywords": [
+        "submissions",
+        "count",
+        "leads"
+      ],
+      "related": [
+        "grow-form-create"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "Weekly growth report",
+      "meaning": "A short email every Monday at 8 am Sydney time to owners and the marketing lead: progress to target, last week's funnel, spend, and the top things to do.",
+      "screen": "marketing/automation"
+    },
+    {
+      "term": "Embed code",
+      "meaning": "The few lines you paste into a website page to show one of your forms there.",
+      "screen": "marketing/forms"
+    },
+    {
+      "term": "Consent box",
+      "meaning": "The tick box on a form. Only a ticked box records consent to marketing email or SMS.",
+      "screen": "marketing/forms"
+    }
+  ],
+  "notAvailable": [
+    {
+      "words": [
+        "add my own field to a form",
+        "custom form fields",
+        "file upload on a form"
+      ],
+      "reply": "Forms offer a fixed set of questions: name, email, phone, practice name, profession or specialty, number of practitioners, state and message. Other fields aren't available."
+    }
+  ]
+}

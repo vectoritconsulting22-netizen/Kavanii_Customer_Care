@@ -24,6 +24,7 @@ import {
   type UsageSettings,
   type UsageView,
 } from './marketingCommandApi';
+import { WeeklyReportCard } from './marketingWeeklyReport';
 import { ConfirmButton, EmptyState, ErrorText, Icon, Skeleton, useLoad } from './marketingShared';
 import './marketingCommand.css';
 
@@ -474,6 +475,8 @@ function AutomationScreen({
           </p>
         )}
       </div>
+
+      <WeeklyReportCard />
 
       <div className="card">
         <h3>Background jobs</h3>

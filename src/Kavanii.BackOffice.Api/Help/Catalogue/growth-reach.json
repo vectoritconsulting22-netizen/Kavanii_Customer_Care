@@ -29,7 +29,11 @@
         "reach-board-edit-piece",
         "reach-board-schedule-queue",
         "reach-board-post-by-hand",
-        "reach-board-find-content"
+        "calendar-make-social-posts",
+        "reach-board-find-content",
+        "schema-studio-structured-data",
+        "reach-ranking-check",
+        "reach-internal-links"
       ]
     },
     {
@@ -160,18 +164,6 @@
       ]
     },
     {
-      "route": "marketing/campaigns",
-      "label": "Email sends",
-      "purpose": "One email or SMS to a consent-checked audience, checked against the Spam Act first. In this tab Send checks everything and records who it would go to.",
-      "permissions": [
-        "marketing.marketing:view"
-      ],
-      "guides": [
-        "reach-emailsend-create",
-        "reach-emailsend-preview-send"
-      ]
-    },
-    {
       "route": "marketing/mailchimp",
       "label": "Mailchimp",
       "purpose": "Sync the audience to Mailchimp and send a tag broadcast through it, with delivery results.",
@@ -231,7 +223,8 @@
       ],
       "guides": [
         "reach-seo-run-audit",
-        "reach-seo-dismiss-finding"
+        "reach-seo-dismiss-finding",
+        "schema-js-and-ai-checks"
       ]
     },
     {
@@ -290,7 +283,8 @@
       "guides": [
         "reach-seo-keyword-ideas",
         "reach-seo-track-keyword",
-        "reach-seo-keyword-data"
+        "reach-seo-keyword-data",
+        "visdata-dataforseo-limits"
       ]
     },
     {
@@ -301,7 +295,8 @@
         "marketing.marketing:view"
       ],
       "guides": [
-        "reach-seo-backlinks"
+        "reach-seo-backlinks",
+        "visdata-backlink-index"
       ]
     },
     {
@@ -318,14 +313,16 @@
     {
       "route": "marketing/visibility",
       "label": "AI search visibility",
-      "purpose": "Track whether AI assistants mention Kavanii. You add the questions, ask them in each assistant and paste the answers here.",
+      "purpose": "Track whether AI assistants mention Kavanii. Google's AI answers are checked each week through DataForSEO. For ChatGPT, Perplexity and the rest, you ask and paste the answers here.",
       "permissions": [
         "marketing.marketing:view"
       ],
       "guides": [
         "reach-visibility-add-question",
         "reach-visibility-record-answer",
-        "reach-visibility-improve"
+        "reach-visibility-improve",
+        "visdata-google-ai-checks",
+        "visdata-ai-source-gap"
       ]
     },
     {
@@ -485,7 +482,8 @@
         "reach-blog-setup",
         "reach-blog-topics",
         "reach-blog-approve",
-        "reach-blog-slots"
+        "reach-blog-slots",
+        "reach-ranking-check"
       ]
     }
   ],
@@ -982,7 +980,7 @@
       "tips": [
         "Only a Platform Owner may approve their own content.",
         "Saving changes to approved content sends it back to draft.",
-        "Approved email and SMS content is what you choose in Engage and Email sends."
+        "Approved email and SMS content is what you choose in Engage."
       ],
       "faqs": [],
       "questions": [
@@ -1681,82 +1679,6 @@
       ],
       "related": [
         "reach-local-reply-review"
-      ]
-    },
-    {
-      "key": "reach-emailsend-create",
-      "title": "Create an email send",
-      "screen": "marketing/campaigns",
-      "permissions": [
-        "marketing.marketing:edit"
-      ],
-      "starter": false,
-      "summary": "Set up one email or SMS to a leads or customers audience, using approved content.",
-      "steps": [
-        "Open **Email sends** and select **New email send**.",
-        "Enter a **Name** and choose the **Channel**.",
-        "Choose **Content (approved)** and optionally **Schedule (optional)**.",
-        "For email or SMS pick the **Audience**: **Leads** (tick lead statuses, **Suburb**, **State**) or **Customers** (**Plan code**), and optionally **Specialty**.",
-        "Select **Save campaign**."
-      ],
-      "tips": [
-        "Leads marked do-not-contact are never included.",
-        "Whole campaigns are planned in the Campaigns tab. This tab is for a single send."
-      ],
-      "faqs": [],
-      "questions": [
-        "how do i create an email campaign",
-        "email send to leads"
-      ],
-      "keywords": [
-        "email send",
-        "audience",
-        "leads",
-        "customers"
-      ],
-      "related": [
-        "reach-emailsend-preview-send"
-      ]
-    },
-    {
-      "key": "reach-emailsend-preview-send",
-      "title": "Check who would get an email send and record it",
-      "screen": "marketing/campaigns",
-      "permissions": [
-        "marketing.marketing:edit"
-      ],
-      "starter": false,
-      "summary": "Run the Spam Act checks and see who is included. Send here records the send; it does not deliver.",
-      "steps": [
-        "Open the email send.",
-        "Select **Who would get this?** to see **Included** and **Left out** with reasons and the footer added to every message.",
-        "Check the **Checks before it can go out** list. All must pass.",
-        "Select **Send (record only)** and confirm with **Run checks and record**.",
-        "Use **Edit** to change it or **Cancel campaign** to stop it for good."
-      ],
-      "tips": [
-        "Sending from this tab only records who it would go to ('recorded, not sent'). To deliver real emails use Engage → Send email, or Mailchimp.",
-        "Only draft and scheduled sends can be edited or sent."
-      ],
-      "faqs": [
-        {
-          "q": "Why did nothing arrive?",
-          "a": "This tab is record-only. Use Engage or Mailchimp to deliver."
-        }
-      ],
-      "questions": [
-        "did my email send go out",
-        "how do i send an email campaign",
-        "what is record only"
-      ],
-      "keywords": [
-        "dry run",
-        "record only",
-        "spam act",
-        "preview"
-      ],
-      "related": [
-        "reach-engage-send-email"
       ]
     },
     {
@@ -3424,12 +3346,7 @@
     {
       "term": "Spam Act checks",
       "meaning": "Australian rules for commercial email and SMS: consent, who sent it and a working unsubscribe. Every send is checked first.",
-      "screen": "marketing/campaigns"
-    },
-    {
-      "term": "Record only",
-      "meaning": "Send in Email sends checks everything and records who would get the message, without delivering it.",
-      "screen": "marketing/campaigns"
+      "screen": "marketing/engage"
     },
     {
       "term": "Sequence",
@@ -3506,9 +3423,10 @@
     {
       "words": [
         "send real email from email sends",
-        "email send did not arrive"
+        "email send did not arrive",
+        "email sends tab"
       ],
-      "reply": "Send in Email sends only checks and records who would get the message. To deliver email use Engage → Send email or the Mailchimp tab."
+      "reply": "The old Email sends tab has been removed. To deliver email use Engage → Send email or the Mailchimp tab."
     },
     {
       "words": [

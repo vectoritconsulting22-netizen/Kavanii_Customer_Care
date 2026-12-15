@@ -391,6 +391,16 @@ export const getStudioItems = (q: { programId?: string; status?: string; channel
   for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
   return api<{ items: StudioItemSummary[] }>(`${base}/studio/items?${p.toString()}`);
 };
+export interface StudioItemSchema {
+  applies: boolean;
+  enabled?: boolean;
+  valid?: boolean;
+  problems?: string[];
+  json?: string | null;
+}
+
+export const getStudioItemSchema = (id: string) => api<StudioItemSchema>(`${base}/studio/items/${id}/schema`);
+
 export const getStudioItem = (id: string) => api<StudioItemDetail>(`${base}/studio/items/${id}`);
 export const updateStudioItem = (id: string, fields: ItemFields) =>
   api<StudioItemDetail>(`${base}/studio/items/${id}`, { method: 'PUT', body: fields });

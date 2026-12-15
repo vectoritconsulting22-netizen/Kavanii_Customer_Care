@@ -40,6 +40,12 @@ public sealed partial class WebsiteSettings
     /// <summary>Publish approved blog posts and landing pages without anyone pressing Publish.</summary>
     public bool AutoPublish { get; init; }
 
+    /// <summary>Put JSON-LD (schema.org) in the front matter of studio pages. On unless <c>Website:Schema</c> is false.</summary>
+    public bool SchemaEnabled { get; init; } = true;
+
+    /// <summary>A real monthly price in AUD for the SoftwareApplication offer. Null = no offer in the schema.</summary>
+    public decimal? PriceAud { get; init; }
+
     public string ApiBaseUrl { get; init; } = "https://api.github.com";
 
     public bool Configured => Token is not null && Repository is not null && RepositoryPattern().IsMatch(Repository);
@@ -66,6 +72,9 @@ public sealed partial class WebsiteSettings
         BlogUrlPrefix = UrlPrefix(V(c, "Website:BlogUrlPrefix"), "/blog"),
         PagesUrlPrefix = UrlPrefix(V(c, "Website:PagesUrlPrefix"), ""),
         AutoPublish = bool.TryParse(V(c, "Website:AutoPublish"), out var auto) && auto,
+        SchemaEnabled = !(bool.TryParse(V(c, "Website:Schema"), out var schema) && !schema),
+        PriceAud = decimal.TryParse(V(c, "Website:PriceAud"), NumberStyles.Number, CultureInfo.InvariantCulture, out var price) && price > 0
+            ? price : null,
         ApiBaseUrl = V(c, "Website:GitHub:ApiBaseUrl")?.TrimEnd('/') ?? "https://api.github.com",
     };
 
@@ -94,7 +103,7 @@ public static class WebsiteModes
 
 /// <summary>A blog post or page to put on the website.</summary>
 public sealed record WebsiteDocument(string Kind, string Title, string? Description, string? Keyword, string Body,
-    DateTime Date, string? Author, WebsiteImage? Image, string? SlugHint = null);
+    DateTime Date, string? Author, WebsiteImage? Image, string? SlugHint = null, WebsiteSchemaInfo? SchemaInfo = null);
 
 public sealed record WebsiteImage(byte[] Data, string Extension, string? AltText);
 
@@ -149,7 +158,7 @@ public sealed partial class WebsitePublisher(IHttpClientFactory http, ILogger<We
     }
 
     /// <summary>The Markdown file: YAML front matter then the body. Strings are quoted so nothing in them breaks the YAML.</summary>
-    public static string Markdown(WebsiteDocument doc, string slug, string? imageUrl)
+    public static string Markdown(WebsiteDocument doc, string slug, string? imageUrl, string? schemaJson = null)
     {
         static string Q(string v) => "\"" + v.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ") + "\"";
         var b = new StringBuilder("---\n");
@@ -164,6 +173,8 @@ public sealed partial class WebsitePublisher(IHttpClientFactory http, ILogger<We
             b.Append("image: ").Append(Q(imageUrl)).Append('\n');
             if (doc.Image?.AltText is { Length: > 0 } alt) b.Append("imageAlt: ").Append(Q(alt)).Append('\n');
         }
+        // JSON-LD as a one-line JSON value (valid YAML): the site reads it as an object and prints it in a script tag.
+        if (schemaJson is not null) b.Append("schema: ").Append(schemaJson).Append('\n');
         b.Append("source: \"Kavanii Back Office\"\n---\n\n");
         b.Append(doc.Body.Replace("\r\n", "\n").Trim()).Append('\n');
         return b.ToString();
@@ -181,7 +192,7 @@ public sealed partial class WebsitePublisher(IHttpClientFactory http, ILogger<We
             imagePath = $"{s.ImagesPath}/{slug}.{img.Extension}";
             imageUrl = $"{s.ImagesUrl}/{slug}.{img.Extension}";
         }
-        var markdown = Encoding.UTF8.GetBytes(Markdown(doc, slug, imageUrl));
+        var markdown = Encoding.UTF8.GetBytes(Markdown(doc, slug, imageUrl, WebsiteSchema.Generate(doc, s).Json));
         var message = $"{(doc.Kind == WebsiteDocumentKinds.Page ? "Page" : "Blog")}: {doc.Title} (from Kavanii Back Office)";
 
         using var client = Client(s);

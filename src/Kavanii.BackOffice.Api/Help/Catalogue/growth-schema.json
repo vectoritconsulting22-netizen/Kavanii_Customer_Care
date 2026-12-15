@@ -1,0 +1,71 @@
+{
+  "area": "Growth: structured data & crawl",
+  "screens": [],
+  "guides": [
+    {
+      "key": "schema-studio-structured-data",
+      "title": "Check an article's structured data",
+      "screen": "marketing/board",
+      "permissions": ["marketing.marketing:view"],
+      "starter": false,
+      "summary": "Blog posts and landing pages published to the website carry structured data (JSON-LD). Check it before you approve.",
+      "steps": [
+        "Open a blog post or landing page from the content board.",
+        "Scroll to the **Structured data** card.",
+        "Read the message at the top. **Valid** means it will be published. Otherwise the problems are listed (for example no meta description).",
+        "Fix the problems in the content, or in **Admin → Settings → Website** (the website address), then check the card again."
+      ],
+      "tips": [
+        "Blog posts get BlogPosting, a breadcrumb trail and, when the article has an H2 called FAQ with H3 questions, FAQPage. Landing pages get Organization and SoftwareApplication.",
+        "A price only appears if you set **Price for structured data** in Settings. Nothing is guessed, and there are no ratings.",
+        "Turn it off with **Add structured data to pages** in Settings. The website needs to print the front matter `schema` field in the page head: see docs/website-schema.md."
+      ],
+      "faqs": [
+        {
+          "q": "Does it change the page text?",
+          "a": "No. It's only an extra data block for search engines and AI assistants."
+        }
+      ],
+      "questions": [
+        "how do i check schema on an article",
+        "where is the json-ld for a blog post",
+        "how do i turn off structured data"
+      ],
+      "keywords": ["schema", "json-ld", "structured data", "faq", "breadcrumb"],
+      "related": ["schema-js-and-ai-checks"]
+    },
+    {
+      "key": "schema-js-and-ai-checks",
+      "title": "Read the JavaScript and AI discoverability findings",
+      "screen": "marketing/seo/audit",
+      "permissions": ["marketing.marketing:view"],
+      "starter": false,
+      "summary": "The audit now flags pages that need JavaScript to show content, and checks how open the site is to AI assistants.",
+      "steps": [
+        "Open **SEO**, then **Audit & findings**, and run an audit.",
+        "Look for **Needs JavaScript to show content**. The page has very little text in its HTML, so crawlers that don't run scripts may see an empty page.",
+        "Look for the findings that start with **AI discoverability**: blocked AI search crawlers, mixed crawler rules, a page that opts out with noai, no llms.txt, and no structured data.",
+        "Open a finding to read its impact and fix. Dismiss one if it's a choice you've made."
+      ],
+      "tips": [
+        "Blocking training crawlers (GPTBot, Google-Extended) is a choice. Blocking search crawlers (OAI-SearchBot, PerplexityBot) means AI answers can't show or link your site.",
+        "The audit reads up to 200 pages by default and doesn't run JavaScript."
+      ],
+      "faqs": [
+        {
+          "q": "Why does it say a page needs JavaScript when it looks fine in my browser?",
+          "a": "Your browser runs scripts. The audit, like many search and AI crawlers, reads only the HTML it is sent."
+        }
+      ],
+      "questions": [
+        "why does the audit say needs javascript",
+        "what is ai discoverability",
+        "should i block gptbot"
+      ],
+      "keywords": ["javascript", "ai", "robots", "llms.txt", "noai", "crawler"],
+      "related": ["schema-studio-structured-data"]
+    }
+  ],
+  "terms": [],
+  "notAvailable": []
+}

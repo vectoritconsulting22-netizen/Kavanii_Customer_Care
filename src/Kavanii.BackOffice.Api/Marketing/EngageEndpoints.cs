@@ -64,6 +64,7 @@ public static partial class MarketingEndpoints
         manage.MapPost("/engage/sequences/{id:guid}/activate", ActivateSequence);
         manage.MapPost("/engage/sequences/{id:guid}/pause", PauseSequence);
         manage.MapPost("/engage/run", RunEngage);
+        MapJourneyEndpoints(view, manage);
 
         view.MapPost("/engage/send/preview", SendPreview);
         manage.MapPost("/engage/send", Send);

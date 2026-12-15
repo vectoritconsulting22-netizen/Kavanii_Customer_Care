@@ -7,7 +7,7 @@ namespace Kavanii.BackOffice.Api.Marketing;
 /// <summary>
 /// Settings for the SEO agent's crawler (all optional):
 /// Seo:SampleMode (false; true serves a built-in demo site instead of the internet, and marks everything "sample"),
-/// Seo:MaxPages (50), Seo:DelayMs (750, between requests), Seo:TimeoutSeconds (10, per request),
+/// Seo:MaxPages (200, 1 to 500), Seo:DelayMs (750, between requests), Seo:TimeoutSeconds (10, per request),
 /// Seo:MaxBytes (2000000, per response), Seo:MaxRedirects (5), Seo:UserAgent.
 /// </summary>
 public sealed class SeoOptions
@@ -16,7 +16,8 @@ public sealed class SeoOptions
     public const string DefaultUserAgent = "KavaniiSeoAudit/1.0 (+advise-only site audit)";
 
     public bool SampleMode { get; init; }
-    public int MaxPages { get; init; } = 50;
+    public int MaxPages { get; init; } = DefaultMaxPages;
+    public const int DefaultMaxPages = 200;
     public int DelayMs { get; init; } = 750;
     public int TimeoutSeconds { get; init; } = 10;
     public int MaxBytes { get; init; } = 2_000_000;
@@ -29,7 +30,7 @@ public sealed class SeoOptions
     public static SeoOptions From(IConfiguration c) => new()
     {
         SampleMode = c.GetValue("Seo:SampleMode", false),
-        MaxPages = Math.Clamp(c.GetValue("Seo:MaxPages", 50), 1, 500),
+        MaxPages = Math.Clamp(c.GetValue("Seo:MaxPages", DefaultMaxPages), 1, 500),
         DelayMs = Math.Clamp(c.GetValue("Seo:DelayMs", 750), 0, 30_000),
         TimeoutSeconds = Math.Clamp(c.GetValue("Seo:TimeoutSeconds", 10), 1, 60),
         MaxBytes = Math.Clamp(c.GetValue("Seo:MaxBytes", 2_000_000), 10_000, 20_000_000),

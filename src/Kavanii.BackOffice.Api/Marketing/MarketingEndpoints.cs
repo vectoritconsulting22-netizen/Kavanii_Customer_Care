@@ -137,6 +137,7 @@ public static partial class MarketingEndpoints
         MapZohoLeadImport(manage);
         MapDashboardEndpoints(view);
         MapAutomationEndpoints(view, manage);
+        MapFormEndpoints(app, view, manage);
         MapCommandEndpoints(view, manage);
         MapSearchOpportunityEndpoints(view, manage);
         MapContentRefreshEndpoints(view, manage);
@@ -167,6 +168,7 @@ public static partial class MarketingEndpoints
         MapConversionEndpoints(view, manage);
         MapBlogEndpoints(view, manage);
         MapManualPostEndpoints(view, manage);
+        MapContentCalendarEndpoints(view, manage);
     }
 
     private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> RoleFilter(string[] roles) =>

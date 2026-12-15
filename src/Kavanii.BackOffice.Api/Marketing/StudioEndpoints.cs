@@ -110,6 +110,7 @@ public static partial class MarketingEndpoints
 
         view.MapGet("/studio/items", StudioItems);
         view.MapGet("/studio/items/{id:guid}", StudioItemDetail);
+        view.MapGet("/studio/items/{id:guid}/schema", StudioItemSchema);
         manage.MapPut("/studio/items/{id:guid}", UpdateStudioItem);
         manage.MapPut("/studio/items/{id:guid}/image", SetStudioItemImage);
         manage.MapPost("/studio/items/{id:guid}/regenerate", RegenerateStudioItem);
@@ -124,6 +125,7 @@ public static partial class MarketingEndpoints
 
         view.MapGet("/studio/settings", GetStudioSettings);
         manage.MapPut("/studio/settings", UpdateStudioSettings);
+        MapRankingEndpoints(view, manage);
     }
 
     // ================= Campaign briefs =================
@@ -506,16 +508,20 @@ public static partial class MarketingEndpoints
 
     /// <summary>AI copy for one channel. <paramref name="extraBrief"/> adds to the brief (a blog post's topic).</summary>
     internal static async Task<(AiCopy? Copy, AiResult? Failure)> WriteCopyAsync(IAiClient ai, MarketingProgram p,
-        string channel, StudioSettings settings, CancellationToken ct, string? extraBrief = null)
+        string channel, StudioSettings settings, CancellationToken ct, string? extraBrief = null,
+        IReadOnlyList<LinkCandidate>? links = null)
     {
+        // SEO articles: related pages on our own site to link to (also filled into the internal links list).
+        var linkBrief = channel == StudioChannels.SeoArticle && links is { Count: > 0 } ? InternalLinkRules.Brief(links) : "";
         var system = StudioSystem(settings.Brand) + "Channel: " + StudioRules.ChannelGuidance(channel) +
                      " Answer with one JSON object only, with these keys: headline, body, shortBody, hashtags (array of " +
                      "strings), cta, targetKeyword, pageTitle, metaDescription, headings (array of strings), " +
                      "internalLinks (array of strings). Use null for keys that don't apply to this channel.";
         var result = await ai.CompleteAsync(new AiRequest(AiPurposes.MarketingStudio, system,
-            [new AiMessage("user", BriefFacts(p) + extraBrief)], MaxTokens: 3000), ct);
+            [new AiMessage("user", BriefFacts(p) + extraBrief + linkBrief)], MaxTokens: 3000), ct);
         if (!result.Ok) return (null, result);
         var copy = ParseCopy(result.Text, p.Name);
+        if (linkBrief.Length > 0) copy = copy with { InternalLinks = InternalLinkRules.Format(links!) };
         return (copy with { Body = StudioRules.WithDisclaimer(copy.Body, channel, settings) }, null);
     }
 
@@ -637,7 +643,7 @@ public static partial class MarketingEndpoints
     /// </summary>
     private static async Task<IResult> CreatePackage(Guid id, PackageRequest? request, ClaimsPrincipal user,
         BackOfficeDbContext db, ICampaignGate gate, IAiClient ai, IImageGenerator images, AuditLog audit,
-        TimeProvider clock, CancellationToken ct)
+        IConfiguration config, TimeProvider clock, CancellationToken ct)
     {
         var verdict = await gate.CheckAsync(id, null, ct);
         if (!verdict.Allowed) return ProgramCampaignGate.Refusal(verdict);
@@ -701,7 +707,10 @@ public static partial class MarketingEndpoints
                     "AI isn't set up on this server, so it can't write the copy. Choose an approach where you write the copy yourself."));
             foreach (var channel in channels)
             {
-                var (copy, failure) = await WriteCopyAsync(ai, p, channel, settings, ct);
+                var links = channel == StudioChannels.SeoArticle
+                    ? await InternalLinkRules.PickAsync(db, WebsiteSettings.From(config), $"{p.Name} {p.Offer} {p.Objective}", null, null, ct)
+                    : null;
+                var (copy, failure) = await WriteCopyAsync(ai, p, channel, settings, ct, links: links);
                 if (failure is not null) return AiUnavailable(failure);
                 copies[channel] = copy!;
             }
@@ -969,6 +978,25 @@ public static partial class MarketingEndpoints
         };
     }
 
+    /// <summary>The structured data (JSON-LD) a website article or page would publish with, and any problems with it. Read-only.</summary>
+    private static async Task<IResult> StudioItemSchema(Guid id, BackOfficeDbContext db, IConfiguration config,
+        TimeProvider clock, CancellationToken ct)
+    {
+        var item = await db.Set<StudioItem>().AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (item is null) return NotFound("content");
+        if (!WebsitePublishing.IsWebsiteChannel(item.Channel)) return Results.Ok(new { applies = false });
+        var program = await db.Set<MarketingProgram>().AsNoTracking().FirstAsync(p => p.Id == item.ProgramId, ct);
+        var doc = await WebsitePublishing.StudioDocumentAsync(db, item, program, clock.GetUtcNow().UtcDateTime, ct);
+        var result = WebsiteSchema.Generate(doc, WebsiteSettings.From(config));
+        return Results.Ok(new
+        {
+            applies = true, enabled = result.Enabled, valid = result.Enabled && result.Problems.Count == 0,
+            problems = result.Problems,
+            json = result.Json is null ? null : System.Text.Json.JsonSerializer.Serialize(
+                System.Text.Json.Nodes.JsonNode.Parse(result.Json), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }),
+        });
+    }
+
     private static async Task<IResult> StudioItemDetail(Guid id, ClaimsPrincipal user, BackOfficeDbContext db, CancellationToken ct)
     {
         var item = await db.Set<StudioItem>().AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
@@ -1087,7 +1115,7 @@ public static partial class MarketingEndpoints
 
     /// <summary>A new AI version keeping the image, landing link and tracking. Refused for copy people wrote themselves.</summary>
     private static async Task<IResult> RegenerateStudioItem(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,
-        ICampaignGate gate, IAiClient ai, AuditLog audit, TimeProvider clock, CancellationToken ct)
+        ICampaignGate gate, IAiClient ai, IConfiguration config, AuditLog audit, TimeProvider clock, CancellationToken ct)
     {
         var (item, p, problem) = await EditableItemAsync(db, id, ct);
         if (problem is not null) return problem;
@@ -1103,7 +1131,11 @@ public static partial class MarketingEndpoints
             return Problem(StatusCodes.Status409Conflict,
                 $"This blog post has been written again {BlogRules.MaxRewrites} times already. Edit it yourself, or reject it.");
         var settings = await StudioSettingsAsync(db, ct);
-        var (copy, failure) = await WriteCopyAsync(ai, p, item.Channel, settings, ct, blogBrief);
+        var links = item.Channel == StudioChannels.SeoArticle
+            ? await InternalLinkRules.PickAsync(db, WebsiteSettings.From(config),
+                $"{item.TargetKeyword} {item.Headline} {BlogTopicLine(blogBrief)}", item.TargetKeyword, item.PublishedUrl, ct)
+            : null;
+        var (copy, failure) = await WriteCopyAsync(ai, p, item.Channel, settings, ct, blogBrief, links);
         if (failure is not null) return AiUnavailable(failure);
         ApplyCopy(item, copy!);
         var now = Now(clock);
@@ -1113,6 +1145,9 @@ public static partial class MarketingEndpoints
         await audit.WriteStaffAsync(user, StudioAuditActions.Studio, $"content {item.Id}", AuditStatus.Success, $"regenerate v{item.Version}");
         return Results.Ok(await StudioItemDetailAsync(db, item, user, ct));
     }
+
+    private static string? BlogTopicLine(string? brief) =>
+        (brief ?? "").Split((char)10).FirstOrDefault(l => l.StartsWith("Topic: "));
 
     /// <summary>AI suggestions for copy people wrote themselves. The copy itself never changes.</summary>
     private static async Task<IResult> SuggestStudioItem(Guid id, ClaimsPrincipal user, BackOfficeDbContext db,

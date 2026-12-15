@@ -2,8 +2,10 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { errorMessage, formatDate, formatDay, isAdminLike, type Me } from '../api';
 import { FilterChips, useInlineConfirm } from './coreUi';
+import { RepurposePanel } from './marketingCalendar';
 import { getOwners, type Connections } from './marketingApi';
 import { MediaPicker } from './marketingMedia';
+import { RankingCheckCard } from './marketingRanking';
 import { EmptyState, ErrorText, Icon, Skeleton, useDebounced, useLoad } from './marketingShared';
 import {
   checkDraft,
@@ -16,6 +18,7 @@ import {
   getProgram,
   getPrograms,
   getStudioItem,
+  getStudioItemSchema,
   getStudioItems,
   getStudioSettings,
   itemStatusLabels,
@@ -1876,6 +1879,40 @@ function localInput(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** The JSON-LD that goes out with a website article or page, read-only, with any problems found. */
+function StructuredDataCard({ id, version }: { id: string; version: string }) {
+  const { data, error } = useLoad(() => getStudioItemSchema(id), [id, version]);
+  return (
+    <div className="card">
+      <h3 className="st-card-title">Structured data</h3>
+      {error && <ErrorText error={error} />}
+      {!data && !error && <Skeleton />}
+      {data && !data.enabled && (
+        <p className="muted small">
+          Structured data is switched off (Admin → Settings → Website). Pages are published without it.
+        </p>
+      )}
+      {data?.enabled && data.valid && (
+        <p className="muted small">
+          Valid. This is published with the page as <code>schema</code> in its front matter, for the website to print in
+          the page head. Dates are set when it’s published.
+        </p>
+      )}
+      {data?.enabled && !data.valid && (
+        <div className="notice warn small">
+          <p>The page will be published without structured data until this is fixed:</p>
+          <ul>
+            {(data.problems ?? []).map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data?.json && <pre className="st-pre small">{data.json}</pre>}
+    </div>
+  );
+}
+
 function StudioItemView({ id, manage }: { id: string; manage: boolean }) {
   const { data, setData, error } = useLoad(() => getStudioItem(id), [id]);
   const [edit, setEdit] = useState<ItemFields | null>(null);
@@ -2089,6 +2126,7 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
             <ChecksList checks={data.checks} />
             <p className="muted small">Errors block approval and queueing; warnings are advice.</p>
           </div>
+          <RankingCheckCard itemId={id} manage={manage} editable={editable} version={i.version} />
           <div className="card">
             <h3 className="st-card-title">Content</h3>
             {i.status === 'approved' && editable && (
@@ -2267,6 +2305,10 @@ This is a simulation: the outbound event (schedule, mode, graphic and tracked li
               </div>
             )}
           </div>
+          {i.publishesToWebsite && <StructuredDataCard id={id} version={`${i.version}-${i.publishedUtc ?? ''}`} />}
+          {i.channel === 'seo-article' && (i.status === 'approved' || i.status === 'queued') && (
+            <RepurposePanel itemId={id} manage={manage} />
+          )}
           <div className="card">
             <h3 className="st-card-title">History</h3>
             <ol className="st-history">

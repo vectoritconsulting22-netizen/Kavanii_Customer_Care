@@ -26,19 +26,29 @@ public static partial class WebsitePublishing
         return new WebsiteImage(image.Data, ext, image.AltText);
     }
 
+    /// <summary>The website file for a studio item (also what the "Structured data" card previews).</summary>
+    public static async Task<WebsiteDocument> StudioDocumentAsync(BackOfficeDbContext db, StudioItem item, MarketingProgram program,
+        DateTime now, CancellationToken ct)
+    {
+        var body = (item.Body ?? item.ShortBody ?? "").Trim();
+        if (StudioRules.TrackedLink(item, program) is { } link)
+            body += $"\n\n[{item.Cta ?? program.CallToAction ?? "Find out more"}]({link})";
+        var brand = await BrandRules.LoadAsync(db, ct);
+        return new WebsiteDocument(
+            item.Channel == StudioChannels.LandingPage ? WebsiteDocumentKinds.Page : WebsiteDocumentKinds.Blog,
+            item.PageTitle ?? item.Headline ?? program.Name, item.MetaDescription, item.TargetKeyword, body, now, "Kavanii",
+            await ImageAsync(db, item.ImageId, ct), item.Headline ?? item.PageTitle,
+            new WebsiteSchemaInfo(string.IsNullOrWhiteSpace(brand.ProductName) ? "Kavanii" : brand.ProductName.Trim(),
+                string.IsNullOrWhiteSpace(brand.WebsiteUrl) ? null : brand.WebsiteUrl.Trim(), brand.Summary));
+    }
+
     /// <summary>Publishes a studio item now. Records where it went, or why it failed (and rethrows).</summary>
     public static async Task<WebsitePublishResult> PublishStudioItemAsync(BackOfficeDbContext db, WebsitePublisher publisher,
         WebsiteSettings settings, StudioItem item, MarketingProgram program, DateTime now, CancellationToken ct)
     {
         if (await Automation.StoppedAsync(db, AutomationStops.Publishing, ct) is { } stopped)
             throw new WebsitePublishException(stopped);
-        var body = (item.Body ?? item.ShortBody ?? "").Trim();
-        if (StudioRules.TrackedLink(item, program) is { } link)
-            body += $"\n\n[{item.Cta ?? program.CallToAction ?? "Find out more"}]({link})";
-        var doc = new WebsiteDocument(
-            item.Channel == StudioChannels.LandingPage ? WebsiteDocumentKinds.Page : WebsiteDocumentKinds.Blog,
-            item.PageTitle ?? item.Headline ?? program.Name, item.MetaDescription, item.TargetKeyword, body, now, "Kavanii",
-            await ImageAsync(db, item.ImageId, ct), item.Headline ?? item.PageTitle);
+        var doc = await StudioDocumentAsync(db, item, program, now, ct);
         try
         {
             var result = await publisher.PublishAsync(settings, doc, ct);

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { errorMessage, type Me } from '../api';
 import { connections, canManageMarketing, canManageMarketingTab, runDaily, type Connections } from './marketingApi';
 import { AutomationTab, CommandTab, UsageTab } from './marketingCommand';
-import { CampaignsTab, ContentTab } from './marketingContent';
+import { ContentTab } from './marketingContent';
+import { FormsTab } from './marketingForms';
 import { BlogTab } from './marketingBlog';
+import { CalendarTab } from './marketingCalendar';
 import { AdsTab, AnalyticsTab, CompetitorsTab, VisibilityTab } from './marketingInsights';
 import { SeoAgentTab } from './marketingSeo';
 import { LeadsTab, ResearchTab } from './marketingLeads';
@@ -13,6 +15,7 @@ import { MediaTab } from './marketingMedia';
 import { BoardTab, ProgramsTab } from './marketingStudio';
 import { ProspectsTab } from './marketingProspects';
 import { EngageTab } from './marketingEngage';
+import { JourneysTab } from './marketingJourneys';
 import { ResultsTab } from './marketingResults';
 import { TargetTab } from './marketingTarget';
 import { SalesCallsTab } from './marketingSalesCalls';
@@ -31,7 +34,7 @@ import './marketing.css';
 
 /**
  * One Marketing area (see marketingAreas): its heading, its own tabs and the tab's screen. Addresses are
- * #/marketing/<tab>[/...]: leads, prospects, research, programs, board, content, media, engage, campaigns (email sends),
+ * #/marketing/<tab>[/...]: leads, prospects, research, programs, board, content, media, engage,
  * seo, visibility, competitors, results, analytics and ads.
  */
 export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
@@ -112,8 +115,10 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'board' && <BoardTab manage={manage} rest={[id, ...more].filter(Boolean)} />}
           {tab === 'media' && <MediaTab manage={manage} />}
           {tab === 'blog' && <BlogTab />}
-          {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
+          {tab === 'calendar' && <CalendarTab manage={manage} />}
+          {tab === 'forms' && <FormsTab manage={manage} id={id} />}
           {tab === 'engage' && <EngageTab manage={manage} sub={id} id={extra} />}
+          {tab === 'journeys' && <JourneysTab manage={manage} id={id} />}
           {tab === 'dashboard' && <DashboardTab />}
           {tab === 'results' && <ResultsTab manage={manage} />}
           {tab === 'target' && <TargetTab manage={manage} />}

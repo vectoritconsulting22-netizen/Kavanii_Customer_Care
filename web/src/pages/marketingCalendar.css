@@ -1,0 +1,140 @@
+/* Campaigns & content → Calendar (marketingCalendar.tsx). Grid only, no calendar library. */
+.cal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cal-bar h3 {
+  margin: 0;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.cal-head {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted, #667);
+}
+
+.cal-day {
+  min-height: 6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.25rem;
+  min-width: 0;
+}
+
+.cal-grid.week .cal-day {
+  min-height: 14rem;
+}
+
+.cal-day.outside {
+  opacity: 0.55;
+}
+
+.cal-day.today {
+  border-color: var(--accent, #5b47b8);
+  box-shadow: 0 0 0 1px var(--accent, #5b47b8);
+}
+
+.cal-day.droppable {
+  border-style: dashed;
+}
+
+.cal-date {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+}
+
+.cal-day ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cal-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.25rem 0.375rem;
+  border-left: 4px solid var(--border);
+  border-radius: 0.25rem;
+  background: var(--surface-2, rgba(128, 128, 160, 0.08));
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.cal-entry.movable {
+  cursor: grab;
+}
+
+.cal-entry-top {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cal-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cal-entry.ch-linkedin {
+  border-left-color: #0a66c2;
+}
+.cal-entry.ch-facebook {
+  border-left-color: #3b5bdb;
+}
+.cal-entry.ch-instagram {
+  border-left-color: #c2255c;
+}
+.cal-entry.ch-seo-article {
+  border-left-color: #2b8a3e;
+}
+.cal-entry.ch-email,
+.cal-entry.ch-sms {
+  border-left-color: #e8590c;
+}
+.cal-entry.ch-landing-page,
+.cal-entry.ch-ads {
+  border-left-color: #868e96;
+}
+.cal-entry.ch-campaign-start,
+.cal-entry.ch-campaign-end,
+.cal-entry.ch-ab-test {
+  border-left-color: #7048e8;
+}
+
+.cal-move {
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (max-width: 720px) {
+  .cal-grid {
+    grid-template-columns: 1fr;
+  }
+  .cal-head {
+    display: none;
+  }
+  .cal-day.outside {
+    display: none;
+  }
+}

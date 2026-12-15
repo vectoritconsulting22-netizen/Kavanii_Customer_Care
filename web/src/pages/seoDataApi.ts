@@ -57,6 +57,8 @@ export interface SeoData {
   status: string;
   budgetUsd: number;
   spentUsd: number;
+  /** Monthly limit and spend for each DataForSEO feature. */
+  features: { key: string; label: string; limitUsd: number | null; spentUsd: number }[];
   rankChecks: number;
   maxRankChecks: number;
   rankNote: string;
