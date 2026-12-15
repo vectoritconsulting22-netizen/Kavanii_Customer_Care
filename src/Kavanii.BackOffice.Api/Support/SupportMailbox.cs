@@ -346,8 +346,9 @@ public static class SupportMailboxReader
                         if (result.Threaded) threaded++;
                         else created++;
                         await audit.WriteAsync(AuditActorTypes.System, "mailbox", "Support mailbox", SupportAuditActions.EmailIn,
-                            result.Number ?? settings.Address!, AuditStatus.Success,
-                            result.Threaded ? "Added to the ticket." : "New ticket.");
+                            result.Number ?? (result.LeadId is { } lead ? $"lead {lead}" : settings.Address!), AuditStatus.Success,
+                            result.LeadId is not null ? EmailInboundEndpoints.CalendlyLeadNote
+                                : result.Threaded ? "Added to the ticket." : "New ticket.");
                     }
                 }
                 else skipped++;

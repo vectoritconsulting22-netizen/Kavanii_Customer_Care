@@ -4,6 +4,7 @@ using System.Text.Json;
 using Kavanii.BackOffice.Api.Audit;
 using Kavanii.BackOffice.Api.Billing;
 using Kavanii.BackOffice.Api.Data;
+using Kavanii.BackOffice.Api.Marketing;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -18,7 +19,8 @@ namespace Kavanii.BackOffice.Api.Support;
 public sealed record InboundEmail(string? From, string? FromName, string? To, string? Subject, string? Text, string? Html,
     string? MessageId, string? InReplyTo, List<AttachmentInput>? Attachments, bool? Authenticated = null, bool? Bulk = null);
 
-public sealed record InboundEmailResult(Guid? TicketId, string? Number, bool Threaded, bool Duplicate);
+/// <summary><see cref="LeadId"/>: the email was from Calendly and was recorded on a lead instead of a ticket.</summary>
+public sealed record InboundEmailResult(Guid? TicketId, string? Number, bool Threaded, bool Duplicate, Guid? LeadId = null);
 
 /// <summary>
 /// POST /webhooks/email. Provider-agnostic: anything that can post the JSON in contract 6.5 with the shared key. Replies
@@ -32,6 +34,7 @@ public static class EmailInboundEndpoints
     public const string KeyHeader = "X-Email-Key";
     public const int BodyLimit = 45 * 1024 * 1024;
     public const int MaxText = 20_000;
+    public const string CalendlyLeadNote = "A Calendly email: recorded on a lead, not a ticket.";
 
     public static void MapEmailInbound(this IEndpointRouteBuilder app)
     {
@@ -92,8 +95,10 @@ public static class EmailInboundEndpoints
 
         var result = await ProcessAsync(email, from, desk, ct);
         await audit.WriteAsync(AuditActorTypes.System, "email", "Email in", SupportAuditActions.EmailIn,
-            result.Number ?? "POST /webhooks/email", result.Duplicate ? "duplicate" : AuditStatus.Success,
-            result.Duplicate ? "Already received." : result.Threaded ? "Added to the ticket." : "New ticket.");
+            result.Number ?? (result.LeadId is { } lead ? $"lead {lead}" : "POST /webhooks/email"),
+            result.Duplicate ? "duplicate" : AuditStatus.Success,
+            result.Duplicate ? "Already received." : result.LeadId is not null ? CalendlyLeadNote
+                : result.Threaded ? "Added to the ticket." : "New ticket.");
         return Results.Ok(result);
     }
 
@@ -119,6 +124,14 @@ public static class EmailInboundEndpoints
         if (text.Length == 0) text = SupportText.FromHtml(email.Html);
         if (text.Length == 0) text = "(The email had no text.)";
         if (text.Length > MaxText) text = text[..MaxText] + "\n\n(The rest of the email was cut.)";
+
+        // A Calendly booking, move or cancellation is about a sales lead, not a support request. Only when the provider
+        // vouched for the sender, so a faked "Calendly" email can't write into the pipeline. A customer's booking, one that can't be read, or a
+        // cancellation with no lead to cancel on, stays a ticket.
+        if (email.Authenticated == true && CalendlyEmails.IsFromCalendly(from) &&
+            CalendlyEmails.Parse(email.Subject, text) is { } booking &&
+            await MarketingEndpoints.RecordCalendlyEmailAsync(db, desk.Audit, booking, desk.Now, ct) is { } lead)
+            return new InboundEmailResult(null, null, false, false, lead.Id);
 
         var files = new List<CheckedFile>();
         var leftOut = 0;
