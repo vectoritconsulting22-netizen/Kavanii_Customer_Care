@@ -52,6 +52,7 @@ export const marketingAreas: MarketingArea[] = [
     tabs: [
       { id: 'today', label: 'Today' },
       { id: 'leads', label: 'Leads' },
+      { id: 'forms', label: 'Forms' },
       { id: 'prospects', label: 'Prospects' },
       { id: 'research', label: 'Market research' },
       { id: 'sales-calls', label: 'AI sales calls' },
@@ -78,11 +79,10 @@ export const marketingAreas: MarketingArea[] = [
     id: 'outreach',
     label: 'Email, SMS & reviews',
     icon: 'send',
-    purpose: 'Reach people who agreed to hear from us: audiences, sequences, journeys, email sends, SMS and review requests.',
+    purpose: 'Reach people who agreed to hear from us: audiences, sequences, journeys, SMS and review requests.',
     tabs: [
       { id: 'engage', label: 'Engage' },
       { id: 'journeys', label: 'Journeys' },
-      { id: 'campaigns', label: 'Email sends' },
       { id: 'mailchimp', label: 'Mailchimp' },
       { id: 'review-history', label: 'Review history' },
     ],

@@ -147,6 +147,7 @@ public static class EngageSetup
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
         }));
         services.AddHostedService<EngageJobsService>();
+        services.AddHostedService<WeeklyReportService>();
         return services;
     }
 }

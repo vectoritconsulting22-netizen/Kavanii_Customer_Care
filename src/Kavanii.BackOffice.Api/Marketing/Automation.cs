@@ -99,6 +99,14 @@ public sealed class AutomationSettings
     /// <summary>Where job failure alerts are emailed (empty: only shown in the Back Office).</summary>
     public string? AlertEmail { get; set; }
 
+    /// <summary>Who gets the weekly growth report: addresses separated by commas or new lines. Empty: owners, admins and the marketing manager.</summary>
+    public string? WeeklyReportRecipients { get; set; }
+
+    /// <summary>The Monday (Sydney, yyyy-MM-dd) of the week the report was last sent for. Stops a second send in the same week.</summary>
+    public string? WeeklyReportLastWeek { get; set; }
+
+    public DateTime? WeeklyReportSentUtc { get; set; }
+
     public string? UpdatedBy { get; set; }
     public DateTime? UpdatedUtc { get; set; }
 
@@ -140,6 +148,8 @@ public sealed class AutomationSettingsConfiguration : IEntityTypeConfiguration<A
         e.Property(x => x.SocialPublishingMode).HasMaxLength(20).IsRequired().HasDefaultValue(AutomationModes.Approval);
         e.Property(x => x.AdsMode).HasMaxLength(20).IsRequired().HasDefaultValue(AutomationModes.Approval);
         e.Property(x => x.AlertEmail).HasMaxLength(254);
+        e.Property(x => x.WeeklyReportRecipients).HasMaxLength(2000);
+        e.Property(x => x.WeeklyReportLastWeek).HasMaxLength(10);
         e.Property(x => x.UpdatedBy).HasMaxLength(200);
     }
 }
@@ -180,8 +190,9 @@ public static class JobNames
     public const string RetentionSignals = "retention-signals";
     public const string WebsiteVisits = "website-visits";
     public const string ChatIntelligence = "chat-intelligence";
+    public const string WeeklyReport = "weekly-report";
     public static readonly string[] All =
-        [MarketingUpkeep, SeoAgent, CustomerHealth, Engage, RevenueSnapshot, RetentionSignals, WebsiteVisits, ChatIntelligence];
+        [MarketingUpkeep, SeoAgent, CustomerHealth, Engage, RevenueSnapshot, RetentionSignals, WebsiteVisits, ChatIntelligence, WeeklyReport];
 
     public static string Label(string job) => job switch
     {
@@ -193,6 +204,7 @@ public static class JobNames
         RetentionSignals => "Retention risk scores (nightly)",
         WebsiteVisits => "Website visit totals and retention (nightly)",
         ChatIntelligence => "Website chat summaries and hot-lead alerts (every 15 minutes)",
+        WeeklyReport => "Weekly growth report (Monday 8 am Sydney)",
         _ => job,
     };
 }
@@ -345,6 +357,7 @@ public static class JobRunner
             Describe(await sp.GetRequiredService<Retention.RetentionSignalService>().RunAsync(readUsage: true, ct)),
         JobNames.WebsiteVisits => async (sp, ct) => Describe(await sp.GetRequiredService<Visitors.VisitorJobs>().RunAsync(ct)),
         JobNames.ChatIntelligence => async (sp, ct) => Describe(await sp.GetRequiredService<Visitors.ChatInsightsJob>().RunAsync(ct)),
+        JobNames.WeeklyReport => async (sp, ct) => await WeeklyReport.RunDueAsync(sp, ct),
         _ => null,
     };
 
@@ -377,6 +390,7 @@ public static partial class MarketingEndpoints
         view.MapGet("/automation", GetAutomation);
         manage.MapPut("/automation", UpdateAutomation);
         manage.MapPost("/automation/jobs/{job}/run", RunJobNow);
+        MapWeeklyReportEndpoints(view, manage);
     }
 
     private static async Task<IResult> GetAutomation(ClaimsPrincipal user, BackOfficeDbContext db, TimeProvider clock,
