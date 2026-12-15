@@ -13,6 +13,7 @@ import { MediaTab } from './marketingMedia';
 import { BoardTab, ProgramsTab } from './marketingStudio';
 import { ProspectsTab } from './marketingProspects';
 import { EngageTab } from './marketingEngage';
+import { JourneysTab } from './marketingJourneys';
 import { ResultsTab } from './marketingResults';
 import { TargetTab } from './marketingTarget';
 import { SalesCallsTab } from './marketingSalesCalls';
@@ -114,6 +115,7 @@ export function MarketingPage({ me, subPath }: { me: Me; subPath: string }) {
           {tab === 'blog' && <BlogTab />}
           {tab === 'campaigns' && <CampaignsTab conn={conn} manage={manage} id={id} />}
           {tab === 'engage' && <EngageTab manage={manage} sub={id} id={extra} />}
+          {tab === 'journeys' && <JourneysTab manage={manage} id={id} />}
           {tab === 'dashboard' && <DashboardTab />}
           {tab === 'results' && <ResultsTab manage={manage} />}
           {tab === 'target' && <TargetTab manage={manage} />}

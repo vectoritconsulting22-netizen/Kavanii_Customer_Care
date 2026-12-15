@@ -1,0 +1,128 @@
+/* Marketing: Journeys. Uses the Kavanii tokens in styles.css. */
+
+.jr-h3,
+.jr-h4 {
+  margin: 0 0 0.5rem;
+  color: var(--heading);
+}
+
+.jr-h3 {
+  font-size: 1.125rem;
+}
+
+.jr-h4 {
+  font-size: 1rem;
+}
+
+.jr-starter-list,
+.jr-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.jr-starter-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.jr-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.jr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.jr-depth-1 {
+  margin-left: 1.5rem;
+}
+.jr-depth-2 {
+  margin-left: 3rem;
+}
+.jr-depth-3 {
+  margin-left: 4.5rem;
+}
+.jr-depth-4 {
+  margin-left: 6rem;
+}
+.jr-depth-5 {
+  margin-left: 7.5rem;
+}
+.jr-depth-6 {
+  margin-left: 9rem;
+}
+
+.jr-via {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, var(--text));
+}
+
+.jr-kind {
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.jr-counts {
+  margin-left: auto;
+  color: var(--muted, var(--text));
+}
+
+.jr-path {
+  margin: 0.5rem 0 0.5rem 1rem;
+  padding-left: 1rem;
+}
+
+.jr-people summary {
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.jr-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.jr-step {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.jr-step-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.jr-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}

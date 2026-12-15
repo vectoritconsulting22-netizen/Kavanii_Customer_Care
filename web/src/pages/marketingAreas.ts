@@ -77,9 +77,10 @@ export const marketingAreas: MarketingArea[] = [
     id: 'outreach',
     label: 'Email, SMS & reviews',
     icon: 'send',
-    purpose: 'Reach people who agreed to hear from us: audiences, sequences, email sends, SMS and review requests.',
+    purpose: 'Reach people who agreed to hear from us: audiences, sequences, journeys, email sends, SMS and review requests.',
     tabs: [
       { id: 'engage', label: 'Engage' },
+      { id: 'journeys', label: 'Journeys' },
       { id: 'campaigns', label: 'Email sends' },
       { id: 'mailchimp', label: 'Mailchimp' },
       { id: 'review-history', label: 'Review history' },

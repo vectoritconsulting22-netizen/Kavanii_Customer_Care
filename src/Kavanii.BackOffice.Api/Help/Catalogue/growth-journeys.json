@@ -1,0 +1,202 @@
+{
+  "area": "Growth: journeys",
+  "screens": [
+    {
+      "route": "marketing/journeys",
+      "label": "Journeys",
+      "purpose": "Branching flows of email, SMS and staff tasks, mostly for trials. People join when a trigger fits, move step by step, and leave if they unsubscribe or become a customer. Sequences are separate and unchanged.",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "guides": [
+        "journeys-start-trial",
+        "journeys-build",
+        "journeys-read-flow",
+        "journeys-change-running",
+        "journeys-remove-person"
+      ]
+    }
+  ],
+  "guides": [
+    {
+      "key": "journeys-start-trial",
+      "title": "Start a trial journey from a starter",
+      "screen": "marketing/journeys",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Add \"Trial: activation\" or \"Trial: expiring\", approve the wording, then start it.",
+      "steps": [
+        "Open **Journeys**.",
+        "Under **Starter journeys for trials**, select **Add Trial: activation** (or **Add Trial: expiring**). It opens as a draft.",
+        "Select **Content** in the main menu and have a second person approve each email and text the journey uses. Check the links first.",
+        "Back on the journey, fix anything listed under **Fix before starting**.",
+        "Select **Start**."
+      ],
+      "tips": [
+        "Nothing sends while the journey is a draft or its wording is not approved.",
+        "A journey tied to a campaign only runs while that campaign is approved and not paused.",
+        "If automation for email sequences is set to Advisory, journeys do not send either."
+      ],
+      "faqs": [
+        {
+          "q": "When do texts go out?",
+          "a": "Only between 8am and 8pm Sydney time, and only to people who agreed to texts. Outside those hours the person waits until 8am."
+        }
+      ],
+      "questions": [
+        "how do i start a trial journey",
+        "set up trial emails and sms"
+      ],
+      "keywords": [
+        "journey",
+        "trial",
+        "activation",
+        "expiring"
+      ],
+      "related": [
+        "journeys-build",
+        "journeys-read-flow"
+      ]
+    },
+    {
+      "key": "journeys-build",
+      "title": "Build a journey",
+      "screen": "marketing/journeys",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Choose who joins, then add steps and say which step comes next.",
+      "steps": [
+        "Open **Journeys** and select **New journey**.",
+        "Enter a **Name** and choose **Starts when**: a trial stage, a lead status or a tag.",
+        "Under **Steps**, choose the **First step**, then **Add a step** for each email, text, task, wait or if / else.",
+        "For each step, choose **Then go to**. An if / else asks for a yes step and a no step. **Wait until** asks for what it waits for and where to go if it times out.",
+        "Finish every path with an **End** step, then select **Create journey**."
+      ],
+      "tips": [
+        "You can branch on clicks, opens, lead status, onboarding progress, recent use of Kavanii, or a tag. Opens use a tracking image that some mail apps trigger without a read, so clicks are more reliable.",
+        "Onboarding and recent use come from the trial data synced from Kavanii. With no data, the answer is no.",
+        "A loop must contain a wait, and every path must reach an End."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i make a branching journey",
+        "if clicked then send"
+      ],
+      "keywords": [
+        "journey",
+        "branch",
+        "if else",
+        "wait until"
+      ],
+      "related": [
+        "journeys-read-flow",
+        "journeys-change-running"
+      ]
+    },
+    {
+      "key": "journeys-read-flow",
+      "title": "Read a journey's flow and see where people are",
+      "screen": "marketing/journeys",
+      "permissions": [
+        "marketing.marketing:view"
+      ],
+      "starter": false,
+      "summary": "The flow lists each step with how many have passed and how many are waiting.",
+      "steps": [
+        "Open **Journeys** and select a journey.",
+        "Read **Flow**. Branches are indented under **Yes** and **No**. Each step shows passed and waiting counts.",
+        "Under **People**, open a person to see the path they took and why they left, if they did."
+      ],
+      "tips": [
+        "A person marked as held is waiting for a reason shown beside them, such as the emergency stop, SMS hours, or content that is not approved."
+      ],
+      "faqs": [],
+      "questions": [
+        "where is this person in the journey",
+        "why did someone leave a journey"
+      ],
+      "keywords": [
+        "journey",
+        "path",
+        "counts"
+      ],
+      "related": [
+        "journeys-remove-person"
+      ]
+    },
+    {
+      "key": "journeys-change-running",
+      "title": "Change a journey that people have joined",
+      "screen": "marketing/journeys",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Steps lock once anyone joins. Pause it, or copy it to a new version and edit the copy.",
+      "steps": [
+        "Open the journey and select **Pause** to stop it moving people on.",
+        "Select **Copy to new version**. The copy is a draft with the same steps.",
+        "Select **Edit steps** on the copy, make your changes and **Save journey**.",
+        "Start the new version when it is ready."
+      ],
+      "tips": [
+        "People already in the old version stay in it. The new version enrols only people who have not been in that journey."
+      ],
+      "faqs": [],
+      "questions": [
+        "why cant i edit this journey"
+      ],
+      "keywords": [
+        "journey",
+        "locked",
+        "version",
+        "copy"
+      ],
+      "related": [
+        "journeys-build"
+      ]
+    },
+    {
+      "key": "journeys-remove-person",
+      "title": "Take someone out of a journey",
+      "screen": "marketing/journeys",
+      "permissions": [
+        "marketing.marketing:edit"
+      ],
+      "starter": false,
+      "summary": "Remove a person by hand. People also leave on their own.",
+      "steps": [
+        "Open the journey and find the person under **People**.",
+        "Open their row and select **Remove from journey**, then confirm."
+      ],
+      "tips": [
+        "People leave on their own when they unsubscribe, lose consent, are marked do not contact, or become a paying customer."
+      ],
+      "faqs": [],
+      "questions": [
+        "remove someone from a journey",
+        "stop messages to one person"
+      ],
+      "keywords": [
+        "journey",
+        "remove",
+        "exit"
+      ],
+      "related": [
+        "journeys-read-flow"
+      ]
+    }
+  ],
+  "terms": [
+    {
+      "term": "Journey",
+      "meaning": "A flow of email, SMS and staff task steps with waits and if / else branches. Unlike a sequence, it can take different paths for different people.",
+      "screen": "marketing/journeys"
+    }
+  ],
+  "notAvailable": []
+}

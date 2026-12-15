@@ -20,6 +20,7 @@ public static class EngageJobs
         await using var scope = services.CreateAsyncScope();
         var sp = scope.ServiceProvider;
         var result = await RunSequencesAsync(sp, ct);
+        await JourneyEngine.RunAsync(sp, ct); // journeys: branching email, SMS and task flows
         var reviews = await ReviewsJobs.RefreshIfDueAsync(sp, ct);
         await BlogRunner.RunAsync(sp, ct); // the blog schedule: drafts, reminders, missed slots, posts due
         await WebsitePublishing.PublishDueAsync(sp, ct); // scheduled blog posts and landing pages
