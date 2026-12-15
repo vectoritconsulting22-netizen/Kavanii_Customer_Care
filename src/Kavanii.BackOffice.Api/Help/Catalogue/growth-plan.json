@@ -37,7 +37,8 @@
         "grow-emergency-stop",
         "grow-automation-mode",
         "grow-run-job",
-        "grow-alert-email"
+        "grow-alert-email",
+        "grow-weekly-report"
       ]
     },
     {

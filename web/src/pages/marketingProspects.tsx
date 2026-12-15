@@ -59,7 +59,7 @@ export function ProspectsTab({ conn, manage }: { conn: Connections; manage: bool
           title="No campaigns yet"
           text="Prospects always belong to a campaign. Create a campaign first, then come back to research practices for it."
           action={
-            <a className="gx-empty-link" href="#/marketing/campaigns">
+            <a className="gx-empty-link" href="#/marketing/programs">
               Go to Campaigns
             </a>
           }
