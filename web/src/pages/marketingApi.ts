@@ -304,6 +304,8 @@ export const getLead = (id: string) => api<LeadDetail>(`${base}/leads/${id}`);
 export const createLead = (input: LeadInput) => api<LeadDetail>(`${base}/leads`, { method: 'POST', body: input });
 export const updateLead = (id: string, input: LeadInput) =>
   api<LeadDetail>(`${base}/leads/${id}`, { method: 'PUT', body: input });
+/** Deletes a lead for good (marketing.leads:delete, Platform owner by default). Do-not-contact leads are kept. */
+export const deleteLead = (id: string) => api<void>(`${base}/leads/${id}`, { method: 'DELETE' });
 export const setLeadStatus = (id: string, status: LeadStatus, lostReason?: LostReason, lostNote?: string) =>
   api<LeadDetail>(`${base}/leads/${id}/status`, { method: 'POST', body: { status, lostReason, lostNote } });
 export const scheduleDemo = (id: string, at: string, note?: string) =>
