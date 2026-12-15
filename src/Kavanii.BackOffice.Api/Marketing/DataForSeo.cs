@@ -22,13 +22,22 @@ public sealed class DataForSeoSettings
     public const int LocationCode = 2036;
 
     public const string LanguageCode = "en";
-    public const decimal DefaultBudgetUsd = 20m;
-    public const int DefaultMaxRankChecks = 600;
+    public const decimal DefaultBudgetUsd = 60m;
+    public const int DefaultMaxRankChecks = 1500;
 
     public string? Login { get; init; }
     public string? Password { get; init; }
     public decimal MonthlyBudgetUsd { get; init; } = DefaultBudgetUsd;
     public int MaxRankChecksPerMonth { get; init; } = DefaultMaxRankChecks;
+
+    /// <summary>Configured monthly limits by feature key (US$). Missing keys use <see cref="DataForSeoFeatures.DefaultLimitUsd"/>.</summary>
+    public IReadOnlyDictionary<string, decimal> FeatureLimitsUsd { get; init; } = new Dictionary<string, decimal>();
+
+    /// <summary>This feature's monthly limit in US$ (the setting, else the default). Null for a feature we don't know: only the overall budget applies.</summary>
+    public decimal? LimitUsd(string feature) =>
+        FeatureLimitsUsd.TryGetValue(feature, out var v) ? v : DataForSeoFeatures.DefaultLimitUsd(feature);
+
+    public static string LimitKey(string feature) => "DataForSeo:Limit:" + feature;
 
     /// <summary>For Usage and cost: Australian dollars per US dollar. Without it the line shows DataForSEO's US$ charge only.</summary>
     public decimal? AudPerUsd { get; init; }
@@ -50,11 +59,58 @@ public sealed class DataForSeoSettings
             MonthlyBudgetUsd = Math.Clamp(D(V(c, "DataForSeo:MonthlyBudgetUsd")) ?? DefaultBudgetUsd, 0, 10_000),
             MaxRankChecksPerMonth = Math.Clamp(int.TryParse(V(c, "DataForSeo:MaxRankChecksPerMonth"), out var n) ? n : DefaultMaxRankChecks, 0, 100_000),
             AudPerUsd = D(V(c, "DataForSeo:AudPerUsd")) is > 0 and var r ? r : null,
+            FeatureLimitsUsd = DataForSeoFeatures.All
+                .Select(f => (f, v: D(V(c, LimitKey(f)))))
+                .Where(x => x.v is not null)
+                .ToDictionary(x => x.f, x => Math.Clamp(x.v!.Value, 0, 10_000)),
         };
     }
 }
 
-public sealed class DataForSeoException(string message) : Exception(message);
+/// <summary>LimitReached is true when a monthly budget or per-feature limit stopped the call (nothing was sent).</summary>
+public sealed class DataForSeoException(string message, bool limitReached = false) : Exception(message)
+{
+    public bool LimitReached => limitReached;
+}
+
+/// <summary>
+/// The features DataForSEO spend is split into, each with its own monthly limit (US$). Pass the key to
+/// <see cref="DataForSeoClient.PostAsync"/> to check the limit before a call and charge the call to the feature.
+/// </summary>
+public static class DataForSeoFeatures
+{
+    public const string RankTracking = "rank-tracking";
+    public const string KeywordData = "keyword-data";
+
+    /// <summary>SERP analysis for blog drafts.</summary>
+    public const string SerpAnalysis = "serp-analysis";
+
+    public const string AiOverview = "ai-overview";
+    public const string Backlinks = "backlinks";
+
+    public static readonly string[] All = [RankTracking, KeywordData, SerpAnalysis, AiOverview, Backlinks];
+
+    public static string Label(string feature) => feature switch
+    {
+        RankTracking => "Rank tracking",
+        KeywordData => "Keyword data",
+        SerpAnalysis => "SERP analysis for drafts",
+        AiOverview => "AI Overview tracking",
+        Backlinks => "Backlinks",
+        _ => feature,
+    };
+
+    /// <summary>Defaults add up to the default monthly budget of US$60.</summary>
+    public static decimal? DefaultLimitUsd(string feature) => feature switch
+    {
+        RankTracking => 25m,
+        KeywordData => 10m,
+        SerpAnalysis => 10m,
+        AiOverview => 10m,
+        Backlinks => 5m,
+        _ => null,
+    };
+}
 
 // ---------- Entities ----------
 
@@ -67,6 +123,9 @@ public sealed class SeoDataCall
     public bool Ok { get; set; }
     public string? Error { get; set; }
     public DateTime Utc { get; set; }
+
+    /// <summary>The <see cref="DataForSeoFeatures"/> key the call was charged to; null for older calls and the login test.</summary>
+    public string? Feature { get; set; }
 }
 
 /// <summary>Keyword volume, CPC, competition, difficulty and intent for Australia, from DataForSEO.</summary>
@@ -153,6 +212,7 @@ public sealed class SeoDataConfiguration :
         e.Property(x => x.Endpoint).HasMaxLength(120).IsRequired();
         e.Property(x => x.CostUsd).HasPrecision(12, 6);
         e.Property(x => x.Error).HasMaxLength(500);
+        e.Property(x => x.Feature).HasMaxLength(40);
         e.HasIndex(x => x.Utc);
     }
 
@@ -210,7 +270,7 @@ public sealed record GapDomain(string Domain, IReadOnlyList<string> LinksTo, int
 /// Calls DataForSEO (Basic auth). Each call is logged with its cost and refused once the month's budget is spent.
 /// Response shape: {status_code, status_message, tasks:[{status_code, status_message, cost, result:[...]}]}; 20000 is OK.
 /// </summary>
-public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration config, BackOfficeDbContext db, TimeProvider clock)
+public sealed partial class DataForSeoClient(IHttpClientFactory http, IConfiguration config, BackOfficeDbContext db, TimeProvider clock)
 {
     public const string HttpClientName = "dataforseo";
 
@@ -226,6 +286,34 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
         return (await db.Set<SeoDataCall>().AsNoTracking().Where(c => c.Utc >= from).Select(c => c.CostUsd).ToListAsync(ct)).Sum();
     }
 
+    /// <summary>This month's DataForSEO charges for one feature (US$).</summary>
+    public async Task<decimal> FeatureSpentThisMonthUsdAsync(string feature, CancellationToken ct)
+    {
+        var from = MonthStart(Now);
+        return (await db.Set<SeoDataCall>().AsNoTracking().Where(c => c.Utc >= from && c.Feature == feature).Select(c => c.CostUsd)
+            .ToListAsync(ct)).Sum();
+    }
+
+    /// <summary>US$ left this month for a feature: its limit less what it has spent, and never more than the overall budget has left.</summary>
+    public async Task<decimal> FeatureRemainingUsdAsync(string feature, CancellationToken ct)
+    {
+        var s = Settings;
+        var overall = s.MonthlyBudgetUsd - await SpentThisMonthUsdAsync(ct);
+        var own = s.LimitUsd(feature) is { } limit ? limit - await FeatureSpentThisMonthUsdAsync(feature, ct) : decimal.MaxValue;
+        return Math.Max(0, Math.Min(overall, own));
+    }
+
+    /// <summary>True when the feature can make another call: connected, under the overall budget and under its own monthly limit.</summary>
+    public async Task<bool> CanSpendAsync(string feature, CancellationToken ct) =>
+        Settings.Connected && await FeatureRemainingUsdAsync(feature, ct) > 0;
+
+    /// <summary>
+    /// The generic call for any feature: checks the overall budget and the feature's monthly limit, sends the request through the
+    /// "dataforseo" HttpClient, logs it and charges it to <paramref name="feature"/>. Returns the task's result array.
+    /// </summary>
+    public Task<List<JsonNode?>> PostAsync(string path, JsonArray body, string feature, CancellationToken ct) =>
+        SendAsync(path, body, ct, feature: feature);
+
     /// <summary>Checks the login and returns the account balance in US$ (GET appendix/user_data).</summary>
     public async Task<decimal?> TestAsync(CancellationToken ct)
     {
@@ -238,7 +326,7 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
     {
         var body = Task(new JsonObject { ["keywords"] = Array(keywords) });
         var list = new List<KeywordVolume>();
-        foreach (var node in await SendAsync("keywords_data/google_ads/search_volume/live", body, ct))
+        foreach (var node in await SendAsync("keywords_data/google_ads/search_volume/live", body, ct, feature: DataForSeoFeatures.KeywordData))
         {
             if (node is not JsonObject o || Str(o["keyword"]) is not { } kw) continue;
             var monthly = new List<(string, int)>();
@@ -256,7 +344,7 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
     {
         var body = Task(new JsonObject { ["keywords"] = Array(keywords) });
         var map = new Dictionary<string, int>();
-        foreach (var item in Items(await SendAsync("dataforseo_labs/google/bulk_keyword_difficulty/live", body, ct)))
+        foreach (var item in Items(await SendAsync("dataforseo_labs/google/bulk_keyword_difficulty/live", body, ct, feature: DataForSeoFeatures.KeywordData)))
             if (Str(item["keyword"]) is { } kw && Int(item["keyword_difficulty"]) is { } d)
                 map[kw.ToLowerInvariant()] = d;
         return map;
@@ -266,16 +354,16 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
     {
         var body = new JsonArray(new JsonObject { ["keywords"] = Array(keywords), ["language_code"] = DataForSeoSettings.LanguageCode });
         var map = new Dictionary<string, string>();
-        foreach (var item in Items(await SendAsync("dataforseo_labs/google/search_intent/live", body, ct)))
+        foreach (var item in Items(await SendAsync("dataforseo_labs/google/search_intent/live", body, ct, feature: DataForSeoFeatures.KeywordData)))
             if (Str(item["keyword"]) is { } kw && item["keyword_intent"] is JsonObject ki && Str(ki["label"]) is { } label)
                 map[kw.ToLowerInvariant()] = label.ToLowerInvariant();
         return map;
     }
 
-    public async Task<SerpResult> SerpAsync(string keyword, string device, CancellationToken ct)
+    public async Task<SerpResult> SerpAsync(string keyword, string device, CancellationToken ct, string feature = DataForSeoFeatures.RankTracking)
     {
         var body = Task(new JsonObject { ["keyword"] = keyword, ["device"] = device, ["depth"] = 100 });
-        var result = (await SendAsync("serp/google/organic/live/advanced", body, ct)).OfType<JsonObject>().FirstOrDefault();
+        var result = (await SendAsync("serp/google/organic/live/advanced", body, ct, feature: feature)).OfType<JsonObject>().FirstOrDefault();
         var features = new SortedSet<string>();
         var organic = new List<SerpOrganic>();
         if (result?["item_types"] is JsonArray types)
@@ -296,7 +384,7 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
     {
         var body = Task(new JsonObject { ["target"] = domain, ["limit"] = Math.Clamp(limit, 1, 1000) });
         var list = new List<RankedKeyword>();
-        foreach (var item in Items(await SendAsync("dataforseo_labs/google/ranked_keywords/live", body, ct)))
+        foreach (var item in Items(await SendAsync("dataforseo_labs/google/ranked_keywords/live", body, ct, feature: DataForSeoFeatures.KeywordData)))
         {
             var kd = item["keyword_data"] as JsonObject;
             var kw = Str(kd?["keyword"]);
@@ -320,7 +408,7 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
             ["targets"] = targets, ["exclude_targets"] = new JsonArray(ourDomain), ["limit"] = Math.Clamp(limit, 1, 1000),
         });
         var list = new List<GapDomain>();
-        foreach (var item in Items(await SendAsync("backlinks/domain_intersection/live", body, ct)))
+        foreach (var item in Items(await SendAsync("backlinks/domain_intersection/live", body, ct, feature: DataForSeoFeatures.Backlinks)))
         {
             if (item["domain_intersection"] is not JsonObject inter) continue;
             string? domain = null;
@@ -354,19 +442,23 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
     private static IEnumerable<JsonObject> Items(IEnumerable<JsonNode?> result) =>
         result.OfType<JsonObject>().SelectMany(r => r["items"] is JsonArray a ? a.OfType<JsonObject>() : []);
 
-    private async Task<List<JsonNode?>> SendAsync(string path, JsonArray? body, CancellationToken ct, bool checkBudget = true)
+    private async Task<List<JsonNode?>> SendAsync(string path, JsonArray? body, CancellationToken ct, bool checkBudget = true,
+        string? feature = null)
     {
         var s = Settings;
         if (!s.Connected) throw new NotConnectedException(s.Status);
         if (checkBudget && await SpentThisMonthUsdAsync(ct) >= s.MonthlyBudgetUsd)
-            throw new DataForSeoException($"This month's DataForSEO budget (US${s.MonthlyBudgetUsd:0.##}) is used up. Raise it in Settings or wait for next month.");
+            throw new DataForSeoException($"This month's DataForSEO budget (US${s.MonthlyBudgetUsd:0.##}) is used up. Raise it in Settings or wait for next month.", true);
+        if (checkBudget && feature is not null && s.LimitUsd(feature) is { } limit &&
+            await FeatureSpentThisMonthUsdAsync(feature, ct) >= limit)
+            throw new DataForSeoException($"This month's limit for {DataForSeoFeatures.Label(feature).ToLowerInvariant()} (US${limit:0.##}) is used up. Raise it in Settings or wait for next month.", true);
 
         using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, DataForSeoSettings.BaseUrl + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.Login}:{s.Password}")));
         if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 
-        var call = new SeoDataCall { Endpoint = path.Length > 120 ? path[..120] : path, Utc = Now };
+        var call = new SeoDataCall { Endpoint = path.Length > 120 ? path[..120] : path, Utc = Now, Feature = feature };
         try
         {
             using var response = await http.CreateClient(HttpClientName).SendAsync(request, ct);

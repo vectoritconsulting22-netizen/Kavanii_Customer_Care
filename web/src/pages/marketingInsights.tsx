@@ -1,6 +1,7 @@
 // Competitors, SEO (Search Console and tracked keywords), GA4, Google Ads and AI search visibility.
 import { useRef, useState, type FormEvent } from 'react';
 import './marketingVisibility.css';
+import { GoogleAiPanel } from './visibilityGoogle';
 import { errorMessage, formatDate, formatDay } from '../api';
 import { Markdown } from './knowledgeMarkdown';
 import {
@@ -911,8 +912,9 @@ export function VisibilityTab({ conn, manage }: { conn: Connections; manage: boo
         <div>
           <h2 id="mkt-vis">AI search visibility</h2>
           <p>
-            Does Kavanii come up when people ask AI assistants? Track the questions, ask them in each assistant, and
-            paste the answers here. The Back Office never calls AI search engines itself.
+            Does Kavanii come up when people ask AI assistants? Track the questions. Google's AI answers are checked
+            automatically when DataForSEO is connected. For ChatGPT, Perplexity and the rest, ask them yourself and
+            paste the answers here: the Back Office never asks those or shows them as search results.
           </p>
         </div>
       </div>
@@ -937,6 +939,8 @@ export function VisibilityTab({ conn, manage }: { conn: Connections; manage: boo
           </li>
         </ul>
       )}
+
+      <GoogleAiPanel manage={manage} />
 
       <ol className="vis-how">
         <li>

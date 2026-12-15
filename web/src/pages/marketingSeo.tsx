@@ -1,6 +1,7 @@
 // The SEO agent (advise-only): overview and switches, site audits and findings, drafted page changes to review and
 // export, keyword ideas, backlinks and registered sites. Nothing here publishes to a website.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { BacklinkIndexPanel } from './backlinkIndex';
 import { errorMessage, formatDate } from '../api';
 import { FilterChips, SearchBox } from './coreUi';
 import type { Connections } from './marketingApi';
@@ -1856,6 +1857,7 @@ function BacklinksPanel({ data, manage }: PanelProps) {
           </>
         )}
       </div>
+      <BacklinkIndexPanel siteId={siteId} manage={manage} />
       <ErrorText error={error ?? list.error} />
       {message && (
         <p className="notice" role="status">
