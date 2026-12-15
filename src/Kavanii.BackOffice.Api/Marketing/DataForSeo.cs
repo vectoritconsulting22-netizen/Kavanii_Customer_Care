@@ -272,9 +272,9 @@ public sealed class DataForSeoClient(IHttpClientFactory http, IConfiguration con
         return map;
     }
 
-    public async Task<SerpResult> SerpAsync(string keyword, string device, CancellationToken ct)
+    public async Task<SerpResult> SerpAsync(string keyword, string device, CancellationToken ct, int depth = 100)
     {
-        var body = Task(new JsonObject { ["keyword"] = keyword, ["device"] = device, ["depth"] = 100 });
+        var body = Task(new JsonObject { ["keyword"] = keyword, ["device"] = device, ["depth"] = depth });
         var result = (await SendAsync("serp/google/organic/live/advanced", body, ct)).OfType<JsonObject>().FirstOrDefault();
         var features = new SortedSet<string>();
         var organic = new List<SerpOrganic>();

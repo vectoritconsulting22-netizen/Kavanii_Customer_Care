@@ -73,6 +73,7 @@ export interface BlogSlot {
     publishError: string | null;
     approvedByName: string | null;
     scheduledUtc: string | null;
+    ranking: { score: number; comparisonUsed: boolean; stale: boolean } | null;
   } | null;
 }
 

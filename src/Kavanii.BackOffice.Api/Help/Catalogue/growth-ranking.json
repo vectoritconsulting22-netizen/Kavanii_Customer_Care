@@ -1,0 +1,90 @@
+{
+  "area": "Growth: ranking check and internal links",
+  "screens": [],
+  "guides": [
+    {
+      "key": "reach-ranking-check",
+      "title": "Check whether a draft can rank",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "Compare an SEO article or landing page with the pages that already rank for its keyword, and get a score out of 100 with fixes. It is advice only and never stops approval.",
+      "steps": [
+        "Open an SEO article or landing page from **Content board**.",
+        "In **Ranking check**, make sure the target keyword is filled in. On a landing page you can type one in the box.",
+        "Select **Run ranking check**.",
+        "Read the score, then the **Fixes**. Each one says why it matters.",
+        "Edit the draft, save, and run the check again to see the score change."
+      ],
+      "tips": [
+        "With DataForSEO connected, the check reads the top 10 Google Australia results and compares length, topics and FAQ. Without it, only the draft's own on-page checks run and the page says so.",
+        "The comparison for a keyword is kept for 7 days, so checking an edited draft does not use DataForSEO again.",
+        "Blog schedule drafts are checked automatically when DataForSEO is connected. The score shows beside each post on **Blog schedule**.",
+        "Each comparison uses a little of the monthly DataForSEO budget. A monthly limit on comparisons also applies."
+      ],
+      "faqs": [
+        {
+          "q": "Does a low score stop me approving?",
+          "a": "No. The score is advice. Approval depends on the Checks list and a second person."
+        },
+        {
+          "q": "Why is there no comparison with other pages?",
+          "a": "DataForSEO is not connected, this month's budget or comparison limit is used up, or too few of the top pages could be read. The note on the check says which."
+        }
+      ],
+      "questions": [
+        "how do i check if my blog post will rank",
+        "what is the ranking check",
+        "why is my ranking score low"
+      ],
+      "keywords": [
+        "ranking check",
+        "seo score",
+        "top 10",
+        "competitors",
+        "dataforseo"
+      ],
+      "related": [
+        "reach-internal-links",
+        "reach-board-review-approve"
+      ]
+    },
+    {
+      "key": "reach-internal-links",
+      "title": "Internal links in new articles",
+      "screen": "marketing/board",
+      "permissions": [
+        "marketing.marketing:edit",
+        "marketing.content:edit"
+      ],
+      "starter": false,
+      "summary": "When AI writes an SEO article it is given two or three related pages on our site to link to, and the item page suggests older pages that should link back.",
+      "steps": [
+        "Open an SEO article from **Content board**.",
+        "Under **Internal links**, check the pages the article links to. Aim for at least two.",
+        "Under **Older pages that should link here**, note the suggested pages and anchor text.",
+        "Add those links on the website yourself. Nothing here changes the website."
+      ],
+      "tips": [
+        "Pages come from published articles, the keyword register, the website's blog list and the last site audit. Only real pages are suggested.",
+        "A warning shows in **Checks** when an article has fewer than two internal links. It does not block approval."
+      ],
+      "faqs": [],
+      "questions": [
+        "how do i add internal links",
+        "which pages should link to my new post"
+      ],
+      "keywords": [
+        "internal links",
+        "link back",
+        "anchor text"
+      ],
+      "related": [
+        "reach-ranking-check"
+      ]
+    }
+  ]
+}

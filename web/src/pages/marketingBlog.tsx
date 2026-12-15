@@ -2,6 +2,7 @@
 // person, and published to the website at their slot.
 import { useState, type FormEvent } from "react";
 import { errorMessage } from "../api";
+import { RankingScore } from "./marketingRanking";
 import {
   addBlogTopic,
   dayLabels,
@@ -325,6 +326,17 @@ function SlotRow({
         )}
         {slot.missed && slot.movedToSlotId && (
           <span className="muted small"> Moved to the next free slot.</span>
+        )}
+        {slot.item?.ranking && (
+          <>
+            {" "}
+            <a href={`#/marketing/board/${slot.item.id}`} title="Ranking check: advice only">
+              <RankingScore
+                score={slot.item.ranking.score}
+                comparisonUsed={slot.item.ranking.comparisonUsed}
+              />
+            </a>
+          </>
         )}
         {slot.item?.publishedUrl && (
           <>

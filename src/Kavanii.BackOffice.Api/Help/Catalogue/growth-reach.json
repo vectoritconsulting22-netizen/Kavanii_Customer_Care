@@ -29,7 +29,9 @@
         "reach-board-edit-piece",
         "reach-board-schedule-queue",
         "reach-board-post-by-hand",
-        "reach-board-find-content"
+        "reach-board-find-content",
+        "reach-ranking-check",
+        "reach-internal-links"
       ]
     },
     {
@@ -485,7 +487,8 @@
         "reach-blog-setup",
         "reach-blog-topics",
         "reach-blog-approve",
-        "reach-blog-slots"
+        "reach-blog-slots",
+        "reach-ranking-check"
       ]
     }
   ],

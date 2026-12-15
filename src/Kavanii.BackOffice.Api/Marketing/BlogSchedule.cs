@@ -492,9 +492,11 @@ public static class BlogRunner
         var program = await db.Set<MarketingProgram>().AsNoTracking().FirstAsync(p => p.Id == s.ProgramId, ct);
         var settings = await MarketingEndpoints.StudioSettingsAsync(db, ct);
         var avoid = (await BlogRules.ExistingAsync(db, topic.Id, ct)).Select(e => e.Title).ToList();
+        var links = await InternalLinkRules.PickAsync(db, WebsiteSettings.From(sp.GetRequiredService<IConfiguration>()),
+            $"{topic.Title} {topic.Keyword}", topic.Keyword, null, ct);
         slot.Attempts++;
         var (copy, failure) = await MarketingEndpoints.WriteCopyAsync(sp.GetRequiredService<IAiClient>(), program,
-            StudioChannels.SeoArticle, settings, ct, BlogRules.Brief(topic, avoid));
+            StudioChannels.SeoArticle, settings, ct, BlogRules.Brief(topic, avoid), links);
         if (failure is not null)
         {
             var r = Fail("The AI couldn't write it: " + (failure.Error ?? "no answer") + (slot.Attempts < BlogRules.MaxAttempts ? " It tries again on the next run." : " Use Draft now to try again."));
@@ -548,6 +550,17 @@ public static class BlogRunner
         await db.SaveChangesAsync(ct);
         await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, null, by, StudioAuditActions.Studio,
             $"content {item.Id}", AuditStatus.Success, $"blog post drafted for {slot.SlotUtc:yyyy-MM-dd HH:mm} UTC: {topic.Title}");
+
+        // The ranking check runs on its own when DataForSEO is connected. It's advice: a failure never stops the draft.
+        try
+        {
+            var ranking = sp.GetRequiredService<RankingAnalyser>();
+            if (ranking.CanCompare) await ranking.RunAsync(item, null, by, auto: true, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            sp.GetRequiredService<ILogger<RankingAnalyser>>().LogWarning(e, "The automatic ranking check for a blog draft failed.");
+        }
         return null;
     }
 
@@ -744,7 +757,7 @@ public static partial class MarketingEndpoints
 
     private const string BlogAudit = "marketing.blog";
 
-    private static object SlotDto(BlogSlot x, StudioItem? item, BlogTopic? topic, DateTime now, int leadDays)
+    private static object SlotDto(BlogSlot x, StudioItem? item, BlogTopic? topic, DateTime now, int leadDays, DraftRankingCheck? ranking = null)
     {
         string state;
         if (x.Skipped) state = "skipped";
@@ -770,6 +783,7 @@ public static partial class MarketingEndpoints
             {
                 item.Id, item.Status, Title = item.PageTitle ?? item.Headline, item.PublishedUrl, item.PublishError,
                 item.ApprovedByName, item.ScheduledUtc,
+                Ranking = ranking is null ? null : new { ranking.Score, ranking.ComparisonUsed, Stale = ranking.ItemVersion != item.Version },
             },
         };
     }
@@ -799,6 +813,7 @@ public static partial class MarketingEndpoints
             .Where(x => x.SlotUtc > now.AddDays(-28) && x.SlotUtc <= now.AddDays(7 * BlogRules.HorizonWeeks)).OrderBy(x => x.SlotUtc).ToListAsync(ct);
         var itemIds = slots.Where(x => x.ItemId != null).Select(x => x.ItemId!.Value).ToList();
         var items = await db.Set<StudioItem>().AsNoTracking().Where(i => itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+        var rankings = await db.Set<DraftRankingCheck>().AsNoTracking().Where(r => itemIds.Contains(r.ItemId)).ToDictionaryAsync(r => r.ItemId, ct);
         var topicIds = slots.Where(x => x.TopicId != null).Select(x => x.TopicId!.Value).ToList();
         var topics = await db.Set<BlogTopic>().AsNoTracking().Where(t => topicIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct);
         // Preview: the accepted topics in order fill the empty future slots that have no pinned topic.
@@ -809,7 +824,7 @@ public static partial class MarketingEndpoints
             var item = x.ItemId is { } iid ? items.GetValueOrDefault(iid) : null;
             var topic = x.TopicId is { } tid ? topics.GetValueOrDefault(tid) : null;
             var next = topic is null && item is null && !x.Skipped && !x.Missed && x.SlotUtc > now && queue.Count > 0 ? queue.Dequeue() : null;
-            return new { slot = SlotDto(x, item, topic, now, s.LeadDays), nextTopic = next is null ? null : new { next.Id, next.Title, next.Keyword } };
+            return new { slot = SlotDto(x, item, topic, now, s.LeadDays, item is null ? null : rankings.GetValueOrDefault(item.Id)), nextTopic = next is null ? null : new { next.Id, next.Title, next.Keyword } };
         }).ToList();
         return Results.Ok(new
         {

@@ -673,7 +673,7 @@ public sealed class StudioTests(BackOfficeFactory factory) : IClassFixture<BackO
             TargetKeyword = "physio software", PageTitle = "Physio software that keeps clinics running",
             MetaDescription = "How physio software helps with bookings, notes and reminders.",
             Body = "Choosing physio software matters.\n\n## Bookings\n\n" + string.Join(' ', Enumerable.Repeat("word", 320)),
-            InternalLinks = "/features",
+            InternalLinks = "/features" + (char)10 + "/pricing",
         };
         change?.Invoke(i);
         return (p, i);
