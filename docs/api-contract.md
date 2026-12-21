@@ -1,5 +1,6 @@
 # Kavanii ↔ Back Office API contract (v13)
 
+
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
 Neither app reads the other's database.
