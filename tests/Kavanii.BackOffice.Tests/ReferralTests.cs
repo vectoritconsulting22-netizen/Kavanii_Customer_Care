@@ -121,7 +121,12 @@ public sealed class ReferralTests
     [Fact]
     public async Task A_website_sign_up_with_a_code_is_linked_with_a_welcome_discount_and_the_referrer_is_told()
     {
-        using var f = new BackOfficeFactory();
+        // A trial needs Kavanii to confirm the owner's verified mobile (contract 11.3).
+        var kavanii = new StubKavanii();
+        using var f = new BackOfficeFactory { KavaniiHandler = kavanii };
+        f.Settings["Kavanii:BaseUrl"] = "https://kavanii.test/";
+        f.Settings["Kavanii:ClientId"] = "backoffice";
+        f.Settings["Kavanii:ClientSecret"] = "test-only-backoffice-secret";
         var referrer = await Paying(f);
         var code = await CodeOf(f, referrer);
         var website = await f.WebsiteServiceClient();
@@ -137,6 +142,7 @@ public sealed class ReferralTests
             {
                 firstName = "Synthetic", lastName = "Owner", practiceName = "Bayview Physio", email = "owner@bayview.test",
                 planCode = "KAV102", emailConsent = true, referralCode = code,
+                mobileNumber = "+61412345678", mobileVerificationId = kavanii.VerifiedMobile(),
             }),
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));

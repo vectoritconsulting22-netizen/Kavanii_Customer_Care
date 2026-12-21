@@ -44,6 +44,15 @@ public sealed class WebsiteSignup
     /// <summary>The plan chosen on the website (not binding, decision D2).</summary>
     public string? PlanCode { get; set; }
 
+    /// <summary>
+    /// The owner's Australian mobile in +61 form, verified by code on the website (contract 11.3). Kavanii confirmed the
+    /// verification and it was used for this sign-up's practice before the sign-up was saved. Null for older sign-ups.
+    /// </summary>
+    public string? Mobile { get; set; }
+
+    /// <summary>Kavanii's id for that mobile verification, sent again when Kavanii makes the practice.</summary>
+    public Guid? MobileVerificationId { get; set; }
+
     /// <summary>One of <see cref="WebsiteSignupStatuses"/>.</summary>
     public string Status { get; set; } = WebsiteSignupStatuses.Queued;
 
@@ -115,6 +124,8 @@ public sealed class WebsiteSignupConfiguration : IEntityTypeConfiguration<Websit
         e.Property(x => x.PracticeName).HasMaxLength(200).IsRequired();
         e.Property(x => x.Email).HasMaxLength(254).IsRequired();
         e.Property(x => x.PlanCode).HasMaxLength(20);
+        e.Property(x => x.Mobile).HasMaxLength(20);
+        e.HasIndex(x => x.MobileVerificationId).IsUnique().HasFilter("\"MobileVerificationId\" IS NOT NULL");
         e.Property(x => x.Status).HasMaxLength(30).IsRequired();
         e.Property(x => x.LastError).HasMaxLength(500);
         e.Property(x => x.LandingPage).HasMaxLength(500);
@@ -127,18 +138,27 @@ public sealed class WebsiteSignupConfiguration : IEntityTypeConfiguration<Websit
 public sealed record TrialSignupAttribution(string? LandingPage, string? Referrer, string? UtmSource, string? UtmMedium,
     string? UtmCampaign, string? UtmTerm, string? UtmContent);
 
-/// <summary>ReferralCode (optional): the ?ref= code the visitor arrived with. A code that can't be used is ignored.</summary>
+/// <summary>
+/// ReferralCode (optional): the ?ref= code the visitor arrived with. A code that can't be used is ignored. MobileNumber and
+/// MobileVerificationId (required, contract 11.3): the owner's mobile and the id Kavanii gave when its code was verified.
+/// </summary>
 public sealed record TrialSignupRequest(string? FirstName, string? LastName, string? PracticeName, string? Email,
-    string? PlanCode, bool? EmailConsent, TrialSignupAttribution? Attribution, string? ReferralCode = null);
+    string? PlanCode, bool? EmailConsent, TrialSignupAttribution? Attribution, string? ReferralCode = null,
+    string? MobileNumber = null, Guid? MobileVerificationId = null);
 
 public sealed record TrialEmailCheckRequest(string? Email);
+
+/// <summary>Contract 11.3. ClientIp: the visitor's address as the website saw it, for Kavanii's per-address limits.</summary>
+public sealed record TrialMobileSendRequest(string? MobileNumber, string? ClientIp);
+
+public sealed record TrialMobileVerifyRequest(Guid? VerificationId, string? MobileNumber, string? Otp);
 
 public sealed record TrialSignupAnswer(Guid SignupId, string Status, string Email, int TrialDays);
 
 public sealed record WebsiteSignupRow(Guid Id, DateTime CreatedUtc, string PracticeName, string Name, string Email,
     string? PlanCode, string? PlanName, string Status, string StatusLabel, int Attempts, string? LastError,
     DateTime? CreatedInKavaniiUtc, DateTime? FirstReminderUtc, DateTime? SecondReminderUtc, DateTime? ActivatedUtc,
-    Guid AccountId, string? AccountStatus, Guid? LeadId, string? UtmSource, string? UtmCampaign);
+    Guid AccountId, string? AccountStatus, Guid? LeadId, string? UtmSource, string? UtmCampaign, string? Mobile = null);
 
 public sealed record WebsiteSignupResult(int Sent, int Created, int Failed, int Reminded);
 
@@ -165,6 +185,8 @@ public static partial class WebsiteSignupEndpoints
         var website = app.MapGroup("/api/v1/trials").WithTags("Service API: website")
             .RequireAuthorization(Policies.TrialsCreate);
         website.MapPost("/email-check", EmailCheck);
+        website.MapPost("/mobile/send-otp", SendMobileOtp);
+        website.MapPost("/mobile/verify-otp", VerifyMobileOtp);
         website.MapPost("", StartTrial);
 
         var view = app.MapGroup("/api/trials/signups").WithTags("Trials").RequireAuthorization(Perms.Policy(Perms.TrialsView));
@@ -215,6 +237,30 @@ public static partial class WebsiteSignupEndpoints
         }
     }
 
+    /// <summary>Contract 11.3: has Kavanii text a code to the mobile (through its Burst SMS account). Kavanii's answer, passed on.</summary>
+    private static Task<IResult> SendMobileOtp(TrialMobileSendRequest? r, KavaniiServiceClient kavanii, ILoggerFactory logs, CancellationToken ct) =>
+        Relay(kavanii, logs, () => kavanii.SendRegistrationOtpAsync(Cut(r?.MobileNumber, 40), Cut(r?.ClientIp, 45), ct));
+
+    /// <summary>Contract 11.3: has Kavanii check the code. Kavanii's answer, passed on.</summary>
+    private static Task<IResult> VerifyMobileOtp(TrialMobileVerifyRequest? r, KavaniiServiceClient kavanii, ILoggerFactory logs, CancellationToken ct) =>
+        Relay(kavanii, logs, () => kavanii.VerifyRegistrationOtpAsync(r?.VerificationId ?? Guid.Empty, Cut(r?.MobileNumber, 40), Cut(r?.Otp, 12), ct));
+
+    private static async Task<IResult> Relay(KavaniiServiceClient kavanii, ILoggerFactory logs, Func<Task<KavaniiRelayResult>> call)
+    {
+        if (!kavanii.IsConfigured)
+            return Error(503, "otp_unavailable", "We can't send a code right now. Please try again later.");
+        try
+        {
+            var answer = await call();
+            return Results.Json(answer.Body, statusCode: (int)answer.Status);
+        }
+        catch (KavaniiServiceException e)
+        {
+            logs.CreateLogger("Kavanii.WebsiteSignup").LogWarning("Mobile code call to Kavanii failed: {Error}", e.Message);
+            return Error(503, "otp_unavailable", "We can't send a code right now. Please try again later.");
+        }
+    }
+
     private static Task<bool> InProgressAsync(BackOfficeDbContext db, string email, CancellationToken ct) =>
         db.Set<WebsiteSignup>().AnyAsync(s => s.Email == email &&
             (s.Status == WebsiteSignupStatuses.Queued || s.Status == WebsiteSignupStatuses.Created ||
@@ -242,6 +288,11 @@ public static partial class WebsiteSignupEndpoints
         if (!SupportText.LooksLikeEmail(email)) return Error(400, "invalid_email", "Enter a valid email address.");
         if (email.Length > MaxEmailLength)
             return Error(400, "email_too_long", $"Use an email address of up to {MaxEmailLength} characters.");
+        // Contract 11.3: a verified mobile is required. What the website says about it isn't trusted: Kavanii checks the
+        // verification record itself when it is used below.
+        var mobileSent = Clean(r.MobileNumber, 40);
+        if (mobileSent is null || r.MobileVerificationId is not Guid verificationId || verificationId == Guid.Empty)
+            return Error(400, "mobile_not_verified", "Please verify your mobile number before starting your trial.");
 
         var trialDays = await TrialRules.TrialDaysAsync(db, ct);
         var same = await db.Set<WebsiteSignup>().AsNoTracking().FirstOrDefaultAsync(s => s.IdempotencyKey == key, ct);
@@ -267,11 +318,41 @@ public static partial class WebsiteSignupEndpoints
         var planCode = Cut(r.PlanCode, 20);
         if (planCode is not null && !await db.Plans.AsNoTracking().AnyAsync(p => p.Code == planCode && p.Active, ct)) planCode = null;
 
+        // Uses the verification for this sign-up's practice, atomically and once, before anything is saved: the same code
+        // can't start a second trial, and an unverified, expired or someone else's verification stops here.
+        var practiceId = Guid.NewGuid();
+        if (!kavanii.IsConfigured)
+            return Error(503, "mobile_verification_unavailable", "We couldn't confirm your mobile number right now. Please try again shortly.");
+        string mobile;
+        try
+        {
+            mobile = await kavanii.ConsumeRegistrationOtpAsync(verificationId, mobileSent, practiceId, ct);
+        }
+        catch (KavaniiServiceException e) when (e.ErrorCode is "mobile_not_verified" or "invalid_mobile" or "verification_expired" or "verification_used")
+        {
+            // The same request twice at once: the other one used the verification and saved the sign-up.
+            var other = await db.Set<WebsiteSignup>().AsNoTracking().FirstOrDefaultAsync(s => s.IdempotencyKey == key, ct);
+            if (other is not null && other.Email == email)
+                return Results.Json(new TrialSignupAnswer(other.Id, other.Status, other.Email, trialDays), statusCode: 202);
+            return e.ErrorCode switch
+            {
+                "invalid_mobile" => Error(400, "invalid_mobile", "Enter a valid Australian mobile number, for example 0412 345 678."),
+                "verification_used" => Error(409, "verification_used", "This mobile verification has already been used. Please verify your mobile again."),
+                "verification_expired" => Error(400, "verification_expired", "Your mobile verification has expired. Please verify your mobile again."),
+                _ => Error(400, "mobile_not_verified", "Please verify your mobile number before starting your trial."),
+            };
+        }
+        catch (KavaniiServiceException e)
+        {
+            logs.CreateLogger("Kavanii.WebsiteSignup").LogWarning("Couldn't confirm a sign-up's mobile with Kavanii: {Error}", e.Message);
+            return Error(503, "mobile_verification_unavailable", "We couldn't confirm your mobile number right now. Please try again shortly.");
+        }
+
         var now = clock.GetUtcNow().UtcDateTime;
         var name = $"{first} {last}";
         var account = new BillingAccount
         {
-            PracticeId = Guid.NewGuid(),
+            PracticeId = practiceId,
             PracticeName = practice,
             Status = BillingStatuses.PendingActivation,
             Places = 1,
@@ -295,6 +376,8 @@ public static partial class WebsiteSignupEndpoints
             PracticeName = practice,
             Email = email,
             PlanCode = planCode,
+            Mobile = mobile,
+            MobileVerificationId = verificationId,
             NextAttemptUtc = now,
             LandingPage = Cut(a?.LandingPage, 500),
             UtmSource = Cut(a?.UtmSource, 100),
@@ -308,7 +391,8 @@ public static partial class WebsiteSignupEndpoints
         db.Set<CustomerContact>().Add(new CustomerContact
         {
             AccountId = account.Id, Name = name, Email = email, Role = ContactRoles.Owner, IsPrimary = true,
-            Notes = "From the website trial sign-up.", CreatedUtc = now, UpdatedUtc = now,
+            Phone = mobile, PhoneDigits = PhoneNumbers.Normalise(mobile),
+            Notes = "From the website trial sign-up (mobile verified by SMS code).", CreatedUtc = now, UpdatedUtc = now,
         });
         db.Set<WebsiteSignup>().Add(signup);
         try
@@ -376,7 +460,7 @@ public static partial class WebsiteSignupEndpoints
             items = rows.Select(s => new WebsiteSignupRow(s.Id, s.CreatedUtc, s.PracticeName, $"{s.FirstName} {s.LastName}", s.Email,
                 s.PlanCode, s.PlanCode is { } c ? plans.GetValueOrDefault(c) : null, s.Status, WebsiteSignupStatuses.Label(s.Status),
                 s.Attempts, s.LastError, s.CreatedInKavaniiUtc, s.FirstReminderUtc, s.SecondReminderUtc, s.ActivatedUtc,
-                s.AccountId, accounts.GetValueOrDefault(s.AccountId), s.LeadId, s.UtmSource, s.UtmCampaign)).ToList(),
+                s.AccountId, accounts.GetValueOrDefault(s.AccountId), s.LeadId, s.UtmSource, s.UtmCampaign, s.Mobile)).ToList(),
         });
     }
 
@@ -448,7 +532,7 @@ public sealed class WebsiteSignupSender(BackOfficeDbContext db, KavaniiServiceCl
         {
             var account = await db.BillingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == s.AccountId, ct);
             var result = await kavanii.CreatePracticeAsync(new KavaniiCreatePracticeRequest(s.PracticeId, s.FirstName,
-                s.LastName, s.PracticeName, s.Email, account?.TrialEndsUtc), ct);
+                s.LastName, s.PracticeName, s.Email, account?.TrialEndsUtc, s.Mobile, s.MobileVerificationId), ct);
             s.Status = WebsiteSignupStatuses.Created;
             s.CreatedInKavaniiUtc ??= now;
             s.NextAttemptUtc = null;

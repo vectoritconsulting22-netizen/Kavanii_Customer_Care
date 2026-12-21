@@ -32,9 +32,16 @@ public sealed record KavaniiPracticePage(int Page, int PageSize, int Total, IRea
 
 public sealed record KavaniiOwner(string Name, string Email);
 
-/// <summary>A website trial sign-up for Kavanii to create (contract 11.2). The Back Office chooses the practice id.</summary>
+/// <summary>
+/// A website trial sign-up for Kavanii to create (contract 11.2). The Back Office chooses the practice id. MobileNumber and
+/// MobileVerificationId (contract 11.3): the owner's verified mobile, already used for this practice; Kavanii saves it as the
+/// practice's mobile.
+/// </summary>
 public sealed record KavaniiCreatePracticeRequest(Guid PracticeId, string FirstName, string LastName, string PracticeName,
-    string Email, DateTime? TrialEndsAt);
+    string Email, DateTime? TrialEndsAt, string? MobileNumber = null, Guid? MobileVerificationId = null);
+
+/// <summary>Kavanii's answer to a contract 11.3 call, passed on as it came: the status and the JSON body.</summary>
+public sealed record KavaniiRelayResult(HttpStatusCode Status, System.Text.Json.JsonElement Body);
 
 public sealed record KavaniiCreatePracticeResult(Guid PracticeId, Guid OwnerUserId, bool Created);
 
@@ -365,6 +372,54 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
         catch (KavaniiServiceException e) when (e.Status == HttpStatusCode.NotFound)
         {
             return null;
+        }
+    }
+
+    /// <summary>Texts a sign-up code to a mobile (contract 11.3, scope <c>practices.write</c>). Kavanii's answer as it came.</summary>
+    public Task<KavaniiRelayResult> SendRegistrationOtpAsync(string? mobileNumber, string? clientIp, CancellationToken ct = default) =>
+        RelayAsync("service/v1/registration/send-otp", new { mobileNumber, clientIp }, ct);
+
+    /// <summary>Checks a sign-up code (contract 11.3, scope <c>practices.write</c>). Kavanii's answer as it came.</summary>
+    public Task<KavaniiRelayResult> VerifyRegistrationOtpAsync(Guid verificationId, string? mobileNumber, string? otp, CancellationToken ct = default) =>
+        RelayAsync("service/v1/registration/verify-otp", new { verificationId, mobileNumber, otp }, ct);
+
+    /// <summary>
+    /// Uses a verified sign-up mobile for the practice, once (contract 11.3, scope <c>practices.write</c>). Answers the number in
+    /// +61 form; a refusal is a <see cref="KavaniiServiceException"/> with Kavanii's code (mobile_not_verified,
+    /// verification_used, verification_expired, invalid_mobile).
+    /// </summary>
+    public async Task<string> ConsumeRegistrationOtpAsync(Guid verificationId, string mobileNumber, Guid practiceId, CancellationToken ct = default) =>
+        (await SendAsync<ConsumeAnswer>(HttpMethod.Post, "service/v1/registration/consume", new { verificationId, mobileNumber, practiceId }, ct))
+        .MobileNumber ?? throw new KavaniiServiceException("Kavanii's answer was missing the mobile number.");
+
+    private sealed record ConsumeAnswer(bool Consumed, string? MobileNumber);
+
+    /// <summary>A POST whose answer, error or not, is handed back whole (with the same token handling as every call).</summary>
+    private async Task<KavaniiRelayResult> RelayAsync(string relativePath, object body, CancellationToken ct)
+    {
+        var uri = Url(relativePath);
+        for (var attempt = 0; ; attempt++)
+        {
+            var token = await GetTokenAsync(forceRefresh: attempt > 0, ct);
+            using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            request.Content = JsonContent.Create(body, body.GetType());
+            using var response = await Send(request, ct);
+            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0) continue; // token may be stale
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new KavaniiServiceException("Kavanii didn't let the Back Office send sign-up codes (token or scope).", response.StatusCode);
+            System.Text.Json.JsonElement json;
+            try
+            {
+                using var doc = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+                json = doc.RootElement.Clone();
+            }
+            catch (System.Text.Json.JsonException e)
+            {
+                throw new KavaniiServiceException($"Kavanii answered with an error ({(int)response.StatusCode}).", response.StatusCode, e);
+            }
+            return new KavaniiRelayResult(response.StatusCode, json);
         }
     }
 

@@ -1,4 +1,4 @@
-# Kavanii ↔ Back Office API contract (v12)
+# Kavanii ↔ Back Office API contract (v13)
 
 The Kavanii Back Office runs Kavanii's own subscription billing (on Stripe) and support desk. It is a separate app with its
 own database. Kavanii (the practice management app) and the Back Office talk to each other only through the APIs below.
@@ -23,6 +23,8 @@ Neither app reads the other's database.
 - v12: the in-app satisfaction rating (section 13; strategy tracking approved 13 Dec 2026). Optional for Kavanii: the
   Back Office's NPS, promoter referral asks and detractor calls start when ratings arrive. The onboarding steps in 7.5
   now also mark a trial "activated" the first time all of them are done.
+- v13: a verified mobile on website trial sign-ups (11.3, 21 Dec 2026). The owner's Australian mobile is verified by an
+  SMS code (sent from Kavanii's own Burst SMS account) before the trial starts, and becomes the practice's mobile.
 
 ## 1. Authentication (both directions, same rules)
 
@@ -796,6 +798,42 @@ exists (a retry). 409 `email_registered`. 400 `invalid_request` or `email_too_lo
 
 `POST {kavanii}/service/v1/practices/{practiceId}/owner-invite` (scope `practices.write`) → 200 `{ "sent", "alreadyActive" }`;
 nothing is sent when the owner has already confirmed. 404 when the practice isn't found.
+
+### 11.3 Verified mobile (v13)
+
+The sign-up form asks for the owner's Australian mobile (Australia only; the website shows no country choice) and texts
+it a 6-digit code before the trial can start. Kavanii sends the text from its own Burst SMS account (`Mfa:Sms:ApiKey`,
+`Mfa:Sms:ApiSecret`, the same as sign-in codes), keeps only a keyed hash of the code, and owns the verification record.
+Numbers are in `+61` form (`+61412345678`); `0412 345 678`, `412345678` and `+61 412 345 678` are all accepted.
+
+Website → Back Office (scope `trials.create`), passed on to Kavanii (scope `practices.write`) with Kavanii's answer as it
+came:
+
+- `POST {backoffice}/api/v1/trials/mobile/send-otp` `{ "mobileNumber", "clientIp" }` → Kavanii
+  `POST /service/v1/registration/send-otp`. 200 `{ "verificationId", "mobileNumber", "maskedMobile", "expiresInSeconds",
+  "resendAfterSeconds" }`. 400 `invalid_mobile`; 429 `otp_cooldown` or `otp_rate_limited` (with `retryAfterSeconds` and a
+  Retry-After header); 503 `otp_unavailable` or `otp_delivery_failed`. A new code cancels the earlier ones for the number.
+- `POST {backoffice}/api/v1/trials/mobile/verify-otp` `{ "verificationId", "mobileNumber", "otp" }` → Kavanii
+  `POST /service/v1/registration/verify-otp`. 200 `{ "verified": true, "verificationId", "mobileNumber" }`. 400
+  `otp_invalid` (with `attemptsLeft`); 410 `otp_expired`; 429 `otp_attempts_exceeded`.
+
+Rules (Kavanii's `RegistrationOtp` settings): a code lasts 5 minutes; a new one can be sent after 60 seconds (kept within 30
+to 60); 5 tries per code; at most 5 codes per number and 20 per visitor address an hour, and 1000 a day in all; a verified
+number can be used for 30 minutes. Codes are single use and never appear in an answer or a log.
+
+`POST {backoffice}/api/v1/trials` (11.1) now requires `mobileNumber` and `mobileVerificationId`. Before saving anything,
+the Back Office uses the verification for the practice id it chose: Kavanii
+`POST /service/v1/registration/consume` `{ "verificationId", "mobileNumber", "practiceId" }` → 200
+`{ "consumed": true, "mobileNumber" }`, atomically and once (the same practice again answers the same). 400
+`mobile_not_verified` or `invalid_mobile`; 409 `verification_used`; 410 `verification_expired`. The Back Office answers the
+website 400 `mobile_not_verified`, `invalid_mobile` or `verification_expired`, 409 `verification_used`, or 503
+`mobile_verification_unavailable` when Kavanii can't be asked. A "verified" flag from the website is never trusted.
+
+The Back Office keeps the number on the sign-up and as the owner contact's phone, and sends it with 11.2:
+`POST /service/v1/practices` takes optional `mobileNumber` and `mobileVerificationId`. When sent, Kavanii checks that this
+practice used that verification for that number (400 `mobile_not_verified` otherwise) and saves the number as the
+practice's mobile (Settings, Business information). `RegistrationOtp:RequiredForPractices` (default false, for sign-ups
+queued before v13) makes them required. Later edits to the practice's mobile are ordinary edits, never marked verified.
 
 ## 12. Referral program (v11)
 

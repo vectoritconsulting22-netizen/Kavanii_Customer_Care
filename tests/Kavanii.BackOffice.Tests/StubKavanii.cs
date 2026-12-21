@@ -181,6 +181,77 @@ public sealed class StubKavanii : HttpMessageHandler
     /// <summary>Practice ids an owner invite was sent again for.</summary>
     public ConcurrentQueue<Guid> OwnerInvites { get; } = new();
 
+    // ---- Contract 11.3: sign-up mobile codes ----
+
+    /// <summary>The code every stub text carries.</summary>
+    public const string StubOtp = "123456";
+
+    public sealed class MobileVerification
+    {
+        public required string Mobile { get; init; }
+        public bool Verified { get; set; }
+        public Guid? ConsumedBy { get; set; }
+    }
+
+    public ConcurrentDictionary<Guid, MobileVerification> MobileVerifications { get; } = new();
+
+    /// <summary>Every send-otp, verify-otp and consume body received, with its path.</summary>
+    public ConcurrentQueue<(string Path, JsonElement Body)> OtpCalls { get; } = new();
+
+    /// <summary>A number already verified (as if the visitor had entered the code), ready for a sign-up.</summary>
+    public Guid VerifiedMobile(string mobile = "+61412345678")
+    {
+        var id = Guid.NewGuid();
+        MobileVerifications[id] = new MobileVerification { Mobile = mobile, Verified = true };
+        return id;
+    }
+
+    private static string? Plus61(string? value)
+    {
+        var d = new string((value ?? "").Where(char.IsDigit).ToArray());
+        if (d.StartsWith('4') && d.Length == 9) d = "61" + d;
+        if (d.StartsWith("04") && d.Length == 10) d = "61" + d[1..];
+        return d.StartsWith("614") && d.Length == 11 ? "+" + d : null;
+    }
+
+    private static HttpResponseMessage Refuse(HttpStatusCode status, string error) =>
+        new(status) { Content = JsonContent.Create(new { error, message = error }) };
+
+    private async Task<HttpResponseMessage?> Otp(HttpRequestMessage request, string path, CancellationToken ct)
+    {
+        if (request.Method != HttpMethod.Post || !path.StartsWith("/service/v1/registration/")) return null;
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(ct);
+        OtpCalls.Enqueue((path, body));
+        var mobile = Plus61(body.TryGetProperty("mobileNumber", out var m) ? m.GetString() : null);
+        if (mobile is null) return Refuse(HttpStatusCode.BadRequest, "invalid_mobile");
+        Guid Id() => body.TryGetProperty("verificationId", out var v) && v.TryGetGuid(out var g) ? g : Guid.Empty;
+        switch (path)
+        {
+            case "/service/v1/registration/send-otp":
+                var id = Guid.NewGuid();
+                MobileVerifications[id] = new MobileVerification { Mobile = mobile };
+                return Json(new { verificationId = id, mobileNumber = mobile, maskedMobile = "•••• ••• " + mobile[^3..], expiresInSeconds = 300, resendAfterSeconds = 60 });
+            case "/service/v1/registration/verify-otp":
+                if (!MobileVerifications.TryGetValue(Id(), out var row) || row.Mobile != mobile) return Refuse(HttpStatusCode.BadRequest, "otp_invalid");
+                if (body.GetProperty("otp").GetString() != StubOtp)
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "otp_invalid", message = "That code isn't right.", attemptsLeft = 4 }) };
+                row.Verified = true;
+                return Json(new { verified = true, verificationId = Id(), mobileNumber = mobile });
+            case "/service/v1/registration/consume":
+                var practiceId = body.GetProperty("practiceId").GetGuid();
+                if (!MobileVerifications.TryGetValue(Id(), out var v) || v.Mobile != mobile || !v.Verified)
+                    return Refuse(HttpStatusCode.BadRequest, "mobile_not_verified");
+                lock (v)
+                {
+                    if (v.ConsumedBy is { } used && used != practiceId) return Refuse(HttpStatusCode.Conflict, "verification_used");
+                    v.ConsumedBy = practiceId;
+                }
+                return Json(new { consumed = true, mobileNumber = mobile });
+            default:
+                return null;
+        }
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -188,6 +259,9 @@ public sealed class StubKavanii : HttpMessageHandler
 
         if (path == "/service/token")
             return Json(new { access_token = "kavanii-token", token_type = "Bearer", expires_in = 900, scope = "practices.read subscriptions.write" });
+
+        if (await Otp(request, path, ct) is { } otpAnswer)
+            return otpAnswer;
 
         if (request.Method == HttpMethod.Post && path == "/service/v1/practices")
         {

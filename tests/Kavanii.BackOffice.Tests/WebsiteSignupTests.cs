@@ -29,9 +29,12 @@ public class WebsiteSignupTests
 
     private static string NewEmail() => $"o-{Guid.NewGuid().ToString("N")[..12]}@example.test";
 
-    private static object Body(string email, string? plan = "KAV102", string practice = "Synthetic Allied Health") => new
+    /// <summary>A sign-up body with a mobile already verified in Kavanii (contract 11.3).</summary>
+    private static object Body(StubKavanii kavanii, string email, string? plan = "KAV102", string practice = "Synthetic Allied Health",
+        string mobile = "+61412345678") => new
     {
         firstName = "Synthetic", lastName = "Owner", practiceName = practice, email, planCode = plan, emailConsent = true,
+        mobileNumber = mobile, mobileVerificationId = kavanii.VerifiedMobile(mobile),
         attribution = new { landingPage = "https://kavanii.test/pricing", utmSource = "google", utmMedium = "cpc", utmCampaign = "trial-test" },
     };
 
@@ -68,7 +71,7 @@ public class WebsiteSignupTests
         var email = NewEmail();
         var key = Guid.NewGuid().ToString("N");
 
-        var response = await Start(website, Body(email.ToUpperInvariant()), key);
+        var response = await Start(website, Body(kavanii, email.ToUpperInvariant()), key);
         Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
         var answer = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("created", answer.GetProperty("status").GetString());
@@ -100,13 +103,13 @@ public class WebsiteSignupTests
         Assert.Equal("Synthetic", call.GetProperty("firstName").GetString());
 
         // The same key again: the same sign-up, nothing new.
-        var again = await Start(website, Body(email), key);
+        var again = await Start(website, Body(kavanii, email), key);
         Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
         Assert.Equal(signupId, (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signupId").GetGuid());
         Assert.Equal(1, await factory.WithDb(db => db.BillingAccounts.CountAsync(a => a.PracticeName == "Synthetic Allied Health")));
 
         // A new key for the same email: already started.
-        var twice = await Start(website, Body(email));
+        var twice = await Start(website, Body(kavanii, email));
         Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
         Assert.Equal("already_started", (await twice.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
 
@@ -132,7 +135,7 @@ public class WebsiteSignupTests
         var bad = await website.PostAsJsonAsync("/api/v1/trials/email-check", new { email = "not-an-email" });
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
 
-        var refused = await Start(website, Body(taken, practice: "Taken Email Physio"));
+        var refused = await Start(website, Body(kavanii, taken, practice: "Taken Email Physio"));
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal("email_registered", (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
         Assert.False(await factory.WithDb(db => db.BillingAccounts.AnyAsync(a => a.PracticeName == "Taken Email Physio")));
@@ -142,15 +145,16 @@ public class WebsiteSignupTests
     [Fact]
     public async Task Only_the_website_client_with_a_key_and_a_short_enough_email_can_start_a_trial()
     {
-        using var factory = Factory(new StubKavanii());
+        var kavanii = new StubKavanii();
+        using var factory = Factory(kavanii);
         var billing = await factory.BillingServiceClient();
-        Assert.Equal(HttpStatusCode.Forbidden, (await Start(billing, Body(NewEmail()))).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Start(factory.Client(withHeader: false), Body(NewEmail()))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Start(billing, Body(kavanii, NewEmail()))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Start(factory.Client(withHeader: false), Body(kavanii, NewEmail()))).StatusCode);
 
         var website = await factory.WebsiteServiceClient();
-        var noKey = await website.PostAsJsonAsync("/api/v1/trials", Body(NewEmail()));
+        var noKey = await website.PostAsJsonAsync("/api/v1/trials", Body(kavanii, NewEmail()));
         Assert.Equal(HttpStatusCode.BadRequest, noKey.StatusCode);
-        var tooLong = await Start(website, Body(new string('a', 40) + "@example.test"));
+        var tooLong = await Start(website, Body(kavanii, new string('a', 40) + "@example.test"));
         Assert.Equal("email_too_long", (await tooLong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
         var noName = await Start(website, new { firstName = "", lastName = "Owner", practiceName = "P", email = NewEmail() });
         Assert.Equal(HttpStatusCode.BadRequest, noName.StatusCode);
@@ -164,7 +168,7 @@ public class WebsiteSignupTests
         kavanii.CreatePracticeResults.Enqueue(HttpStatusCode.ServiceUnavailable);
         var website = await factory.WebsiteServiceClient();
 
-        var response = await Start(website, Body(NewEmail(), plan: "NOT-A-PLAN"));
+        var response = await Start(website, Body(kavanii, NewEmail(), plan: "NOT-A-PLAN"));
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signupId").GetGuid();
         var waiting = await factory.WithDb(db => db.Set<WebsiteSignup>().AsNoTracking().SingleAsync(s => s.Id == id));
@@ -198,7 +202,7 @@ public class WebsiteSignupTests
         var kavanii = new StubKavanii();
         using var factory = Factory(kavanii);
         var website = await factory.WebsiteServiceClient();
-        var response = await Start(website, Body(NewEmail()));
+        var response = await Start(website, Body(kavanii, NewEmail()));
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signupId").GetGuid();
         var practiceId = (await factory.WithDb(db => db.Set<WebsiteSignup>().AsNoTracking().SingleAsync(s => s.Id == id))).PracticeId;
 
@@ -236,7 +240,7 @@ public class WebsiteSignupTests
         var kavanii = new StubKavanii();
         using var factory = Factory(kavanii);
         var website = await factory.WebsiteServiceClient();
-        var response = await Start(website, Body(NewEmail()));
+        var response = await Start(website, Body(kavanii, NewEmail()));
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signupId").GetGuid();
         await factory.WithDb(async db =>
         {
@@ -263,7 +267,7 @@ public class WebsiteSignupTests
         kavanii.CreatePracticeResults.Enqueue(HttpStatusCode.BadRequest);
         var website = await factory.WebsiteServiceClient();
         var email = NewEmail();
-        var response = await Start(website, Body(email, practice: "Retry Physio"));
+        var response = await Start(website, Body(kavanii, email, practice: "Retry Physio"));
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signupId").GetGuid();
 
         var staff = await factory.SignedInClient(StaffRole.Admin);
@@ -279,5 +283,120 @@ public class WebsiteSignupTests
         Assert.Equal(WebsiteSignupStatuses.Created, (await retry.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
         var again = await staff.PostAsync($"/api/trials/signups/{id}/retry", null);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_website_verifies_a_mobile_through_kavanii_and_the_trial_keeps_it()
+    {
+        var kavanii = new StubKavanii();
+        using var factory = Factory(kavanii);
+        var website = await factory.WebsiteServiceClient();
+
+        var sent = await website.PostAsJsonAsync("/api/v1/trials/mobile/send-otp", new { mobileNumber = "0412 345 678", clientIp = "203.0.113.7" });
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        var sentBody = await sent.Content.ReadFromJsonAsync<JsonElement>();
+        var verificationId = sentBody.GetProperty("verificationId").GetGuid();
+        Assert.Equal("+61412345678", sentBody.GetProperty("mobileNumber").GetString());
+        // The visitor's address goes to Kavanii for its per-address limits.
+        Assert.Equal("203.0.113.7", kavanii.OtpCalls.Single(c => c.Path.EndsWith("send-otp")).Body.GetProperty("clientIp").GetString());
+
+        // Kavanii's refusal is passed on whole, with the attempts left.
+        var wrong = await website.PostAsJsonAsync("/api/v1/trials/mobile/verify-otp", new { verificationId, mobileNumber = "0412345678", otp = "000000" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        var wrongBody = await wrong.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("otp_invalid", wrongBody.GetProperty("error").GetString());
+        Assert.Equal(4, wrongBody.GetProperty("attemptsLeft").GetInt32());
+
+        var right = await website.PostAsJsonAsync("/api/v1/trials/mobile/verify-otp", new { verificationId, mobileNumber = "0412345678", otp = StubKavanii.StubOtp });
+        Assert.Equal(HttpStatusCode.OK, right.StatusCode);
+
+        var email = NewEmail();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/trials")
+        {
+            Content = JsonContent.Create(new
+            {
+                firstName = "Synthetic", lastName = "Owner", practiceName = "Mobile Physio", email, planCode = "KAV102",
+                mobileNumber = "0412 345 678", mobileVerificationId = verificationId,
+            }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var response = await website.SendAsync(request);
+        Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
+        var signupId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("signupId").GetGuid();
+
+        var signup = await factory.WithDb(db => db.Set<WebsiteSignup>().AsNoTracking().SingleAsync(s => s.Id == signupId));
+        Assert.Equal("+61412345678", signup.Mobile);
+        Assert.Equal(verificationId, signup.MobileVerificationId);
+        // The verification was used for this practice before anything was saved.
+        Assert.Equal(signup.PracticeId, kavanii.MobileVerifications[verificationId].ConsumedBy);
+
+        // Kavanii makes the practice with the same verified mobile (it becomes the practice's mobile there).
+        var call = Assert.Single(kavanii.CreatePracticeCalls);
+        Assert.Equal("+61412345678", call.GetProperty("mobileNumber").GetString());
+        Assert.Equal(verificationId, call.GetProperty("mobileVerificationId").GetGuid());
+
+        // Staff see it on the owner contact and in the new sign-ups list.
+        var account = await factory.Account(signup.PracticeId);
+        var contact = await factory.WithDb(db => db.Set<CustomerContact>().AsNoTracking().SingleAsync(c => c.AccountId == account.Id));
+        Assert.Equal("+61412345678", contact.Phone);
+        Assert.Equal("0412345678", contact.PhoneDigits);
+        var staff = await factory.SignedInClient(StaffRole.Admin);
+        var list = await staff.GetFromJsonAsync<JsonElement>("/api/trials/signups");
+        var row = list.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == signupId);
+        Assert.Equal("+61412345678", row.GetProperty("mobile").GetString());
+    }
+
+    [Fact]
+    public async Task A_trial_needs_a_mobile_verified_for_it_and_a_verification_starts_only_one_trial()
+    {
+        var kavanii = new StubKavanii();
+        using var factory = Factory(kavanii);
+        var website = await factory.WebsiteServiceClient();
+
+        async Task<(HttpStatusCode Status, string? Error)> Try(object body)
+        {
+            var r = await Start(website, body);
+            var json = await r.Content.ReadFromJsonAsync<JsonElement>();
+            return (r.StatusCode, json.TryGetProperty("error", out var e) ? e.GetString() : null);
+        }
+
+        // No mobile at all, or the website claiming it's verified without a verification id.
+        Assert.Equal((HttpStatusCode.BadRequest, "mobile_not_verified"),
+            await Try(new { firstName = "A", lastName = "B", practiceName = "No Mobile Physio", email = NewEmail() }));
+        Assert.Equal((HttpStatusCode.BadRequest, "mobile_not_verified"),
+            await Try(new { firstName = "A", lastName = "B", practiceName = "No Mobile Physio", email = NewEmail(), mobileNumber = "0412345678", isMobileVerified = true }));
+
+        // A code was sent but never entered.
+        var sent = await website.PostAsJsonAsync("/api/v1/trials/mobile/send-otp", new { mobileNumber = "0412345678" });
+        var unverified = (await sent.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("verificationId").GetGuid();
+        Assert.Equal((HttpStatusCode.BadRequest, "mobile_not_verified"),
+            await Try(new { firstName = "A", lastName = "B", practiceName = "No Mobile Physio", email = NewEmail(), mobileNumber = "0412345678", mobileVerificationId = unverified }));
+
+        // Verified for another number.
+        var other = kavanii.VerifiedMobile("+61498765432");
+        Assert.Equal((HttpStatusCode.BadRequest, "mobile_not_verified"),
+            await Try(new { firstName = "A", lastName = "B", practiceName = "No Mobile Physio", email = NewEmail(), mobileNumber = "0412345678", mobileVerificationId = other }));
+        Assert.False(await factory.WithDb(db => db.BillingAccounts.AnyAsync(a => a.PracticeName == "No Mobile Physio")));
+        Assert.Empty(kavanii.CreatePracticeCalls);
+
+        // One verification, two sign-ups: only the first starts.
+        var verified = kavanii.VerifiedMobile();
+        Assert.Equal(HttpStatusCode.Accepted, (await Try(new { firstName = "A", lastName = "B", practiceName = "Replay Physio", email = NewEmail(), mobileNumber = "+61412345678", mobileVerificationId = verified })).Status);
+        Assert.Equal((HttpStatusCode.Conflict, "verification_used"),
+            await Try(new { firstName = "A", lastName = "B", practiceName = "Replay Physio", email = NewEmail(), mobileNumber = "+61412345678", mobileVerificationId = verified }));
+        Assert.Equal(1, await factory.WithDb(db => db.BillingAccounts.CountAsync(a => a.PracticeName == "Replay Physio")));
+    }
+
+    [Fact]
+    public async Task Without_a_kavanii_connection_no_code_is_sent_and_no_trial_starts()
+    {
+        using var factory = new BackOfficeFactory();
+        var website = await factory.WebsiteServiceClient();
+        var sent = await website.PostAsJsonAsync("/api/v1/trials/mobile/send-otp", new { mobileNumber = "0412345678" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, sent.StatusCode);
+        Assert.Equal("otp_unavailable", (await sent.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        var start = await Start(website, Body(new StubKavanii(), NewEmail(), practice: "Offline Physio"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, start.StatusCode);
+        Assert.False(await factory.WithDb(db => db.BillingAccounts.AnyAsync(a => a.PracticeName == "Offline Physio")));
     }
 }

@@ -27,7 +27,15 @@ export interface WebsiteSignup {
   leadId: string | null;
   utmSource: string | null;
   utmCampaign: string | null;
+  /** The owner's mobile in +61 form, verified by SMS code on the website (contract 11.3). Null for older sign-ups. */
+  mobile?: string | null;
 }
+
+/** +61412345678 as 0412 345 678. */
+const showMobile = (m: string) => {
+  const d = m.startsWith('+61') ? '0' + m.slice(3) : m;
+  return d.length === 10 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : m;
+};
 
 export function getSignups(): Promise<{ items: WebsiteSignup[] }> {
   return api<{ items: WebsiteSignup[] }>('/api/trials/signups');
@@ -183,12 +191,18 @@ export function NewSignups({ me, onCounts }: { me: Me; onCounts?: (total: number
                   <span className="core-sub">Started {formatDate(s.createdUtc)}</span>
                   <span className="core-sub tr-narrow-only">
                     {s.name}, <span className="tr-email">{s.email}</span>
+                    {s.mobile && <>, {showMobile(s.mobile)}</>}
                   </span>
                   <span className="core-sub tr-narrow-only">{s.planName ?? s.planCode ?? 'No plan chosen'}</span>
                 </td>
                 <td data-label="Owner" className="tr-col-wide">
                   {s.name}
                   <span className="core-sub tr-email">{s.email}</span>
+                  {s.mobile && (
+                    <span className="core-sub" title="Verified by SMS code at sign-up">
+                      {showMobile(s.mobile)} (verified)
+                    </span>
+                  )}
                 </td>
                 <td data-label="Plan and source" className="tr-col-wide">
                   {s.planName ?? s.planCode ?? 'Not chosen'}

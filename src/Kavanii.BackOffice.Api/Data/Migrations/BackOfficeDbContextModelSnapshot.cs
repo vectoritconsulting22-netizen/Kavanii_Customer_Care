@@ -12314,6 +12314,13 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
                     b.Property<Guid?>("LeadId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Mobile")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("MobileVerificationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("NextAttemptUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -12360,6 +12367,10 @@ namespace Kavanii.BackOffice.Api.Data.Migrations
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
+
+                    b.HasIndex("MobileVerificationId")
+                        .IsUnique()
+                        .HasFilter("\"MobileVerificationId\" IS NOT NULL");
 
                     b.HasIndex("Status", "NextAttemptUtc");
 
