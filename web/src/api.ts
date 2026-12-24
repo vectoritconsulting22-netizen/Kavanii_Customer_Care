@@ -511,6 +511,8 @@ export interface KavaniiSyncResult {
   seen: number;
   created: number;
   renamed: number;
+  removed?: number;
+  restored?: number;
 }
 
 // ---------- Support desk ----------

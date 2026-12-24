@@ -161,6 +161,8 @@ public sealed class BackOfficeDbContext(DbContextOptions<BackOfficeDbContext> op
             e.ToTable("BillingAccount");
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.PracticeId).IsUnique();
+            // A practice deleted in Kavanii disappears from every list, count and job. Only the sync looks past this.
+            e.HasQueryFilter(x => x.RemovedFromKavaniiUtc == null);
             e.Property(x => x.PracticeName).HasMaxLength(300).IsRequired();
             e.Property(x => x.Status).HasMaxLength(30).IsRequired();
             e.Property(x => x.PlanCode).HasMaxLength(20);

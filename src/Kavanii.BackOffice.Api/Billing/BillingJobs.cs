@@ -47,8 +47,10 @@ public sealed class KavaniiOutboxSender(BackOfficeDbContext db, KavaniiServiceCl
         if (!kavanii.IsConfigured) return new OutboxRunResult(0, 0);
 
         var now = clock.GetUtcNow().UtcDateTime;
+        // A practice deleted in Kavanii would only answer 404: its updates wait, and go if the practice comes back.
+        var removed = db.BillingAccounts.IgnoreQueryFilters().Where(a => a.RemovedFromKavaniiUtc != null).Select(a => a.PracticeId);
         var due = await db.KavaniiOutbox
-            .Where(o => o.SentUtc == null && o.NextAttemptUtc <= now)
+            .Where(o => o.SentUtc == null && o.NextAttemptUtc <= now && !removed.Contains(o.PracticeId))
             .OrderBy(o => o.Id)
             .Take(BatchSize)
             .ToListAsync(ct);
@@ -84,12 +86,13 @@ public sealed class KavaniiOutboxSender(BackOfficeDbContext db, KavaniiServiceCl
     private static string Cut(string value, int max) => value.Length <= max ? value : value[..max];
 }
 
-public sealed record KavaniiSyncResult(int Seen, int Created, int Renamed, int TrialsSent = 0);
+public sealed record KavaniiSyncResult(int Seen, int Created, int Renamed, int TrialsSent = 0, int Removed = 0, int Restored = 0);
 
 /// <summary>
 /// Picks up practices from Kavanii's list (contract 4). A practice the Back Office hasn't seen gets a billing account,
 /// with its status and trial end from Kavanii. Known practices only have their name refreshed: after that, Stripe and
-/// staff actions own the status. Never deletes.
+/// staff actions own the status. Never deletes: a practice deleted in Kavanii is marked removed (and hidden), and only
+/// when the whole list was read, Kavanii had listed it before, and its summary now answers 404.
 /// The Back Office owns the trial end: a trial without one gets Kavanii's date, or its start plus the trial length, and
 /// every trial is sent to Kavanii once so both show the same days left.
 /// </summary>
@@ -112,21 +115,26 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
         await Running.WaitAsync(ct);
         try
         {
-            int seen = 0, created = 0, renamed = 0, trialsSent = 0;
+            int seen = 0, created = 0, renamed = 0, trialsSent = 0, restored = 0;
+            var listed = new HashSet<Guid>();
+            var readWholeList = false;
             var trialDays = await Trials.TrialRules.TrialDaysAsync(db, ct);
             for (var page = 1; page <= MaxPages; page++)
             {
                 var result = await kavanii.GetPracticesAsync(page, PageSize, ct: ct);
-                if (result.Items.Count == 0) break;
+                if (result.Items.Count == 0) { readWholeList = true; break; }
 
                 var ids = result.Items.Select(p => p.PracticeId).ToList();
-                var known = await db.BillingAccounts.Where(a => ids.Contains(a.PracticeId))
+                listed.UnionWith(ids);
+                // Removed accounts too: a practice that is back in Kavanii is restored, never added a second time.
+                var known = await db.BillingAccounts.IgnoreQueryFilters().Where(a => ids.Contains(a.PracticeId))
                     .ToDictionaryAsync(a => a.PracticeId, ct);
                 var everSent = (await db.KavaniiOutbox.Where(o => ids.Contains(o.PracticeId)).Select(o => o.PracticeId)
                     .Distinct().ToListAsync(ct)).ToHashSet();
                 var now = clock.GetUtcNow().UtcDateTime;
                 // Trial ends set here, for the audit log once the page is saved (defect 84).
                 var trialEndsSet = new List<(BillingAccount Account, DateTime? FromKavanii)>();
+                var restoredNow = new List<BillingAccount>();
 
                 foreach (var practice in result.Items.DistinctBy(p => p.PracticeId))
                 {
@@ -134,6 +142,13 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                     var name = Cut((practice.Name ?? "").Trim(), 300);
                     if (known.TryGetValue(practice.PracticeId, out var account))
                     {
+                        if (account.RemovedFromKavaniiUtc is not null)
+                        {
+                            account.RemovedFromKavaniiUtc = null;
+                            account.UpdatedUtc = now;
+                            restoredNow.Add(account);
+                            restored++;
+                        }
                         if (name.Length > 0 && account.PracticeName != name)
                         {
                             account.PracticeName = name;
@@ -202,15 +217,62 @@ public sealed class KavaniiPracticeSync(BackOfficeDbContext db, KavaniiServiceCl
                 foreach (var (account, fromKavanii) in trialEndsSet)
                     await audit.WriteAsync(AuditActorTypes.System, "billing-sync", "Kavanii sync", BillingAuditActions.TrialEnd,
                         $"{account.PracticeName} ({account.PracticeId})", AuditStatus.Success, TrialEndDetail(account.TrialEndsUtc, fromKavanii));
-                if (page * result.PageSize >= result.Total || result.PageSize <= 0) break;
+                foreach (var account in restoredNow)
+                    await audit.WriteAsync(AuditActorTypes.System, "billing-sync", "Kavanii sync", BillingAuditActions.PracticeRestored,
+                        $"{account.PracticeName} ({account.PracticeId})", AuditStatus.Success, "The practice is in Kavanii again, so it is shown again.");
+                if (page * result.PageSize >= result.Total || result.PageSize <= 0) { readWholeList = true; break; }
             }
 
-            return new KavaniiSyncResult(seen, created, renamed, trialsSent);
+            // Only a complete read can say a practice is missing; an empty list is more likely a fault than no practices.
+            var removed = readWholeList && listed.Count > 0 ? await RemoveDeletedAsync(listed, ct) : 0;
+
+            return new KavaniiSyncResult(seen, created, renamed, trialsSent, removed, restored);
         }
         finally
         {
             Running.Release();
         }
+    }
+
+    /// <summary>
+    /// Marks removed the accounts whose practice was deleted in Kavanii: Kavanii listed it before (so a website sign-up
+    /// still waiting for its practice is never touched), it is missing from the whole list just read, and its summary now
+    /// answers 404. Any other answer, or no answer, leaves the account as it is until the next run.
+    /// </summary>
+    private async Task<int> RemoveDeletedAsync(HashSet<Guid> listed, CancellationToken ct)
+    {
+        var everListed = await db.BillingAccounts.Where(a => a.LastKavaniiSyncUtc != null)
+            .Select(a => a.PracticeId).ToListAsync(ct);
+        var missing = everListed.Where(id => !listed.Contains(id)).ToList();
+
+        var removed = 0;
+        foreach (var practiceId in missing)
+        {
+            try
+            {
+                if (await kavanii.GetPracticeSummaryAsync(practiceId, ct) is not null) continue;
+            }
+            catch (Exception e) when (e is KavaniiServiceException or HttpRequestException or JsonException)
+            {
+                logger.LogWarning("Couldn't check whether practice {PracticeId} was deleted in Kavanii: {Error}", practiceId, e.Message);
+                continue;
+            }
+
+            var account = await db.BillingAccounts.FirstOrDefaultAsync(a => a.PracticeId == practiceId, ct);
+            if (account is null) continue;
+            var now = clock.GetUtcNow().UtcDateTime;
+            account.RemovedFromKavaniiUtc = now;
+            account.UpdatedUtc = now;
+            await db.SaveChangesAsync(ct);
+            removed++;
+            logger.LogInformation("Practice {PracticeId} was deleted in Kavanii, so its account is hidden.", practiceId);
+            var stripe = account.StripeSubscriptionId is null ? ""
+                : $" It still has Stripe subscription {account.StripeSubscriptionId} ({account.Status}): cancel it in Stripe if it should stop.";
+            await audit.WriteAsync(AuditActorTypes.System, "billing-sync", "Kavanii sync", BillingAuditActions.PracticeRemoved,
+                $"{account.PracticeName} ({account.PracticeId})", AuditStatus.Success,
+                "The practice was deleted in Kavanii, so it is hidden in the Back Office; its history is kept." + stripe);
+        }
+        return removed;
     }
 
     /// <summary>The summary adds the trial end and plan. If it fails, the list's status is enough to start with.</summary>
@@ -304,11 +366,12 @@ public sealed class BillingBackgroundService(IServiceScopeFactory scopes, IConfi
                     var kavanii = sp.GetRequiredService<KavaniiServiceClient>();
                     if (!kavanii.IsConfigured) return;
                     var result = await sp.GetRequiredService<KavaniiPracticeSync>().RunAsync(stoppingToken);
-                    if (result.Created > 0 || result.Renamed > 0)
+                    if (result.Created > 0 || result.Renamed > 0 || result.Removed > 0 || result.Restored > 0)
                         await sp.GetRequiredService<AuditLog>().WriteAsync(AuditActorTypes.System, "billing-sync",
                             "Kavanii sync", BillingAuditActions.KavaniiSync, "GET /service/v1/practices",
                             AuditStatus.Success,
-                            $"Checked {result.Seen} practices: {result.Created} new, {result.Renamed} renamed.");
+                            $"Checked {result.Seen} practices: {result.Created} new, {result.Renamed} renamed, " +
+                            $"{result.Removed} removed (deleted in Kavanii), {result.Restored} back again.");
                 });
             }
 
@@ -471,6 +534,9 @@ public static class BillingAuditActions
 {
     public const string KavaniiSync = "billing.kavanii-sync";
     public const string KavaniiRefresh = "billing.kavanii-refresh";
+    /// <summary>A practice deleted in Kavanii, hidden by the sync; or one that came back.</summary>
+    public const string PracticeRemoved = "billing.practice-removed";
+    public const string PracticeRestored = "billing.practice-restored";
     public const string Webhook = "billing.stripe-webhook";
     public const string ExtendTrial = "billing.extend-trial";
     /// <summary>A trial end set by the Kavanii sync (defect 84).</summary>

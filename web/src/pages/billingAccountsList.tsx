@@ -750,7 +750,11 @@ function useKavaniiSync(
     setError(null);
     try {
       const result = await api<KavaniiSyncResult>('/api/billing/sync-kavanii', { method: 'POST' });
-      setMessage(`Checked ${result.seen} practices in Kavanii: ${result.created} new, ${result.renamed} renamed. Nothing was removed.`);
+      const removed = result.removed ?? 0;
+      const restored = result.restored ?? 0;
+      setMessage(`Checked ${result.seen} practices in Kavanii: ${result.created} new, ${result.renamed} renamed` +
+        (removed > 0 ? `, ${removed} removed (deleted in Kavanii)` : '') +
+        (restored > 0 ? `, ${restored} back again` : '') + '.');
       onSynced();
     } catch (e) {
       setError(errorMessage(e));
