@@ -328,7 +328,8 @@ public static partial class WebsiteSignupEndpoints
         {
             mobile = await kavanii.ConsumeRegistrationOtpAsync(verificationId, mobileSent, practiceId, ct);
         }
-        catch (KavaniiServiceException e) when (e.ErrorCode is "mobile_not_verified" or "invalid_mobile" or "verification_expired" or "verification_used")
+        catch (KavaniiServiceException e) when (e.ErrorCode is "mobile_not_verified" or "invalid_mobile" or "verification_expired" or "verification_used"
+                                                    or "mobile_already_used")
         {
             // The same request twice at once: the other one used the verification and saved the sign-up.
             var other = await db.Set<WebsiteSignup>().AsNoTracking().FirstOrDefaultAsync(s => s.IdempotencyKey == key, ct);
@@ -338,6 +339,8 @@ public static partial class WebsiteSignupEndpoints
             {
                 "invalid_mobile" => Error(400, "invalid_mobile", "Enter a valid Australian mobile number, for example 0412 345 678."),
                 "verification_used" => Error(409, "verification_used", "This mobile verification has already been used. Please verify your mobile again."),
+                // One trial per mobile, as one account per email: another practice took the number since the code was sent.
+                "mobile_already_used" => Error(409, "mobile_already_used", "This mobile number is already used by a Kavanii practice. Sign in instead, or use a different mobile."),
                 "verification_expired" => Error(400, "verification_expired", "Your mobile verification has expired. Please verify your mobile again."),
                 _ => Error(400, "mobile_not_verified", "Please verify your mobile number before starting your trial."),
             };
@@ -545,6 +548,21 @@ public sealed class WebsiteSignupSender(BackOfficeDbContext db, KavaniiServiceCl
             s.Status = WebsiteSignupStatuses.EmailRegistered;
             s.NextAttemptUtc = null;
             s.LastError = "A Kavanii account already uses this email, so no practice was made.";
+            var account = await db.BillingAccounts.FirstOrDefaultAsync(a => a.Id == s.AccountId, ct);
+            if (account is not null && account.Status == BillingStatuses.PendingActivation)
+            {
+                db.ChangeActor = new SubscriptionChangeActor(SubscriptionChangeActors.Job, "Website sign-up", s.LastError);
+                billing.SetStatus(account, BillingStatuses.Cancelled, s.LastError);
+                account.UpdatedUtc = now;
+            }
+        }
+        catch (KavaniiServiceException e) when (e.Status == HttpStatusCode.Conflict && e.ErrorCode == "mobile_already_used")
+        {
+            // Another practice has the mobile (one trial per mobile): trying again won't change that, so no trial is left
+            // waiting for a practice that can't be made.
+            s.Status = WebsiteSignupStatuses.Failed;
+            s.NextAttemptUtc = null;
+            s.LastError = "Another Kavanii practice already uses this mobile number, so no practice was made.";
             var account = await db.BillingAccounts.FirstOrDefaultAsync(a => a.Id == s.AccountId, ct);
             if (account is not null && account.Status == BillingStatuses.PendingActivation)
             {
