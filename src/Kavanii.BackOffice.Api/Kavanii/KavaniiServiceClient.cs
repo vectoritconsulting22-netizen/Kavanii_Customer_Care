@@ -386,7 +386,7 @@ public sealed class KavaniiServiceClient(HttpClient http, IOptionsMonitor<Kavani
     /// <summary>
     /// Uses a verified sign-up mobile for the practice, once (contract 11.3, scope <c>practices.write</c>). Answers the number in
     /// +61 form; a refusal is a <see cref="KavaniiServiceException"/> with Kavanii's code (mobile_not_verified,
-    /// verification_used, verification_expired, invalid_mobile).
+    /// verification_used, verification_expired, invalid_mobile, mobile_already_used).
     /// </summary>
     public async Task<string> ConsumeRegistrationOtpAsync(Guid verificationId, string mobileNumber, Guid practiceId, CancellationToken ct = default) =>
         (await SendAsync<ConsumeAnswer>(HttpMethod.Post, "service/v1/registration/consume", new { verificationId, mobileNumber, practiceId }, ct))

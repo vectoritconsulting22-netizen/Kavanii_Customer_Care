@@ -75,7 +75,8 @@ public sealed class Plan
 
 /// <summary>
 /// A customer organisation (a Kavanii practice) and its subscription, as the Back Office sees it. It is the customer
-/// master record that Customer 360, trials and billing all hang off. Never deleted.
+/// master record that Customer 360, trials and billing all hang off. Never deleted: a practice deleted in Kavanii is
+/// marked <see cref="RemovedFromKavaniiUtc"/> and hidden instead.
 /// </summary>
 public sealed class BillingAccount
 {
@@ -234,6 +235,12 @@ public sealed class BillingAccount
 
     /// <summary>Last time the Kavanii sync job saw this practice in Kavanii's list.</summary>
     public DateTime? LastKavaniiSyncUtc { get; set; }
+
+    /// <summary>
+    /// When the sync found the practice deleted in Kavanii (gone from the list and its summary answers 404). A removed
+    /// account is hidden everywhere by a query filter, but its history is kept; null again if the practice comes back.
+    /// </summary>
+    public DateTime? RemovedFromKavaniiUtc { get; set; }
 
     /// <summary>When the practice registered in Kavanii (its createdUtc). Null until the sync has read it.</summary>
     public DateTime? RegisteredUtc { get; set; }

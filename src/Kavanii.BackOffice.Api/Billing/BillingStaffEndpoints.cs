@@ -373,7 +373,8 @@ public static class BillingStaffEndpoints
             var result = await sync.RunAsync(ct);
             await audit.WriteStaffAsync(user, BillingAuditActions.KavaniiSync, "GET /service/v1/practices",
                 AuditStatus.Success,
-                $"Sync now: checked {result.Seen} practices, {result.Created} new, {result.Renamed} renamed.");
+                $"Sync now: checked {result.Seen} practices, {result.Created} new, {result.Renamed} renamed, " +
+                $"{result.Removed} removed (deleted in Kavanii), {result.Restored} back again.");
             return Results.Ok(result);
         }
         catch (KavaniiServiceException e)
